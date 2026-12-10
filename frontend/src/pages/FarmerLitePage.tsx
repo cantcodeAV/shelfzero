@@ -28,34 +28,34 @@ const UI_COPY: Record<
   }
 > = {
   mr: {
-    title: 'किसान लाईट (Kisan Lite PWA)',
+    title: 'किसान लाईट (Kisan Lite)',
     subtitle: 'नाशिक कॉरिडॉर शेतकरी पोर्टल — साध्या मराठीत बाजार व साठवणूक सल्ला',
-    tileHarvest: '१. काढणी नोंदवा',
-    tileBestAction: '२. सर्वोत्तम बाजार सल्ला',
-    tileShareTruck: '३. शेअर्ड ट्रक (₹200/क्विं.)',
-    tileSaved: '४. वाचलेले उत्पन्न',
-    submitBtn: 'काढणी लॉट नोंदवा (Log Harvest)',
-    readAloud: 'आवाजात ऐका (Read Aloud)',
+    tileHarvest: 'काढणी नोंदवा',
+    tileBestAction: 'सर्वोत्तम बाजार सल्ला',
+    tileShareTruck: 'शेअर्ड ट्रक (₹200/क्विं.)',
+    tileSaved: 'वाचलेले उत्पन्न',
+    submitBtn: 'काढणी नोंदवा व सल्ला मिळवा',
+    readAloud: 'आवाजात ऐका',
   },
   hi: {
-    title: 'किसान लाइट (Kisan Lite PWA)',
+    title: 'किसान लाइट (Kisan Lite)',
     subtitle: 'नाशिक कॉरिडोर किसान पोर्टल — सरल हिंदी में मंडी और स्टोरेज सलाह',
-    tileHarvest: '1. फसल दर्ज करें',
-    tileBestAction: '2. सर्वोत्तम मंडी सलाह',
-    tileShareTruck: '3. साझा ट्रक (₹200/क्विं.)',
-    tileSaved: '4. बचाया गया मुनाफ़ा',
-    submitBtn: 'फसल लॉट दर्ज करें (Log Harvest)',
-    readAloud: 'आवाज़ में सुनें (Read Aloud)',
+    tileHarvest: 'फसल दर्ज करें',
+    tileBestAction: 'सर्वोत्तम मंडी सलाह',
+    tileShareTruck: 'साझा ट्रक (₹200/क्विं.)',
+    tileSaved: 'बचाया गया मुनाफ़ा',
+    submitBtn: 'फसल दर्ज करें व सलाह पाएं',
+    readAloud: 'आवाज़ में सुनें',
   },
   en: {
-    title: 'Kisan Lite Daylight PWA',
-    subtitle: 'High-contrast vernacular smallholder intake, rupee-band advice & 1-tap approvals',
-    tileHarvest: '1. Log Harvest',
-    tileBestAction: '2. Best Action',
-    tileShareTruck: '3. Share Truck (₹200/q)',
-    tileSaved: '4. Money Saved',
-    submitBtn: 'Log Harvest Batch & Compute Advice',
-    readAloud: 'Read Advisory Aloud',
+    title: 'Farmer Home',
+    subtitle: 'Simple market price, freshness, storage & shared truck guide',
+    tileHarvest: 'Log my harvest',
+    tileBestAction: 'Where should I sell?',
+    tileShareTruck: 'Share a truck (₹200/q)',
+    tileSaved: 'Extra money saved',
+    submitBtn: 'Log Harvest & Get Advice',
+    readAloud: 'Read aloud',
   },
 };
 
@@ -116,10 +116,10 @@ export const FarmerLitePage: React.FC = () => {
       const targetTier = pending?.recommended_tier ?? 1;
       const res = await approveWhatsAppRescue(targetLot, targetTier);
       if (!res) {
-        setChatNotice(`Could not approve Tier ${targetTier} for ${targetLot}. Open Rescue Modal for other tiers.`);
+        setChatNotice(`Could not approve Option ${targetTier} for ${targetLot}. Open Save My Crop for other options.`);
       }
     } else {
-      setChatNotice("Bot: Reply '1' to approve the active rescue alert, or use the harvest form on the left.");
+      setChatNotice("Reply '1' to approve the active alert, or use the harvest form on the left.");
     }
     setChatReply('');
   };
@@ -136,18 +136,18 @@ export const FarmerLitePage: React.FC = () => {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-5 p-4 xl:grid-cols-12">
-      {/* LEFT: High-Contrast Daylight Farmer Lite PWA (Spec §6: bg-stone-50, #14532d text, >=48px touch targets) */}
-      <div className="rounded-2xl border-2 border-emerald-900/20 bg-stone-50 p-5 text-[#14532d] shadow-xl xl:col-span-7">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
+      {/* LEFT: Farmer Home & Intake */}
+      <div className="space-y-5 rounded-lg border border-line bg-surface p-5 sm:p-6 xl:col-span-7">
         {/* Language Picker + Voice Read-Aloud */}
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-stone-200 pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
           <div>
-            <h1 className="text-xl font-extrabold text-[#14532d]">{copy.title}</h1>
-            <p className="text-xs font-medium text-stone-600">{copy.subtitle}</p>
+            <h1 className="text-2xl font-bold text-ink sm:text-[28px]">{copy.title}</h1>
+            <p className="mt-1 text-base text-ink-muted">{copy.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-xl border border-emerald-800/25 bg-white p-1 shadow-sm">
+            <div className="flex rounded-md border border-line bg-canvas p-1">
               {(
                 [
                   ['mr', 'मराठी'],
@@ -159,10 +159,10 @@ export const FarmerLitePage: React.FC = () => {
                   key={code}
                   type="button"
                   onClick={() => setLanguage(code)}
-                  className={`min-h-[40px] rounded-lg px-3.5 text-xs font-extrabold transition ${
+                  className={`min-h-[44px] rounded-md px-3.5 text-base font-semibold transition-colors ${
                     language === code
-                      ? 'bg-[#14532d] text-white'
-                      : 'text-[#14532d] hover:bg-emerald-50'
+                      ? 'bg-brand text-white'
+                      : 'text-ink hover:bg-surface'
                   }`}
                 >
                   {lbl}
@@ -173,39 +173,39 @@ export const FarmerLitePage: React.FC = () => {
             <button
               type="button"
               onClick={handleSpeakLatest}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-emerald-800/30 bg-emerald-100 px-3.5 text-xs font-extrabold text-[#14532d] hover:bg-emerald-200"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-line bg-surface px-4 text-base font-semibold text-brand hover:bg-brand-tint"
             >
-              <Volume2 className="h-4 w-4" />
+              <Volume2 className="h-5 w-5" />
               <span>{copy.readAloud}</span>
             </button>
           </div>
         </div>
 
-        {/* 4 Large Touch Tiles (>= 48px height) */}
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div className="rounded-xl border border-emerald-900/20 bg-white p-3.5 shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-emerald-800">
-              <Sprout className="h-4 w-4" />
+        {/* 4 Clear Action & Summary Cards */}
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="rounded-lg border border-line bg-canvas p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-brand">
+              <Sprout className="h-5 w-5" />
               <span>{copy.tileHarvest}</span>
             </div>
-            <div className="mt-1 text-lg font-black text-[#14532d]">
-              {lots.length} Active Corridor Batches
+            <div className="mt-1.5 text-xl font-bold text-ink">
+              {lots.length} Active Crop Batches
             </div>
-            <p className="text-xs text-stone-600">Instant Q10 shelf-life & SHA-256 passport</p>
+            <p className="mt-1 text-sm text-ink-muted">Freshness days &amp; safe crop record</p>
           </div>
 
-          <div className="rounded-xl border border-emerald-900/20 bg-emerald-900 p-3.5 text-white shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-bold uppercase text-emerald-200">
-              <Sparkles className="h-4 w-4" />
+          <div className="rounded-lg border border-brand-border bg-brand-tint p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-brand">
+              <Sparkles className="h-5 w-5" />
               <span>{copy.tileBestAction}</span>
             </div>
-            <div className="mt-1 text-sm font-extrabold">
+            <div className="mt-1.5 text-base font-bold text-ink">
               {featuredLot?.recommended_action?.reason_code ??
-                'Hold 3d in Evaporative Cooling (+Rs 6,500)'}
+                'Keep 3 days in Cool Storage (+₹6,500)'}
             </div>
             {featuredLot?.recommended_action && (
-              <p className="mt-0.5 font-mono text-xs text-emerald-200">
-                Band: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
+              <p className="mt-1 font-mono text-sm font-semibold text-brand">
+                Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                 {featuredLot.recommended_action.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </p>
             )}
@@ -214,43 +214,41 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/dispatch')}
-            className="flex min-h-[72px] items-center justify-between rounded-xl border border-emerald-900/25 bg-white p-3.5 text-left shadow-sm transition hover:border-emerald-700 hover:bg-emerald-50/50"
+            className="flex min-h-[84px] items-center justify-between rounded-lg border border-line bg-surface p-4 text-left transition-colors hover:border-brand hover:bg-brand-tint/40"
           >
             <div>
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-emerald-800">
-                <Truck className="h-4 w-4" />
+              <div className="flex items-center gap-2 text-base font-semibold text-brand">
+                <Truck className="h-5 w-5" />
                 <span>{copy.tileShareTruck}</span>
               </div>
-              <div className="mt-1 text-sm font-black text-[#14532d]">
-                Save 37% vs Solo Mini-Truck (₹316 → ₹200/q)
+              <div className="mt-1 text-base font-bold text-ink">
+                Save 37% with shared truck (₹316 → ₹200/q)
               </div>
             </div>
-            <ArrowRight className="h-5 w-5 shrink-0 text-emerald-800" />
+            <ArrowRight className="h-5 w-5 shrink-0 text-brand" />
           </button>
 
-          <div className="rounded-xl border border-emerald-900/20 bg-amber-50 p-3.5 shadow-sm">
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase text-amber-900">
-              <IndianRupee className="h-4 w-4" />
+          <div className="rounded-lg border border-warn-border bg-warn-tint p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-warn">
+              <IndianRupee className="h-5 w-5" />
               <span>{copy.tileSaved}</span>
             </div>
-            <div className="mt-1 font-mono text-xl font-black text-[#14532d]">
+            <div className="mt-1.5 font-mono text-2xl font-bold text-ink">
               ₹{(kpis?.loss_avoided_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </div>
-            <p className="text-xs text-stone-700">
-              {(kpis?.loss_avoided_kg ?? 0).toLocaleString('en-IN')} kg produce rescued from spoilage
+            <p className="mt-1 text-sm text-ink-muted">
+              {(kpis?.loss_avoided_kg ?? 0).toLocaleString('en-IN')} kg crop saved from spoiling
             </p>
           </div>
         </div>
 
-        {/* Judge Demo Helper: 1-Click Preset Smallholder Intake */}
-        <div className="mt-4 rounded-xl border-2 border-dashed border-emerald-700/40 bg-emerald-50/80 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* Quick-Fill Sample Batches Helper */}
+        <div className="rounded-lg border border-line bg-canvas p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-xs font-extrabold uppercase tracking-wider text-[#14532d]">
-                ⚡ Live Demo Quick-Fill Helper
-              </span>
-              <p className="text-xs text-stone-700">
-                Log three smallholder batches (6q + 8q + 5q = 19q) in 1 click for OR-Tools pooling:
+              <div className="text-base font-semibold text-ink">Quick Sample Batches</div>
+              <p className="text-sm text-ink-muted">
+                Add three nearby farmer batches (6q + 8q + 5q = 19q) for shared truck planning:
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -260,9 +258,9 @@ export const FarmerLitePage: React.FC = () => {
                 onClick={async () => {
                   await logPresetSmallholders('tomato_cluster');
                 }}
-                className="min-h-[48px] rounded-xl bg-[#14532d] px-4 py-2 text-xs font-extrabold text-white shadow hover:bg-emerald-800 disabled:opacity-50"
+                className="min-h-[48px] rounded-md border border-brand bg-surface px-4 py-2 text-sm font-semibold text-brand hover:bg-brand-tint disabled:opacity-50"
               >
-                + Auto-Fill 6q + 8q + 5q Tomato Lots
+                + 6q + 8q + 5q Tomato
               </button>
               <button
                 type="button"
@@ -270,35 +268,35 @@ export const FarmerLitePage: React.FC = () => {
                 onClick={async () => {
                   await logPresetSmallholders('mixed_corridor');
                 }}
-                className="min-h-[48px] rounded-xl border border-[#14532d] bg-white px-3.5 py-2 text-xs font-extrabold text-[#14532d] hover:bg-emerald-100 disabled:opacity-50"
+                className="min-h-[48px] rounded-md border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-brand disabled:opacity-50"
               >
-                + 6q Tomato / 8q Potato / 5q Onion
+                + Tomato / Potato / Onion
               </button>
             </div>
           </div>
         </div>
 
-        {/* Manual Farmer Harvest Lot Intake Form */}
-        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="mt-4 space-y-3 rounded-xl border border-stone-200 bg-white p-4">
-          <div className="text-sm font-extrabold text-[#14532d]">Log Individual Harvest Batch</div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <label className="block text-xs font-bold text-stone-700">
+        {/* Manual Harvest Intake Form */}
+        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-4 rounded-lg border border-line bg-surface p-5">
+          <h2 className="text-xl font-bold text-ink">Log Your Harvest</h2>
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <label className="block text-base font-medium text-ink">
               Farmer Name
               <input
                 type="text"
                 required
                 value={farmerName}
                 onChange={(e) => setFarmerName(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               />
             </label>
 
-            <label className="block text-xs font-bold text-stone-700">
+            <label className="block text-base font-medium text-ink">
               Crop
               <select
                 value={crop}
                 onChange={(e) => setCrop(e.target.value as CropType)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               >
                 <option value="tomato">Tomato (टोमॅटो / टमाटर)</option>
                 <option value="onion">Onion (कांदा / प्याज़)</option>
@@ -306,7 +304,7 @@ export const FarmerLitePage: React.FC = () => {
               </select>
             </label>
 
-            <label className="block text-xs font-bold text-stone-700">
+            <label className="block text-base font-medium text-ink">
               Quantity (Quintals)
               <input
                 type="number"
@@ -315,44 +313,44 @@ export const FarmerLitePage: React.FC = () => {
                 step={0.5}
                 value={quantityQ}
                 onChange={(e) => setQuantityQ(Number(e.target.value))}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               />
             </label>
 
-            <label className="block text-xs font-bold text-stone-700">
-              Grade
+            <label className="block text-base font-medium text-ink">
+              Quality Grade
               <select
                 value={grade}
                 onChange={(e) => setGrade(e.target.value as GradeType)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               >
-                <option value="A">Grade A (Export / Prime)</option>
-                <option value="B">Grade B (Standard Mandi)</option>
+                <option value="A">Grade A (Best quality)</option>
+                <option value="B">Grade B (Regular market)</option>
                 <option value="C">Grade C (Processing)</option>
               </select>
             </label>
 
-            <label className="block text-xs font-bold text-stone-700">
-              Initial Storage Tier
+            <label className="block text-base font-medium text-ink">
+              Storage Place
               <select
                 value={storageTier}
                 onChange={(e) => setStorageTier(e.target.value as StorageTierType)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               >
-                <option value="evaporative">Evaporative Store (₹8.5/q/d)</option>
-                <option value="zecc">ZECC Brick Chamber (₹5/q/d)</option>
-                <option value="ambient">Ambient Farm Shade (₹0)</option>
-                <option value="solar">Solar Cooling Hub (₹18/q/d)</option>
-                <option value="cold">Cold Storage (₹36/q/d)</option>
+                <option value="evaporative">Cool Water Store (₹8.5/q/day)</option>
+                <option value="zecc">Farm Brick Cooler (₹5/q/day)</option>
+                <option value="ambient">Open Farm Shade (₹0)</option>
+                <option value="solar">Solar Cool Room (₹18/q/day)</option>
+                <option value="cold">Cold Storage (₹36/q/day)</option>
               </select>
             </label>
 
-            <label className="block text-xs font-bold text-stone-700">
-              Target Mandi
+            <label className="block text-base font-medium text-ink">
+              Preferred Market
               <select
                 value={destinationId}
                 onChange={(e) => setDestinationId(e.target.value)}
-                className="mt-1 min-h-[48px] w-full rounded-xl border border-stone-300 bg-stone-50 px-3 text-sm font-semibold text-stone-900"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
               >
                 <option value="APMC-PUNE">Pune Gultekdi APMC</option>
                 <option value="APMC-MUM">Mumbai Vashi APMC</option>
@@ -365,40 +363,38 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-xl bg-[#14532d] px-5 text-sm font-extrabold text-white shadow-md transition hover:bg-emerald-800 disabled:opacity-50"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-brand px-5 text-lg font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
           >
-            <CheckCircle2 className="h-4 w-4" />
+            <CheckCircle2 className="h-5 w-5" />
             <span>{copy.submitBtn}</span>
           </button>
         </form>
       </div>
 
-      {/* RIGHT: Live Vernacular WhatsApp Bot Simulator */}
-      <div className="flex flex-col overflow-hidden rounded-2xl border border-slate-800 bg-slate-900 shadow-2xl xl:col-span-5">
-        <div className="flex items-center justify-between border-b border-emerald-900/50 bg-[#075e54] px-4 py-3.5 text-white">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-emerald-400/20">
-              <MessageCircle className="h-5 w-5 text-emerald-200" />
-            </div>
+      {/* RIGHT: Vernacular WhatsApp Advisory Messages */}
+      <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface xl:col-span-5">
+        <div className="flex items-center justify-between border-b border-line bg-brand px-5 py-4 text-white">
+          <div className="flex items-center gap-3">
+            <MessageCircle className="h-6 w-6" />
             <div>
-              <div className="text-sm font-extrabold">ShelfZero Kisan WhatsApp Bot</div>
-              <div className="text-[11px] text-emerald-100">
-                Online • Real-Time Crisis Alerts &amp; 1-Tap Rescue Approval
+              <div className="text-lg font-bold">Farmer Messages</div>
+              <div className="text-sm text-white/85">
+                Instant crop advice &amp; 1-tap approval
               </div>
             </div>
           </div>
-          <span className="rounded-full bg-emerald-950/60 px-2.5 py-1 font-mono text-[10px] font-bold uppercase text-emerald-200">
+          <span className="rounded-md bg-white/15 px-2.5 py-1 font-mono text-sm font-semibold uppercase">
             {language.toUpperCase()}
           </span>
         </div>
 
-        {/* Chat Stream */}
-        <div className="flex-1 space-y-3 overflow-y-auto bg-[#0b141a] p-4 max-h-[540px] min-h-[420px]">
+        {/* Message Stream */}
+        <div className="max-h-[560px] min-h-[400px] flex-1 space-y-3 overflow-y-auto bg-canvas p-4">
           {whatsappMessages.length === 0 ? (
-            <div className="my-12 rounded-xl border border-slate-800 bg-slate-900/80 p-4 text-center text-xs text-slate-400">
-              <p className="font-semibold text-slate-200">No messages yet in this session.</p>
+            <div className="my-10 rounded-lg border border-line bg-surface p-5 text-center text-base text-ink-muted">
+              <p className="font-semibold text-ink">No messages yet.</p>
               <p className="mt-1">
-                Log a harvest on the left OR click <strong>⚡ Compressor +12°C</strong> in the Top Bar to receive an instant Marathi/Hindi rescue alert here!
+                Log your harvest on the left, or test an alert in the top bar to see your Marathi/Hindi advice here.
               </p>
             </div>
           ) : (
@@ -410,21 +406,22 @@ export const FarmerLitePage: React.FC = () => {
                   className={`flex flex-col ${isInbound ? 'items-end' : 'items-start'}`}
                 >
                   <div
-                    className={`max-w-[90%] rounded-2xl px-3.5 py-2.5 text-xs leading-relaxed shadow ${
+                    className={`max-w-[92%] rounded-lg border px-4 py-3 text-base leading-relaxed ${
                       isInbound
-                        ? 'rounded-br-none bg-[#005c4b] text-emerald-50'
-                        : 'rounded-bl-none border border-slate-800 bg-[#202c33] text-slate-100'
+                        ? 'border-brand-border bg-brand-tint text-ink'
+                        : 'border-line bg-surface text-ink'
                     }`}
                   >
-                    <div className="mb-1 flex items-center justify-between gap-3 font-mono text-[10px] text-emerald-300/90">
+                    <div className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold text-brand">
                       <span>{msg.farmer_name} ({msg.lot_id})</span>
                       <button
                         type="button"
                         onClick={() => speakText(getMsgBody(msg))}
-                        className="text-slate-300 hover:text-white"
+                        aria-label="Read message aloud"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-canvas text-brand hover:bg-brand-tint"
                         title="Read message aloud"
                       >
-                        🔊
+                        <Volume2 className="h-4 w-4" />
                       </button>
                     </div>
                     <p>{getMsgBody(msg)}</p>
@@ -434,11 +431,11 @@ export const FarmerLitePage: React.FC = () => {
                         type="button"
                         disabled={submitting}
                         onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
-                        className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 shadow hover:bg-emerald-400 disabled:opacity-50"
+                        className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
                       >
-                        <CheckCircle2 className="h-4 w-4" />
+                        <CheckCircle2 className="h-5 w-5" />
                         <span>
-                          Tap &apos;1&apos; — Approve Tier {msg.recommended_tier ?? 1} Rescue
+                          Tap &apos;1&apos; — Confirm Option {msg.recommended_tier ?? 1}
                         </span>
                       </button>
                     )}
@@ -451,27 +448,29 @@ export const FarmerLitePage: React.FC = () => {
 
         {/* Reply Input Box */}
         {chatNotice && (
-          <div className="border-t border-slate-800 bg-slate-900/95 px-3.5 py-2 text-[11px] text-amber-300">
+          <div className="border-t border-warn-border bg-warn-tint px-4 py-2.5 text-sm font-medium text-warn">
             {chatNotice}
           </div>
         )}
         <form
           onSubmit={(e) => void handleChatSend(e)}
-          className="flex items-center gap-2 border-t border-slate-800 bg-[#1f2c34] p-3"
+          className="flex items-center gap-2 border-t border-line bg-surface p-3.5"
         >
           <input
             type="text"
+            aria-label="Reply to message"
             value={chatReply}
             onChange={(e) => setChatReply(e.target.value)}
-            placeholder="Type '1' and press Enter to approve active rescue..."
-            className="min-h-[44px] flex-1 rounded-xl border border-slate-700 bg-[#2a3942] px-3.5 text-xs text-white placeholder-slate-400 focus:border-emerald-500 focus:outline-none"
+            placeholder="Type '1' to confirm active advice..."
+            className="min-h-[48px] flex-1 rounded-md border border-line bg-canvas px-3.5 text-base text-ink placeholder-ink-muted"
           />
           <button
             type="submit"
-            className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500 text-slate-950 hover:bg-emerald-400"
-            title="Send Bot Reply"
+            aria-label="Send reply"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-brand text-white hover:bg-brand-hover"
+            title="Send reply"
           >
-            <Send className="h-4 w-4" />
+            <Send className="h-5 w-5" />
           </button>
         </form>
       </div>
