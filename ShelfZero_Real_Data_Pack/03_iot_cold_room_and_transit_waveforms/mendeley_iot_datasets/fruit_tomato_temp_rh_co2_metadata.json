@@ -1,0 +1,90 @@
+{
+  "id": "czz68d9fwj",
+  "doi": {
+    "id": "10.17632/czz68d9fwj.1",
+    "status": "allocated",
+    "prefix": "10.17632"
+  },
+  "name": "A Multi-Parameter Dataset for Machine Learning Based Fruit Spoilage Prediction in an IoT-Enabled Cold Storage System",
+  "description": "This dataset was compiled as part of a project to design a cold storage system to combat post-harvest food loss in developing regions by integrating IoT technology with predictive machine learning. The project, which was developed for use by smallholder farmers in Uganda, aims to monitor and proactively control the environmental conditions in cold storage units to extend the shelf life of perishable goods. \n\nThis dataset is specifically structured for machine learning applications, serving as the training and validation data for machine learning models. It contains environmental data points collected in a controlled cold storage environment. The data is organized into a comma-separated value (CSV) file with a total of 10996 entries in the following six columns:\n\nFruit: A categorical variable indicating the type of fruit being stored (e.g., Orange, Pineapple, Banana, Tomato).\n\nTemp: The temperature inside the cold storage unit, measured in degrees Celsius (\u00b0C).\n\nHumid: The relative humidity (RH) of the environment, measured as a percentage (%).\n\nLight: The intensity of light exposure, measured in Lux.\n\nCO2: The concentration of carbon dioxide (CO\u2082) in the air, measured in parts per million (ppm).\n\nClass: A binary classification label (Good or Bad) that serves as the target variable for the predictive model, indicating whether the environmental conditions are optimal or suboptimal for spoilage prevention.\n\nThe data's primary purpose is to provide a basis for training predictive models to classify environmental conditions and assess spoilage risk. \n\nThe dataset is a valuable resource for researchers and practitioners in fields such as smart agriculture, food science, embedded systems, and machine learning. It can be used to:\n\nTrain, validate, and test new predictive models for food spoilage.\n\nAnalyze the correlation between specific environmental factors (temperature, humidity, CO2, and light) and fruit spoilage outcomes.\n\nSupport the development of low-cost, intelligent monitoring systems for cold chain logistics and food preservation.\n\nThis dataset and the associated project are intended to contribute to achieving the United Nations Sustainable Development Goals (SDGs), particularly those related to food security and sustainable agriculture.",
+  "version": 1,
+  "contributors": [
+    {
+      "institution": {
+        "id": "39c600c0-ab73-52ed-8a72-a5cbb8dd513a",
+        "name": "Soroti University"
+      },
+      "contribution": "Data collection",
+      "first_name": "Nshekanabo",
+      "last_name": "Marius"
+    },
+    {
+      "profile_id": "ee796a2c-cf2b-4189-ab9b-c3833598fb3d",
+      "first_name": "Stanley",
+      "last_name": "Mugisha"
+    }
+  ],
+  "versions": [
+    {
+      "version": 1,
+      "available": true,
+      "publish_date": "2025-09-29T13:29:19.838Z"
+    }
+  ],
+  "articles": [],
+  "categories": [
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-249562830",
+      "label": "Fruit"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-249602224",
+      "label": "Internet of Things"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-257940607",
+      "label": "Fresh Fruit"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-603644649",
+      "label": "Agriculture"
+    }
+  ],
+  "institutions": [
+    {
+      "id": "39c600c0-ab73-52ed-8a72-a5cbb8dd513a",
+      "name": "Soroti University"
+    }
+  ],
+  "available": true,
+  "size": 0,
+  "owner": {
+    "profile_id": "ee796a2c-cf2b-4189-ab9b-c3833598fb3d",
+    "first_name": "Stanley",
+    "last_name": "Mugisha"
+  },
+  "channel": "WEB",
+  "owner_id": "ee796a2c-cf2b-4189-ab9b-c3833598fb3d",
+  "publish_date": "2025-09-29T13:29:19.838Z",
+  "data_licence": {
+    "id": "01d9c749-3c4d-4431-9df3-620b2dcfe144",
+    "description": "You can share, copy and modify this dataset so long as you give appropriate credit, provide a link to the CC BY license, and indicate if changes were made, but you may not do so in a way that suggests the rights holder has endorsed you or your use of the dataset. Note that further permission may be required for any content within the dataset that is identified as belonging to a third party.",
+    "url": "http://creativecommons.org/licenses/by/4.0",
+    "category": "Creative",
+    "short_name": "CC BY 4.0",
+    "full_name": "Creative Commons Attribution 4.0 International"
+  },
+  "related_links": [],
+  "funders": [],
+  "customer_id": "7377952c-6404-4428-bbfc-77242cfc301e",
+  "modified_on": "2025-09-29T12:17:28.005Z",
+  "created_on": "2025-09-29T12:10:38.954Z",
+  "confidential": false,
+  "links": {
+    "view": "https://data.mendeley.com/datasets/czz68d9fwj"
+  },
+  "repository": {
+    "id": "MENDELEY_DATA",
+    "name": "Mendeley Data"
+  }
+}

@@ -1,0 +1,92 @@
+{
+  "schema_version": "2.0",
+  "provenance": "VERIFIED_PHYSICS_AND_PUBLISHED_TARIFFS",
+  "sources": [
+    "ICAR-IARI Pusa Zero Energy Cool Chamber (ZECC) Specs",
+    "ICAR-DOGR Onion Kanda Chawl & NIASM Trials",
+    "SELCO Foundation Compendium / Ecozen Ecofrost / CoolCrop / Inficold Specs",
+    "Climate Policy Initiative (CPI) Cooling-as-a-Service (CaaS) & APICOL Benchmarks",
+    "CWC Official FY 2026-27 Cold Storage Tariff Circular (Vashi & Ambad)",
+    "MERC FY 2026-27 Maharashtra Agricultural Cold Storage Electricity Tariff Analysis"
+  ],
+  "tiers": [
+    {
+      "tier_id": "ambient",
+      "tier_num": 1,
+      "name": "Ambient Shed (Baseline)",
+      "physics_model": "open_meteo_ambient_temp_and_rh",
+      "daily_tariff_rs_per_q": 0.0,
+      "min_billing_days": 0
+    },
+    {
+      "tier_id": "zecc",
+      "tier_num": 2,
+      "name": "On-Farm Pusa Zero Energy Cool Chamber (ZECC)",
+      "physics_model": "stull_wet_bulb_evaporative",
+      "evaporative_efficiency_eta": 0.75,
+      "auto_demote_above_ambient_rh_pct": 75.0,
+      "capex_inr_100_to_200kg": [7115, 10500],
+      "amortized_3_day_cost_rs_per_q": 30.0,
+      "notes": "Cuts April Nashik tomato VPD shrink from 4.30%/day to 0.50%/day, but delta-T collapses to 0.8-1.0C in July-Sept monsoon."
+    },
+    {
+      "tier_id": "kanda_chawl",
+      "tier_num": 2.5,
+      "name": "ICAR-DOGR Ventilated Onion Kanda Chawl",
+      "applicable_crops": ["onion"],
+      "physics_model": "naturally_ventilated_ambient_shaded",
+      "target_rh_pct": [60, 65],
+      "rented_seasonal_tariff_rs_per_q": 140.0,
+      "niasm_single_span_capex_rs": 50000,
+      "msamb_pocra_normative_capex_rs_per_mt": 6000,
+      "msamb_pocra_subsidy_pct": [25, 50]
+    },
+    {
+      "tier_id": "evaporative_fan_pad",
+      "tier_num": 3,
+      "name": "Forced Fan-Pad Evaporative Store",
+      "physics_model": "stull_wet_bulb_evaporative",
+      "evaporative_efficiency_eta": 0.85,
+      "auto_demote_above_ambient_rh_pct": 75.0
+    },
+    {
+      "tier_id": "solar_caas",
+      "tier_num": 4,
+      "name": "Solar Community Cold Room (Cooling-as-a-Service)",
+      "vendor_benchmarks": ["Ecozen Ecofrost", "CoolCrop", "Inficold"],
+      "unit_capacity_mt": 5.0,
+      "capex_inr_5mt": [1460000, 1680000],
+      "thermal_backup_hours_batteryless": 30,
+      "solar_charging_input": "nasa_power_ALLSKY_SFC_SW_DWN",
+      "caas_daily_tariff_rs_per_kg_day": [0.30, 0.50],
+      "caas_daily_tariff_rs_per_q_day": [30.0, 50.0],
+      "caas_3_day_cost_at_max_rs_per_q": 150.0,
+      "grid_tariff_comparison": {
+        "maharashtra_merc_lt_iv_c_rs_per_kwh": 7.21,
+        "ht_commercial_rs_per_kwh": [8.50, 10.50],
+        "rural_diesel_backup_rs_per_kwh": 30.0
+      }
+    },
+    {
+      "tier_id": "conventional_cold_storage",
+      "tier_num": 5,
+      "name": "Conventional / CWC Cold Storage",
+      "cwc_fy2026_27_vashi_ambad_grape_proxy": {
+        "minimum_billing_rule": "1_month_minimum_regardless_of_stay_days",
+        "monthly_storage_rs_per_q": 318.0,
+        "handling_charge_rs_per_q": 239.0,
+        "effective_short_stay_cost_rs_per_q": 557.0
+      },
+      "private_pune_nashik_monthly_rs_per_mt": [650, 2000],
+      "private_pune_nashik_monthly_rs_per_q": [65, 200]
+    },
+    {
+      "tier_id": "reefer_transit",
+      "tier_num": 6,
+      "name": "Refrigerated (Reefer) Transport",
+      "incremental_cost_rs_per_km": [8, 12],
+      "incremental_cost_pct": [10, 15],
+      "recommended_setpoint_c": { "tomato_mature_green": 12.5, "tomato_firm_ripe": 10.0, "potato": 8.0 }
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "schema_version": "2.0",
+  "provenance": "VERIFIED_REGULATORY_AND_MARKET_SCHEDULES",
+  "effective_period": "2026-12",
+  "sources": [
+    "Lasalgaon APMC Official Market Charges Schedule",
+    "Maharashtra APMC Act 1963 & July 2016 F&V Deregulation",
+    "IOCL/HPCL/BPCL Retail Diesel RSP (10 Dec 2026, Nashik)",
+    "NHAI FASTag Toll Schedules (NH-60 Chalakwadi & Hivargaon Pavsa; NH-160 Ghoti & Arjunali)",
+    "Indian Road Freight Market Quotes (FR8, TruckGuru, Okara Roadways 2026)"
+  ],
+  "apmc_fees": {
+    "lasalgaon_apmc": {
+      "market_fee_pct_buyer_paid": 1.0,
+      "maharashtra_typical_market_fee_pct": [0.8, 1.0],
+      "supervision_fee_pct": 0.05,
+      "commission_adat_pct_seller_paid": {
+        "tomato_and_vegetables": 6.0,
+        "onion": 4.0
+      },
+      "tolai_weighment_rs_per_quintal": {
+        "tomato_per_11_20kg_crate_rs": 0.50,
+        "tomato_per_q_rs": 2.50,
+        "onion_per_q_rs": 2.70
+      },
+      "hamali_handling_rs_per_quintal": {
+        "tomato_per_crate_rs": 0.55,
+        "tomato_per_q_rs": 2.75,
+        "onion_hamali_per_q_rs": 3.40,
+        "onion_warai_per_q_rs": 0.87
+      }
+    },
+    "direct_off_yard_processor_sale": {
+      "apmc_market_fee_pct": 0.0,
+      "commission_adat_pct": 0.0,
+      "legal_basis": "Maharashtra July 2016 APMC deregulation of fruits & vegetables and direct-marketing/contract provisions"
+    }
+  },
+  "diesel_prices_dec_2026_inr_per_litre": {
+    "nashik_range": [98.89, 99.07],
+    "note": "Updated from SIC2 Sept 2026 baseline (92.74/L) to Dec 2026 observed retail range; verify district RSP live via IOCL/NDTV/GoodReturns."
+  },
+  "corridor_tolls_inr": {
+    "nh60_nashik_to_pune": {
+      "plazas": [
+        { "name": "Chalakwadi Toll Plaza", "car_rs": 135 },
+        { "name": "Hivargaon Pavsa Toll Plaza", "car_rs": 115 }
+      ],
+      "combined_lcv_rs": 400,
+      "combined_2_axle_truck_rs": 835
+    },
+    "nh160_nashik_to_mumbai": {
+      "plazas": ["Ghoti Toll Plaza", "Arjunali Toll Plaza"],
+      "combined_lcv_range_rs": [240, 485],
+      "combined_2_axle_range_rs": [505, 965],
+      "note": "Check live FASTag rates on NHAI Rajmargyatra following Arjunali April 2026 concession milestone."
+    }
+  },
+  "freight_benchmarks_2026": {
+    "mini_truck_pickup_0_5_to_2t_rs_per_km": [15, 25],
+    "lcv_14ft_eicher_2_to_7t_rs_per_km": [25, 40],
+    "reefer_surcharge_rs_per_km": [8, 12],
+    "reefer_surcharge_pct": [10, 15],
+    "tomato_crate_packing": {
+      "standard_crate_kg": 20,
+      "crates_per_20_quintals": 100,
+      "min_vehicle_for_20q_crush_free": "14ft_eicher_lcv_3_5_to_4t"
+    },
+    "published_corridor_ftl_quotes_inr": {
+      "nashik_to_mumbai_19ft_6t_open_truck": [13000, 15000],
+      "mumbai_to_pune_14ft_eicher": [8800, 10400]
+    }
+  }
+}

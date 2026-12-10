@@ -1,0 +1,118 @@
+{
+  "schema_version": "2.0",
+  "provenance": "VERIFIED_PUBLIC_REGISTRIES",
+  "corridor": "Nashik -> Pune & Mumbai (NH-60 / NH-160)",
+  "apmc_markets_and_timetables": [
+    {
+      "id": "apmc_lasalgaon",
+      "name": "Lasalgaon APMC",
+      "district": "Nashik",
+      "lat": 20.1477,
+      "lon": 74.2254,
+      "auction_windows": ["09:30-12:30", "15:30-18:30"],
+      "supports_bandh_override": true
+    },
+    {
+      "id": "apmc_pimpalgaon",
+      "name": "Pimpalgaon Baswant APMC",
+      "district": "Nashik",
+      "lat": 20.1706,
+      "lon": 73.9877
+    },
+    {
+      "id": "apmc_pune_gultekdi",
+      "name": "Pune Gultekdi APMC (F&V Yard)",
+      "district": "Pune",
+      "lat": 18.4908,
+      "lon": 73.8647,
+      "weekly_closed_day": "Saturday",
+      "auction_window_note": "English portal lists 17:00-01:00; Marathi portal lists 05:00-13:00 — verify locally before live dispatch"
+    },
+    {
+      "id": "apmc_moshi",
+      "name": "Pune Moshi Sub-Yard",
+      "district": "Pune",
+      "lat": 18.6750,
+      "lon": 73.8480,
+      "auction_windows": ["05:00-12:00"],
+      "weekly_closed_day": "Wednesday"
+    },
+    {
+      "id": "apmc_manjri",
+      "name": "Pune Manjri Sub-Yard",
+      "district": "Pune",
+      "lat": 18.4945,
+      "lon": 73.9810,
+      "auction_windows": ["10:00-14:00"],
+      "weekly_closed_day": null
+    },
+    {
+      "id": "apmc_vashi",
+      "name": "Mumbai Vashi APMC (Sector 18/19)",
+      "district": "Mumbai Suburban",
+      "lat": 19.0736,
+      "lon": 73.0086,
+      "veg_market_hours": "14:00-00:00",
+      "veg_peak_arrival_window": "02:00-06:00",
+      "veg_thin_bidding_after": "07:00",
+      "onion_potato_market_hours": "08:00-18:00"
+    }
+  ],
+  "msamb_verified_fpo_aggregators": [
+    { "name": "Sahyadri Farms (Sahyadri FPC)", "location": "Mohadi, Dindori, Nashik", "farmers": 30000, "processing_mt_day": 3500, "cold_storage_mt": 4000, "precoolers": "8 x 25 MT", "packhouse_mt_day": [50, 300] },
+    { "name": "S.V.C. FPC", "location": "Ugaon, Niphad, Nashik", "verified_onion_capacity_mt_day": 100 },
+    { "name": "Rokdeshwar FPC", "location": "Nimgaon, Sinnar, Nashik", "verified_onion_capacity_mt_day": 100 },
+    { "name": "Five Star Green FPC", "location": "Savaki, Deola, Nashik", "verified_onion_capacity_mt_day": 100 },
+    { "name": "Greonic FPC", "location": "Nampur, Satana, Nashik", "verified_onion_capacity_mt_day": 50 },
+    { "name": "Devnadi Valley Agro PC", "location": "Lonarwadi, Sinnar, Nashik", "verified_onion_capacity_mt_day": 25 },
+    { "name": "Krushi Jivan Agro FPC", "location": "Narayangaon, Junnar, Pune", "verified_capacity_mt": [20, 40] },
+    { "name": "MahaFPC", "location": "622 Market Yard, Pune-37", "role": "State FPO Consortium" }
+  ],
+  "mahamarkfed_and_wdra_warehouses": [
+    { "name": "MahaMARKFED Ambad Godown", "district": "Nashik", "lat": 19.9587, "lon": 73.7495 },
+    { "name": "MahaMARKFED Manmad Godown", "district": "Nashik", "lat": 20.2598, "lon": 74.4385 },
+    { "name": "MahaMARKFED Umrane Godown", "district": "Nashik", "lat": 20.4127, "lon": 74.3485 },
+    { "name": "MahaMARKFED Malegaon Godown", "district": "Nashik", "lat": 20.5615, "lon": 74.5212 },
+    { "name": "MahaMARKFED Kopargaon Godown", "district": "Ahilyanagar", "lat": 19.9039, "lon": 74.5030 },
+    { "name": "MahaMARKFED Kalamboli Godown", "district": "Raigad", "lat": 19.0185, "lon": 73.1120 },
+    { "name": "MahaMARKFED Mumbai Godown No. 6", "district": "Mumbai", "lat": 19.0705, "lon": 73.0041 },
+    { "name": "WDRA APMC Manchar", "district": "Pune", "wdra_id": "6865174", "capacity_mt": 1147, "lat": 19.0056, "lon": 73.9438 }
+  ],
+  "mofpi_completed_cold_chain_projects_mh_sample": {
+    "state_total_projects": 77,
+    "state_total_project_cost_cr": 2239.05,
+    "state_total_grant_cr": 543.37,
+    "registry_updated": "2026-10-27",
+    "corridor_projects": [
+      { "name": "Varun Agro Processing Foods", "district": "Nashik", "project_cost_cr": 29.06 },
+      { "name": "Omni Fresh Agro", "district": "Nashik", "project_cost_cr": 19.63 },
+      { "name": "Gonglu Agro", "district": "Nashik", "project_cost_cr": 20.47 },
+      { "name": "Kalya Exports", "district": "Nashik", "project_cost_cr": 24.15 },
+      { "name": "Siva Sai Exports", "district": "Nashik", "project_cost_cr": 27.84 },
+      { "name": "Yashganga Cold Storage & Food Processing", "district": "Pune", "project_cost_cr": 21.00 },
+      { "name": "Tirupati Balaji Agro Products", "district": "Pune", "project_cost_cr": 50.41 },
+      { "name": "Elaf Cold Storage", "district": "Mumbai/Thane/Raigad" },
+      { "name": "Rishi Ice & Cold Storage", "district": "Mumbai/Thane/Raigad" },
+      { "name": "RGA Fresh Fruits", "district": "Mumbai/Thane/Raigad" },
+      { "name": "Kool Solutions India", "district": "Mumbai/Thane/Raigad" }
+    ]
+  },
+  "tier3_secondary_processors_zero_apmc_fee": [
+    { "name": "Sahyadri Farms", "location": "Mohadi, Nashik", "products": ["Aseptic Tomato Paste 28-32 Brix"], "capacity": "250 MT/day" },
+    { "name": "Ambrosia Agro Foods", "location": "Nashik", "products": ["9% Brix Tomato Puree", "28% Brix Tomato Paste"] },
+    { "name": "Varun Agro Processing", "location": "Nashik", "products": ["Tomato Pulp/Puree", "Frozen Veg"] },
+    { "name": "Foods & Inns Ltd.", "location": "Nashik / Mumbai", "products": ["Aseptic Tomato Paste & Fruit Pulps"] },
+    { "name": "Farmson Foods", "location": "Nashik", "products": ["Tomato Processing"] },
+    { "name": "Shivar Dehydrated Products LLP", "location": "Chakan MIDC, Khed, Pune (NH-60)", "products": ["Dehydrated Onion & Vegetables"] },
+    { "name": "Swami Enterprises", "location": "Niphad, Nashik", "products": ["Onion Dehydration"] },
+    { "name": "Jain Irrigation", "location": "Jalgaon", "products": ["Onion & Vegetable Dehydration (World #2)"] },
+    { "name": "PepsiCo India Ranjangaon Plant", "location": "Ranjangaon, Pune", "products": ["Chipping Potatoes"] }
+  ],
+  "tier4_zero_waste_floor": [
+    { "name": "Mumbai Roti Bank", "type": "Food Rescue NGO (Dabbawalas network)", "registration": "80G/12AB/CSR-1", "phone": "+91-8655580001" },
+    { "name": "Robin Hood Army", "type": "Food Rescue Volunteer Network", "chapters": ["Mumbai", "Pune", "Nashik"] },
+    { "name": "Feeding India", "type": "Food Rescue NGO", "coverage": ["Mumbai", "Pune", "Nashik"] },
+    { "name": "APMC Vashi Organic Waste / Biogas Stream", "type": "Biogas & Composting", "estimated_daily_organic_waste_tonnes": 80 },
+    { "name": "Sahyadri SPSPCL Cattle-Feed Unit", "location": "Nashik", "type": "Cattle Feed", "capacity": "2 MT/day" }
+  ]
+}

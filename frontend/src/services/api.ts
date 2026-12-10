@@ -137,4 +137,38 @@ export const shelfZeroApi = {
 
   getRescuePlan: (lotId: string): Promise<RescueOption[]> =>
     request<RescueOption[]>(`/api/rescue/${encodeURIComponent(lotId)}/plan`),
+
+  // Real-Data Pack Intelligence Endpoints
+  getDataProvenance: (): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>('/api/data/provenance'),
+
+  getDomainConfig: (): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>('/api/config/domain'),
+
+  getCorridorWeather: (): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>('/api/weather/corridor'),
+
+  getMandiIntelligence: (crop: 'tomato' | 'onion' | 'potato' = 'tomato'): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>(`/api/mandi/intelligence?crop=${crop}`),
+
+  getIotWaveforms: (): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>('/api/iot/waveforms'),
+
+  getGeoInfrastructure: (): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>('/api/geo/infrastructure'),
+
+  getLogisticsRoutes: (
+    origin = 'apmc_lasalgaon',
+    crop: 'tomato' | 'onion' | 'potato' = 'tomato',
+    quantityQ = 10,
+    dayOfWeek?: string,
+  ): Promise<Record<string, unknown>> => {
+    const q = new URLSearchParams({
+      origin,
+      crop,
+      quantity_q: String(quantityQ),
+    });
+    if (dayOfWeek) q.set('day_of_week', dayOfWeek);
+    return request<Record<string, unknown>>(`/api/logistics/routes?${q.toString()}`);
+  },
 };

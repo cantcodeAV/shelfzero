@@ -1,0 +1,760 @@
+{
+  "pack_name": "ShelfZero_Real_Data_Pack_v2",
+  "generated_at_utc": "2026-12-10T11:45:50.243037+00:00",
+  "zero_fake_data_certified": true,
+  "corridor": "Nashik -> Pune & Mumbai (NH-60 / NH-160)",
+  "target_crops": [
+    "Tomato",
+    "Onion",
+    "Potato"
+  ],
+  "total_files": 104,
+  "total_uncompressed_bytes": 46926891,
+  "required_api_keys_for_optional_expansion": [
+    {
+      "env_var": "CEDA_API_KEY",
+      "portal": "https://api.ceda.ashoka.edu.in/",
+      "purpose": "Full 2000-present historical prices + arrival tonnage"
+    },
+    {
+      "env_var": "DATA_GOV_IN_API_KEY",
+      "portal": "https://data.gov.in/",
+      "purpose": "Live daily Agmarknet prices & variety-wise arrivals"
+    },
+    {
+      "env_var": "BHASHINI_USER_ID / BHASHINI_ULCA_API_KEY",
+      "portal": "https://bhashini.gov.in/ulca",
+      "purpose": "Marathi & Hindi ASR/TTS voice bot"
+    }
+  ],
+  "files": [
+    {
+      "path": ".env.example",
+      "size_bytes": 787,
+      "sha256": "3943947301b4bbfa9d011842bbd5eb7d12c73adc544068fd1299e2de83f11af3",
+      "provenance": "METADATA_OR_SCRIPT",
+      "source": "ShelfZero Real-Data Packager v2.0"
+    },
+    {
+      "path": "README_FOR_ANTIGRAVITY.md",
+      "size_bytes": 10994,
+      "sha256": "a361fffd20939710cf2cc011eefdc221f0fc1f555b862bd66b5e9187cdb4df57",
+      "provenance": "METADATA_OR_SCRIPT",
+      "source": "ShelfZero Real-Data Packager v2.0"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/bulk_historical_india_mandi_arrivals/apmc_argo_CMO_MSP_Mandi.csv",
+      "size_bytes": 5737,
+      "sha256": "1d111e1a3b499d2dc4f8bcf1b8d8b63750798eec7db4eeefc2693edf339c56d5",
+      "provenance": "VERIFIED_OPEN_ARCHIVE",
+      "source": "https://github.com/ashushaw04/APMC_Argo_Challenge"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/bulk_historical_india_mandi_arrivals/apmc_argo_Cleaned_APMC_monthly.csv",
+      "size_bytes": 1773712,
+      "sha256": "1ca6bef3c9fc4361a9a76eae77675e563aaff1ff8d6eb3711bc44eb0c0c98dea",
+      "provenance": "VERIFIED_OPEN_ARCHIVE",
+      "source": "https://github.com/ashushaw04/APMC_Argo_Challenge"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/bulk_historical_india_mandi_arrivals/apmc_argo_DeseasonalisedData.csv",
+      "size_bytes": 3071,
+      "sha256": "7567cb064feedf5fb79d38085f4f2c6b3b71143ad4ac0db0e8391f38edfc1a76",
+      "provenance": "VERIFIED_OPEN_ARCHIVE",
+      "source": "https://github.com/ashushaw04/APMC_Argo_Challenge"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/bulk_historical_india_mandi_arrivals/apmc_argo_Flagged Fluctuations.csv",
+      "size_bytes": 1847679,
+      "sha256": "2106fcec38c037470222a3d2c205682f9af05ffaa58c7028e7f3565a38e4a84c",
+      "provenance": "VERIFIED_OPEN_ARCHIVE",
+      "source": "https://github.com/ashushaw04/APMC_Argo_Challenge"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/bulk_historical_india_mandi_arrivals/apmc_argo_Monthly_data_cmo.csv",
+      "size_bytes": 4885990,
+      "sha256": "6fb8483d88b24d73a4cfe4480d68a1fe5a10d72c3b8eee17b7ec3938d7da3605",
+      "provenance": "VERIFIED_OPEN_ARCHIVE",
+      "source": "https://github.com/ashushaw04/APMC_Argo_Challenge"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/_ceda_v2_coverage_report.json",
+      "size_bytes": 2620,
+      "sha256": "8184b7d0d636ee94bd1cb750cd5dc77d50e67135be5a42466997ae1e8242aed3",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/_coverage_report.json",
+      "size_bytes": 2398,
+      "sha256": "c24d28bc413e3fde9f229343c58a6c137cf944aa871bb1d2cf352254a169697a",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_commodities_catalog.json",
+      "size_bytes": 40542,
+      "sha256": "febbcc82bbfdfa6dcb101d2bebd20250a80bbfa054de58136d872e8ace0132d3",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_geographies_catalog.json",
+      "size_bytes": 112112,
+      "sha256": "46475c3808e183821eea040ef21445a3ca9955b2908d4b3afeea1039bde12645",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_onion_maharashtra_state_2019_2025.csv",
+      "size_bytes": 254731,
+      "sha256": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_onion_maharashtra_state_2019_2025_provenance.json",
+      "size_bytes": 689,
+      "sha256": "1429e86b55bf82533f6400d5344f8a657242a594d36ce7c5e2d86c925b9293c4",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_potato_maharashtra_state_2019_2025.csv",
+      "size_bytes": 243221,
+      "sha256": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_potato_maharashtra_state_2019_2025_provenance.json",
+      "size_bytes": 696,
+      "sha256": "a98f6ff339bbef6da3d7d6472f9ad5324f0781e203c403de5e0fcd9baa74711a",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_tomato_maharashtra_state_2019_2025.csv",
+      "size_bytes": 254238,
+      "sha256": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/ceda_tomato_maharashtra_state_2019_2025_provenance.json",
+      "size_bytes": 696,
+      "sha256": "87ef51fd9f6585ec39dfe2484728d625157d39a2ae742f6bed69031360f0cacc",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda.csv",
+      "size_bytes": 1113,
+      "sha256": "31572086c74be033607e2f6d872c8569836838c51d250af4b699367bfdb45d03",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda_provenance.json",
+      "size_bytes": 470,
+      "sha256": "13b4025a4d058864e6acf7636797cedc744c32f783e8bedfb0ad30aa81b6a89a",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda.csv",
+      "size_bytes": 1058,
+      "sha256": "6cf1bca6e28ccb3bbdd03f42edee8ce41d9ef82c4158e2ffb6bd3ad85fde596a",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda_provenance.json",
+      "size_bytes": 464,
+      "sha256": "abf16aa2733a9ac80d772a59527bd90561524b47288cf69d8124bfc25d15a8a2",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda.csv",
+      "size_bytes": 1201,
+      "sha256": "067a78b3e4aaf32ab44cabd655f7664d44d4e732a45d9be70b5c0cf4212afa51",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda_provenance.json",
+      "size_bytes": 485,
+      "sha256": "18555abc1a76aaf5ba39d9523eb426b8d6966953c2726d2ff9b19a5bff25bd1a",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda.csv",
+      "size_bytes": 1113,
+      "sha256": "5572759ee33dbd852cccae1e686ac51494aa670a19cfe7e6bd3326a29853468e",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda_provenance.json",
+      "size_bytes": 472,
+      "sha256": "074d9d3ad23c86079c5e0288f09bd8017bbd391ede65fb33f0c5066bbc298f78",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda.csv",
+      "size_bytes": 1157,
+      "sha256": "fb4614a5e38e7b438a460f76ab99753640e743ae3c37690d94d681ea0a1e3d78",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda_provenance.json",
+      "size_bytes": 482,
+      "sha256": "c61ada456b708ef69399393335472826944ad7aff9877e488604829c71265091",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda.csv",
+      "size_bytes": 1102,
+      "sha256": "219950e48a7689740329b3f994cf8469f76ca5dc8c375d739d4fad4a5c13bcdf",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda_provenance.json",
+      "size_bytes": 472,
+      "sha256": "450f86487c2a1eca238f0ce3697910a43951ee607f09f83633ea61a335d030b4",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda.csv",
+      "size_bytes": 1047,
+      "sha256": "3513ff4a6e85ae60d777e81a50de7fe5645a72795b0687ffa7bbca9a842886a6",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda_provenance.json",
+      "size_bytes": 461,
+      "sha256": "f1249eaa0398c824c29e3694cb56125091b455568e087a19e8a6c3b25f191e8f",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda.csv",
+      "size_bytes": 1014,
+      "sha256": "58bbec1b9eeecb120962685a566186070ddf0b2849db29a648d23666fc49bbaf",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda_provenance.json",
+      "size_bytes": 456,
+      "sha256": "bdfa3f7866bf7143803c9053b2692268a0a7ea145b6110b0db23fa1138079ecf",
+      "provenance": "OBSERVED_CEDA_ARCHIVE",
+      "source": "https://api.ceda.ashoka.edu.in/v1"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/commodities_index_2026-09-03.json",
+      "size_bytes": 34618,
+      "sha256": "6dc52fdaa5c40efaeb0badbaabf33c3808bffa411fe3c8d056fd313d7f88e52e",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/maharashtra_live_all_2026-09-03.json",
+      "size_bytes": 314369,
+      "sha256": "2af5dba52fdde1b1a5d5ffdddd5f4b0543d6d2bbcc43e97e99672a89168dc70f",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_onion_arbitrage_2026-09-03.json",
+      "size_bytes": 185025,
+      "sha256": "f37051de2d935253a1c21347576b0d3a0a7b822797b283aab57d355e46a95d1c",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_potato_arbitrage_2026-09-03.json",
+      "size_bytes": 147870,
+      "sha256": "e9aced617b01e2da487276ac13b7f09ac3ba674041d496c8d3b2570d7934b002",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_tomato_arbitrage_2026-09-03.json",
+      "size_bytes": 121618,
+      "sha256": "043c83b05fbf3d90000e6cd1339a008e2a5ce0f72bdcb17745e45896b6aa7760",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/onion_maharashtra_2026-09-03.json",
+      "size_bytes": 15264,
+      "sha256": "2b3df2c0e5d25a8d3349f2a2a94c7b1dc7c9a35040a83753cb24f7c3f9eecdbf",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/pan_india_live_all_2026-09-03.json",
+      "size_bytes": 3864489,
+      "sha256": "5f1272e87867313170ebcd7dd9b18d8e31eed2b94715e7acadc6e9fcd88c7fff",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/pan_india_states_summary_2026-09-03.json",
+      "size_bytes": 4492,
+      "sha256": "1a348661fc58599d86dea8fd337aff372b777ba029c3882d93e2d3954e9172d5",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/potato_maharashtra_2026-09-03.json",
+      "size_bytes": 9320,
+      "sha256": "033a95a77e3796de879016dc8f7cd8e3eb00aafd90176d36807f8029614eb8f7",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/data_gov_in_snapshots/tomato_maharashtra_2026-09-03.json",
+      "size_bytes": 10228,
+      "sha256": "2d3d859960e3085935970293171ba4ed0571addfa115ef37aaf7c4d7d6cfe3ca",
+      "provenance": "OBSERVED_GOV_SNAPSHOT_2026_09_03",
+      "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/live_keyless_fallback/mandi_api_mh_onion.json",
+      "size_bytes": 53256,
+      "sha256": "fc7a5723466102141f3dba35df0b3472c5baaa84111b2353502fb1fddef1b923",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://mandi-api.onrender.com/v1/prices"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/live_keyless_fallback/mandi_api_mh_potato.json",
+      "size_bytes": 52820,
+      "sha256": "4dc801f6b664aa41d0d22f0d8146d9cd31a917360f13a450279ea56573deaca1",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://mandi-api.onrender.com/v1/prices"
+    },
+    {
+      "path": "01_mandi_prices_and_arrivals/live_keyless_fallback/mandi_api_mh_tomato.json",
+      "size_bytes": 52669,
+      "sha256": "5524d10bdb0194dbba8f9077fca595007135155c45226fddcb8d51ba43a9efb6",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://mandi-api.onrender.com/v1/prices"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/junnar_narayangaon_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80173,
+      "sha256": "88f54d87723d0f92b9119b6cbd7f0ae3a31b7b66f72ec97fefb58c7a6ad182fe",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/lasalgaon_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80116,
+      "sha256": "0d2ff9245932616c3f2ef863af489fd4bd8948dd8088eb0d403a1917ef6ad694",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/nashik_city_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80139,
+      "sha256": "4660059298d15bce38552974bb08fd6be9a2f8111ecd98ce0b63ba177ff92e29",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/navi_mumbai_vashi_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80341,
+      "sha256": "a3a7f327a09c2d237c8700b14472c90cb4ad41ba2de32ecd920a7d9a786e34a1",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/pimpalgaon_baswant_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80181,
+      "sha256": "a093d3aad18a8c216342d6a0c24bcfcf6a5b31dbc57863afd0ba678eb48c9f7a",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/nasa_power_solar_irradiance/pune_gultekdi_nasa_power_daily_2024_2026.json",
+      "size_bytes": 80259,
+      "sha256": "0bebb517968fb90e92d5da93ec793992798e4658a00c629571d86d5e04fb61cc",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://power.larc.nasa.gov/"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/junnar_narayangaon_era5_2024_2026.json",
+      "size_bytes": 1400703,
+      "sha256": "d4a2a613aea68b16ed513c18f93cf056ce1e55210e25d9496592aa6f367579de",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/junnar_narayangaon_forecast_live.json",
+      "size_bytes": 20287,
+      "sha256": "b9dda76b91d43f41a1c843bef28df3b93f1c8aa3a4509681fee8cae20408113f",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/lasalgaon_era5_2024_2026.json",
+      "size_bytes": 1400192,
+      "sha256": "3af0bcc88275e9986b0c942e9190bba746c05729cb0bbcfb2eef1d0cd4f18659",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/lasalgaon_forecast_live.json",
+      "size_bytes": 20249,
+      "sha256": "445834cf6e6b08b0d5d3a79335d2bc9cde802c63e3b4b28960126cd36f83b4f5",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/nashik_city_era5_2024_2026.json",
+      "size_bytes": 1401437,
+      "sha256": "ea357bb796a8fbbb401c4506d42acafc3d9a3b2e2a0174ac478bc9f93c702535",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/nashik_city_forecast_live.json",
+      "size_bytes": 20226,
+      "sha256": "75bdec8b69d8f6a2779e54efa88de0c5d5fdbb4f16e3fb7202f3389e40805ad0",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/navi_mumbai_vashi_era5_2024_2026.json",
+      "size_bytes": 1402988,
+      "sha256": "93f8711e16b335ca39801c877d19d9efb21675f80889b650a2086b1d7dffc2cf",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/navi_mumbai_vashi_forecast_live.json",
+      "size_bytes": 20302,
+      "sha256": "48ef328dcec2dee79580d8f68e63dc550bcf9395644c399ae884fc177daeb6ca",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/pimpalgaon_baswant_era5_2024_2026.json",
+      "size_bytes": 1400680,
+      "sha256": "eaa70e67e0cccf9145e9f581bb031063b64ffad3b34725cef24779bc95398a96",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/pimpalgaon_baswant_forecast_live.json",
+      "size_bytes": 20234,
+      "sha256": "02371e08b9a8053fb5e429e745da7f4149a45aedf728c6c304237fb79f34437d",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/pune_gultekdi_era5_2024_2026.json",
+      "size_bytes": 1401332,
+      "sha256": "9e0ff7403379d110750eab926829eadfe43ee653d3fb05221731a9b9731bfd6b",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/open_meteo_era5_and_forecast/pune_gultekdi_forecast_live.json",
+      "size_bytes": 20264,
+      "sha256": "62ff972e2161f97281a53cdf6338d694fb63a96d0fb5747eab8094cfeaf2f928",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "https://open-meteo.com (ERA5 + Forecast)"
+    },
+    {
+      "path": "02_weather_and_solar/sic2_divisional_era5_archive/monsoon_rainfall_anomalies_2024_2026.json",
+      "size_bytes": 1682,
+      "sha256": "059ae0f080a7fe19b0a61a199e13898df559c3bc1509a19cabf029898556f9f2",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "02_weather_and_solar/sic2_divisional_era5_archive/nashik_2026.json",
+      "size_bytes": 57535,
+      "sha256": "fe6f3de3bcb682ca713342200e1b9fa1c76f7ab63a2f9ba3dbff0cfda22acdb3",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "02_weather_and_solar/sic2_divisional_era5_archive/pune_2026.json",
+      "size_bytes": 57517,
+      "sha256": "600d6fb27492690c9817347c1cb20881f2ecc1bb51d31a35a7be2da87a741cd0",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/dht22_heat_spikes_metadata.json",
+      "size_bytes": 7664,
+      "sha256": "7e15fe66f09513fe6460dc3731dbd86fccbe9d0d5cd28f0c572cd229ccc7c925",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/fruit_tomato_temp_rh_co2_metadata.json",
+      "size_bytes": 5175,
+      "sha256": "88b168fe2be8bc7c3d498bc7db31d30642b128fce44c775161b03620d3f95941",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/jedermann_50t_coldroom_dewpoint_metadata.json",
+      "size_bytes": 6288,
+      "sha256": "372a3b52c1857ba12cc36694ff853da8eaad810f7c0951e834295fafcbdf8938",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/dht22_heat_spikes/data_3hrs.csv",
+      "size_bytes": 144384,
+      "sha256": "a86f047b9ec4abc9c0b4e3d81ce54c53c86fd98e259be7d2133523565be6fad4",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/fruit_tomato_temp_rh_co2/Dataset.csv",
+      "size_bytes": 385517,
+      "sha256": "218f76f061a12b0a38c55107e5be3b377e9eecb33f1a1840ef2b4e4618a5e5aa",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/jedermann_50t_coldroom_dewpoint/TTH_ColdRoom_June19.zip",
+      "size_bytes": 16381850,
+      "sha256": "06f2a85ca1590046e419823d14a65d98574b0ca0b0a43a6ef1b27f9df8d4ad42",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "Mendeley Data DOIs 10.17632/h4sghvyjyt.2, czz68d9fwj.1, pdsjz2wjw7.4"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/zenodo_15130001_cold_room/Preprocessed.zip",
+      "size_bytes": 5819018,
+      "sha256": "0b25c63ea246063991b6a1e7422b50ca1f8ae4abc77450190aa964135811d55d",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "https://zenodo.org/records/15130001 (CC BY 4.0)"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/zenodo_15130001_cold_room/experiment_actions.csv",
+      "size_bytes": 5362,
+      "sha256": "8ac92d6c4c628233aa083ef53cdf86e30275ec73d01670ca342922c5dc8b4f2e",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "https://zenodo.org/records/15130001 (CC BY 4.0)"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/zenodo_15130001_cold_room/overview.csv",
+      "size_bytes": 73881,
+      "sha256": "faeeaa33ffc5cd0771a9c5218c4c8ab478cec90895627f9ca2b28cfcf34ca173",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "https://zenodo.org/records/15130001 (CC BY 4.0)"
+    },
+    {
+      "path": "03_iot_cold_room_and_transit_waveforms/zenodo_15130001_cold_room/temphum_logger.ino",
+      "size_bytes": 4655,
+      "sha256": "a2ec656df691131bf8510459faeb87d842a5598bb7f4c8c2c0bcc19903dd0807",
+      "provenance": "VERIFIED_OPEN_IOT_ARCHIVE",
+      "source": "https://zenodo.org/records/15130001 (CC BY 4.0)"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/osm_overpass_maharashtra/corridor_osm_facilities.json",
+      "size_bytes": 143506,
+      "sha256": "36dec3ae602f3937827200be2af422956f3bc5159328261999306247fb572aa1",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "OpenStreetMap Overpass API"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/osrm_corridor_matrix/corridor_15x15_osrm_matrix.json",
+      "size_bytes": 9566,
+      "sha256": "9c02739ef27adfe63f57f8ec9e677c11a11e8ba70aed62ba7417b8552509970c",
+      "provenance": "LIVE_API_FETCHED_2026_12_10",
+      "source": "OSRM Driving Table (OpenStreetMap)"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/sic2_verified_geo/distance_matrix_all.json",
+      "size_bytes": 251633,
+      "sha256": "de26cf9c55d6129114145e1d4723b40b61cef4ac5d2b91a1de4603bd86f88ac5",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/sic2_verified_geo/maharashtra_districts_all.json",
+      "size_bytes": 10356,
+      "sha256": "7a18028f0520a27e78cde639f63287c797a8022612c9539452ef6dba4c614596",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/sic2_verified_geo/mandi_locations_all.json",
+      "size_bytes": 29445,
+      "sha256": "57c9e858a2dc1660920ca14af913fbcea4c2e6d6f2f7d89dc7fe15cddc7de28e",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/sic2_verified_geo/mandi_locations_core.json",
+      "size_bytes": 4246,
+      "sha256": "8f414c42620689f6d67232445f3f550776d2fc543b59d54278c8eb04c54455f7",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "04_corridor_geo_routing_and_infra/sic2_verified_geo/warehouses_and_cold_storage_sic2.json",
+      "size_bytes": 4234,
+      "sha256": "f2104b9373b4fd07c05cd1d2b7dd9232c0653d26b0d045453ecb86ce7f9380fb",
+      "provenance": "VERIFIED_SIC2_ARCHIVE",
+      "source": "SIC2 Real Geo / OSRM / ERA5 Weather Assets"
+    },
+    {
+      "path": "05_verified_domain_configs/corridor_nodes_verified.json",
+      "size_bytes": 6583,
+      "sha256": "8ffe2df51f8b0ddd272a09f72bd0a2fb2bef53be43a7b4a3d608f5f4bc822a97",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/crop_biology_usda_ucdavis.json",
+      "size_bytes": 5246,
+      "sha256": "23654f6eaab91d089d3aa56657d17cfd0943c2691252609f993839aeae678822",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/freight_vehicle_economics_sic2.json",
+      "size_bytes": 2899,
+      "sha256": "4745d296641c92c662fbe9dd0fc153fd44f198bfb765d68c28ac69df63de7faf",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/maharashtra_tariffs_and_tolls_dec2026.json",
+      "size_bytes": 2764,
+      "sha256": "6f1848d8287eeefec07db572cd348c98549112d5f8ed3303b867031381a49765",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/mandi_arrival_seasonality.json",
+      "size_bytes": 10489,
+      "sha256": "c9399557d0f19c828d86255bc9e00aa93aad1eaf6c4a868407f03491ee8ce69c",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/msp_reference_rates.json",
+      "size_bytes": 3024,
+      "sha256": "e7db6cde29028908fde242c12366bec92d1f8f795740c0a9fb4b62038f171bd5",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/nabcons_and_wdra_baselines.json",
+      "size_bytes": 1707,
+      "sha256": "6bcc224d83579e9210eb58617f5a3443bd8c8aa88ee8b78f004eb5c7fe4a1178",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/state_apmc_rates_sic2.json",
+      "size_bytes": 2097,
+      "sha256": "375ad462ba4bd281577c2c7d7215ca999bfe489d92b91a6f43f45cb88fa33a92",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/storage_tiers_calibrated.json",
+      "size_bytes": 3552,
+      "sha256": "6350c3d366a0d8500d490c02db58b75b5241ec39f570932aea044f1374078b97",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "05_verified_domain_configs/voice_i18n_templates.json",
+      "size_bytes": 3722,
+      "sha256": "6475e8a5cc0d86d98ff11dbbff87fac655c8cc7f9bc122bf14d8fa21e5d0250f",
+      "provenance": "VERIFIED_LITERATURE_AND_STATUTORY",
+      "source": "USDA AH-66 / UC Davis / ICAR / NABCONS 2022 / Lasalgaon APMC / NHAI / WDRA"
+    },
+    {
+      "path": "06_reusable_sic2_engines/agmarknet-client.ts",
+      "size_bytes": 4970,
+      "sha256": "5056e1ceb34ae466f648e17d79af6b107634ff776503856a2f767dfd57476e6b",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/asli-daam.ts",
+      "size_bytes": 19643,
+      "sha256": "8273e040227b6c3812e0bc3098f9e5a2efc64db4cd8254e31b725b6bc76588b5",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/bhed-vivek.ts",
+      "size_bytes": 10859,
+      "sha256": "8f4bac20e7bf9868a863bab746afb70bc7383b965cc0d552d55a35a6fa1c8977",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/ceda-client.ts",
+      "size_bytes": 15297,
+      "sha256": "a545bb4abd2b9741684676bef8fb081dcf56ab2f5c354baddb6e8ceb78c77a46",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/data-quality.ts",
+      "size_bytes": 1137,
+      "sha256": "d3f264c9b43b37ed083f51818f4fceec405b664db38d3d567642db568e1fc521",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/mandi-rush.ts",
+      "size_bytes": 25936,
+      "sha256": "441c8ff48666b3aaee7b8b5e95ccb24de8a4fee1476d1f8ac7dedabae4bb5c43",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/nirnay-kawach.ts",
+      "size_bytes": 11160,
+      "sha256": "e8a8f5c2a7ac7d55372ad061fe92fea68cfd7ae85524e05392e89014acfc6993",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/voice-extraction.ts",
+      "size_bytes": 46548,
+      "sha256": "c6746a9d49b0f360489e05282e7b6d0fdf6f7ac57a629e50d3c30c31a298cdf5",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "06_reusable_sic2_engines/weather-client.ts",
+      "size_bytes": 11875,
+      "sha256": "9c628f16979e93a0584b189cd5a02e5b22767b5d64988a3e366236c3dc4ee1c2",
+      "provenance": "REUSABLE_SOURCE_MODULE",
+      "source": "SIC2 (MandiMitra) Audited Core Modules"
+    },
+    {
+      "path": "scripts/fetch_keyed_real_data.py",
+      "size_bytes": 5248,
+      "sha256": "3fc48850541e57ce3b6a22fe877ec8ef794a7cd2f938ce3ef79ed94766cd8f82",
+      "provenance": "METADATA_OR_SCRIPT",
+      "source": "ShelfZero Real-Data Packager v2.0"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "source": "CEDA Agri-Market API (https://api.ceda.ashoka.edu.in/v1)",
+  "provenance": "OBSERVED",
+  "retrieved_at_utc": "2026-12-10T11:38:32.882238Z",
+  "commodity": "Onion",
+  "commodity_id": 23,
+  "state": "Maharashtra",
+  "state_id": 27,
+  "district": "Maharashtra State",
+  "district_id": null,
+  "price_observations": 2416,
+  "quantity_observations": 2379,
+  "merged_days": 2444,
+  "date_range": {
+    "start": "2019-01-01",
+    "end": "2025-10-30"
+  },
+  "csv_file": "ceda_onion_maharashtra_state_2019_2025.csv",
+  "attribution": "CEDA Agri Market Data (CEDA-AMD). Centre for Economic Data & Analysis, Ashoka University, https://ceda.ashoka.edu.in/agmarknet"
+}

@@ -1,3 +1,5 @@
+
+
 import React, { useState } from 'react';
 import {
   Activity,
@@ -48,6 +50,12 @@ export const CrisisSimulatorBar: React.FC = () => {
                 <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
                   AG-06 TWIN
                 </span>
+                <span
+                  className="hidden rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 sm:inline"
+                  title="Backed by ShelfZero Real Data Pack v2 (CEDA 2019-2025, Open-Meteo ERA5, NASA POWER, Zenodo/Mendeley IoT, OSRM 15x15)"
+                >
+                  REAL DATA v2
+                </span>
               </div>
               <p className="hidden text-[10px] font-medium tracking-wide text-slate-400 xl:block">
                 Sense → Predict → Decide → Coordinate → Verify
@@ -78,7 +86,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             disabled={busy}
             onClick={() => void triggerCrisis('compressor_fail', 'TRK-01')}
             className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:border-rose-400 hover:bg-rose-500/20 disabled:opacity-50"
-            title="Spike transit truck TRK-01 temperature by +12°C"
+            title="Replay Mendeley DHT22 controlled heat spike (+12°C REAL_WAVEFORM_REPLAY) on TRK-01"
           >
             <Zap className="h-3.5 w-3.5 text-rose-400" />
             <span>Compressor +12°C</span>
@@ -88,7 +96,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             disabled={busy}
             onClick={() => void triggerCrisis('door_open', 'CHM-PMP-EVAP1')}
             className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:border-amber-400 hover:bg-amber-500/20 disabled:opacity-50"
-            title="Simulate storage chamber door left open >120s"
+            title="Replay Zenodo 15130001 cold-room door-open trace (REAL_WAVEFORM_REPLAY) on CHM-PMP-EVAP1"
           >
             <DoorOpen className="h-3.5 w-3.5 text-amber-400" />
             <span>Door Open</span>

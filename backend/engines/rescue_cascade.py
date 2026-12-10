@@ -8,6 +8,11 @@ from engines.decay_engine import (
     compute_spoilage_pct,
     step_rsl,
 )
+from engines.logistics_economics import (
+    get_apmc_schedule_info,
+    lookup_osrm_leg,
+    resolve_osrm_node_id,
+)
 from engines.pooling_planner import haversine_km
 from models import (
     CrisisType,
@@ -73,9 +78,16 @@ def compute_rescue_cascade_options(
     candidate_markets = [m for m in markets if m.market_id != lot.destination_id] or markets
     best_t1: Optional[RescueOption] = None
     for mkt in candidate_markets:
-        air_km = haversine_km(lot.location.lat, lot.location.lng, mkt.lat, mkt.lng)
-        road_km = round(max(12.0, air_km * 1.26), 1)
-        eta_h = round(road_km / 42.0, 2)
+        osrm_leg = lookup_osrm_leg(lot.location.node_id, mkt.market_id)
+        if osrm_leg and osrm_leg["distance_km"] > 0:
+            road_km = round(osrm_leg["distance_km"], 1)
+            eta_h = round(max(0.3, osrm_leg["duration_hours"]), 2)
+            route_tag = "OSRM road"
+        else:
+            air_km = haversine_km(lot.location.lat, lot.location.lng, mkt.lat, mkt.lng)
+            road_km = round(max(12.0, air_km * 1.26), 1)
+            eta_h = round(road_km / 42.0, 2)
+            route_tag = "est. road"
         rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
         feasible = (eta_h < effective_rsl) and (rsl_arrival > 1.0)
         spoil_pct = compute_spoilage_pct(rsl_arrival, base_rsl) if feasible else 100.0
@@ -88,6 +100,8 @@ def compute_rescue_cascade_options(
         )
         loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
         recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+        sched = get_apmc_schedule_info(resolve_osrm_node_id(mkt.market_id) or "")
+        closed_note = f" (closed {sched['weekly_closed_day']})" if sched.get("weekly_closed_day") else ""
 
         opt = RescueOption(
             tier=1,
@@ -107,7 +121,7 @@ def compute_rescue_cascade_options(
             value_recovery_pct=recovery_pct,
             food_saved_kg=food_kg if feasible else 0.0,
             reason=(
-                f"Divert to {mkt.name} ({road_km} km, ETA {eta_h}h < {effective_rsl:.1f}h effective RSL); "
+                f"Divert to {mkt.name}{closed_note} ({road_km} km {route_tag}, ETA {eta_h}h < {effective_rsl:.1f}h effective RSL); "
                 f"recovers ₹{salvage:,.0f} ({recovery_pct:.0f}% value)."
                 if feasible
                 else f"{mkt.name} unreachable within remaining shelf life ({eta_h}h vs {effective_rsl:.1f}h)."

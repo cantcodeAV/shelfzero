@@ -14,6 +14,14 @@ if _BACKEND_DIR not in sys.path:
 from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from data_loader import get_provenance_summary, get_verified_domain_bundle
+from engines.iot_replay import get_all_waveforms_summary
+from engines.logistics_economics import (
+    compare_corridor_routes,
+    get_geo_infrastructure_summary,
+)
+from engines.price_forecaster import get_mandi_intelligence
+from engines.weather_service import get_corridor_weather_summary
 from models import (
     CrisisInjectRequest,
     CrisisType,
@@ -386,6 +394,60 @@ def audit_passport(
         return state_manager.audit_passport(lot_id=lot_id, simulate_tamper=simulate_tamper)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+# ---------------------------------------------------------------------------
+# Real-Data Pack Intelligence Endpoints (Observed, Forecast, IoT, Geo, OSRM)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/data/provenance")
+def get_data_provenance() -> Dict[str, Any]:
+    return get_provenance_summary()
+
+
+@app.get("/api/config/domain")
+def get_domain_config() -> Dict[str, Any]:
+    return get_verified_domain_bundle()
+
+
+@app.get("/api/weather/corridor")
+def get_corridor_weather() -> Dict[str, Any]:
+    return get_corridor_weather_summary()
+
+
+@app.get("/api/mandi/intelligence")
+def get_mandi_intel(
+    crop: str = Query(default="tomato"),
+) -> Dict[str, Any]:
+    return get_mandi_intelligence(crop=crop)
+
+
+@app.get("/api/iot/waveforms")
+def get_iot_waveforms() -> Dict[str, Any]:
+    return {
+        **get_all_waveforms_summary(),
+        "active_replays": state_manager.active_waveform_replays,
+    }
+
+
+@app.get("/api/geo/infrastructure")
+def get_geo_infrastructure() -> Dict[str, Any]:
+    return get_geo_infrastructure_summary()
+
+
+@app.get("/api/logistics/routes")
+def get_logistics_routes(
+    origin: str = Query(default="apmc_lasalgaon"),
+    crop: str = Query(default="tomato"),
+    quantity_q: float = Query(default=10.0, gt=0.0, le=500.0),
+    day_of_week: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    return compare_corridor_routes(
+        origin_ref=origin,
+        crop=crop,
+        quantity_q=quantity_q,
+        day_of_week=day_of_week,
+    )
 
 
 # ---------------------------------------------------------------------------
