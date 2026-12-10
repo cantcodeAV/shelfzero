@@ -1,5 +1,3 @@
-
-
 import React, { useState } from 'react';
 import {
   Activity,
@@ -34,195 +32,193 @@ export const CrisisSimulatorBar: React.FC = () => {
   const formattedClock = simTime ? simTime.replace('T', ' ').replace('Z', ' UTC') : 'Syncing...';
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-        {/* Brand & Live Pipeline Status */}
+    <header className="sticky top-0 z-40 border-b border-line bg-surface">
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+        {/* Brand & Connection Status */}
         <div className="flex items-center gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 shadow-lg shadow-emerald-950/50">
-              <Activity className="h-5 w-5 text-emerald-400" />
-            </div>
+            <Activity className="h-6 w-6 text-brand" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-white">
-                  SHELF<span className="text-emerald-400">ZERO</span>
-                </span>
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                  AG-06 TWIN
-                </span>
-                <span
-                  className="hidden rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 sm:inline"
-                  title="Backed by ShelfZero Real Data Pack v2 (CEDA 2019-2025, Open-Meteo ERA5, NASA POWER, Zenodo/Mendeley IoT, OSRM 15x15)"
-                >
-                  REAL DATA v2
+                <span className="text-xl font-bold tracking-tight text-ink">
+                  Shelf<span className="text-brand">Zero</span>
                 </span>
               </div>
-              <p className="hidden text-[10px] font-medium tracking-wide text-slate-400 xl:block">
-                Sense → Predict → Decide → Coordinate → Verify
+              <p className="hidden text-sm text-ink-muted xl:block">
+                Harvest freshness, market prices &amp; shared transport
               </p>
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1 text-xs md:flex">
+          <div className="hidden items-center gap-2 rounded-md border border-line bg-canvas px-3 py-1.5 text-sm md:flex">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2.5 w-2.5 rounded-full ${
                 wsStatus === 'connected'
-                  ? 'animate-pulse bg-emerald-400'
+                  ? 'bg-brand'
                   : wsStatus === 'polling_fallback'
-                  ? 'bg-amber-400'
-                  : 'bg-slate-500'
+                  ? 'bg-warn'
+                  : 'bg-ink-muted'
               }`}
             />
-            <span className="font-mono text-[11px] text-slate-300">{formattedClock}</span>
+            <span className="font-mono text-sm text-ink-muted">{formattedClock}</span>
           </div>
         </div>
 
-        {/* Judge Crisis Simulator Fault Triggers */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 hidden text-[10px] font-bold uppercase tracking-wider text-slate-500 lg:inline">
-            Crisis Sim:
+        {/* Crisis Simulator Controls */}
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="mr-1 hidden text-sm font-medium text-ink-muted lg:inline">
+            Test alerts:
           </span>
           <button
+            type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('compressor_fail', 'TRK-01')}
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:border-rose-400 hover:bg-rose-500/20 disabled:opacity-50"
-            title="Replay Mendeley DHT22 controlled heat spike (+12°C REAL_WAVEFORM_REPLAY) on TRK-01"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-warn hover:bg-warn-tint disabled:opacity-50"
+            title="Replay Mendeley DHT22 controlled heat spike (+12°C) on TRK-01"
           >
-            <Zap className="h-3.5 w-3.5 text-rose-400" />
-            <span>Compressor +12°C</span>
+            <Zap className="h-4 w-4 text-warn" />
+            <span>Heat spike</span>
           </button>
 
           <button
+            type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('door_open', 'CHM-PMP-EVAP1')}
-            className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:border-amber-400 hover:bg-amber-500/20 disabled:opacity-50"
-            title="Replay Zenodo 15130001 cold-room door-open trace (REAL_WAVEFORM_REPLAY) on CHM-PMP-EVAP1"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-warn hover:bg-warn-tint disabled:opacity-50"
+            title="Replay Zenodo 15130001 cold-room door-open trace on CHM-PMP-EVAP1"
           >
-            <DoorOpen className="h-3.5 w-3.5 text-amber-400" />
-            <span>Door Open</span>
+            <DoorOpen className="h-4 w-4 text-warn" />
+            <span>Door open</span>
           </button>
 
           <button
+            type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('highway_jam', 'TRK-01')}
-            className="flex items-center gap-1.5 rounded-lg border border-orange-500/40 bg-orange-500/10 px-2.5 py-1.5 text-xs font-semibold text-orange-300 transition hover:border-orange-400 hover:bg-orange-500/20 disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-warn hover:bg-warn-tint disabled:opacity-50"
             title="Inject 6-hour NH-160 Kasara Ghat blockage"
           >
-            <TrafficCone className="h-3.5 w-3.5 text-orange-400" />
-            <span>6h Highway Jam</span>
+            <TrafficCone className="h-4 w-4 text-warn" />
+            <span>Road jam</span>
           </button>
 
           <button
+            type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1')}
-            className="flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:border-purple-400 hover:bg-purple-500/20 disabled:opacity-50"
-            title="Inject ethylene cross-contamination spike in mixed chamber"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-warn hover:bg-warn-tint disabled:opacity-50"
+            title="Inject gas ripening spike in mixed chamber"
           >
-            <FlaskConical className="h-3.5 w-3.5 text-purple-400" />
-            <span className="hidden sm:inline">Ethylene Breach</span>
+            <FlaskConical className="h-4 w-4 text-warn" />
+            <span className="hidden sm:inline">Gas alert</span>
           </button>
 
           <button
+            type="button"
             disabled={busy}
             onClick={() => void reset()}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-700 disabled:opacity-50"
-            title="Reset simulation back to clean initial demo state"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-canvas px-3 py-2 text-sm font-medium text-ink transition-colors hover:border-ink-muted disabled:opacity-50"
+            title="Reset simulation back to clean initial state"
           >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-300" />
+            <RotateCcw className="h-4 w-4 text-ink-muted" />
             <span>Reset</span>
           </button>
         </div>
 
-        {/* Right Controls: Sensor Toggle, Alerts Bell, Assumptions */}
+        {/* Right Controls: Sensor Toggle, Alerts Bell, Info */}
         <div className="flex items-center gap-2">
           <button
+            type="button"
             onClick={() => void toggleSensorMode()}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
               virtualMode
-                ? 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
-                : 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-500/20'
+                ? 'border-line bg-surface text-ink hover:bg-canvas'
+                : 'border-brand-border bg-brand-tint text-brand'
             }`}
-            title="Switch between deterministic Virtual Simulator and live ESP32+DHT22 hardware webhook"
+            title="Switch between Virtual Simulator and live ESP32+DHT22 sensor"
           >
-            {virtualMode ? <Radio className="h-3.5 w-3.5" /> : <Cpu className="h-3.5 w-3.5 animate-pulse" />}
+            {virtualMode ? <Radio className="h-4 w-4 text-brand" /> : <Cpu className="h-4 w-4 text-brand" />}
             <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
           </button>
 
           {/* Live Alerts Bell */}
           <div className="relative">
             <button
+              type="button"
               onClick={() => setBellOpen((o) => !o)}
-              className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              aria-label="Open alerts feed"
+              className={`relative inline-flex h-[44px] w-[44px] items-center justify-center rounded-md border transition-colors ${
                 unresolvedAlerts.length > 0
-                  ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
-                  : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                  ? 'border-danger-border bg-danger-tint text-danger'
+                  : 'border-line bg-surface text-ink hover:bg-canvas'
               }`}
-              title="Live Biological & Cold-Chain Alerts"
+              title="Live alerts"
             >
-              <Bell className="h-4 w-4" />
+              <Bell className="h-5 w-5" />
               {unresolvedAlerts.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-sm font-bold text-white">
                   {unresolvedAlerts.length}
                 </span>
               )}
             </button>
 
             {bellOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl">
-                <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Corridor Alert Feed
-                  </span>
+              <div className="absolute right-0 mt-2 w-80 rounded-lg border border-line bg-surface p-4 shadow-lg sm:w-96">
+                <div className="mb-3 flex items-center justify-between border-b border-line pb-2">
+                  <span className="text-base font-semibold text-ink">Alerts</span>
                   <button
+                    type="button"
                     onClick={() => setBellOpen(false)}
-                    className="text-[11px] text-slate-400 hover:text-white"
+                    className="text-sm font-medium text-brand hover:underline"
                   >
                     Close
                   </button>
                 </div>
                 {alerts.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-slate-500">
-                    No active thermal or transit excursions.
+                  <p className="py-4 text-center text-base text-ink-muted">
+                    No active alerts right now.
                   </p>
                 ) : (
-                  <div className="max-h-64 space-y-2 overflow-y-auto">
+                  <div className="max-h-72 space-y-2.5 overflow-y-auto">
                     {alerts.slice(0, 6).map((a) => (
                       <div
                         key={a.alert_id}
-                        className={`rounded-lg border p-2 text-xs ${
+                        className={`rounded-md border p-3 text-sm ${
                           a.resolved
-                            ? 'border-slate-800 bg-slate-950/60 text-slate-400'
-                            : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
+                            ? 'border-line bg-canvas text-ink-muted'
+                            : 'border-danger-border bg-danger-tint text-ink'
                         }`}
                       >
-                        <div className="flex items-center justify-between font-mono text-[10px]">
-                          <span className="flex items-center gap-1 font-bold">
-                            <AlertTriangle className="h-3 w-3" />
+                        <div className="flex items-center justify-between font-semibold">
+                          <span className="flex items-center gap-1.5">
+                            <AlertTriangle className="h-4 w-4 text-danger" />
                             {a.lot_id ?? a.node_id}
                           </span>
-                          <span>{a.resolved ? 'RESOLVED' : 'ACTIVE RED'}</span>
+                          <span>{a.resolved ? 'Resolved' : 'Spoiling risk'}</span>
                         </div>
-                        <p className="mt-1 text-[11px] leading-snug">{a.message}</p>
+                        <p className="mt-1 text-sm leading-snug">{a.message}</p>
                         {a.lot_id && (
-                          <div className="mt-1.5 flex gap-2">
+                          <div className="mt-2 flex gap-3">
                             <button
+                              type="button"
                               onClick={() => {
                                 setSelectedLotId(a.lot_id!);
                                 setBellOpen(false);
                               }}
-                              className="text-[10px] font-semibold text-sky-400 hover:underline"
+                              className="text-sm font-semibold text-brand hover:underline"
                             >
-                              Open Twin
+                              View details
                             </button>
                             {!a.resolved && (
                               <button
+                                type="button"
                                 onClick={() => {
                                   void openRescueModalForLot(a.lot_id!);
                                   setBellOpen(false);
                                 }}
-                                className="text-[10px] font-semibold text-emerald-400 hover:underline"
+                                className="text-sm font-semibold text-danger hover:underline"
                               >
-                                Rescue Cascade →
+                                Save my crop →
                               </button>
                             )}
                           </div>
@@ -236,12 +232,13 @@ export const CrisisSimulatorBar: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => setAssumptionsOpen(true)}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
-            title="Data Sources, Q10 Calibration Assumptions & Real-World Limitations"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-md border border-line bg-surface px-3 py-2 text-sm font-medium text-ink transition-colors hover:bg-canvas"
+            title="Data sources and assumptions"
           >
-            <Info className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Assumptions</span>
+            <Info className="h-4 w-4 text-brand" />
+            <span className="hidden sm:inline">Data info</span>
           </button>
         </div>
       </div>
