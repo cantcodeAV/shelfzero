@@ -1,0 +1,7115 @@
+{
+  "version": 0.6,
+  "generator": "Overpass API 0.7.62.11 87bfad18",
+  "osm3s": {
+    "timestamp_osm_base": "2026-12-10T11:07:06Z",
+    "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+  },
+  "elements": [
+    {
+      "type": "node",
+      "id": 714829538,
+      "lat": 18.9558508,
+      "lon": 72.8297178,
+      "tags": {
+        "amenity": "marketplace",
+        "goods": "wood work; mouldings"
+      }
+    },
+    {
+      "type": "node",
+      "id": 714858844,
+      "lat": 18.952807,
+      "lon": 72.8302604,
+      "tags": {
+        "amenity": "marketplace",
+        "goods": "flowers"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1235863194,
+      "lat": 19.2476542,
+      "lon": 72.9778174,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Dhanlaxmi Shopping"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1416488725,
+      "lat": 19.2155689,
+      "lon": 72.8286214,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Charkop Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1737337085,
+      "lat": 18.6429311,
+      "lon": 73.7717557,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "parmar Tailer"
+      }
+    },
+    {
+      "type": "node",
+      "id": 1822487247,
+      "lat": 19.2100292,
+      "lon": 72.9535224,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Lakadi Pool Market",
+        "source": "Local Knowledge"
+      }
+    },
+    {
+      "type": "node",
+      "id": 2973472801,
+      "lat": 18.565648,
+      "lon": 73.8119247,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Aundh Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3051908582,
+      "lat": 20.0055509,
+      "lon": 73.7914729,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Kapad Bazaar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3051908583,
+      "lat": 20.0057557,
+      "lon": 73.7901668,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Bohar Patti"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3051943565,
+      "lat": 20.0070409,
+      "lon": 73.7876316,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Raviwaar Peth"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3168074209,
+      "lat": 18.1542456,
+      "lon": 73.8459379,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Shopping Centre Bhor"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3399351386,
+      "lat": 18.4398399,
+      "lon": 73.118584,
+      "tags": {
+        "addr:city": "Roha",
+        "addr:postcode": "402109",
+        "amenity": "marketplace",
+        "name": "Mina Bazar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3529569766,
+      "lat": 19.0480195,
+      "lon": 72.9113379,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "bhaji & machhi market",
+        "opening_hours:signed": "no"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3600579325,
+      "lat": 20.4172042,
+      "lon": 72.8337407,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Dubai Market,Nani Daman",
+        "opening_hours": "Mo-Su 08:00-18:00"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3600609736,
+      "lat": 20.4167517,
+      "lon": 72.8353009,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Vegetable Market",
+        "opening_hours": "Mo-Su 08:00-17:00"
+      }
+    },
+    {
+      "type": "node",
+      "id": 3600653811,
+      "lat": 20.3997078,
+      "lon": 72.8318784,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Moti Daman Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4133879811,
+      "lat": 18.9479637,
+      "lon": 72.8363,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Night Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4137663143,
+      "lat": 19.1952165,
+      "lon": 72.8385863,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Orlem Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4659330132,
+      "lat": 19.2926805,
+      "lon": 72.89135,
+      "tags": {
+        "addr:street": "Ghodbundar Varsarva Naka Road",
+        "amenity": "marketplace",
+        "name": "Ghodbunder Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4846878580,
+      "lat": 19.0404025,
+      "lon": 72.8439829,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Mahila Fish Market, Mahim"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4848773730,
+      "lat": 19.0317505,
+      "lon": 72.8603637,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sabji Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 4938419518,
+      "lat": 19.1683033,
+      "lon": 73.2256183,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Kohinoor Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5149356337,
+      "lat": 19.2062622,
+      "lon": 73.8744155,
+      "tags": {
+        "addr:city": "Junnar",
+        "addr:postcode": "410502",
+        "addr:street": "Sayyed Wada",
+        "amenity": "marketplace",
+        "name": "Chatrapati Shivaji Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5450922806,
+      "lat": 20.2729217,
+      "lon": 73.0094825,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sabji Mandi"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5456500630,
+      "lat": 19.1066769,
+      "lon": 72.9140711,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5518011272,
+      "lat": 20.0344056,
+      "lon": 73.803586,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Shanivar Bajar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 5792430067,
+      "lat": 19.03665,
+      "lon": 72.8651448,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Hemant Manjrekar Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6538866252,
+      "lat": 18.8061825,
+      "lon": 73.608606,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Main Bazaar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6555671858,
+      "lat": 18.765549,
+      "lon": 73.866139,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Chakan Market Yard"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6786448331,
+      "lat": 19.1637783,
+      "lon": 72.9358748,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sonapur Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 6813483776,
+      "lat": 18.9477466,
+      "lon": 72.8295905,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Umbrella traders market area"
+      }
+    },
+    {
+      "type": "node",
+      "id": 8438952889,
+      "lat": 19.0537188,
+      "lon": 72.8329159,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Bandra Market",
+        "operator": "BMC"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9355996435,
+      "lat": 18.7863448,
+      "lon": 73.3431823,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Khopoli Bhaji Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9559774765,
+      "lat": 18.5376316,
+      "lon": 73.7941612,
+      "tags": {
+        "addr:city": "Pune",
+        "addr:postcode": "411021",
+        "addr:street": "Pashan-Sus Road",
+        "amenity": "marketplace",
+        "name": "Pashan vegetable market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9750332453,
+      "lat": 19.0310667,
+      "lon": 73.0351742,
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9811689656,
+      "lat": 19.1481739,
+      "lon": 72.9929835,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Divagaon Fish Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 9975698698,
+      "lat": 18.5432426,
+      "lon": 73.7893803,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Weekly Farmer's Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10219140977,
+      "lat": 18.576229,
+      "lon": 73.9816689,
+      "tags": {
+        "addr:city": "Wagholi",
+        "addr:housenumber": "156",
+        "addr:street": "Maharashtra",
+        "amenity": "marketplace",
+        "name": "Bajartal Area",
+        "operator": "Public"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10219140978,
+      "lat": 18.5818495,
+      "lon": 73.9878102,
+      "tags": {
+        "addr:city": "Pune",
+        "addr:housenumber": "123",
+        "addr:street": "Nagar Road",
+        "amenity": "marketplace",
+        "name": "Wagholi Marketplace",
+        "operator": "Public"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10281970683,
+      "lat": 19.0038313,
+      "lon": 74.4414677,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Bajartal"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10304968553,
+      "lat": 18.6293693,
+      "lon": 73.7803673,
+      "tags": {
+        "amenity": "marketplace",
+        "check_date": "2024-08-14",
+        "internet_access": "no",
+        "name": "Chinchwad Gaon Bhaji Mandai",
+        "name:en": "Chinchwad Gaon Bhaji Mandai",
+        "name:mr": "\u091a\u093f\u0902\u091a\u0935\u0921 \u0917\u093e\u0935 \u092d\u093e\u091c\u0940 \u092e\u0902\u0921\u0908",
+        "payment:cards": "no",
+        "payment:credit_cards": "no",
+        "payment:debit_cards": "no"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10725998257,
+      "lat": 18.6018591,
+      "lon": 73.815247,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "OM super market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 10747799112,
+      "lat": 18.597803,
+      "lon": 73.9050545,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Rajmata Jijau Vegetable Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11676935132,
+      "lat": 19.1203034,
+      "lon": 73.9682107,
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Junnar Road",
+        "amenity": "marketplace",
+        "name": "Weekly Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 11809187942,
+      "lat": 18.4868531,
+      "lon": 74.0273099,
+      "tags": {
+        "addr:city": "Loni Kalbhor",
+        "addr:district": "Pune",
+        "addr:postcode": "412201",
+        "amenity": "marketplace",
+        "name": "Loni Market Aathvde bajar."
+      }
+    },
+    {
+      "type": "node",
+      "id": 12577846949,
+      "lat": 19.4695918,
+      "lon": 72.7994299,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Vegetables"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12578145964,
+      "lat": 19.4703865,
+      "lon": 72.7986912,
+      "tags": {
+        "amenity": "marketplace",
+        "description": "Farmer's market",
+        "name": "Wednesday market",
+        "opening_hours": "We 17:00-22:00"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12787391464,
+      "lat": 19.7968989,
+      "lon": 73.0958015,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Vikramgarh Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 12998926092,
+      "lat": 18.959709,
+      "lon": 72.8306376,
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:postcode": "400003",
+        "addr:street": "Raudat Tahera Steet",
+        "amenity": "marketplace",
+        "name": "al saadha"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13169236414,
+      "lat": 18.5403491,
+      "lon": 73.8158547,
+      "tags": {
+        "amenity": "marketplace",
+        "name": "N C L  Market (Goel Market)"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13366276297,
+      "lat": 18.5794793,
+      "lon": 73.8161468,
+      "tags": {
+        "addr:city": "Pune",
+        "addr:district": "Pune",
+        "addr:postcode": "411027",
+        "addr:street": "Sai Chowk, New Sangvi",
+        "amenity": "marketplace",
+        "name": "Laxman Jagtap Vegetable Market",
+        "opening_hours": "Mo-Su 09:00-22:30",
+        "operator": "Agricultural Produce Market Committee",
+        "operator:wikidata": "Q4693970"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13629179034,
+      "lat": 18.5690442,
+      "lon": 73.8558454,
+      "tags": {
+        "amenity": "marketplace",
+        "check_date": "2026-03-09",
+        "name": "Khadki Bazar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 13629197057,
+      "lat": 18.5796071,
+      "lon": 73.9846085,
+      "tags": {
+        "amenity": "marketplace",
+        "check_date": "2026-03-09",
+        "name": "Farmers Market"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14048983901,
+      "lat": 19.4513043,
+      "lon": 72.8038008,
+      "tags": {
+        "addr:street": "Bypass Road",
+        "amenity": "marketplace",
+        "name": "Mangalwaar Baazar"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14102537012,
+      "lat": 19.1017326,
+      "lon": 74.5095601,
+      "tags": {
+        "addr:city": "Parner",
+        "addr:district": "Ahilyanagar",
+        "addr:postcode": "414103",
+        "addr:street": "Dawbhat Mala Road, Padali Kanhoor",
+        "amenity": "marketplace",
+        "building": "shed",
+        "name": "Malganga Goat Farm",
+        "name:mr": "\u092e\u0933\u0917\u0902\u0917\u093e \u0917\u094b\u091f \u092b\u093e\u0930\u094d\u092e",
+        "operator": "Agricultural Produce Market Committee",
+        "operator:wikidata": "Q4693970"
+      }
+    },
+    {
+      "type": "node",
+      "id": 14144232978,
+      "lat": 19.2100564,
+      "lon": 72.961459,
+      "tags": {
+        "addr:city": "Thane (West)",
+        "addr:street": "Pokhran Road 1",
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "laxmi market",
+        "opening_hours": "Mo-Su 08:00-21:00",
+        "operator": "abc"
+      }
+    },
+    {
+      "type": "way",
+      "id": 28847902,
+      "center": {
+        "lat": 18.93707,
+        "lon": 72.8410846
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 47977744,
+      "center": {
+        "lat": 18.9611708,
+        "lon": 72.8184931
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "check_date": "2026-03-20",
+        "name": "Lokmanya Tilak Market",
+        "old_name": "Gurunanak Market",
+        "source": "GPS"
+      }
+    },
+    {
+      "type": "way",
+      "id": 48790490,
+      "center": {
+        "lat": 19.083043,
+        "lon": 73.0103421
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "amenity": "marketplace",
+        "landuse": "industrial",
+        "name": "APMC Grain Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 48790492,
+      "center": {
+        "lat": 19.0758315,
+        "lon": 73.0073483
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "amenity": "marketplace",
+        "landuse": "industrial",
+        "name": "APMC Spice Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 48790495,
+      "center": {
+        "lat": 19.0754565,
+        "lon": 73.0118132
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "alt_name": "vashi vegetable market",
+        "amenity": "marketplace",
+        "landuse": "industrial",
+        "name": "APMC Fruit & Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49001325,
+      "center": {
+        "lat": 18.9473287,
+        "lon": 72.8345502
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "retail",
+        "name": "Crawford Market",
+        "name:etymology:wikidata": "Q4798356",
+        "official_name": "Mahatma Jyotiba Phule Mandai",
+        "official_name:etymology:wikidata": "Q314394",
+        "official_name:hi": "\u092e\u0939\u093e\u0924\u094d\u092e\u093e \u091c\u094d\u092f\u094b\u0924\u093f\u092c\u093e \u092b\u0941\u0932\u0947 \u092e\u0902\u0921\u0908",
+        "tourism": "attraction",
+        "wikidata": "Q5182895",
+        "wikimedia_commons": "Category:Crawford Market",
+        "wikipedia": "en:Crawford Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176295,
+      "center": {
+        "lat": 18.90828,
+        "lon": 72.8254257
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:postcode": "400005",
+        "addr:street": "Sassoon Dock Rd, Azad Nagar, Colaba",
+        "amenity": "marketplace",
+        "building": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176296,
+      "center": {
+        "lat": 18.9093492,
+        "lon": 72.825946
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:postcode": "400005",
+        "addr:street": "Sassoon Dock Rd, Azad Nagar, Colaba",
+        "amenity": "marketplace",
+        "building": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176878,
+      "center": {
+        "lat": 18.9138334,
+        "lon": 72.8237865
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:district": "Mumbai City",
+        "addr:postcode": "400005",
+        "addr:street": "SBS Road, Sasoon Dock, Colaba",
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "MBPT Colaba Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176880,
+      "center": {
+        "lat": 18.913224,
+        "lon": 72.82444
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176881,
+      "center": {
+        "lat": 18.9136957,
+        "lon": 72.8246693
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:postcode": "400005",
+        "addr:street": "Sasoon Dock Road, Sasoon Dock, Colaba",
+        "building": "warehouse",
+        "name": "Loksatta Press Godown"
+      }
+    },
+    {
+      "type": "way",
+      "id": 49176975,
+      "center": {
+        "lat": 18.9127587,
+        "lon": 72.8239479
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:district": "Mumbai City",
+        "addr:postcode": "400005",
+        "addr:street": "Sasoon Dock, Colaba",
+        "building": "warehouse",
+        "name": "Pramod Pawale Fish Godown"
+      }
+    },
+    {
+      "type": "way",
+      "id": 65486228,
+      "center": {
+        "lat": 18.5129102,
+        "lon": 73.8562951
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "check_date": "2026-03-17",
+        "name": "Mahatma Phule Mandai",
+        "name:en": "Mahatma Phule Mandai",
+        "name:mr": "\u092e\u0939\u093e\u0924\u094d\u092e\u093e \u092b\u0941\u0932\u0947 \u092e\u0902\u0921\u0908",
+        "wikidata": "Q6747716"
+      }
+    },
+    {
+      "type": "way",
+      "id": 72273558,
+      "center": {
+        "lat": 18.9521974,
+        "lon": 72.8403468
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "building": "warehouse",
+        "source": "Yahoo"
+      }
+    },
+    {
+      "type": "way",
+      "id": 72273560,
+      "center": {
+        "lat": 18.9527705,
+        "lon": 72.8405003
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "building": "warehouse",
+        "source": "Yahoo"
+      }
+    },
+    {
+      "type": "way",
+      "id": 72273564,
+      "center": {
+        "lat": 18.953364,
+        "lon": 72.8406435
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "building": "warehouse",
+        "source": "Yahoo"
+      }
+    },
+    {
+      "type": "way",
+      "id": 79304233,
+      "center": {
+        "lat": 18.9481961,
+        "lon": 72.8323852
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "retail",
+        "landuse": "retail",
+        "name": "Mangaldas Market",
+        "name:en": "Mangaldas Market",
+        "tourism": "attraction"
+      }
+    },
+    {
+      "type": "way",
+      "id": 101310848,
+      "center": {
+        "lat": 19.1631662,
+        "lon": 72.8473642
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Topiwala Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 113696502,
+      "center": {
+        "lat": 19.0223911,
+        "lon": 72.8433072
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 113777721,
+      "center": {
+        "lat": 19.0175783,
+        "lon": 72.8547993
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Wadala Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 113792252,
+      "center": {
+        "lat": 19.0307372,
+        "lon": 72.8422365
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "retail",
+        "name": "Gopi Tank Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 120177533,
+      "center": {
+        "lat": 19.0196408,
+        "lon": 72.841594
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "retail",
+        "landuse": "retail",
+        "name": "Chhatrapati Shivaji Municipal Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349324,
+      "center": {
+        "lat": 18.5314922,
+        "lon": 73.8934143
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349325,
+      "center": {
+        "lat": 18.5321003,
+        "lon": 73.8919929
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349328,
+      "center": {
+        "lat": 18.531636,
+        "lon": 73.8922027
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349329,
+      "center": {
+        "lat": 18.531885,
+        "lon": 73.8937933
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349331,
+      "center": {
+        "lat": 18.5327904,
+        "lon": 73.8920356
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349342,
+      "center": {
+        "lat": 18.5319919,
+        "lon": 73.8928939
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349343,
+      "center": {
+        "lat": 18.5324501,
+        "lon": 73.8920377
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 126349348,
+      "center": {
+        "lat": 18.532334,
+        "lon": 73.8929466
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 150363474,
+      "center": {
+        "lat": 18.9493759,
+        "lon": 72.8308478
+      },
+      "tags": {
+        "addr:postcode": "400002",
+        "addr:street": "Kalbadevi",
+        "alt_name": "MJ Market",
+        "amenity": "marketplace",
+        "building": "yes",
+        "landuse": "retail",
+        "name": "Moolji Jaitha Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 151768178,
+      "center": {
+        "lat": 19.0726239,
+        "lon": 73.0062989
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "amenity": "marketplace",
+        "landuse": "industrial",
+        "name": "APMC Onion & Potato Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 151807307,
+      "center": {
+        "lat": 19.0188644,
+        "lon": 72.8413
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "retail",
+        "name": "MUNCIPAL MARKED"
+      }
+    },
+    {
+      "type": "way",
+      "id": 151842114,
+      "center": {
+        "lat": 19.1232654,
+        "lon": 72.8459141
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "retail",
+        "name": "Andheri Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 185467218,
+      "center": {
+        "lat": 19.2228984,
+        "lon": 72.9667934
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "barrier": "wall",
+        "landuse": "retail",
+        "name": "Amrapali Arcade"
+      }
+    },
+    {
+      "type": "way",
+      "id": 185467427,
+      "center": {
+        "lat": 19.1936476,
+        "lon": 72.9769662
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Thane Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 206348532,
+      "center": {
+        "lat": 18.9347971,
+        "lon": 72.8366427
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fort Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 208839201,
+      "center": {
+        "lat": 20.5630321,
+        "lon": 74.5228345
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 208839219,
+      "center": {
+        "lat": 20.5632634,
+        "lon": 74.5227902
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 211087215,
+      "center": {
+        "lat": 18.4980119,
+        "lon": 73.8134801
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "check_date": "2026-03-15"
+      }
+    },
+    {
+      "type": "way",
+      "id": 216433737,
+      "center": {
+        "lat": 18.5292977,
+        "lon": 73.8684068
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:material": "metal",
+        "layer": "1",
+        "roof:material": "metal",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 216433753,
+      "center": {
+        "lat": 18.5292428,
+        "lon": 73.8640882
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 217271053,
+      "center": {
+        "lat": 18.5277366,
+        "lon": 73.8576719
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 217271061,
+      "center": {
+        "lat": 18.5276539,
+        "lon": 73.8575551
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 217271065,
+      "center": {
+        "lat": 18.5275099,
+        "lon": 73.857308
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 217397130,
+      "center": {
+        "lat": 18.5090036,
+        "lon": 73.8722828
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "check_date": "2026-03-12"
+      }
+    },
+    {
+      "type": "way",
+      "id": 229989229,
+      "center": {
+        "lat": 20.0146959,
+        "lon": 73.7951686
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 235990757,
+      "center": {
+        "lat": 18.9829606,
+        "lon": 73.1080898
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 236629909,
+      "center": {
+        "lat": 19.0117531,
+        "lon": 72.8372248
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Dadar Flower Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 237025757,
+      "center": {
+        "lat": 19.0627331,
+        "lon": 72.8285401
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Pali Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 239337239,
+      "center": {
+        "lat": 18.5196097,
+        "lon": 73.9296652
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "9",
+        "name": "Seasons Mall",
+        "website": "https://seasonsmall.in/",
+        "wheelchair": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 260754870,
+      "center": {
+        "lat": 19.0337238,
+        "lon": 72.9482665
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Trombay Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 280006092,
+      "center": {
+        "lat": 18.9654009,
+        "lon": 72.930601
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "shop": "gift"
+      }
+    },
+    {
+      "type": "way",
+      "id": 284593706,
+      "center": {
+        "lat": 20.0294684,
+        "lon": 73.7925031
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sharad Chandra Pawar Market Yard"
+      }
+    },
+    {
+      "type": "way",
+      "id": 289769071,
+      "center": {
+        "lat": 18.7879014,
+        "lon": 73.8604866
+      },
+      "tags": {
+        "building": "warehouse",
+        "layer": "-1",
+        "name": "Thermax Warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 314366757,
+      "center": {
+        "lat": 19.0575799,
+        "lon": 72.9131817
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Kena Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322188913,
+      "center": {
+        "lat": 18.9707484,
+        "lon": 72.9562873
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322190646,
+      "center": {
+        "lat": 18.9687776,
+        "lon": 72.955789
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322190647,
+      "center": {
+        "lat": 18.9685308,
+        "lon": 72.9559483
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322190648,
+      "center": {
+        "lat": 18.9686183,
+        "lon": 72.9560247
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322190649,
+      "center": {
+        "lat": 18.9686819,
+        "lon": 72.9561259
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322196026,
+      "center": {
+        "lat": 18.9709867,
+        "lon": 72.9560344
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1",
+        "name": "PTYS"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322196027,
+      "center": {
+        "lat": 18.9706547,
+        "lon": 72.9558246
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1",
+        "name": "M. M. Store"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322196030,
+      "center": {
+        "lat": 18.9705557,
+        "lon": 72.9566137
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322196031,
+      "center": {
+        "lat": 18.9711973,
+        "lon": 72.9556933
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1",
+        "name": "Maintenance Shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322196042,
+      "center": {
+        "lat": 18.9698426,
+        "lon": 72.9555
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 322201372,
+      "center": {
+        "lat": 18.9697212,
+        "lon": 72.9545522
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 346686045,
+      "center": {
+        "lat": 19.0594907,
+        "lon": 72.8879736
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Footware market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 346687370,
+      "center": {
+        "lat": 19.0588951,
+        "lon": 72.8869983
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "footware Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 352802074,
+      "center": {
+        "lat": 19.2373797,
+        "lon": 72.9695416
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 352988902,
+      "center": {
+        "lat": 19.1729094,
+        "lon": 72.9546345
+      },
+      "tags": {
+        "addr:city": "Mulund (West)",
+        "addr:postcode": "400080",
+        "addr:street": "Sewaram Lalwani Road",
+        "amenity": "marketplace",
+        "landuse": "commercial",
+        "name": "Sant Jalaram Bappa Market",
+        "operator": "BMC"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353150011,
+      "center": {
+        "lat": 19.0943886,
+        "lon": 72.8660105
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353418102,
+      "center": {
+        "lat": 18.982644,
+        "lon": 72.8580374
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353418159,
+      "center": {
+        "lat": 18.9795015,
+        "lon": 72.8468872
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353418478,
+      "center": {
+        "lat": 19.0699706,
+        "lon": 72.8809965
+      },
+      "tags": {
+        "building": "warehouse",
+        "name": "Kurla Warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353424934,
+      "center": {
+        "lat": 19.0703276,
+        "lon": 72.8790973
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Lakshmi Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353749786,
+      "center": {
+        "lat": 19.1751989,
+        "lon": 72.8737633
+      },
+      "tags": {
+        "addr:city": "mumbai",
+        "addr:district": "Mumbai Suburban",
+        "addr:postcode": "400063",
+        "addr:street": "Film City Road",
+        "amenity": "cafe",
+        "building": "warehouse",
+        "cuisine": "coffee_shop;sandwich;american",
+        "internet_access": "wlan",
+        "internet_access:fee": "no",
+        "name": "Cafe Coffee Day",
+        "opening_hours": "Mo-Su 11:00-20:00",
+        "outdoor_seating": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 353986113,
+      "center": {
+        "lat": 19.0138757,
+        "lon": 73.0177188
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "addr:postcode": "400706",
+        "addr:street": "Sant Dnyaneshwar Maharaj Marg",
+        "amenity": "marketplace",
+        "building": "retail",
+        "level": "3",
+        "name": "Adarsh Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015668,
+      "center": {
+        "lat": 19.0225101,
+        "lon": 73.108617
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015670,
+      "center": {
+        "lat": 19.0249205,
+        "lon": 73.1100554
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015676,
+      "center": {
+        "lat": 19.0248011,
+        "lon": 73.1117031
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015680,
+      "center": {
+        "lat": 19.0255753,
+        "lon": 73.1127445
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015683,
+      "center": {
+        "lat": 19.0246394,
+        "lon": 73.1102731
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015688,
+      "center": {
+        "lat": 19.0250921,
+        "lon": 73.1114632
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015689,
+      "center": {
+        "lat": 19.0233162,
+        "lon": 73.1097171
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015692,
+      "center": {
+        "lat": 19.0240856,
+        "lon": 73.1107473
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015699,
+      "center": {
+        "lat": 19.0253566,
+        "lon": 73.1112406
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015702,
+      "center": {
+        "lat": 19.0226061,
+        "lon": 73.1080989
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015706,
+      "center": {
+        "lat": 19.0233477,
+        "lon": 73.1090808
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015713,
+      "center": {
+        "lat": 19.0258618,
+        "lon": 73.1125169
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015714,
+      "center": {
+        "lat": 19.0241285,
+        "lon": 73.1089949
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015716,
+      "center": {
+        "lat": 19.0264071,
+        "lon": 73.1120877
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015721,
+      "center": {
+        "lat": 19.0230786,
+        "lon": 73.1081619
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015726,
+      "center": {
+        "lat": 19.0233371,
+        "lon": 73.1079386
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015727,
+      "center": {
+        "lat": 19.0238704,
+        "lon": 73.1092103
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015730,
+      "center": {
+        "lat": 19.0243781,
+        "lon": 73.1104909
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015733,
+      "center": {
+        "lat": 19.0256344,
+        "lon": 73.1110269
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 354015734,
+      "center": {
+        "lat": 19.026138,
+        "lon": 73.1123107
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357082983,
+      "center": {
+        "lat": 19.0313174,
+        "lon": 72.8589503
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Mahatma Gandhi Market",
+        "name:etymology:wikidata": "Q1001"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357113789,
+      "center": {
+        "lat": 19.0884452,
+        "lon": 72.9101442
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357113793,
+      "center": {
+        "lat": 19.0886675,
+        "lon": 72.910423
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357113800,
+      "center": {
+        "lat": 19.0893953,
+        "lon": 72.9113076
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357113809,
+      "center": {
+        "lat": 19.0891603,
+        "lon": 72.9110165
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 357113818,
+      "center": {
+        "lat": 19.088904,
+        "lon": 72.9107019
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 358489270,
+      "center": {
+        "lat": 18.9461984,
+        "lon": 72.8353238
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Mahatma Jyotiba Phule Wholesale Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359910889,
+      "center": {
+        "lat": 18.5715089,
+        "lon": 73.7943819
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928658,
+      "center": {
+        "lat": 18.5197294,
+        "lon": 73.9261437
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928673,
+      "center": {
+        "lat": 18.5202291,
+        "lon": 73.9293879
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928701,
+      "center": {
+        "lat": 18.5204474,
+        "lon": 73.9206583
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928707,
+      "center": {
+        "lat": 18.5204967,
+        "lon": 73.9236238
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928716,
+      "center": {
+        "lat": 18.5205206,
+        "lon": 73.9267708
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928725,
+      "center": {
+        "lat": 18.5204076,
+        "lon": 73.9290832
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928749,
+      "center": {
+        "lat": 18.5218225,
+        "lon": 73.9269204
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928763,
+      "center": {
+        "lat": 18.5195272,
+        "lon": 73.923722
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928765,
+      "center": {
+        "lat": 18.5204959,
+        "lon": 73.9231549
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928773,
+      "center": {
+        "lat": 18.5197796,
+        "lon": 73.9268716
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359928783,
+      "center": {
+        "lat": 18.5197079,
+        "lon": 73.926311
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359942198,
+      "center": {
+        "lat": 18.5207618,
+        "lon": 73.9283927
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359942277,
+      "center": {
+        "lat": 18.5206891,
+        "lon": 73.9283095
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 359942344,
+      "center": {
+        "lat": 18.5208332,
+        "lon": 73.928745
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360242648,
+      "center": {
+        "lat": 18.5943026,
+        "lon": 73.7841272
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360256407,
+      "center": {
+        "lat": 18.453433,
+        "lon": 73.8900354
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "0",
+        "disused:shop": "supermarket",
+        "old_name": "Reliance Fresh",
+        "start_date": "October 2019",
+        "wheelchair": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360306555,
+      "center": {
+        "lat": 18.5512519,
+        "lon": 73.9484739
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360306805,
+      "center": {
+        "lat": 18.5511527,
+        "lon": 73.949042
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360306930,
+      "center": {
+        "lat": 18.5521197,
+        "lon": 73.9486376
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 360307058,
+      "center": {
+        "lat": 18.5511372,
+        "lon": 73.9487283
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 365248296,
+      "center": {
+        "lat": 18.5293013,
+        "lon": 73.8625266
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 365248299,
+      "center": {
+        "lat": 18.5292856,
+        "lon": 73.862266
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 365248320,
+      "center": {
+        "lat": 18.5295213,
+        "lon": 73.8622396
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 385987159,
+      "center": {
+        "lat": 19.1180879,
+        "lon": 74.7348184
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Shopping Complex"
+      }
+    },
+    {
+      "type": "way",
+      "id": 414341802,
+      "center": {
+        "lat": 20.130232,
+        "lon": 72.8688465
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "fixme": "opening hours",
+        "name": "Market place of Zari Only tuesday",
+        "opening_hours": "Tu 00-00"
+      }
+    },
+    {
+      "type": "way",
+      "id": 415984454,
+      "center": {
+        "lat": 19.0348026,
+        "lon": 73.0200105
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 416559780,
+      "center": {
+        "lat": 19.0627645,
+        "lon": 72.8980066
+      },
+      "tags": {
+        "addr:city": "Chembur, Mumbai",
+        "addr:postcode": "400071",
+        "addr:street": "Ramakrishna Chemburkar Marg",
+        "amenity": "marketplace",
+        "building": "roof",
+        "name": "Jai Kisan Mandai",
+        "opening_hours": "08:00-21:00",
+        "operator": "Jai Kisan Mandai Sanghatan"
+      }
+    },
+    {
+      "type": "way",
+      "id": 426750555,
+      "center": {
+        "lat": 18.9466552,
+        "lon": 72.8360803
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "retail",
+        "name": "Manish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 433255062,
+      "center": {
+        "lat": 19.1730664,
+        "lon": 72.9622538
+      },
+      "tags": {
+        "addr:city": "Mulund (East)",
+        "addr:postcode": "400081",
+        "addr:street": "V B Phadke Marg",
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 458898943,
+      "center": {
+        "lat": 19.4745566,
+        "lon": 74.6190993
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Weekly Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 530236909,
+      "center": {
+        "lat": 19.2065303,
+        "lon": 73.8702325
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Junnar Market Yard."
+      }
+    },
+    {
+      "type": "way",
+      "id": 558708646,
+      "center": {
+        "lat": 19.0143038,
+        "lon": 73.0166425
+      },
+      "tags": {
+        "addr:city": "Navi Mumbai",
+        "addr:housenumber": "Sector-48",
+        "addr:postcode": "400706",
+        "addr:street": "Sant Dnyaneshwar Maharaj Marg",
+        "amenity": "marketplace",
+        "name": "Sector-48 Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 563777354,
+      "center": {
+        "lat": 18.4666024,
+        "lon": 73.7647199
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Gol Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 602557349,
+      "center": {
+        "lat": 19.3895599,
+        "lon": 74.6467444
+      },
+      "tags": {
+        "addr:city": "Rahuri",
+        "addr:postcode": "413705",
+        "amenity": "marketplace",
+        "building": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 625809278,
+      "center": {
+        "lat": 18.9991592,
+        "lon": 72.8494932
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sewri Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 626348893,
+      "center": {
+        "lat": 19.0616805,
+        "lon": 72.9166232
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "industrial",
+        "name": "Janata Timber Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 652167195,
+      "center": {
+        "lat": 19.0120698,
+        "lon": 73.0150244
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 658051831,
+      "center": {
+        "lat": 18.2788568,
+        "lon": 74.1611937
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 658557384,
+      "center": {
+        "lat": 18.7070657,
+        "lon": 73.0299305
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665546546,
+      "center": {
+        "lat": 19.172984,
+        "lon": 72.954163
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Mulund Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688809,
+      "center": {
+        "lat": 19.158468,
+        "lon": 72.9523466
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688810,
+      "center": {
+        "lat": 19.1609446,
+        "lon": 72.9523134
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688811,
+      "center": {
+        "lat": 19.1608064,
+        "lon": 72.9518297
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688812,
+      "center": {
+        "lat": 19.161146,
+        "lon": 72.95112
+      },
+      "tags": {
+        "building": "warehouse",
+        "layer": "1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688813,
+      "center": {
+        "lat": 19.1606764,
+        "lon": 72.9513874
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 665688814,
+      "center": {
+        "lat": 19.1588813,
+        "lon": 72.9531875
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 675598433,
+      "center": {
+        "lat": 20.2807433,
+        "lon": 72.8769025
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "1",
+        "height": "3"
+      }
+    },
+    {
+      "type": "way",
+      "id": 680077236,
+      "center": {
+        "lat": 18.9593702,
+        "lon": 72.8374994
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Dongri Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 680538979,
+      "center": {
+        "lat": 19.193001,
+        "lon": 72.9784232
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 693742394,
+      "center": {
+        "lat": 18.6048358,
+        "lon": 73.7738117
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Kaverinagar Mandai",
+        "name:mr": "\u0915\u093e\u0935\u0947\u0930\u0940\u0928\u0917\u0930 \u092e\u0902\u0921\u0908",
+        "shop": "greengrocer"
+      }
+    },
+    {
+      "type": "way",
+      "id": 697565552,
+      "center": {
+        "lat": 18.636411,
+        "lon": 73.7248991
+      },
+      "tags": {
+        "building": "warehouse",
+        "name": "Grand Polycoats Warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 727741043,
+      "center": {
+        "lat": 19.1435448,
+        "lon": 72.9929352
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Local Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776319,
+      "center": {
+        "lat": 19.2417203,
+        "lon": 73.0188554
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776320,
+      "center": {
+        "lat": 19.2416354,
+        "lon": 73.0193578
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776321,
+      "center": {
+        "lat": 19.241541,
+        "lon": 73.0198644
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776322,
+      "center": {
+        "lat": 19.2414679,
+        "lon": 73.0203613
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776323,
+      "center": {
+        "lat": 19.2418144,
+        "lon": 73.0183534
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776324,
+      "center": {
+        "lat": 19.2413946,
+        "lon": 73.0208784
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776325,
+      "center": {
+        "lat": 19.2422455,
+        "lon": 73.021045
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776326,
+      "center": {
+        "lat": 19.2423382,
+        "lon": 73.0205189
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776327,
+      "center": {
+        "lat": 19.2424274,
+        "lon": 73.0200307
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776328,
+      "center": {
+        "lat": 19.2424977,
+        "lon": 73.0195161
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776329,
+      "center": {
+        "lat": 19.242577,
+        "lon": 73.0190257
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776330,
+      "center": {
+        "lat": 19.2426819,
+        "lon": 73.0185197
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 801776331,
+      "center": {
+        "lat": 19.2418083,
+        "lon": 73.0178241
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 804813184,
+      "center": {
+        "lat": 20.1406261,
+        "lon": 74.2227283
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612541,
+      "center": {
+        "lat": 19.2176184,
+        "lon": 72.8554101
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612542,
+      "center": {
+        "lat": 19.2174107,
+        "lon": 72.855785
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612543,
+      "center": {
+        "lat": 19.2182132,
+        "lon": 72.8562768
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612544,
+      "center": {
+        "lat": 19.2184152,
+        "lon": 72.8559027
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612545,
+      "center": {
+        "lat": 19.218647,
+        "lon": 72.8554976
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612546,
+      "center": {
+        "lat": 19.2190712,
+        "lon": 72.8567932
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612547,
+      "center": {
+        "lat": 19.2192739,
+        "lon": 72.8564176
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612548,
+      "center": {
+        "lat": 19.2194604,
+        "lon": 72.8559634
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 807612549,
+      "center": {
+        "lat": 19.219826,
+        "lon": 72.8556471
+      },
+      "tags": {
+        "building": "warehouse",
+        "roof:colour": "green",
+        "roof:shape": "gabled"
+      }
+    },
+    {
+      "type": "way",
+      "id": 827899850,
+      "center": {
+        "lat": 19.0397398,
+        "lon": 73.0190734
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 828076213,
+      "center": {
+        "lat": 19.0209249,
+        "lon": 73.0115758
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Karave Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 828169266,
+      "center": {
+        "lat": 20.0431516,
+        "lon": 74.4854486
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 828169267,
+      "center": {
+        "lat": 20.0411862,
+        "lon": 74.4854043
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 861252129,
+      "center": {
+        "lat": 19.0708816,
+        "lon": 74.6844913
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Onion MarketYard"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824754,
+      "center": {
+        "lat": 19.239721,
+        "lon": 72.9702353
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824756,
+      "center": {
+        "lat": 19.2394845,
+        "lon": 72.9702803
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824759,
+      "center": {
+        "lat": 19.2388194,
+        "lon": 72.970396
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824761,
+      "center": {
+        "lat": 19.2390446,
+        "lon": 72.9703577
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824762,
+      "center": {
+        "lat": 19.2391441,
+        "lon": 72.9703396
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824763,
+      "center": {
+        "lat": 19.2390669,
+        "lon": 72.9710968
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824764,
+      "center": {
+        "lat": 19.2399671,
+        "lon": 72.9711042
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824765,
+      "center": {
+        "lat": 19.239863,
+        "lon": 72.9711176
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824766,
+      "center": {
+        "lat": 19.2397497,
+        "lon": 72.9711292
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824767,
+      "center": {
+        "lat": 19.2396206,
+        "lon": 72.9710523
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824768,
+      "center": {
+        "lat": 19.2395139,
+        "lon": 72.9710731
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824769,
+      "center": {
+        "lat": 19.2393994,
+        "lon": 72.9710916
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824770,
+      "center": {
+        "lat": 19.2392951,
+        "lon": 72.9711155
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824771,
+      "center": {
+        "lat": 19.2391773,
+        "lon": 72.971106
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824772,
+      "center": {
+        "lat": 19.2389563,
+        "lon": 72.971119
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824773,
+      "center": {
+        "lat": 19.240119,
+        "lon": 72.9710767
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 900824774,
+      "center": {
+        "lat": 19.2399956,
+        "lon": 72.9702821
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "2",
+        "roof:levels": "1",
+        "roof:shape": "shed"
+      }
+    },
+    {
+      "type": "way",
+      "id": 910939789,
+      "center": {
+        "lat": 19.2433723,
+        "lon": 72.9674997
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457128,
+      "center": {
+        "lat": 19.2153764,
+        "lon": 72.8550729
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457129,
+      "center": {
+        "lat": 19.2160522,
+        "lon": 72.855164
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457130,
+      "center": {
+        "lat": 19.216796,
+        "lon": 72.8623645
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457131,
+      "center": {
+        "lat": 19.2167029,
+        "lon": 72.8613593
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457132,
+      "center": {
+        "lat": 19.2165961,
+        "lon": 72.8603465
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457133,
+      "center": {
+        "lat": 19.2164948,
+        "lon": 72.859346
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457134,
+      "center": {
+        "lat": 19.2163948,
+        "lon": 72.8583134
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457135,
+      "center": {
+        "lat": 19.2162972,
+        "lon": 72.857337
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457136,
+      "center": {
+        "lat": 19.215868,
+        "lon": 72.8573705
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457137,
+      "center": {
+        "lat": 19.2159578,
+        "lon": 72.8584032
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457138,
+      "center": {
+        "lat": 19.2172628,
+        "lon": 72.8622984
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457139,
+      "center": {
+        "lat": 19.2176997,
+        "lon": 72.8622487
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457140,
+      "center": {
+        "lat": 19.217173,
+        "lon": 72.861306
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457141,
+      "center": {
+        "lat": 19.2176099,
+        "lon": 72.8612563
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457142,
+      "center": {
+        "lat": 19.2170641,
+        "lon": 72.8602961
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457143,
+      "center": {
+        "lat": 19.217501,
+        "lon": 72.8602465
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457144,
+      "center": {
+        "lat": 19.2169614,
+        "lon": 72.8592917
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457145,
+      "center": {
+        "lat": 19.2173983,
+        "lon": 72.8592421
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457146,
+      "center": {
+        "lat": 19.2171989,
+        "lon": 72.857331
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457147,
+      "center": {
+        "lat": 19.2172913,
+        "lon": 72.8582583
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457148,
+      "center": {
+        "lat": 19.2168544,
+        "lon": 72.8583079
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 912457149,
+      "center": {
+        "lat": 19.2167596,
+        "lon": 72.8572781
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211288,
+      "center": {
+        "lat": 19.2421399,
+        "lon": 73.0219445
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211297,
+      "center": {
+        "lat": 19.2455493,
+        "lon": 73.0206713
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211300,
+      "center": {
+        "lat": 19.2454364,
+        "lon": 73.0190952
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211301,
+      "center": {
+        "lat": 19.243181,
+        "lon": 73.0206407
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211302,
+      "center": {
+        "lat": 19.2455802,
+        "lon": 73.0203283
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211303,
+      "center": {
+        "lat": 19.2456784,
+        "lon": 73.0198497
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211312,
+      "center": {
+        "lat": 19.2429088,
+        "lon": 73.0221381
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211313,
+      "center": {
+        "lat": 19.2430888,
+        "lon": 73.0211594
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211314,
+      "center": {
+        "lat": 19.243009,
+        "lon": 73.0217018
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 913211315,
+      "center": {
+        "lat": 19.2421601,
+        "lon": 73.0214943
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936736939,
+      "center": {
+        "lat": 19.2141388,
+        "lon": 72.8593415
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936736940,
+      "center": {
+        "lat": 19.2137526,
+        "lon": 72.8593689
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936736941,
+      "center": {
+        "lat": 19.2145966,
+        "lon": 72.8604715
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936736942,
+      "center": {
+        "lat": 19.2149399,
+        "lon": 72.8604185
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936736943,
+      "center": {
+        "lat": 19.2142523,
+        "lon": 72.8604165
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936737007,
+      "center": {
+        "lat": 19.2155262,
+        "lon": 72.8584508
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936737040,
+      "center": {
+        "lat": 19.217753,
+        "lon": 72.859242
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936737041,
+      "center": {
+        "lat": 19.217851,
+        "lon": 72.8601244
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936737042,
+      "center": {
+        "lat": 19.2180153,
+        "lon": 72.8613211
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 936737043,
+      "center": {
+        "lat": 19.2181067,
+        "lon": 72.8621295
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 938057255,
+      "center": {
+        "lat": 18.6915847,
+        "lon": 73.6722924
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 950095639,
+      "center": {
+        "lat": 19.1503614,
+        "lon": 72.9954587
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Jai Bhawani Dainandin Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444062,
+      "center": {
+        "lat": 19.2444863,
+        "lon": 73.0315253
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444063,
+      "center": {
+        "lat": 19.2452675,
+        "lon": 73.0314471
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444064,
+      "center": {
+        "lat": 19.2445401,
+        "lon": 73.0322358
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444065,
+      "center": {
+        "lat": 19.2443742,
+        "lon": 73.0329761
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444066,
+      "center": {
+        "lat": 19.2437071,
+        "lon": 73.0330239
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444067,
+      "center": {
+        "lat": 19.243021,
+        "lon": 73.0330723
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444068,
+      "center": {
+        "lat": 19.2436608,
+        "lon": 73.0322857
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444069,
+      "center": {
+        "lat": 19.2429689,
+        "lon": 73.0323345
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444070,
+      "center": {
+        "lat": 19.2435039,
+        "lon": 73.0315592
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444071,
+      "center": {
+        "lat": 19.2428679,
+        "lon": 73.0316035
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444094,
+      "center": {
+        "lat": 19.2455127,
+        "lon": 73.0379178
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444095,
+      "center": {
+        "lat": 19.2439552,
+        "lon": 73.0381367
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444096,
+      "center": {
+        "lat": 19.2447568,
+        "lon": 73.0379192
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444097,
+      "center": {
+        "lat": 19.2446241,
+        "lon": 73.0382362
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444098,
+      "center": {
+        "lat": 19.2445182,
+        "lon": 73.0374987
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444099,
+      "center": {
+        "lat": 19.2444997,
+        "lon": 73.0372046
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444100,
+      "center": {
+        "lat": 19.2445435,
+        "lon": 73.0367734
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444101,
+      "center": {
+        "lat": 19.2445237,
+        "lon": 73.0364603
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444102,
+      "center": {
+        "lat": 19.2432361,
+        "lon": 73.0392591
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444103,
+      "center": {
+        "lat": 19.2431956,
+        "lon": 73.0388298
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444104,
+      "center": {
+        "lat": 19.2433793,
+        "lon": 73.0381853
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444105,
+      "center": {
+        "lat": 19.2433208,
+        "lon": 73.0374395
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444106,
+      "center": {
+        "lat": 19.2432788,
+        "lon": 73.0367086
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444107,
+      "center": {
+        "lat": 19.2432215,
+        "lon": 73.0359871
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444108,
+      "center": {
+        "lat": 19.2427637,
+        "lon": 73.035131
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444109,
+      "center": {
+        "lat": 19.2427819,
+        "lon": 73.0354206
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444110,
+      "center": {
+        "lat": 19.2421661,
+        "lon": 73.0316506
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444111,
+      "center": {
+        "lat": 19.2422572,
+        "lon": 73.0323846
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444112,
+      "center": {
+        "lat": 19.2423117,
+        "lon": 73.0331223
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444113,
+      "center": {
+        "lat": 19.2423586,
+        "lon": 73.0338424
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444114,
+      "center": {
+        "lat": 19.2424041,
+        "lon": 73.0345813
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444115,
+      "center": {
+        "lat": 19.2421458,
+        "lon": 73.0353217
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444116,
+      "center": {
+        "lat": 19.2425206,
+        "lon": 73.0360365
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444117,
+      "center": {
+        "lat": 19.2425586,
+        "lon": 73.0367594
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444118,
+      "center": {
+        "lat": 19.2426017,
+        "lon": 73.0374902
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444119,
+      "center": {
+        "lat": 19.2426624,
+        "lon": 73.0382359
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444120,
+      "center": {
+        "lat": 19.2427143,
+        "lon": 73.0389641
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444121,
+      "center": {
+        "lat": 19.2424826,
+        "lon": 73.0395824
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444122,
+      "center": {
+        "lat": 19.2410138,
+        "lon": 73.0403735
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444123,
+      "center": {
+        "lat": 19.2404083,
+        "lon": 73.0397284
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444124,
+      "center": {
+        "lat": 19.2406289,
+        "lon": 73.0398504
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444125,
+      "center": {
+        "lat": 19.2411469,
+        "lon": 73.0398161
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444126,
+      "center": {
+        "lat": 19.2418939,
+        "lon": 73.0397634
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444127,
+      "center": {
+        "lat": 19.2396716,
+        "lon": 73.0390676
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444128,
+      "center": {
+        "lat": 19.2418459,
+        "lon": 73.0392337
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444129,
+      "center": {
+        "lat": 19.2418263,
+        "lon": 73.0389217
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444130,
+      "center": {
+        "lat": 19.2402764,
+        "lon": 73.0390302
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444131,
+      "center": {
+        "lat": 19.240296,
+        "lon": 73.0393328
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444132,
+      "center": {
+        "lat": 19.2411352,
+        "lon": 73.0391185
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444133,
+      "center": {
+        "lat": 19.2392751,
+        "lon": 73.038471
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444134,
+      "center": {
+        "lat": 19.2396169,
+        "lon": 73.0384571
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444135,
+      "center": {
+        "lat": 19.2402447,
+        "lon": 73.0385773
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444136,
+      "center": {
+        "lat": 19.240225,
+        "lon": 73.0382652
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444137,
+      "center": {
+        "lat": 19.2410838,
+        "lon": 73.0383537
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444138,
+      "center": {
+        "lat": 19.2417945,
+        "lon": 73.0384688
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444139,
+      "center": {
+        "lat": 19.2417748,
+        "lon": 73.0381568
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444140,
+      "center": {
+        "lat": 19.2408657,
+        "lon": 73.0283533
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444141,
+      "center": {
+        "lat": 19.2395005,
+        "lon": 73.0372721
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444142,
+      "center": {
+        "lat": 19.241385,
+        "lon": 73.0377593
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444143,
+      "center": {
+        "lat": 19.2397805,
+        "lon": 73.0375672
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444144,
+      "center": {
+        "lat": 19.2397996,
+        "lon": 73.0378712
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444145,
+      "center": {
+        "lat": 19.2413659,
+        "lon": 73.0374554
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444146,
+      "center": {
+        "lat": 19.2402379,
+        "lon": 73.0369605
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444147,
+      "center": {
+        "lat": 19.2417035,
+        "lon": 73.0370002
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444148,
+      "center": {
+        "lat": 19.2408789,
+        "lon": 73.0367626
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444149,
+      "center": {
+        "lat": 19.2408974,
+        "lon": 73.0370571
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444150,
+      "center": {
+        "lat": 19.241685,
+        "lon": 73.0367057
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444151,
+      "center": {
+        "lat": 19.2416527,
+        "lon": 73.0362736
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444152,
+      "center": {
+        "lat": 19.2407929,
+        "lon": 73.0360408
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444153,
+      "center": {
+        "lat": 19.2408113,
+        "lon": 73.0363329
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444154,
+      "center": {
+        "lat": 19.2416343,
+        "lon": 73.0359815
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444155,
+      "center": {
+        "lat": 19.2415989,
+        "lon": 73.035545
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444156,
+      "center": {
+        "lat": 19.2407656,
+        "lon": 73.0356038
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444157,
+      "center": {
+        "lat": 19.2407465,
+        "lon": 73.0353013
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444158,
+      "center": {
+        "lat": 19.2415799,
+        "lon": 73.0352425
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444159,
+      "center": {
+        "lat": 19.2411828,
+        "lon": 73.034852
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444160,
+      "center": {
+        "lat": 19.2402371,
+        "lon": 73.034767
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444161,
+      "center": {
+        "lat": 19.2411633,
+        "lon": 73.0345425
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444162,
+      "center": {
+        "lat": 19.2391475,
+        "lon": 73.0338922
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444163,
+      "center": {
+        "lat": 19.2393357,
+        "lon": 73.0338848
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444164,
+      "center": {
+        "lat": 19.2395238,
+        "lon": 73.034
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444165,
+      "center": {
+        "lat": 19.241486,
+        "lon": 73.0341015
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444166,
+      "center": {
+        "lat": 19.2407647,
+        "lon": 73.0341524
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444167,
+      "center": {
+        "lat": 19.2400434,
+        "lon": 73.0342033
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444168,
+      "center": {
+        "lat": 19.2400241,
+        "lon": 73.0338973
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444169,
+      "center": {
+        "lat": 19.2407454,
+        "lon": 73.0338465
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444170,
+      "center": {
+        "lat": 19.2414668,
+        "lon": 73.0337956
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444171,
+      "center": {
+        "lat": 19.2386247,
+        "lon": 73.0333945
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444172,
+      "center": {
+        "lat": 19.2396301,
+        "lon": 73.0333356
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444173,
+      "center": {
+        "lat": 19.240742,
+        "lon": 73.0334119
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444174,
+      "center": {
+        "lat": 19.2414367,
+        "lon": 73.0333629
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444175,
+      "center": {
+        "lat": 19.2407232,
+        "lon": 73.0331123
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444176,
+      "center": {
+        "lat": 19.2414178,
+        "lon": 73.0330632
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444177,
+      "center": {
+        "lat": 19.2424897,
+        "lon": 73.0309431
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444178,
+      "center": {
+        "lat": 19.2438565,
+        "lon": 73.0302498
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444179,
+      "center": {
+        "lat": 19.2438854,
+        "lon": 73.0308447
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444180,
+      "center": {
+        "lat": 19.2424523,
+        "lon": 73.0303488
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444181,
+      "center": {
+        "lat": 19.2398819,
+        "lon": 73.0325791
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444182,
+      "center": {
+        "lat": 19.2397958,
+        "lon": 73.0318544
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444183,
+      "center": {
+        "lat": 19.2395446,
+        "lon": 73.0311349
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444184,
+      "center": {
+        "lat": 19.2394312,
+        "lon": 73.0305648
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444185,
+      "center": {
+        "lat": 19.2402972,
+        "lon": 73.0294061
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444186,
+      "center": {
+        "lat": 19.2430879,
+        "lon": 73.0292125
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444187,
+      "center": {
+        "lat": 19.2448219,
+        "lon": 73.0290869
+      },
+      "tags": {
+        "building": "warehouse",
+        "layer": "-1"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444188,
+      "center": {
+        "lat": 19.2372198,
+        "lon": 73.0319434
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444189,
+      "center": {
+        "lat": 19.2370656,
+        "lon": 73.0320483
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444192,
+      "center": {
+        "lat": 19.2364635,
+        "lon": 73.0295192
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444193,
+      "center": {
+        "lat": 19.2355934,
+        "lon": 73.0306904
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444194,
+      "center": {
+        "lat": 19.2351738,
+        "lon": 73.0310751
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444195,
+      "center": {
+        "lat": 19.2347541,
+        "lon": 73.0314599
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444196,
+      "center": {
+        "lat": 19.2343344,
+        "lon": 73.0318446
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444197,
+      "center": {
+        "lat": 19.237492,
+        "lon": 73.0328216
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444198,
+      "center": {
+        "lat": 19.237576,
+        "lon": 73.0334237
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444199,
+      "center": {
+        "lat": 19.2372119,
+        "lon": 73.0337575
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444200,
+      "center": {
+        "lat": 19.2367975,
+        "lon": 73.0341375
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444201,
+      "center": {
+        "lat": 19.2363829,
+        "lon": 73.0345175
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444202,
+      "center": {
+        "lat": 19.2395457,
+        "lon": 73.0356933
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444203,
+      "center": {
+        "lat": 19.2392148,
+        "lon": 73.0360814
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444204,
+      "center": {
+        "lat": 19.2387491,
+        "lon": 73.0365084
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444205,
+      "center": {
+        "lat": 19.2383304,
+        "lon": 73.0368922
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444206,
+      "center": {
+        "lat": 19.2374768,
+        "lon": 73.0358698
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444207,
+      "center": {
+        "lat": 19.23789,
+        "lon": 73.035491
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444208,
+      "center": {
+        "lat": 19.2383032,
+        "lon": 73.0351121
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444209,
+      "center": {
+        "lat": 19.2387163,
+        "lon": 73.0347333
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444210,
+      "center": {
+        "lat": 19.2353077,
+        "lon": 73.0331984
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444211,
+      "center": {
+        "lat": 19.2357209,
+        "lon": 73.0328195
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444212,
+      "center": {
+        "lat": 19.2361342,
+        "lon": 73.0324407
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 955444213,
+      "center": {
+        "lat": 19.2365474,
+        "lon": 73.0320618
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 965727920,
+      "center": {
+        "lat": 19.3893234,
+        "lon": 74.6465999
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 965727921,
+      "center": {
+        "lat": 19.3893208,
+        "lon": 74.6468426
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 981951747,
+      "center": {
+        "lat": 19.0099076,
+        "lon": 72.8296245
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "check_date:opening_hours": "2025-09-15",
+        "name:signed": "no",
+        "opening_hours:signed": "no"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001158,
+      "center": {
+        "lat": 18.9886955,
+        "lon": 72.850617
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001159,
+      "center": {
+        "lat": 18.9860425,
+        "lon": 72.8506181
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001160,
+      "center": {
+        "lat": 18.9862605,
+        "lon": 72.8500923
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001161,
+      "center": {
+        "lat": 18.9864816,
+        "lon": 72.8495601
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001162,
+      "center": {
+        "lat": 18.9839482,
+        "lon": 72.8502512
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001163,
+      "center": {
+        "lat": 18.9849216,
+        "lon": 72.848821
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001164,
+      "center": {
+        "lat": 18.9844716,
+        "lon": 72.8498781
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001165,
+      "center": {
+        "lat": 18.9847013,
+        "lon": 72.849346
+      },
+      "tags": {
+        "building": "warehouse",
+        "source": "Esri Word imagery"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001166,
+      "center": {
+        "lat": 18.9817801,
+        "lon": 72.848573
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001167,
+      "center": {
+        "lat": 18.9820722,
+        "lon": 72.8493586
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001168,
+      "center": {
+        "lat": 18.9825204,
+        "lon": 72.8482941
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001169,
+      "center": {
+        "lat": 18.9827483,
+        "lon": 72.8477778
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 991001170,
+      "center": {
+        "lat": 18.9797161,
+        "lon": 72.8463558
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 998131275,
+      "center": {
+        "lat": 19.9640267,
+        "lon": 74.4066429
+      },
+      "tags": {
+        "addr:city": "Rawande",
+        "amenity": "marketplace",
+        "name": "Friday Marketplace Rawande"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1063809518,
+      "center": {
+        "lat": 19.2791853,
+        "lon": 72.857795
+      },
+      "tags": {
+        "addr:city": "Mira Road East, Thane",
+        "addr:postcode": "401107",
+        "addr:street": "Poonam Sagar Road",
+        "amenity": "marketplace",
+        "building:levels": "1",
+        "name": "Mira Road Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1063930018,
+      "center": {
+        "lat": 19.2964926,
+        "lon": 72.869396
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1087708279,
+      "center": {
+        "lat": 18.5380866,
+        "lon": 73.8188263
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1088885833,
+      "center": {
+        "lat": 18.5449717,
+        "lon": 73.7943112
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1088911038,
+      "center": {
+        "lat": 18.5467154,
+        "lon": 73.7747198
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1092652841,
+      "center": {
+        "lat": 18.626854,
+        "lon": 73.7791182
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1098751703,
+      "center": {
+        "lat": 18.5105399,
+        "lon": 73.7662732
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "landuse": "commercial",
+        "name": "Bawdhan Market Yard"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1103135629,
+      "center": {
+        "lat": 18.5103488,
+        "lon": 73.7713861
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1123283747,
+      "center": {
+        "lat": 18.9997274,
+        "lon": 74.4405672
+      },
+      "tags": {
+        "addr:city": "Parner",
+        "amenity": "marketplace",
+        "name": "Onion Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1123427082,
+      "center": {
+        "lat": 19.0997878,
+        "lon": 72.8453109
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Parle Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1123599418,
+      "center": {
+        "lat": 18.5799387,
+        "lon": 73.9843956
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Farmers Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1126354791,
+      "center": {
+        "lat": 19.0951476,
+        "lon": 72.8660176
+      },
+      "tags": {
+        "building": "warehouse",
+        "name": "Cargo Terminal"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1126354792,
+      "center": {
+        "lat": 19.0943721,
+        "lon": 72.8650331
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1126354793,
+      "center": {
+        "lat": 19.0949715,
+        "lon": 72.8644772
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1126354796,
+      "center": {
+        "lat": 19.0964972,
+        "lon": 72.8676057
+      },
+      "tags": {
+        "building": "warehouse",
+        "name": "Cargo Terminal"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1127451347,
+      "center": {
+        "lat": 19.150165,
+        "lon": 72.936597
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Bhattipada Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1138256221,
+      "center": {
+        "lat": 18.5746154,
+        "lon": 73.8770009
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "check_date": "2026-03-11",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1150616850,
+      "center": {
+        "lat": 19.2301091,
+        "lon": 72.8557584
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Borivali Municpal Market",
+        "operator": "MCGM"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1160145867,
+      "center": {
+        "lat": 18.7362892,
+        "lon": 73.7982947
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1160145868,
+      "center": {
+        "lat": 18.737257,
+        "lon": 73.7973264
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1167296724,
+      "center": {
+        "lat": 19.1748471,
+        "lon": 72.9367606
+      },
+      "tags": {
+        "alt_name": "Jhulelal Bazaar",
+        "amenity": "marketplace",
+        "name": "Main Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1198429925,
+      "center": {
+        "lat": 18.5876692,
+        "lon": 73.7470029
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1204927154,
+      "center": {
+        "lat": 20.5784028,
+        "lon": 73.7477187
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Food Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1204927155,
+      "center": {
+        "lat": 20.5789819,
+        "lon": 73.7473442
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Food Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1214006811,
+      "center": {
+        "lat": 18.77089,
+        "lon": 73.816944
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1216472563,
+      "center": {
+        "lat": 19.1723816,
+        "lon": 72.9554517
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Mulund West Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1216472564,
+      "center": {
+        "lat": 19.1856783,
+        "lon": 72.9465817
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1243972963,
+      "center": {
+        "lat": 19.1717451,
+        "lon": 72.9573381
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1245601333,
+      "center": {
+        "lat": 18.5721455,
+        "lon": 73.7535397
+      },
+      "tags": {
+        "building": "warehouse",
+        "dark_store": "yes",
+        "name": "Zepto Dark Store",
+        "name:en": "Zepto Dark Store"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1253560100,
+      "center": {
+        "lat": 19.109776,
+        "lon": 72.8804813
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1253560103,
+      "center": {
+        "lat": 19.1091196,
+        "lon": 72.880376
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1256046423,
+      "center": {
+        "lat": 19.1184485,
+        "lon": 73.973629
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Junnar Road",
+        "amenity": "marketplace",
+        "building": "marketplace",
+        "name": "Mutha Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1256051291,
+      "center": {
+        "lat": 19.1202157,
+        "lon": 73.9682473
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Junnar Road",
+        "amenity": "marketplace",
+        "building": "market",
+        "name": "Weekly Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1261709652,
+      "center": {
+        "lat": 18.9363862,
+        "lon": 72.8415709
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183063,
+      "center": {
+        "lat": 19.1184726,
+        "lon": 73.9734607
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Bazarpeth Road",
+        "amenity": "marketplace",
+        "building": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183145,
+      "center": {
+        "lat": 19.1183442,
+        "lon": 73.9732959
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Bazarpeth Road",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183211,
+      "center": {
+        "lat": 19.1183864,
+        "lon": 73.9731496
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Bazarpeth Road",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183319,
+      "center": {
+        "lat": 19.1184218,
+        "lon": 73.9729844
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Bazarpeth Road",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183358,
+      "center": {
+        "lat": 19.1185335,
+        "lon": 73.9728731
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Bazarpeth Road",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263183947,
+      "center": {
+        "lat": 19.1183322,
+        "lon": 73.9737873
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1263184444,
+      "center": {
+        "lat": 19.1181485,
+        "lon": 73.9747474
+      },
+      "tags": {
+        "addr:city": "Narayangaon",
+        "addr:district": "Pune",
+        "addr:postcode": "410504",
+        "addr:street": "Pune Nashik Road",
+        "amenity": "marketplace",
+        "name": "Fulsundar Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1266102032,
+      "center": {
+        "lat": 18.4726306,
+        "lon": 73.9563446
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1266102033,
+      "center": {
+        "lat": 18.4724533,
+        "lon": 73.9578494
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1283239042,
+      "center": {
+        "lat": 19.7201831,
+        "lon": 74.1348762
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "shed",
+        "name": "onion market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1283239043,
+      "center": {
+        "lat": 19.7195843,
+        "lon": 74.1350717
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "shed",
+        "name": "onion market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1283239044,
+      "center": {
+        "lat": 19.7197363,
+        "lon": 74.135112
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "market office"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1283539193,
+      "center": {
+        "lat": 18.3437569,
+        "lon": 74.0304046
+      },
+      "tags": {
+        "addr:city": "saswad",
+        "addr:district": "Pune",
+        "addr:postcode": "412301",
+        "addr:street": "Saswad Pmpml Bus Stand Road",
+        "amenity": "marketplace",
+        "name": "Mahatma Phule Vegetables Market",
+        "name:etymology:wikidata": "Q314394",
+        "operator": "corporation"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1289063011,
+      "center": {
+        "lat": 18.9738339,
+        "lon": 72.8290554
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1289361538,
+      "center": {
+        "lat": 19.167373,
+        "lon": 72.9319705
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Tuesday Evening Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1330572876,
+      "center": {
+        "lat": 19.3002537,
+        "lon": 73.2217519
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "name": "Temple Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1330679653,
+      "center": {
+        "lat": 19.0873608,
+        "lon": 72.9069454
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Ghatkopar West Vegetable Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1330679654,
+      "center": {
+        "lat": 19.0863076,
+        "lon": 72.9055497
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Ghatkopar West Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1336757047,
+      "center": {
+        "lat": 19.9818163,
+        "lon": 73.782191
+      },
+      "tags": {
+        "building": "warehouse",
+        "building:levels": "0",
+        "name": "Chaudhari Cement Supplier"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1360648725,
+      "center": {
+        "lat": 19.1304334,
+        "lon": 74.7402479
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Yashoda Market Ground"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1360914602,
+      "center": {
+        "lat": 19.1797612,
+        "lon": 73.2398202
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Thursday Market",
+        "opening_hours": "Th 15:00-22:00"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1369516400,
+      "center": {
+        "lat": 18.7379572,
+        "lon": 73.7975899
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1369516401,
+      "center": {
+        "lat": 18.737633,
+        "lon": 73.7986963
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1369516402,
+      "center": {
+        "lat": 18.7369483,
+        "lon": 73.7985319
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1370778077,
+      "center": {
+        "lat": 18.5426152,
+        "lon": 73.5987289
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1370784058,
+      "center": {
+        "lat": 18.523753,
+        "lon": 73.6189567
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "roof"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1374671929,
+      "center": {
+        "lat": 19.0462378,
+        "lon": 72.8539924
+      },
+      "tags": {
+        "addr:city": "Mumbai",
+        "addr:district": "Dharavi Koliwada",
+        "amenity": "marketplace",
+        "building": "roof",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1376379690,
+      "center": {
+        "lat": 19.0957462,
+        "lon": 72.8634652
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1377702018,
+      "center": {
+        "lat": 18.5239533,
+        "lon": 73.6078677
+      },
+      "tags": {
+        "building": "warehouse",
+        "name": "Government Grain Godown"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1379011412,
+      "center": {
+        "lat": 19.0074611,
+        "lon": 72.8444446
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1385753676,
+      "center": {
+        "lat": 19.3925271,
+        "lon": 72.7820941
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "informal market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1386923076,
+      "center": {
+        "lat": 18.9674359,
+        "lon": 72.8304093
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1387934953,
+      "center": {
+        "lat": 18.9493555,
+        "lon": 72.8281221
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes",
+        "landuse": "retail",
+        "name": "Swadeshi Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1389296487,
+      "center": {
+        "lat": 19.3045202,
+        "lon": 72.8616377
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1390926975,
+      "center": {
+        "lat": 19.1749426,
+        "lon": 72.9615843
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Fish Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1391346720,
+      "center": {
+        "lat": 19.1716604,
+        "lon": 72.9578732
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Mulund East Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1391574380,
+      "center": {
+        "lat": 19.1785223,
+        "lon": 72.9491455
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1392347227,
+      "center": {
+        "lat": 19.1963256,
+        "lon": 72.9430952
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1394136081,
+      "center": {
+        "lat": 19.0463548,
+        "lon": 72.853783
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739481,
+      "center": {
+        "lat": 18.9850937,
+        "lon": 72.8521469
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739482,
+      "center": {
+        "lat": 18.9862001,
+        "lon": 72.8532918
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739483,
+      "center": {
+        "lat": 18.9833511,
+        "lon": 72.85074
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739487,
+      "center": {
+        "lat": 18.9836347,
+        "lon": 72.8527461
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739488,
+      "center": {
+        "lat": 18.9832206,
+        "lon": 72.8525623
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739489,
+      "center": {
+        "lat": 18.9858869,
+        "lon": 72.8544944
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739490,
+      "center": {
+        "lat": 18.9853119,
+        "lon": 72.8542161
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739491,
+      "center": {
+        "lat": 18.9847092,
+        "lon": 72.853921
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739492,
+      "center": {
+        "lat": 18.9840965,
+        "lon": 72.8536371
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739493,
+      "center": {
+        "lat": 18.9834537,
+        "lon": 72.853301
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739494,
+      "center": {
+        "lat": 18.9827702,
+        "lon": 72.8529843
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739495,
+      "center": {
+        "lat": 18.9827773,
+        "lon": 72.8520496
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739496,
+      "center": {
+        "lat": 18.982364,
+        "lon": 72.8520914
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739497,
+      "center": {
+        "lat": 18.9816659,
+        "lon": 72.8515846
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739498,
+      "center": {
+        "lat": 18.982067,
+        "lon": 72.8517853
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739499,
+      "center": {
+        "lat": 18.9811635,
+        "lon": 72.8510079
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739501,
+      "center": {
+        "lat": 18.9789658,
+        "lon": 72.8581065
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739502,
+      "center": {
+        "lat": 18.9797144,
+        "lon": 72.8589262
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739506,
+      "center": {
+        "lat": 18.9902148,
+        "lon": 72.8566572
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1396739515,
+      "center": {
+        "lat": 18.9853844,
+        "lon": 72.850964
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266781,
+      "center": {
+        "lat": 18.7364024,
+        "lon": 73.6463394
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266782,
+      "center": {
+        "lat": 18.7360706,
+        "lon": 73.6475913
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266783,
+      "center": {
+        "lat": 18.7361571,
+        "lon": 73.6469954
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266784,
+      "center": {
+        "lat": 18.7363433,
+        "lon": 73.6481174
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266785,
+      "center": {
+        "lat": 18.736253,
+        "lon": 73.6483932
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266786,
+      "center": {
+        "lat": 18.7361369,
+        "lon": 73.6486456
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266787,
+      "center": {
+        "lat": 18.735576,
+        "lon": 73.6479873
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266788,
+      "center": {
+        "lat": 18.7354933,
+        "lon": 73.6482728
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1408266789,
+      "center": {
+        "lat": 18.7354397,
+        "lon": 73.6485701
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409540040,
+      "center": {
+        "lat": 18.7679907,
+        "lon": 73.6836617
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409540041,
+      "center": {
+        "lat": 18.7682515,
+        "lon": 73.6833632
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409540043,
+      "center": {
+        "lat": 18.7683224,
+        "lon": 73.6864114
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409540065,
+      "center": {
+        "lat": 18.7699021,
+        "lon": 73.6874205
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409545857,
+      "center": {
+        "lat": 18.7717855,
+        "lon": 73.6947886
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409545876,
+      "center": {
+        "lat": 18.7726296,
+        "lon": 73.6904928
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1409545971,
+      "center": {
+        "lat": 18.7615725,
+        "lon": 73.693524
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1424659348,
+      "center": {
+        "lat": 19.066345,
+        "lon": 72.8358913
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1431923820,
+      "center": {
+        "lat": 18.7544083,
+        "lon": 73.8531754
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1443433030,
+      "center": {
+        "lat": 18.7526536,
+        "lon": 73.8616168
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1458934665,
+      "center": {
+        "lat": 18.6381722,
+        "lon": 73.8489501
+      },
+      "tags": {
+        "addr:city": "pune",
+        "addr:district": "haveli",
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1458936468,
+      "center": {
+        "lat": 18.5520566,
+        "lon": 73.8411671
+      },
+      "tags": {
+        "addr:city": "Pune",
+        "addr:district": "Pune",
+        "addr:postcode": "411020",
+        "amenity": "marketplace",
+        "name": "Gol market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1458954907,
+      "center": {
+        "lat": 18.6610346,
+        "lon": 73.8885948
+      },
+      "tags": {
+        "addr:city": "Pune",
+        "addr:district": "Pune",
+        "addr:postcode": "412105",
+        "addr:street": "Charholi Road",
+        "building": "warehouse",
+        "name": "Me. chaudhary tradus",
+        "payment:google_pay": "yes",
+        "shop": "general"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1459000655,
+      "center": {
+        "lat": 18.6487858,
+        "lon": 73.8372696
+      },
+      "tags": {
+        "addr:city": "Pune",
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1459178471,
+      "center": {
+        "lat": 19.1555812,
+        "lon": 72.8841468
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1459190187,
+      "center": {
+        "lat": 18.5299847,
+        "lon": 73.9072431
+      },
+      "tags": {
+        "addr:city": "pune",
+        "addr:district": "pune",
+        "addr:postcode": "411014",
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1459190287,
+      "center": {
+        "lat": 18.6405181,
+        "lon": 73.8468145
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1459218669,
+      "center": {
+        "lat": 19.1618292,
+        "lon": 72.9384315
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1461490410,
+      "center": {
+        "lat": 19.2064588,
+        "lon": 73.8704484
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1462788528,
+      "center": {
+        "lat": 19.0334862,
+        "lon": 73.1108785
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1462788529,
+      "center": {
+        "lat": 19.0334005,
+        "lon": 73.1088399
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466131662,
+      "center": {
+        "lat": 19.9981044,
+        "lon": 73.7802597
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Thakkar Bazzar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466135605,
+      "center": {
+        "lat": 19.989716,
+        "lon": 73.7331587
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466145724,
+      "center": {
+        "lat": 19.9982922,
+        "lon": 73.7897897
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "building": "yes"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466169800,
+      "center": {
+        "lat": 20.2047184,
+        "lon": 73.832033
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466462306,
+      "center": {
+        "lat": 19.9985102,
+        "lon": 73.7684794
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1466462307,
+      "center": {
+        "lat": 19.9985391,
+        "lon": 73.7673931
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Tibetan Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1469179163,
+      "center": {
+        "lat": 20.0078903,
+        "lon": 73.7941789
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Panchavati Bazaar"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1469526189,
+      "center": {
+        "lat": 20.0059764,
+        "lon": 73.7869941
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1469526190,
+      "center": {
+        "lat": 20.0064704,
+        "lon": 73.7890879
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "RK Circle Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1471657364,
+      "center": {
+        "lat": 19.1821934,
+        "lon": 72.9456486
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Veena Nagar Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1474687668,
+      "center": {
+        "lat": 19.3645857,
+        "lon": 73.178329
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1476227792,
+      "center": {
+        "lat": 19.9696064,
+        "lon": 73.7296975
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Sanjeev Nagar Vegetable Market",
+        "name:en": "Sanjeev Nagar Vegetable Market",
+        "name:mr": "\u0938\u0902\u091c\u0940\u0935 \u0928\u0917\u0930 \u092d\u093e\u091c\u0940 \u092e\u093e\u0930\u094d\u0915\u0947\u091f"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1476227794,
+      "center": {
+        "lat": 19.9698402,
+        "lon": 73.7286337
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1477372563,
+      "center": {
+        "lat": 19.9614888,
+        "lon": 73.7453913
+      },
+      "tags": {
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1479530744,
+      "center": {
+        "lat": 19.9016478,
+        "lon": 73.8276151
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Lewitt Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1484633055,
+      "center": {
+        "lat": 18.7073493,
+        "lon": 73.0312488
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1488580798,
+      "center": {
+        "lat": 18.5372727,
+        "lon": 73.8479758
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1488580799,
+      "center": {
+        "lat": 18.5370961,
+        "lon": 73.8480867
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1488610920,
+      "center": {
+        "lat": 18.5398781,
+        "lon": 73.8477769
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1489090638,
+      "center": {
+        "lat": 18.5979781,
+        "lon": 74.0065316
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1489090639,
+      "center": {
+        "lat": 18.5981046,
+        "lon": 74.0060715
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1489090640,
+      "center": {
+        "lat": 18.5979655,
+        "lon": 74.0058625
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1494387553,
+      "center": {
+        "lat": 18.2972347,
+        "lon": 73.2444318
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1494387554,
+      "center": {
+        "lat": 18.2982761,
+        "lon": 73.2439044
+      },
+      "tags": {
+        "building": "warehouse"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1550970766,
+      "center": {
+        "lat": 18.4994606,
+        "lon": 73.8460863
+      },
+      "tags": {
+        "addr:city": "Pune",
+        "addr:district": "Pune",
+        "addr:housenumber": "Parvti, Sinhgad Rd, near Janta Vasahat",
+        "addr:postcode": "411009",
+        "addr:street": "Janata Vasahat Road",
+        "amenity": "marketplace",
+        "name": "Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1560623730,
+      "center": {
+        "lat": 19.1418972,
+        "lon": 72.807457
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "opening_hours": "Mo-Su 10:00-22:00"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1571941420,
+      "center": {
+        "lat": 19.2910464,
+        "lon": 74.7270194
+      },
+      "tags": {
+        "addr:city": "Vambori",
+        "addr:district": "Ahilyanagar",
+        "addr:postcode": "413704",
+        "amenity": "marketplace",
+        "name": "APSC Market"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1571941763,
+      "center": {
+        "lat": 19.2907515,
+        "lon": 74.7267432
+      },
+      "tags": {
+        "addr:city": "Vambori",
+        "addr:district": "Ahilyanagar",
+        "addr:postcode": "413704",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1571942112,
+      "center": {
+        "lat": 19.2907374,
+        "lon": 74.7270338
+      },
+      "tags": {
+        "addr:city": "Vambori",
+        "addr:district": "Ahilyanagar",
+        "addr:postcode": "413704",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1571942250,
+      "center": {
+        "lat": 19.2907236,
+        "lon": 74.7272819
+      },
+      "tags": {
+        "addr:city": "Vambori",
+        "addr:district": "Ahilyanagar",
+        "addr:postcode": "413704",
+        "amenity": "marketplace"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1574018261,
+      "center": {
+        "lat": 19.0440829,
+        "lon": 72.8633785
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "name": "Indira Market",
+        "name:en": "Indira Market",
+        "name:mr": "\u0907\u0902\u0926\u093f\u0930\u093e \u092e\u093e\u0930\u094d\u0915\u0947\u091f"
+      }
+    },
+    {
+      "type": "way",
+      "id": 1585427849,
+      "center": {
+        "lat": 19.1436796,
+        "lon": 72.8366123
+      },
+      "tags": {
+        "amenity": "marketplace",
+        "sells:fruit": "yes",
+        "sells:vegetables": "yes"
+      }
+    }
+  ]
+}

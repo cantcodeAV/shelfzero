@@ -1,0 +1,137 @@
+{
+  "id": "h4sghvyjyt",
+  "doi": {
+    "id": "10.17632/h4sghvyjyt.2",
+    "status": "allocated",
+    "prefix": "10.17632"
+  },
+  "name": "Air, surface and dew point temperature under high humidity conditions during commercial cold storage of apples",
+  "description": "Humidity and temperature were recorded in a 50-ton commercial apple cold room. Measurements were taken inside multiple storage bins. Ventilation runtime and temperature setpoint of the cooling system were varied during four tests. The dew point can be calculated from air humidity and temperature, measured close to the fruit. A comparison of dew point and fruit surface temperature indicates whether moisture condensation on the fruit surface is likely. Controlled atmosphere conditions were applied during two tests. The tests were carried out during the winter season of 2024/25 near Ravensburg, Germany.",
+  "version": 2,
+  "contributors": [
+    {
+      "institution": {
+        "id": "ba1f10e8-e465-4d55-9636-604e63791f85",
+        "name": "University of Bremen",
+        "ror_id": "https://ror.org/04ers2y35"
+      },
+      "contribution": "Field tests, sensor hardware, data analysis, writing - original draft",
+      "profile_id": "f6c5fd7c-7e67-4919-ac09-257f02992dbd",
+      "first_name": "Reiner",
+      "last_name": "Jedermann",
+      "orcid_id": "0000-0002-0390-9143"
+    },
+    {
+      "contribution": "Field tests, air speed measurements",
+      "first_name": "Tuany Gabriela",
+      "last_name": "Hoffmann",
+      "orcid_id": "0000-0001-8216-5359"
+    },
+    {
+      "institution": {
+        "id": "c4e87f3b-9a2b-4b08-a9ab-827bb566dd76",
+        "name": "University of Hohenheim",
+        "ror_id": "https://ror.org/00b1c9541"
+      },
+      "contribution": "Providing resources, support of field tests",
+      "first_name": "Daniel Alexandre",
+      "last_name": "Neuwald",
+      "orcid_id": "0000-0002-7666-4271"
+    },
+    {
+      "contribution": "Providing resources, support of field tests",
+      "first_name": "Felix",
+      "last_name": "B\u00fcchele ",
+      "orcid_id": "0000-0002-9101-252X"
+    },
+    {
+      "contribution": "Field tests, Writing - Review & Editing",
+      "first_name": "Pramod Vasantrao",
+      "last_name": "Mahajan",
+      "orcid_id": "0000-0002-6597-9841"
+    }
+  ],
+  "versions": [
+    {
+      "version": 2,
+      "available": true,
+      "publish_date": "2026-06-22T17:39:27.485Z"
+    },
+    {
+      "version": 1,
+      "available": true,
+      "publish_date": "2026-03-28T19:46:18.032Z"
+    }
+  ],
+  "articles": [],
+  "categories": [
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-249563642",
+      "label": "Condensation"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-253237282",
+      "label": "Refrigeration"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-257946020",
+      "label": "Postharvest Storage"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-263682463",
+      "label": "Humidity"
+    }
+  ],
+  "institutions": [
+    {
+      "id": "ba1f10e8-e465-4d55-9636-604e63791f85",
+      "name": "University of Bremen",
+      "ror_id": "https://ror.org/04ers2y35"
+    }
+  ],
+  "available": true,
+  "method": "Sensor pairs were installed in 10 to 17 apple bins per test. Each pair consisted of Sensirion STS35 and SHT45 sensors for temperature and humidity measurements, respectively. Sensors were calibrated under high humidity conditions to improve accuracy. \nMATLAB example scripts are provided for dew point calculation and plotting of the data. \nSee [1] for an analysis of dew point undershoots.\nA detailed description of the data set was submitted to the Data-in-Brief Journal [2].\nPlease cite if using this data. Further publications on measurements in cold rooms can be found at http://intelligentcontainer.com/en/publications.html \n\n[1] R. Jedermann, T.G. Hoffmann, D.A. Neuwald, F. B\u00fcchele, P.V. Mahajan, Dew point undershoot mechanisms driving surface condensation in commercial apple cold storage, Postharvest Biology and Technology, 236(2026). https://doi.org/10.1016/j.postharvbio.2026.114264 \n[2] Jedermann, Reiner; Hoffmann, Tuany Gabriela; Neuwald, Daniel Alexandre; B\u00fcchele, Felix; Mahajan, Pramod Vasantrao: Time-series dataset of air temperature, fruit surface temperature and humidity in commercial apple cold storage, SUBMITTED to: Data-in-Brief\n",
+  "size": 0,
+  "owner": {
+    "institution": {
+      "id": "ba1f10e8-e465-4d55-9636-604e63791f85",
+      "name": "University of Bremen",
+      "ror_id": "https://ror.org/04ers2y35"
+    },
+    "contribution": "Field tests, sensor hardware, data analysis, writing - original draft",
+    "profile_id": "f6c5fd7c-7e67-4919-ac09-257f02992dbd",
+    "first_name": "Reiner",
+    "last_name": "Jedermann",
+    "orcid_id": "0000-0002-0390-9143"
+  },
+  "channel": "WEB",
+  "owner_id": "f6c5fd7c-7e67-4919-ac09-257f02992dbd",
+  "publish_date": "2026-06-22T17:39:27.485Z",
+  "data_licence": {
+    "id": "01d9c749-3c4d-4431-9df3-620b2dcfe144",
+    "description": "You can share, copy and modify this dataset so long as you give appropriate credit, provide a link to the CC BY license, and indicate if changes were made, but you may not do so in a way that suggests the rights holder has endorsed you or your use of the dataset. Note that further permission may be required for any content within the dataset that is identified as belonging to a third party.",
+    "url": "http://creativecommons.org/licenses/by/4.0",
+    "category": "Creative",
+    "short_name": "CC BY 4.0",
+    "full_name": "Creative Commons Attribution 4.0 International"
+  },
+  "related_links": [],
+  "funders": [
+    {
+      "identity": "https://ror.org/018mejw64",
+      "name": "Deutsche Forschungsgemeinschaft",
+      "location": "Bonn"
+    }
+  ],
+  "customer_id": "7377952c-6404-4428-bbfc-77242cfc301e",
+  "modified_on": "2026-06-19T13:57:56.501Z",
+  "created_on": "2026-03-13T11:25:59.386Z",
+  "confidential": false,
+  "links": {
+    "view": "https://data.mendeley.com/datasets/h4sghvyjyt"
+  },
+  "repository": {
+    "id": "MENDELEY_DATA",
+    "name": "Mendeley Data"
+  }
+}

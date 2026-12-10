@@ -6,6 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from data_loader import get_provenance_summary
 from engines.decay_engine import (
     apply_decay_tick,
     compute_acceleration_factor,
@@ -15,6 +16,7 @@ from engines.decay_engine import (
     step_rsl,
 )
 from engines.decision_engine import build_availability_forecast, evaluate_lot_decisions
+from engines.iot_replay import get_replay_step
 from engines.pooling_planner import plan_pooled_dispatch
 from engines.rescue_cascade import (
     TIER_TO_STAGE,
@@ -87,8 +89,21 @@ class ShelfZeroStateManager:
         self.whatsapp_messages: List[WhatsAppMessage] = []
         self.gap_heatmap: List[GapHeatmapBlock] = []
         self.assumptions = AssumptionsInfo(**self.seed_corridor["assumptions"])
+        prov = get_provenance_summary()
+        if prov.get("pack_available"):
+            real_sources = [
+                "Observed CEDA-AMD Daily Prices & Arrivals (2019–2025, Maharashtra)",
+                "Dec 2026 Live Maharashtra APMC Spreads (mandi-api.onrender.com) & OGD data.gov.in Snapshots",
+                "Open-Meteo ERA5 Reanalysis + 7-Day Live Forecast & NASA POWER Solar Irradiance (6 Corridor Hubs)",
+                "Real IoT Waveforms: Zenodo 15130001 Cold Room Door Logs & Mendeley DHT22 Heat Spikes / Tomato CO2",
+                "OSRM 15x15 Corridor Road Matrix, 604 OSM Facilities, USDA AH-66 Biology & Dec 2026 NHAI/APMC Tariffs",
+            ]
+            self.assumptions.data_sources = real_sources + [
+                s for s in self.assumptions.data_sources if s not in real_sources
+            ]
 
         self.active_crisis: Optional[RescueCascadeResult] = None
+        self.active_waveform_replays: Dict[str, Dict[str, Any]] = {}
         self.crisis_options_by_lot: Dict[str, RescueCascadeResult] = {}
         self.crisis_trigger_wall_ts: Dict[str, datetime] = {}
         self.alert_to_action_samples: List[float] = []
@@ -116,6 +131,7 @@ class ShelfZeroStateManager:
         self._alert_seq = 100
         self._wa_seq = 500
         self.active_crisis = None
+        self.active_waveform_replays = {}
         self.crisis_options_by_lot = {}
         self.crisis_trigger_wall_ts = {}
         self.alert_to_action_samples = []
@@ -519,31 +535,53 @@ class ShelfZeroStateManager:
         for lot in affected_lots:
             crop_cfg = self.crops_cfg[lot.crop]
             if crisis_type == "compressor_fail":
+                replay_pt = get_replay_step("compressor_fail", 0)
                 lot.temp_c = round(lot.temp_c + 12.0, 2)
                 lot.rh_pct = round(max(45.0, lot.rh_pct - 28.0), 2)
                 lot.sensor_excursion = True
+                if replay_pt:
+                    self.active_waveform_replays[lot.lot_id] = {
+                        "scenario": "compressor_fail",
+                        "step": 1,
+                        "base_temp_c": lot.temp_c,
+                        "base_rh_pct": lot.rh_pct,
+                        "dataset": replay_pt.get("dataset"),
+                        "doi": replay_pt.get("doi"),
+                    }
                 # Mirror fault onto truck if on board
                 if lot.location.node_id in self.trucks:
                     trk = self.trucks[lot.location.node_id]
                     trk.temp_c = lot.temp_c
                     trk.rh_pct = lot.rh_pct
+                replay_tag = " [REAL_WAVEFORM_REPLAY: Mendeley DHT22 Heat Spikes]" if replay_pt else ""
                 summary = (
                     f"Compressor fault (+12°C -> {lot.temp_c}°C, RH {lot.rh_pct}%) on {resolved_target}: "
-                    f"Q10 biological decay accelerated sharply."
+                    f"Q10 biological decay accelerated sharply.{replay_tag}"
                 )
             elif crisis_type == "door_open":
+                replay_pt = get_replay_step("door_open", 0)
                 lot.door_open_sec = 420
                 lot.temp_c = round(lot.temp_c + 11.0, 2)
                 lot.rh_pct = round(max(50.0, lot.rh_pct - 30.0), 2)
                 lot.sensor_excursion = True
+                if replay_pt:
+                    self.active_waveform_replays[lot.lot_id] = {
+                        "scenario": "door_open",
+                        "step": 1,
+                        "base_temp_c": lot.temp_c,
+                        "base_rh_pct": lot.rh_pct,
+                        "dataset": replay_pt.get("dataset"),
+                        "doi": replay_pt.get("doi"),
+                    }
                 ch = self._find_chamber(lot.chamber_id or resolved_target)
                 if ch:
                     ch.door_open_sec = 420
                     ch.temp_c = lot.temp_c
                     ch.rh_pct = lot.rh_pct
+                replay_tag = " [REAL_WAVEFORM_REPLAY: Zenodo 15130001 Cold Room]" if replay_pt else ""
                 summary = (
                     f"Chamber door left open 420s (>120s limit) at {resolved_target}: "
-                    f"temp rose to {lot.temp_c}°C."
+                    f"temp rose to {lot.temp_c}°C.{replay_tag}"
                 )
             elif crisis_type == "highway_jam":
                 lot.eta_hours = round(lot.eta_hours + 6.0, 2)
@@ -769,6 +807,7 @@ class ShelfZeroStateManager:
         self.crisis_options_by_lot.pop(lot_id, None)
         if self.active_crisis and self.active_crisis.primary_lot_id == lot_id:
             self.active_crisis = None
+        self.active_waveform_replays = {}
 
         self._refresh_chamber_diagnostics()
         kpis, _ = compute_counterfactual_and_kpis(
@@ -1052,6 +1091,28 @@ class ShelfZeroStateManager:
         """
         self.tick_count += 1
         self.sim_dt += timedelta(seconds=int(dt_hours * 3600))
+
+        # 0. Advance any active real IoT waveform replays (Zenodo 15130001 / Mendeley DHT22)
+        for lot_id, rp in list(self.active_waveform_replays.items()):
+            lot = self.lots.get(lot_id)
+            if not lot or lot.status == "RESCUED":
+                self.active_waveform_replays.pop(lot_id, None)
+                continue
+            pt = get_replay_step(rp["scenario"], rp["step"])
+            if pt:
+                pt0 = get_replay_step(rp["scenario"], 0) or pt
+                delta_t = float(pt["temp_c"]) - float(pt0["temp_c"])
+                delta_rh = float(pt["rh_pct"]) - float(pt0["rh_pct"])
+                lot.temp_c = round(max(2.0, min(48.0, rp["base_temp_c"] + delta_t)), 2)
+                lot.rh_pct = round(max(30.0, min(98.0, rp["base_rh_pct"] + delta_rh)), 1)
+                if lot.location.node_id in self.trucks:
+                    self.trucks[lot.location.node_id].temp_c = lot.temp_c
+                    self.trucks[lot.location.node_id].rh_pct = lot.rh_pct
+                ch = self._find_chamber(lot.chamber_id or "")
+                if ch:
+                    ch.temp_c = lot.temp_c
+                    ch.rh_pct = lot.rh_pct
+                rp["step"] = (rp["step"] + 1) % max(1, int(pt.get("total_steps", 40)))
 
         # 1. Advance trucks smoothly along their destination vector
         for trk in self.trucks.values():

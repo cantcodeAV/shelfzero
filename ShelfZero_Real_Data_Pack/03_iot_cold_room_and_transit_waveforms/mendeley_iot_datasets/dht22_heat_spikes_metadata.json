@@ -1,0 +1,144 @@
+{
+  "id": "pdsjz2wjw7",
+  "doi": {
+    "id": "10.17632/pdsjz2wjw7.4",
+    "status": "allocated",
+    "prefix": "10.17632"
+  },
+  "name": "Sensor-Based Environmental Monitoring Dataset: Temperature & Humidity",
+  "description": "Dataset Description: Environmental Sensor Readings from Mars Rover Prototype\n\nResearch Hypothesis\nA scaled-down Mars Rover prototype can effectively collect temperature and humidity data, demonstrating how real-time environmental monitoring can be used for autonomous navigation, climate analysis, and anomaly detection.  \n\nBy analyzing the collected data, we aim to identify trends, evaluate sensor accuracy, and explore potential improvements in robotic exploration. This includes assessing response time, consistency, and anomalies caused by external factors like human interference or sudden environmental changes.  \n\nWhat the Data Shows\nThis dataset contains timestamped temperature and humidity readings collected at regular time intervals by the rover\u2019s onboard DHT22 sensor. The data highlights:  \n-  Gradual fluctuations in environmental conditions.  \n-  Notable temperature spikes (~10\u00b0C) introduced using a lighter to test sensor response.  \n-  Stable humidity levels with minor deviations due to air circulation or sensor drift.  \n\nNotable Findings\n-  Controlled Temperature Spikes: Short bursts of heat resulted in clear temperature increases (~10\u00b0C), demonstrating the sensor's ability to detect and log transient changes.  \n-  Humidity Stability: Humidity levels remained within a narrow range, confirming minimal impact from applied temperature fluctuations.  \n-  Gradual Environmental Variations: Small temperature and humidity shifts were observed, likely due to ambient conditions and ventilation effects.  \n\nHow the Data Was Gathered\n-  Sensor Used: DHT22 (for temperature & humidity).  \n-  Data Collection Frequency: Logged every few seconds.  \n-  Controlled Testing: Heat spikes added using a lighter to simulate external interference.  \n-  Data Transmission: Logged in real-time via wireless communication to a laptop.  \n\nHow to Interpret and Use the Data  \n-  Identify Trends: Observe temperature and humidity variations over time.  \n-  Detect Anomalies: Locate sharp temperature spikes (~10\u00b0C increases) caused by external heating.  \n-  Compare Sensor Performance: Evaluate how quickly temperature normalizes after a spike.  \n-  Develop Predictive Models: Train machine learning models to predict environmental changes.  \n\nPotential Applications\n-  Autonomous Environment Monitoring: Detecting and responding to environmental anomalies.  \n-  Sensor Calibration & Validation: Testing DHT22 sensor accuracy under different conditions.  \n-  Climate Simulation & Research: Indoor climate modeling & environmental trend analysis.  \n-  Robotics & AI: Training AI for automated responses to climate fluctuations.  ",
+  "version": 4,
+  "contributors": [
+    {
+      "institution": {
+        "id": "161629ce-5499-5ef3-ab61-f4398f665a40",
+        "name": "Bharati Vidyapeeth's College of Engineering"
+      },
+      "contribution": "Provided technical guidance and mentorship throughout the project, assisting in system design, sensor integration, and data analysis strategies. Offered valuable insights to optimize hardware efficiency and ensure accurate data collection for the Mars Rover Navigation Optimization System.",
+      "first_name": "Prof. Bindu",
+      "last_name": "Garg"
+    },
+    {
+      "profile_id": "f5fc33a4-3ff0-4934-af66-1e215f791ef6",
+      "first_name": "Tejas",
+      "last_name": "Gupta"
+    },
+    {
+      "institution": {
+        "id": "a678edd1-9568-556e-9dd4-784ea29dc9f9",
+        "name": "Bharati Vidyapeeth University",
+        "ror_id": "https://ror.org/0052mmx10"
+      },
+      "contribution": "Worked on implementing the thermal data collection system using the DHT22 sensor and transmitting the data wirelessly via ESP32.",
+      "first_name": "Ojas",
+      "last_name": "Gupta",
+      "orcid_id": "0009-0009-1178-1416"
+    },
+    {
+      "institution": {
+        "id": "a678edd1-9568-556e-9dd4-784ea29dc9f9",
+        "name": "Bharati Vidyapeeth University",
+        "ror_id": "https://ror.org/0052mmx10"
+      },
+      "contribution": "Contributed to the design and integration of obstacle detection using ultrasonic sensors, ensuring efficient real-time navigation adjustments.",
+      "first_name": "Bhavya",
+      "last_name": "Jain",
+      "orcid_id": "0009-0009-6683-524X"
+    },
+    {
+      "institution": {
+        "id": "a678edd1-9568-556e-9dd4-784ea29dc9f9",
+        "name": "Bharati Vidyapeeth University",
+        "ror_id": "https://ror.org/0052mmx10"
+      },
+      "contribution": "Assisted in hardware assembly, circuit connections, and power management, optimizing the rover\u2019s energy efficiency and reliability.",
+      "first_name": "Dev",
+      "last_name": "Jain"
+    }
+  ],
+  "versions": [
+    {
+      "version": 4,
+      "available": true,
+      "publish_date": "2026-09-15T10:57:26.853Z"
+    },
+    {
+      "version": 3,
+      "available": true,
+      "publish_date": "2025-06-19T14:39:15.126Z"
+    },
+    {
+      "version": 2,
+      "available": true,
+      "publish_date": "2025-03-24T07:50:51.525Z"
+    },
+    {
+      "version": 1,
+      "available": true,
+      "publish_date": "2025-03-21T15:25:15.6Z"
+    }
+  ],
+  "articles": [],
+  "categories": [
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-189720738",
+      "label": "Artificial Intelligence"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-191544418",
+      "label": "Data Mining"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-249523402",
+      "label": "Machine Learning"
+    },
+    {
+      "id": "data.elsevier.com/vocabulary/OmniScience/Concept-249677948",
+      "label": "Data Analysis"
+    }
+  ],
+  "institutions": [
+    {
+      "id": "a678edd1-9568-556e-9dd4-784ea29dc9f9",
+      "name": "Bharati Vidyapeeth University",
+      "ror_id": "https://ror.org/0052mmx10"
+    }
+  ],
+  "available": true,
+  "size": 0,
+  "owner": {
+    "profile_id": "f5fc33a4-3ff0-4934-af66-1e215f791ef6",
+    "first_name": "Tejas",
+    "last_name": "Gupta"
+  },
+  "channel": "WEB",
+  "owner_id": "f5fc33a4-3ff0-4934-af66-1e215f791ef6",
+  "publish_date": "2026-09-15T10:57:26.853Z",
+  "data_licence": {
+    "id": "01d9c749-3c4d-4431-9df3-620b2dcfe144",
+    "description": "You can share, copy and modify this dataset so long as you give appropriate credit, provide a link to the CC BY license, and indicate if changes were made, but you may not do so in a way that suggests the rights holder has endorsed you or your use of the dataset. Note that further permission may be required for any content within the dataset that is identified as belonging to a third party.",
+    "url": "http://creativecommons.org/licenses/by/4.0",
+    "category": "Creative",
+    "short_name": "CC BY 4.0",
+    "full_name": "Creative Commons Attribution 4.0 International"
+  },
+  "related_links": [
+    {
+      "type": "software",
+      "rel": "source_of",
+      "href": "https://github.com/tjiuce/rover"
+    }
+  ],
+  "funders": [],
+  "customer_id": "7377952c-6404-4428-bbfc-77242cfc301e",
+  "modified_on": "2026-09-15T09:26:46.275Z",
+  "created_on": "2025-03-20T23:21:27.647Z",
+  "confidential": false,
+  "links": {
+    "view": "https://data.mendeley.com/datasets/pdsjz2wjw7"
+  },
+  "repository": {
+    "id": "MENDELEY_DATA",
+    "name": "Mendeley Data"
+  }
+}

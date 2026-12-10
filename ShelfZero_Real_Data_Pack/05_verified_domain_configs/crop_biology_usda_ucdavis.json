@@ -1,0 +1,115 @@
+{
+  "schema_version": "2.0",
+  "provenance": "VERIFIED_LITERATURE",
+  "sources": [
+    "USDA Agriculture Handbook 66 (AH-66)",
+    "UC Davis Postharvest Research and Extension Center Produce Fact Sheets",
+    "Sastry et al. / ASHRAE Transpiration Coefficients",
+    "ICAR-DOGR (Directorate of Onion and Garlic Research) Controlled Storage Trials",
+    "NHB (National Horticulture Board) & AHDB Potato Storage Trials"
+  ],
+  "crops": {
+    "tomato": {
+      "botanical_name": "Solanum lycopersicum",
+      "marathi_name": "टोमॅटो (Tomato)",
+      "hindi_name": "टमाटर (Tamatar)",
+      "optimal_conditions": {
+        "mature_green": { "temp_c_min": 12.5, "temp_c_max": 15.0, "rh_pct_min": 90, "rh_pct_max": 95, "max_days": 14 },
+        "light_red": { "temp_c_min": 10.0, "temp_c_max": 12.5, "rh_pct_min": 90, "rh_pct_max": 95 },
+        "firm_ripe": { "temp_c_min": 7.0, "temp_c_max": 10.0, "rh_pct_min": 90, "rh_pct_max": 95, "typical_days": "3-5", "attainable_days": "8-10" }
+      },
+      "respiration_kinetics": {
+        "uc_davis_mature_green_10_to_25c_ml_co2_kg_hr": { "10C": 7.5, "25C": 22.0 },
+        "arrhenius_activation_energy_kj_mol": 51.90,
+        "q10_mature_green_uc_davis": 2.05,
+        "q10_10_to_20c": 2.33,
+        "q10_air_lab_13_to_23c_ajol": 2.68,
+        "arrhenius_ea_ajol_kj_mol": 69.39,
+        "heat_conversion_kcal_per_mt_day_per_ml_co2_kg_hr": 122.0,
+        "heat_conversion_watts_per_tonne_per_mg_co2_kg_hr": 10.6
+      },
+      "transpiration_sastry_ashrae": {
+        "kt_mg_per_kg_s_mpa": 140.0,
+        "kt_literature_range": [71.0, 365.0],
+        "shriveling_downgrade_threshold_pct": 5.0
+      },
+      "non_monotonic_hazards": {
+        "chilling_injury_threshold_c_mature_green": 12.5,
+        "chilling_injury_threshold_c_firm_ripe": 5.0,
+        "notes": "Cumulative exposure below chilling threshold induces pitting, uneven ripening, and Alternaria decay; aroma loss can start below 15C."
+      },
+      "co_storage_and_transit": {
+        "ethylene_production_class": "MODERATE",
+        "ethylene_rate_ul_kg_hr_at_20c": [4.3, 4.9],
+        "ethylene_sensitivity": "HIGH",
+        "crush_sensitive": true,
+        "plastic_crate_plus_grass_damage_pct": 3.93,
+        "incompatible_with": ["onion_odor_and_opposite_rh", "potato_ethylene_and_heavy_stacking"]
+      }
+    },
+    "onion": {
+      "botanical_name": "Allium cepa (Dry)",
+      "marathi_name": "कांदा (Kanda)",
+      "hindi_name": "प्याज (Pyaz)",
+      "optimal_conditions": {
+        "cold_store_pungent": { "temp_c_min": 0.0, "temp_c_max": 2.0, "rh_pct_min": 65, "rh_pct_max": 70, "max_months": "6-9" },
+        "icar_dogr_kanda_chawl": { "temp_c_target": 27.0, "temp_c_tolerance": 2.0, "rh_pct_min": 60, "rh_pct_max": 65, "max_months": 4, "measured_loss_pct": 7.14 }
+      },
+      "respiration_kinetics": {
+        "uc_davis_whole_dry_ml_co2_kg_hr": { "0_to_5C": [3.0, 4.0], "25_to_27C": [27.0, 29.0] },
+        "arrhenius_activation_energy_kj_mol": 60.67,
+        "q10_metabolic_baseline": 2.42
+      },
+      "transpiration_sastry_ashrae": {
+        "kt_mg_per_kg_s_mpa": 60.0,
+        "kt_literature_range": [10.0, 80.0],
+        "shriveling_downgrade_threshold_pct": 5.0
+      },
+      "non_monotonic_hazards": {
+        "u_shaped_sprouting_danger_zone_c": [5.0, 25.0],
+        "black_mold_aspergillus_niger_rh_threshold_pct": 70.0,
+        "post_cold_storage_15d_sprouting_pct": 27.0,
+        "dogr_27c_post_removal_sprouting_pct": 0.0,
+        "freezing_point_c": -0.8
+      },
+      "co_storage_and_transit": {
+        "ethylene_production_class": "VERY_LOW",
+        "ethylene_sensitivity": "LOW_TO_MODERATE",
+        "strong_odor_transfer": true,
+        "incompatible_with": ["tomato_opposite_rh_90_95_vs_65_70", "potato_odor_and_opposite_rh"]
+      }
+    },
+    "potato": {
+      "botanical_name": "Solanum tuberosum",
+      "marathi_name": "बटाटा (Batata)",
+      "hindi_name": "आलू (Aloo)",
+      "optimal_conditions": {
+        "bulk_table_nhb": { "temp_c_min": 2.0, "temp_c_max": 4.0, "rh_pct_min": 90, "rh_pct_max": 95, "max_months": "5-10" },
+        "fresh_and_processing_usda_hb66": { "temp_c_min": 7.0, "temp_c_max": 10.0, "rh_pct_min": 90, "rh_pct_max": 95 }
+      },
+      "respiration_kinetics": {
+        "industry_guide_4_to_10c_mg_co2_kg_hr": [5.0, 15.0],
+        "ahdb_dormant_trial_2_5_to_5c_mg_co2_kg_hr": 1.9,
+        "sprouting_or_rot_multiplier": 3.0,
+        "ethylene_exposure_30h_multiplier_range": [5.0, 10.0]
+      },
+      "transpiration_sastry_ashrae": {
+        "kt_mg_per_kg_s_mpa": 25.0,
+        "kt_literature_range": [15.0, 40.0],
+        "shriveling_downgrade_threshold_pct": 5.0
+      },
+      "non_monotonic_hazards": {
+        "cold_induced_sweetening_threshold_c": 4.0,
+        "sprouting_acceleration_temp_c": 10.0,
+        "light_greening_risk": true
+      },
+      "co_storage_and_transit": {
+        "ethylene_production_class": "VERY_LOW",
+        "ethylene_sensitivity": "HIGH_FOR_PROCESSING_FRY_COLOR_AND_RESPIRATION",
+        "ethylene_fry_darkening_ppm": 0.25,
+        "heavy_sack_crush_hazard_over_tomatoes": true,
+        "incompatible_with": ["tomato_ethylene_and_crush", "onion_odor_and_rh"]
+      }
+    }
+  }
+}

@@ -2,10 +2,17 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
+from data_loader import load_domain_config
 from engines.decay_engine import (
     compute_acceleration_factor,
     compute_spoilage_pct,
+    evaluate_biological_hazards,
     step_rsl,
+)
+from engines.weather_service import (
+    compute_dew_point_c,
+    compute_evaporative_cooled_conditions,
+    get_hub_weather_detail,
 )
 from models import Lot, StorageChamber, StorageHub, StorageTierEvaluation, StorageTierType
 
@@ -101,6 +108,27 @@ def evaluate_storage_tiers(
             warnings.append(
                 f"High humidity ({proj_rh}%) risks onion sprouting and neck rot (optimal 65–70%)."
             )
+        if lot.crop == "potato" and proj_temp < 4.0:
+            warnings.append(
+                f"Cold-induced sweetening risk: {proj_temp}°C is below 4.0°C USDA/NHB processing threshold."
+            )
+        if tier_id == "cold":
+            warnings.append(
+                "CWC FY26–27 short-stay note: conventional cold stores often bill 1-month minimum (~₹557/q incl. handling)."
+            )
+        if tier_id in ("zecc", "evaporative") and ambient_rh > 75.0:
+            eta = 0.75 if tier_id == "zecc" else 0.85
+            stull_t, _, _ = compute_evaporative_cooled_conditions(ambient_temp, ambient_rh, eta=eta)
+            warnings.append(
+                f"Stull wet-bulb monsoon warning: high ambient RH ({ambient_rh}%) limits cooling to ~{stull_t}°C."
+            )
+        if tier_id == "solar":
+            hub_wx = get_hub_weather_detail("lasalgaon")
+            solar = hub_wx.get("solar_intelligence", {})
+            if solar.get("recent_30d_kwh_m2_day") is not None:
+                warnings.append(
+                    f"NASA POWER Solar CaaS: {solar['recent_30d_kwh_m2_day']} kWh/m²/day ({solar['charging_status']}, 30h PCM backup)."
+                )
         if not is_stationary:
             warnings.append("Transit-only refrigeration tier billed per km; not for multi-day stationary storage.")
 
@@ -203,6 +231,11 @@ def check_chamber_compatibility(
     if chamber.ethylene_ppm >= 1.0:
         warnings.append(
             f"Elevated ethylene sensor reading ({chamber.ethylene_ppm} ppm) — vent chamber immediately."
+        )
+    dew_pt = compute_dew_point_c(chamber.temp_c, chamber.rh_pct)
+    if (chamber.temp_c - dew_pt) <= 1.2 and chamber.rh_pct >= 92.0:
+        warnings.append(
+            f"Dew-point condensation risk: air {chamber.temp_c}°C is within {round(chamber.temp_c - dew_pt, 1)}°C of dew point ({dew_pt}°C)."
         )
 
     return warnings

@@ -1,0 +1,41 @@
+{
+  "schema_version": "2.0",
+  "provenance": "VERIFIED_GOVERNMENT_AND_STATUTORY_DATA",
+  "post_harvest_losses_pct": {
+    "sources": ["MoFPI NABCONS 2022 (Ref 2020-22)", "ICAR-CIPHET 2015", "Lok Sabha Disclosures"],
+    "annual_national_loss_inr_lakh_crore": 1.53,
+    "icrier_usd_billion_estimate": 18.5,
+    "crops": {
+      "tomato": { "ciphet_2015_national": 12.44, "nabcons_2022_national": 11.61, "nabcons_2022_maharashtra": 13.19 },
+      "onion": { "ciphet_2015_national": 8.20, "nabcons_2022_national": 7.26, "nabcons_2022_maharashtra": 6.78 },
+      "potato": { "ciphet_2015_national": 7.32, "nabcons_2022_national": 5.96, "nabcons_2022_maharashtra": 7.00 }
+    }
+  },
+  "cold_storage_infrastructure": {
+    "sources": ["DA&FW Parliamentary Data (Jan 31, 2026)", "NCCD AICIC Baseline Study"],
+    "india_total_units_jan_2026": 8815,
+    "india_total_capacity_lakh_mt_jan_2026": 402.87,
+    "maharashtra_units": 672,
+    "maharashtra_capacity_million_mt": 1.26,
+    "maharashtra_share_pct": 3.1,
+    "nccd_aicic_structural_gaps_pct": {
+      "bulk_cold_storage": 10.0,
+      "packhouses": 99.3,
+      "reefer_vehicles": 83.8,
+      "ripening_chambers": 90.1
+    }
+  },
+  "wdra_enwr_pledge_finance": {
+    "portal": "WDRA e-Kisan Upaj Nidhi (NeRL / CCRL)",
+    "eligible_pilot_crops": ["onion", "potato"],
+    "ineligible_pilot_crops": ["tomato"],
+    "ltv_pct_range": [70, 85],
+    "psl_limit_inr": 7500000,
+    "kcc_interest_rate_pct_pa_6mo": 7.0,
+    "ncgtc_cgs_npf_guarantee_pct": { "up_to_3_lakh": 85, "3_to_75_lakh_smf": 80 },
+    "repository_fee_rs_per_mt": 5,
+    "repository_fee_cap_rs": 500,
+    "fy2025_26_total_enwr_lending_cr": 5696.56,
+    "apr_jun_2026_enwr_lending_cr": 2393.36
+  }
+}

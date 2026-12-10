@@ -1,7 +1,9 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+import math
+from typing import Any, Dict, List, Optional
 
+from data_loader import load_domain_config
 from models import Lot, RiskStatusType, TelemetryPoint
 
 
@@ -128,3 +130,77 @@ def apply_decay_tick(
             lot.telemetry_history = lot.telemetry_history[-40:]
 
     return lot
+
+
+def compute_vpd_transpiration_loss_pct(
+    temp_c: float,
+    rh_pct: float,
+    hours: float,
+    crop_key: str,
+) -> float:
+    """
+    Sastry/ASHRAE VPD-driven moisture transpiration weight loss (%) using verified
+    kt_mg_per_kg_s_mpa from 05_verified_domain_configs/crop_biology_usda_ucdavis.json.
+    """
+    bio = load_domain_config("crop_biology_usda_ucdavis.json")
+    crop_bio = bio.get("crops", {}).get(crop_key.lower(), {})
+    kt = float(crop_bio.get("transpiration_sastry_ashrae", {}).get("kt_mg_per_kg_s_mpa", 60.0))
+    # Saturation vapour pressure (kPa) via Tetens equation -> convert VPD to MPa
+    es_kpa = 0.6108 * math.exp((17.27 * temp_c) / (temp_c + 237.3))
+    vpd_mpa = max(0.0, es_kpa * (1.0 - max(0.0, min(100.0, rh_pct)) / 100.0)) / 1000.0
+    # mg/kg/s -> % weight loss over duration (1% = 10,000 mg/kg)
+    seconds = max(0.0, hours) * 3600.0
+    loss_mg_per_kg = kt * vpd_mpa * seconds
+    return round(min(25.0, loss_mg_per_kg / 10000.0), 3)
+
+
+def evaluate_biological_hazards(
+    crop_key: str,
+    temp_c: float,
+    rh_pct: float,
+    ethylene_exposure: float = 0.0,
+) -> List[str]:
+    """
+    Non-monotonic physiological hazard flags strictly grounded in USDA AH-66,
+    UC Davis Postharvest Fact Sheets, and ICAR-DOGR trials.
+    """
+    bio = load_domain_config("crop_biology_usda_ucdavis.json")
+    crop_bio = bio.get("crops", {}).get(crop_key.lower(), {})
+    hazards = crop_bio.get("non_monotonic_hazards", {})
+    flags: List[str] = []
+
+    ck = crop_key.lower()
+    if ck == "tomato":
+        chill_mg = float(hazards.get("chilling_injury_threshold_c_mature_green", 12.5))
+        if temp_c < chill_mg:
+            flags.append(
+                f"USDA AH-66 Chilling Injury: {temp_c}°C < {chill_mg}°C mature-green threshold (pitting & Alternaria risk)."
+            )
+    elif ck == "onion":
+        sprout_zone = hazards.get("u_shaped_sprouting_danger_zone_c", [5.0, 25.0])
+        mold_rh = float(hazards.get("black_mold_aspergillus_niger_rh_threshold_pct", 70.0))
+        if len(sprout_zone) == 2 and sprout_zone[0] <= temp_c <= sprout_zone[1]:
+            flags.append(
+                f"ICAR-DOGR Sprouting Zone: {temp_c}°C inside {sprout_zone[0]}–{sprout_zone[1]}°C U-shaped sprouting band."
+            )
+        if rh_pct > mold_rh:
+            flags.append(
+                f"Aspergillus niger Black Mold Risk: RH {rh_pct}% exceeds {mold_rh}% dry-onion limit."
+            )
+    elif ck == "potato":
+        cis_c = float(hazards.get("cold_induced_sweetening_threshold_c", 4.0))
+        sprout_c = float(hazards.get("sprouting_acceleration_temp_c", 10.0))
+        if temp_c < cis_c:
+            flags.append(
+                f"Cold-Induced Sweetening: {temp_c}°C < {cis_c}°C degrades chipping/fry quality."
+            )
+        elif temp_c > sprout_c:
+            flags.append(
+                f"Sprouting Acceleration: {temp_c}°C > {sprout_c}°C accelerates tuber sprouting."
+            )
+        if ethylene_exposure >= 0.25:
+            flags.append(
+                "USDA/AHDB Ethylene Sensitivity: >=0.25 ppm accelerates potato respiration (5–10x) & fry darkening."
+            )
+
+    return flags
