@@ -15,79 +15,73 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
 
   const cards = [
     {
-      label: 'Loss Avoided (vs Naive)',
+      label: 'Extra Earnings Saved',
       value: `₹${kpis.loss_avoided_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
-      sub: `${kpis.loss_avoided_kg.toLocaleString('en-IN')} kg food saved`,
+      sub: `${kpis.loss_avoided_kg.toLocaleString('en-IN')} kg crop saved`,
       icon: ShieldCheck,
-      accent: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/5',
+      highlight: true,
     },
     {
-      label: 'Corridor Spoilage Rate',
+      label: 'Spoilage Rate',
       value: `${kpis.spoilage_rate_pct.toFixed(1)}%`,
-      sub: 'Baseline ~17.5% ambient',
+      sub: 'Usual loss ~17.5%',
       icon: TrendingDown,
-      accent: 'text-sky-400 border-slate-800 bg-slate-900/90',
+      highlight: false,
     },
     {
-      label: 'Net Realization',
+      label: 'Average Net Price',
       value: `₹${kpis.net_realization_inr_per_q.toLocaleString('en-IN', { maximumFractionDigits: 0 })}/q`,
-      sub: 'Risk-adjusted net payout',
+      sub: 'After transport & fees',
       icon: IndianRupee,
-      accent: 'text-emerald-300 border-slate-800 bg-slate-900/90',
+      highlight: false,
     },
     {
-      label: 'Pooled Freight Cost',
+      label: 'Shared Truck Cost',
       value: `₹${kpis.transport_cost_per_q.toFixed(0)}/q`,
-      sub: kpis.transport_cost_per_q <= 210 ? '−37% OR-Tools active' : 'Solo baseline ₹316/q',
+      sub: kpis.transport_cost_per_q <= 210 ? 'Shared truck active' : 'Solo truck ₹316/q',
       icon: Truck,
-      accent:
-        kpis.transport_cost_per_q <= 210
-          ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/5'
-          : 'text-amber-300 border-slate-800 bg-slate-900/90',
+      highlight: kpis.transport_cost_per_q <= 210,
     },
     {
-      label: 'Vehicle Fill Rate',
+      label: 'Truck Fill Rate',
       value: `${kpis.vehicle_fill_rate_pct.toFixed(0)}%`,
-      sub: 'Active LCV fleet util',
+      sub: 'Active truck load',
       icon: PackageCheck,
-      accent: 'text-indigo-300 border-slate-800 bg-slate-900/90',
+      highlight: false,
     },
     {
-      label: 'On-Time Within RSL',
+      label: 'Arriving Fresh',
       value: `${kpis.on_time_within_rsl_pct.toFixed(0)}%`,
-      sub: 'RSL > Arrival ETA',
+      sub: 'Freshness > travel time',
       icon: CheckCircle2,
-      accent:
-        kpis.on_time_within_rsl_pct >= 95
-          ? 'text-emerald-400 border-slate-800 bg-slate-900/90'
-          : 'text-rose-400 border-rose-500/40 bg-rose-500/10',
+      warn: kpis.on_time_within_rsl_pct < 95,
     },
     {
-      label: 'Alert-to-Action Latency',
+      label: 'Alert Response',
       value: kpis.alert_to_action_sec > 0 ? `${kpis.alert_to_action_sec.toFixed(1)}s` : 'Ready',
-      sub: 'Autonomous cascade SLA',
+      sub: 'Time to act on alert',
       icon: Clock,
-      accent: 'text-amber-300 border-slate-800 bg-slate-900/90',
+      highlight: false,
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 xl:grid-cols-7">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
       {cards.map((c) => {
         const Icon = c.icon;
+        const borderClass = c.warn
+          ? 'border-danger-border bg-danger-tint'
+          : c.highlight
+          ? 'border-brand-border bg-brand-tint/60'
+          : 'border-line bg-surface';
         return (
-          <div
-            key={c.label}
-            className={`rounded-xl border px-3 py-2 transition ${c.accent}`}
-          >
-            <div className="flex items-center justify-between">
-              <span className="truncate text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                {c.label}
-              </span>
-              <Icon className="h-3.5 w-3.5 shrink-0 opacity-85" />
+          <div key={c.label} className={`rounded-lg border px-4 py-3 ${borderClass}`}>
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate text-sm font-medium text-ink-muted">{c.label}</span>
+              <Icon className={`h-4 w-4 shrink-0 ${c.warn ? 'text-danger' : 'text-brand'}`} />
             </div>
-            <div className="mt-0.5 font-mono text-base font-extrabold text-white">{c.value}</div>
-            <div className="truncate text-[10px] text-slate-400">{c.sub}</div>
+            <div className="mt-1 font-mono text-xl font-bold text-ink">{c.value}</div>
+            <div className="truncate text-sm text-ink-muted">{c.sub}</div>
           </div>
         );
       })}
