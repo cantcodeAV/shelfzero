@@ -16,17 +16,24 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from models import (
     CrisisInjectRequest,
+    CrisisType,
     DecisionReport,
     DispatchComparison,
     DispatchPoolRequest,
+    FaultTriggerRequest,
     ForecastResponse,
+    HorizonLedgerResponse,
     IotTelemetryRequest,
     Lot,
     LotCreateRequest,
+    PassportAuditResponse,
     PassportResponse,
+    PresetSmallholdersRequest,
     RescueApproveRequest,
     RescueApproveResponse,
     RescueCascadeResult,
+    RescueOption,
+    RescueTierBody,
     SensorModeRequest,
     StateSnapshot,
     StorageBookRequest,
@@ -143,11 +150,40 @@ def get_state() -> StateSnapshot:
 # Lots & Storage
 # ---------------------------------------------------------------------------
 
+@app.get("/api/lots", response_model=List[Lot])
+def list_lots() -> List[Lot]:
+    return state_manager.get_state_snapshot().lots
+
+
 @app.post("/api/lots", response_model=Lot, status_code=201)
 async def create_lot(payload: LotCreateRequest) -> Lot:
     lot = state_manager.create_lot(payload)
     await _broadcast_event("lot_created", {"lot_id": lot.lot_id})
     return lot
+
+
+@app.post("/api/lots/preset-smallholders", response_model=List[Lot], status_code=201)
+async def create_preset_smallholders(
+    payload: Optional[PresetSmallholdersRequest] = None,
+) -> List[Lot]:
+    req = payload or PresetSmallholdersRequest()
+    created = state_manager.create_preset_smallholders(mode=req.mode)
+    await _broadcast_event("preset_lots_created", {"lot_ids": [l.lot_id for l in created]})
+    return created
+
+
+@app.get("/api/lots/{lot_id}/options", response_model=DecisionReport)
+def get_lot_options_alias(
+    lot_id: str,
+    hold_days: int = Query(default=3, ge=1, le=6),
+    lambda_risk: float = Query(default=0.35, ge=0.0, le=2.0),
+) -> DecisionReport:
+    try:
+        return state_manager.get_lot_decisions(
+            lot_id=lot_id, hold_days=hold_days, lambda_risk=lambda_risk
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/storage/book", response_model=StorageChamber)
@@ -171,6 +207,20 @@ def get_availability_forecast(
     crop: str = Query(default="all", pattern="^(all|tomato|onion|potato)$"),
 ) -> ForecastResponse:
     return state_manager.get_availability_forecast(crop=crop)
+
+
+@app.get("/api/analytics/forecast", response_model=ForecastResponse)
+def get_analytics_forecast_alias(
+    crop: str = Query(default="all", pattern="^(all|tomato|onion|potato)$"),
+) -> ForecastResponse:
+    return state_manager.get_availability_forecast(crop=crop)
+
+
+@app.get("/api/analytics/ledger", response_model=HorizonLedgerResponse)
+def get_analytics_horizon_ledger(
+    horizon_h: int = Query(default=0, ge=0, le=72),
+) -> HorizonLedgerResponse:
+    return state_manager.get_horizon_ledger(horizon_hours=horizon_h)
 
 
 @app.get("/api/decisions/{lot_id}", response_model=DecisionReport)
@@ -240,6 +290,29 @@ async def approve_rescue(payload: RescueApproveRequest) -> RescueApproveResponse
     return result
 
 
+@app.get("/api/rescue/{lot_id}/plan", response_model=List[RescueOption])
+def get_rescue_plan(lot_id: str) -> List[RescueOption]:
+    try:
+        return state_manager.get_rescue_plan(lot_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/rescue/{lot_id}/approve", response_model=RescueApproveResponse)
+async def approve_rescue_by_path(lot_id: str, payload: RescueTierBody) -> RescueApproveResponse:
+    try:
+        result = state_manager.approve_rescue(lot_id=lot_id, tier=payload.tier)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await _broadcast_event(
+        "rescue_approved",
+        {"lot_id": lot_id, "tier": payload.tier, "target": result.approved_option.target_id},
+    )
+    return result
+
+
 @app.post("/api/crisis/reset", response_model=StateSnapshot)
 async def reset_crisis() -> StateSnapshot:
     snapshot = state_manager.reset()
@@ -252,16 +325,37 @@ async def reset_crisis() -> StateSnapshot:
 # ---------------------------------------------------------------------------
 
 @app.post("/api/iot/telemetry")
+@app.post("/api/telemetry/ingest")
 async def ingest_iot_telemetry(payload: IotTelemetryRequest) -> Dict[str, Any]:
     res = state_manager.ingest_iot_telemetry(
         node_id=payload.node_id,
         temp_c=payload.temp_c,
         rh_pct=payload.rh_pct,
+        door_open_sec=payload.door_open_sec,
         force=payload.force,
     )
     if res.get("accepted"):
         await _broadcast_event("iot_telemetry", res)
     return res
+
+
+_FAULT_ALIAS_MAP: Dict[str, CrisisType] = {
+    "compressor_fail": "compressor_fail",
+    "compressor_failure": "compressor_fail",
+    "door_open": "door_open",
+    "highway_jam": "highway_jam",
+    "highway_blockage": "highway_jam",
+    "ethylene_alert": "ethylene_alert",
+    "ethylene_breach": "ethylene_alert",
+}
+
+
+@app.post("/api/telemetry/fault", response_model=RescueCascadeResult)
+async def inject_telemetry_fault_alias(payload: FaultTriggerRequest) -> RescueCascadeResult:
+    mapped = _FAULT_ALIAS_MAP.get(payload.type.lower().strip())
+    if mapped is None:
+        raise HTTPException(status_code=400, detail=f"Unsupported fault type '{payload.type}'")
+    return await inject_crisis(CrisisInjectRequest(type=mapped, target_id=payload.target_id))
 
 
 @app.post("/api/iot/mode")
@@ -279,6 +373,17 @@ async def set_sensor_mode(payload: SensorModeRequest) -> Dict[str, bool]:
 def get_passport(lot_id: str) -> PassportResponse:
     try:
         return state_manager.get_passport(lot_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/passport/{lot_id}/audit", response_model=PassportAuditResponse)
+def audit_passport(
+    lot_id: str,
+    simulate_tamper: bool = Query(default=False),
+) -> PassportAuditResponse:
+    try:
+        return state_manager.audit_passport(lot_id=lot_id, simulate_tamper=simulate_tamper)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
