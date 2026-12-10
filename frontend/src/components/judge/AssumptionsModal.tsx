@@ -8,12 +8,12 @@ export const AssumptionsModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-xl">
-        <div className="flex items-center justify-between border-b border-line px-6 py-4">
+      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-md">
+        <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div className="flex items-center gap-3">
-            <BookOpen className="h-5 w-5 text-brand" />
+            <BookOpen className="h-5 w-5 text-soil" />
             <div>
-              <h2 className="text-xl font-bold text-ink">
+              <h2 className="text-xl font-bold text-soil">
                 Data Sources, Freshness Guide &amp; Notes
               </h2>
               <p className="text-sm text-ink-muted">
@@ -25,22 +25,22 @@ export const AssumptionsModal: React.FC = () => {
             type="button"
             aria-label="Close modal"
             onClick={() => setAssumptionsOpen(false)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-line bg-surface text-ink hover:bg-canvas"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-md border border-soil bg-surface text-soil hover:bg-soil-tint"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        <div className="space-y-5 overflow-y-auto p-6 text-base leading-relaxed text-ink">
+        <div className="space-y-5 overflow-y-auto bg-bg p-6 text-base leading-relaxed text-ink">
           {/* Crop Freshness Reference Table */}
-          <div className="rounded-lg border border-line bg-canvas p-4">
-            <div className="mb-3 flex items-center gap-2 text-base font-semibold text-brand">
-              <Sliders className="h-4 w-4" />
+          <div className="rounded-lg border border-border bg-surface p-4">
+            <div className="mb-3 flex items-center gap-2 text-base font-semibold text-soil">
+              <Sliders className="h-4 w-4 text-soil" />
               <span>Crop Freshness Reference (ICAR / NHB / USDA)</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
-                <thead className="border-b border-line text-ink-muted">
+                <thead className="border-b border-border text-ink-muted">
                   <tr>
                     <th className="py-2 pr-3">Crop</th>
                     <th className="py-2 pr-3">Best Temp</th>
@@ -50,9 +50,9 @@ export const AssumptionsModal: React.FC = () => {
                     <th className="py-2">Storage Notes</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-line text-ink">
+                <tbody className="divide-y divide-border text-ink">
                   <tr>
-                    <td className="py-2 pr-3 font-semibold">Tomato</td>
+                    <td className="py-2 pr-3 font-semibold text-soil">Tomato</td>
                     <td className="py-2 pr-3">12°C</td>
                     <td className="py-2 pr-3">2.4</td>
                     <td className="py-2 pr-3">85–95%</td>
@@ -60,7 +60,7 @@ export const AssumptionsModal: React.FC = () => {
                     <td className="py-2">Crush-sensitive, chill damage below 10°C</td>
                   </tr>
                   <tr>
-                    <td className="py-2 pr-3 font-semibold">Onion</td>
+                    <td className="py-2 pr-3 font-semibold text-soil">Onion</td>
                     <td className="py-2 pr-3">2°C</td>
                     <td className="py-2 pr-3">1.8</td>
                     <td className="py-2 pr-3">65–70%</td>
@@ -68,7 +68,7 @@ export const AssumptionsModal: React.FC = () => {
                     <td className="py-2">Strong odor (keep separate), rot above 75% RH</td>
                   </tr>
                   <tr>
-                    <td className="py-2 pr-3 font-semibold">Potato</td>
+                    <td className="py-2 pr-3 font-semibold text-soil">Potato</td>
                     <td className="py-2 pr-3">7°C</td>
                     <td className="py-2 pr-3">1.9</td>
                     <td className="py-2 pr-3">90–95%</td>
@@ -80,9 +80,9 @@ export const AssumptionsModal: React.FC = () => {
             </div>
           </div>
 
-          <div className="rounded-lg border border-line bg-canvas p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-brand">
-              <Database className="h-4 w-4" />
+          <div className="rounded-lg border border-border bg-surface p-4">
+            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-soil">
+              <Database className="h-4 w-4 text-soil" />
               <span>Offline-Safe Data Snapshots</span>
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
@@ -92,9 +92,9 @@ export const AssumptionsModal: React.FC = () => {
             </ul>
           </div>
 
-          <div className="rounded-lg border border-line bg-canvas p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-brand">
-              <Sliders className="h-4 w-4" />
+          <div className="rounded-lg border border-border bg-surface p-4">
+            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-soil">
+              <Sliders className="h-4 w-4 text-soil" />
               <span>Modeling Assumptions</span>
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
@@ -104,9 +104,9 @@ export const AssumptionsModal: React.FC = () => {
             </ul>
           </div>
 
-          <div className="rounded-lg border border-warn-border bg-warn-tint p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-warn">
-              <AlertCircle className="h-4 w-4" />
+          <div className="rounded-lg border border-border border-l-4 border-l-ochre bg-ochre-tint p-4">
+            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-ochre">
+              <AlertCircle className="h-4 w-4 text-ochre" />
               <span>Known Limitations &amp; Production Notes</span>
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">

@@ -11,31 +11,31 @@ export type ProvenanceKind =
 
 const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   HISTORICAL: {
-    bg: 'border-line bg-canvas text-ink-muted',
+    bg: 'border-border bg-soil-tint text-soil',
     label: 'Historical data',
   },
   FORECAST: {
-    bg: 'border-brand-border bg-brand-tint text-brand',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
     label: 'Price forecast',
   },
   LIVE_OBSERVED: {
-    bg: 'border-brand-border bg-brand-tint text-brand',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
     label: 'Recent market data',
   },
   REAL_WAVEFORM_REPLAY: {
-    bg: 'border-warn-border bg-warn-tint text-warn',
+    bg: 'border-ochre/30 bg-ochre-tint text-ochre',
     label: 'Sensor replay',
   },
   OSRM_ROUTING: {
-    bg: 'border-line bg-canvas text-ink',
+    bg: 'border-border bg-soil-tint text-soil',
     label: 'Road route data',
   },
   VERIFIED_CONFIG: {
-    bg: 'border-brand-border bg-brand-tint text-brand',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
     label: 'Verified data',
   },
   AUTHORIZED_DEMO_INPUT: {
-    bg: 'border-line bg-canvas text-ink-muted',
+    bg: 'border-border bg-bg text-ink-muted',
     label: 'Demo input',
   },
 };

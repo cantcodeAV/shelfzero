@@ -4,29 +4,22 @@ export default {
   theme: {
     extend: {
       colors: {
-        canvas: '#F6F5F0',
-        surface: '#FFFFFF',
-        line: '#E2E0D8',
-        ink: {
-          DEFAULT: '#1C1C19',
-          muted: '#57554E',
-        },
-        brand: {
-          DEFAULT: '#1F4D3A',
-          hover: '#163A2B',
-          tint: '#EBF2EE',
-          border: '#BDD4C8',
-        },
-        warn: {
-          DEFAULT: '#8A5A12',
-          tint: '#FDF5E6',
-          border: '#E5CFA3',
-        },
-        danger: {
-          DEFAULT: '#9A2B2B',
-          tint: '#FCEEEE',
-          border: '#E8BCBC',
-        },
+        bg: '#F5F0E6',
+        surface: '#FFFDF8',
+        border: '#E1D8C5',
+        ink: '#2B2118',
+        'ink-muted': '#6B5B4B',
+        moss: '#3F5D3A',
+        'moss-dark': '#324A2E',
+        'moss-tint': '#E4EBDC',
+        soil: '#6B4A2F',
+        'soil-dark': '#543823',
+        'soil-tint': '#F0E4D3',
+        sand: '#C9A97A',
+        ochre: '#A56A1B',
+        'ochre-tint': '#F6E8CF',
+        brick: '#A3402E',
+        'brick-tint': '#F5DDD6',
       },
       fontFamily: {
         sans: ['Inter', 'Noto Sans Devanagari', 'system-ui', '-apple-system', 'sans-serif'],

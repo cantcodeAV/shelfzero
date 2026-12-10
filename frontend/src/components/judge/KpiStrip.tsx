@@ -19,49 +19,49 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
       value: `₹${kpis.loss_avoided_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
       sub: `${kpis.loss_avoided_kg.toLocaleString('en-IN')} kg crop saved`,
       icon: ShieldCheck,
-      highlight: true,
+      valueColor: 'text-moss',
     },
     {
       label: 'Spoilage Rate',
       value: `${kpis.spoilage_rate_pct.toFixed(1)}%`,
       sub: 'Usual loss ~17.5%',
       icon: TrendingDown,
-      highlight: false,
+      valueColor: 'text-brick',
     },
     {
       label: 'Average Net Price',
       value: `₹${kpis.net_realization_inr_per_q.toLocaleString('en-IN', { maximumFractionDigits: 0 })}/q`,
       sub: 'After transport & fees',
       icon: IndianRupee,
-      highlight: false,
+      valueColor: 'text-ink',
     },
     {
       label: 'Shared Truck Cost',
       value: `₹${kpis.transport_cost_per_q.toFixed(0)}/q`,
       sub: kpis.transport_cost_per_q <= 210 ? 'Shared truck active' : 'Solo truck ₹316/q',
       icon: Truck,
-      highlight: kpis.transport_cost_per_q <= 210,
+      valueColor: kpis.transport_cost_per_q <= 210 ? 'text-moss' : 'text-ink',
     },
     {
       label: 'Truck Fill Rate',
       value: `${kpis.vehicle_fill_rate_pct.toFixed(0)}%`,
       sub: 'Active truck load',
       icon: PackageCheck,
-      highlight: false,
+      valueColor: 'text-ink',
     },
     {
       label: 'Arriving Fresh',
       value: `${kpis.on_time_within_rsl_pct.toFixed(0)}%`,
       sub: 'Freshness > travel time',
       icon: CheckCircle2,
-      warn: kpis.on_time_within_rsl_pct < 95,
+      valueColor: kpis.on_time_within_rsl_pct >= 95 ? 'text-moss' : 'text-brick',
     },
     {
       label: 'Alert Response',
       value: kpis.alert_to_action_sec > 0 ? `${kpis.alert_to_action_sec.toFixed(1)}s` : 'Ready',
       sub: 'Time to act on alert',
       icon: Clock,
-      highlight: false,
+      valueColor: 'text-ink',
     },
   ];
 
@@ -69,18 +69,16 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
       {cards.map((c) => {
         const Icon = c.icon;
-        const borderClass = c.warn
-          ? 'border-danger-border bg-danger-tint'
-          : c.highlight
-          ? 'border-brand-border bg-brand-tint/60'
-          : 'border-line bg-surface';
         return (
-          <div key={c.label} className={`rounded-lg border px-4 py-3 ${borderClass}`}>
+          <div
+            key={c.label}
+            className="rounded-lg border border-border bg-surface px-4 py-3 shadow-sm"
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-medium text-ink-muted">{c.label}</span>
-              <Icon className={`h-4 w-4 shrink-0 ${c.warn ? 'text-danger' : 'text-brand'}`} />
+              <Icon className="h-4 w-4 shrink-0 text-soil" />
             </div>
-            <div className="mt-1 font-mono text-xl font-bold text-ink">{c.value}</div>
+            <div className={`mt-1 font-mono text-xl font-bold ${c.valueColor}`}>{c.value}</div>
             <div className="truncate text-sm text-ink-muted">{c.sub}</div>
           </div>
         );

@@ -138,16 +138,16 @@ export const FarmerLitePage: React.FC = () => {
   return (
     <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
       {/* LEFT: Farmer Home & Intake */}
-      <div className="space-y-5 rounded-lg border border-line bg-surface p-5 sm:p-6 xl:col-span-7">
+      <div className="space-y-5 rounded-lg border border-border bg-surface p-5 shadow-sm sm:p-6 xl:col-span-7">
         {/* Language Picker + Voice Read-Aloud */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-ink sm:text-[28px]">{copy.title}</h1>
+            <h1 className="text-2xl font-bold text-soil sm:text-[28px]">{copy.title}</h1>
             <p className="mt-1 text-base text-ink-muted">{copy.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-md border border-line bg-canvas p-1">
+            <div className="flex rounded-md border border-border bg-bg p-1">
               {(
                 [
                   ['mr', 'मराठी'],
@@ -161,8 +161,8 @@ export const FarmerLitePage: React.FC = () => {
                   onClick={() => setLanguage(code)}
                   className={`min-h-[44px] rounded-md px-3.5 text-base font-semibold transition-colors ${
                     language === code
-                      ? 'bg-brand text-white'
-                      : 'text-ink hover:bg-surface'
+                      ? 'bg-moss text-surface'
+                      : 'bg-surface text-soil hover:bg-soil-tint'
                   }`}
                 >
                   {lbl}
@@ -173,9 +173,9 @@ export const FarmerLitePage: React.FC = () => {
             <button
               type="button"
               onClick={handleSpeakLatest}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-line bg-surface px-4 text-base font-semibold text-brand hover:bg-brand-tint"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-md border border-soil bg-surface px-4 text-base font-semibold text-soil hover:bg-soil-tint"
             >
-              <Volume2 className="h-5 w-5" />
+              <Volume2 className="h-5 w-5 text-soil" />
               <span>{copy.readAloud}</span>
             </button>
           </div>
@@ -183,9 +183,9 @@ export const FarmerLitePage: React.FC = () => {
 
         {/* 4 Clear Action & Summary Cards */}
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="rounded-lg border border-line bg-canvas p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-brand">
-              <Sprout className="h-5 w-5" />
+          <div className="rounded-lg border border-border bg-bg p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-soil">
+              <Sprout className="h-5 w-5 text-soil" />
               <span>{copy.tileHarvest}</span>
             </div>
             <div className="mt-1.5 text-xl font-bold text-ink">
@@ -194,9 +194,9 @@ export const FarmerLitePage: React.FC = () => {
             <p className="mt-1 text-sm text-ink-muted">Freshness days &amp; safe crop record</p>
           </div>
 
-          <div className="rounded-lg border border-brand-border bg-brand-tint p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-brand">
-              <Sparkles className="h-5 w-5" />
+          <div className="rounded-lg border border-moss/30 bg-moss-tint p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-moss">
+              <Sparkles className="h-5 w-5 text-moss" />
               <span>{copy.tileBestAction}</span>
             </div>
             <div className="mt-1.5 text-base font-bold text-ink">
@@ -204,7 +204,7 @@ export const FarmerLitePage: React.FC = () => {
                 'Keep 3 days in Cool Storage (+₹6,500)'}
             </div>
             {featuredLot?.recommended_action && (
-              <p className="mt-1 font-mono text-sm font-semibold text-brand">
+              <p className="mt-1 font-mono text-sm font-semibold text-moss">
                 Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                 {featuredLot.recommended_action.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </p>
@@ -214,26 +214,26 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/dispatch')}
-            className="flex min-h-[84px] items-center justify-between rounded-lg border border-line bg-surface p-4 text-left transition-colors hover:border-brand hover:bg-brand-tint/40"
+            className="flex min-h-[84px] items-center justify-between rounded-lg border border-border bg-surface p-4 text-left transition-colors hover:border-soil hover:bg-soil-tint/40"
           >
             <div>
-              <div className="flex items-center gap-2 text-base font-semibold text-brand">
-                <Truck className="h-5 w-5" />
+              <div className="flex items-center gap-2 text-base font-semibold text-soil">
+                <Truck className="h-5 w-5 text-soil" />
                 <span>{copy.tileShareTruck}</span>
               </div>
               <div className="mt-1 text-base font-bold text-ink">
                 Save 37% with shared truck (₹316 → ₹200/q)
               </div>
             </div>
-            <ArrowRight className="h-5 w-5 shrink-0 text-brand" />
+            <ArrowRight className="h-5 w-5 shrink-0 text-soil" />
           </button>
 
-          <div className="rounded-lg border border-warn-border bg-warn-tint p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-warn">
-              <IndianRupee className="h-5 w-5" />
+          <div className="rounded-lg border border-border bg-soil-tint p-4">
+            <div className="flex items-center gap-2 text-base font-semibold text-soil">
+              <IndianRupee className="h-5 w-5 text-soil" />
               <span>{copy.tileSaved}</span>
             </div>
-            <div className="mt-1.5 font-mono text-2xl font-bold text-ink">
+            <div className="mt-1.5 font-mono text-2xl font-bold text-moss">
               ₹{(kpis?.loss_avoided_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </div>
             <p className="mt-1 text-sm text-ink-muted">
@@ -243,10 +243,10 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Quick-Fill Sample Batches Helper */}
-        <div className="rounded-lg border border-line bg-canvas p-4">
+        <div className="rounded-lg border border-border bg-bg p-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div className="text-base font-semibold text-ink">Quick Sample Batches</div>
+              <div className="text-base font-semibold text-soil">Quick Sample Batches</div>
               <p className="text-sm text-ink-muted">
                 Add three nearby farmer batches (6q + 8q + 5q = 19q) for shared truck planning:
               </p>
@@ -258,7 +258,7 @@ export const FarmerLitePage: React.FC = () => {
                 onClick={async () => {
                   await logPresetSmallholders('tomato_cluster');
                 }}
-                className="min-h-[48px] rounded-md border border-brand bg-surface px-4 py-2 text-sm font-semibold text-brand hover:bg-brand-tint disabled:opacity-50"
+                className="min-h-[48px] rounded-md border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
               >
                 + 6q + 8q + 5q Tomato
               </button>
@@ -268,7 +268,7 @@ export const FarmerLitePage: React.FC = () => {
                 onClick={async () => {
                   await logPresetSmallholders('mixed_corridor');
                 }}
-                className="min-h-[48px] rounded-md border border-line bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-brand disabled:opacity-50"
+                className="min-h-[48px] rounded-md border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
               >
                 + Tomato / Potato / Onion
               </button>
@@ -277,8 +277,8 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Manual Harvest Intake Form */}
-        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-4 rounded-lg border border-line bg-surface p-5">
-          <h2 className="text-xl font-bold text-ink">Log Your Harvest</h2>
+        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
+          <h2 className="text-xl font-bold text-soil">Log Your Harvest</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block text-base font-medium text-ink">
               Farmer Name
@@ -287,7 +287,7 @@ export const FarmerLitePage: React.FC = () => {
                 required
                 value={farmerName}
                 onChange={(e) => setFarmerName(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               />
             </label>
 
@@ -296,7 +296,7 @@ export const FarmerLitePage: React.FC = () => {
               <select
                 value={crop}
                 onChange={(e) => setCrop(e.target.value as CropType)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               >
                 <option value="tomato">Tomato (टोमॅटो / टमाटर)</option>
                 <option value="onion">Onion (कांदा / प्याज़)</option>
@@ -313,7 +313,7 @@ export const FarmerLitePage: React.FC = () => {
                 step={0.5}
                 value={quantityQ}
                 onChange={(e) => setQuantityQ(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               />
             </label>
 
@@ -322,7 +322,7 @@ export const FarmerLitePage: React.FC = () => {
               <select
                 value={grade}
                 onChange={(e) => setGrade(e.target.value as GradeType)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               >
                 <option value="A">Grade A (Best quality)</option>
                 <option value="B">Grade B (Regular market)</option>
@@ -335,7 +335,7 @@ export const FarmerLitePage: React.FC = () => {
               <select
                 value={storageTier}
                 onChange={(e) => setStorageTier(e.target.value as StorageTierType)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               >
                 <option value="evaporative">Cool Water Store (₹8.5/q/day)</option>
                 <option value="zecc">Farm Brick Cooler (₹5/q/day)</option>
@@ -350,7 +350,7 @@ export const FarmerLitePage: React.FC = () => {
               <select
                 value={destinationId}
                 onChange={(e) => setDestinationId(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3.5 text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3.5 text-base text-ink"
               >
                 <option value="APMC-PUNE">Pune Gultekdi APMC</option>
                 <option value="APMC-MUM">Mumbai Vashi APMC</option>
@@ -363,7 +363,7 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-brand px-5 text-lg font-semibold text-white transition-colors hover:bg-brand-hover disabled:opacity-50"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-md bg-moss px-5 text-lg font-semibold text-surface transition-colors hover:bg-moss-dark disabled:opacity-50"
           >
             <CheckCircle2 className="h-5 w-5" />
             <span>{copy.submitBtn}</span>
@@ -371,28 +371,28 @@ export const FarmerLitePage: React.FC = () => {
         </form>
       </div>
 
-      {/* RIGHT: Vernacular WhatsApp Advisory Messages */}
-      <div className="flex flex-col overflow-hidden rounded-lg border border-line bg-surface xl:col-span-5">
-        <div className="flex items-center justify-between border-b border-line bg-brand px-5 py-4 text-white">
+      {/* RIGHT: Vernacular Advisory Messages */}
+      <div className="flex flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-sm xl:col-span-5">
+        <div className="flex items-center justify-between border-b border-border bg-soil px-5 py-4 text-surface">
           <div className="flex items-center gap-3">
             <MessageCircle className="h-6 w-6" />
             <div>
               <div className="text-lg font-bold">Farmer Messages</div>
-              <div className="text-sm text-white/85">
+              <div className="text-sm text-soil-tint">
                 Instant crop advice &amp; 1-tap approval
               </div>
             </div>
           </div>
-          <span className="rounded-md bg-white/15 px-2.5 py-1 font-mono text-sm font-semibold uppercase">
+          <span className="rounded-md bg-soil-dark px-2.5 py-1 font-mono text-sm font-semibold uppercase text-surface">
             {language.toUpperCase()}
           </span>
         </div>
 
         {/* Message Stream */}
-        <div className="max-h-[560px] min-h-[400px] flex-1 space-y-3 overflow-y-auto bg-canvas p-4">
+        <div className="max-h-[560px] min-h-[400px] flex-1 space-y-3 overflow-y-auto bg-bg p-4">
           {whatsappMessages.length === 0 ? (
-            <div className="my-10 rounded-lg border border-line bg-surface p-5 text-center text-base text-ink-muted">
-              <p className="font-semibold text-ink">No messages yet.</p>
+            <div className="my-10 rounded-lg border border-border bg-surface p-5 text-center text-base text-ink-muted">
+              <p className="font-semibold text-soil">No messages yet.</p>
               <p className="mt-1">
                 Log your harvest on the left, or test an alert in the top bar to see your Marathi/Hindi advice here.
               </p>
@@ -408,17 +408,17 @@ export const FarmerLitePage: React.FC = () => {
                   <div
                     className={`max-w-[92%] rounded-lg border px-4 py-3 text-base leading-relaxed ${
                       isInbound
-                        ? 'border-brand-border bg-brand-tint text-ink'
-                        : 'border-line bg-surface text-ink'
+                        ? 'border-moss/30 bg-moss-tint text-ink'
+                        : 'border-border bg-surface text-ink'
                     }`}
                   >
-                    <div className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold text-brand">
+                    <div className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold text-soil">
                       <span>{msg.farmer_name} ({msg.lot_id})</span>
                       <button
                         type="button"
                         onClick={() => speakText(getMsgBody(msg))}
                         aria-label="Read message aloud"
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-line bg-canvas text-brand hover:bg-brand-tint"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-md border border-border bg-bg text-soil hover:bg-soil-tint"
                         title="Read message aloud"
                       >
                         <Volume2 className="h-4 w-4" />
@@ -431,7 +431,7 @@ export const FarmerLitePage: React.FC = () => {
                         type="button"
                         disabled={submitting}
                         onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
-                        className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-base font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
+                        className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-5 w-5" />
                         <span>
@@ -448,13 +448,13 @@ export const FarmerLitePage: React.FC = () => {
 
         {/* Reply Input Box */}
         {chatNotice && (
-          <div className="border-t border-warn-border bg-warn-tint px-4 py-2.5 text-sm font-medium text-warn">
+          <div className="border-t border-border bg-ochre-tint px-4 py-2.5 text-sm font-medium text-ink">
             {chatNotice}
           </div>
         )}
         <form
           onSubmit={(e) => void handleChatSend(e)}
-          className="flex items-center gap-2 border-t border-line bg-surface p-3.5"
+          className="flex items-center gap-2 border-t border-border bg-surface p-3.5"
         >
           <input
             type="text"
@@ -462,12 +462,12 @@ export const FarmerLitePage: React.FC = () => {
             value={chatReply}
             onChange={(e) => setChatReply(e.target.value)}
             placeholder="Type '1' to confirm active advice..."
-            className="min-h-[48px] flex-1 rounded-md border border-line bg-canvas px-3.5 text-base text-ink placeholder-ink-muted"
+            className="min-h-[48px] flex-1 rounded-md border border-border bg-bg px-3.5 text-base text-ink placeholder-ink-muted"
           />
           <button
             type="submit"
             aria-label="Send reply"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-brand text-white hover:bg-brand-hover"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-md bg-moss text-surface hover:bg-moss-dark"
             title="Send reply"
           >
             <Send className="h-5 w-5" />
