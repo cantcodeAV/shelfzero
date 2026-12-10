@@ -72,7 +72,7 @@ export const CommandCenter: React.FC = () => {
           <div className="flex flex-1 flex-col rounded-lg border border-border bg-surface p-5 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
-                <h2 className="text-lg font-bold text-soil">
+                <h2 className="font-heading text-lg font-bold text-soil">
                   Active Crop Batches ({filteredLots.length})
                 </h2>
                 <p className="text-sm text-ink-muted">
@@ -112,7 +112,7 @@ export const CommandCenter: React.FC = () => {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-base font-bold text-ink group-hover:text-moss">
+                      <span className="tabular-nums text-base font-bold text-ink group-hover:text-moss">
                         {lot.lot_id}
                       </span>
                       <span className="rounded-md border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
@@ -137,7 +137,7 @@ export const CommandCenter: React.FC = () => {
                         {lot.temp_c.toFixed(1)}°C
                       </span>
                     </span>
-                    <span className="font-mono">
+                    <span className="tabular-nums">
                       {lot.location.node_id} → <strong className="text-ink">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
                     </span>
                   </div>

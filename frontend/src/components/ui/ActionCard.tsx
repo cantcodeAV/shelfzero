@@ -24,7 +24,7 @@ export const ActionCard: React.FC<ActionCardProps> = ({
     <div className="flex items-start gap-4">
       <span className="mt-0.5 text-soil">{icon}</span>
       <div>
-        <div className="text-lg font-semibold text-ink">{title}</div>
+        <div className="font-heading text-lg font-semibold text-ink">{title}</div>
         <div className="mt-0.5 text-base text-ink-muted">{description}</div>
       </div>
     </div>

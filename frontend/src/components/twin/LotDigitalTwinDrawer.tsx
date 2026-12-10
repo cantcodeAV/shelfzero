@@ -54,7 +54,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
         <div className="flex items-start justify-between border-b border-border px-5 py-4">
           <div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="font-mono text-xl font-bold text-soil">{lot.lot_id}</span>
+              <span className="tabular-nums text-xl font-bold text-soil">{lot.lot_id}</span>
               <StatusPill status={lot.risk_status} />
               <span className="rounded-md border border-border bg-soil-tint px-2.5 py-0.5 text-sm font-medium text-soil">
                 Grade {lot.grade}
@@ -63,7 +63,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             <p className="mt-1 text-sm text-ink-muted">
               {lot.farmer_name} • <span className="capitalize text-ink">{lot.crop}</span> •{' '}
               <strong className="text-ink">{lot.quantity_q} q</strong> ({lot.quantity_q * 100} kg) •{' '}
-              <span className="font-mono text-moss">{lot.location.node_id}</span>
+              <span className="tabular-nums text-moss">{lot.location.node_id}</span>
             </p>
           </div>
           <button
@@ -85,7 +85,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 <Clock className="h-4 w-4 text-soil" />
                 <span>Freshness</span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-ink">
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.rsl_hours.toFixed(1)}h
               </div>
               <div className="text-sm text-ink-muted">
@@ -98,7 +98,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 <Thermometer className="h-4 w-4 text-soil" />
                 <span>Temp</span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-ink">
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.temp_c.toFixed(1)}°C
               </div>
               <div className="text-sm text-ink-muted">
@@ -111,7 +111,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 <Droplets className="h-4 w-4 text-soil" />
                 <span>Humidity</span>
               </div>
-              <div className="mt-1 font-mono text-xl font-bold text-ink">
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.rh_pct.toFixed(0)}%
               </div>
               <div className="text-sm text-ink-muted">
@@ -128,7 +128,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 {lot.eta_hours.toFixed(1)}h)
               </span>
               <span
-                className={`font-mono font-bold ${
+                className={`tabular-nums font-bold ${
                   margin < 12 ? 'text-brick' : margin <= 48 ? 'text-ochre' : 'text-moss'
                 }`}
               >
@@ -177,7 +177,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
               <span className="text-base font-semibold text-soil">
                 Temperature &amp; Freshness Trend
               </span>
-              <span className="font-mono text-sm text-ink-muted">Storage: {lot.storage_tier}</span>
+              <span className="tabular-nums text-sm text-ink-muted">Storage: {lot.storage_tier}</span>
             </div>
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
@@ -251,7 +251,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                   </div>
                   <p className="mt-1 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
                   {!opt.blocked && (
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 font-mono text-sm">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 tabular-nums text-sm">
                       <span className="text-ink-muted">
                         Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                         {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}

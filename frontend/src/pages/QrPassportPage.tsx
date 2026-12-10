@@ -59,7 +59,7 @@ export const QrPassportPage: React.FC = () => {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <QrCode className="h-6 w-6 text-soil" />
-              <h1 className="text-2xl font-bold text-soil">
+              <h1 className="font-heading text-2xl font-bold text-soil">
                 Safe Record of Your Crop
               </h1>
               {chainValid ? (
@@ -81,7 +81,7 @@ export const QrPassportPage: React.FC = () => {
                 <select
                   value={activeLotId}
                   onChange={(e) => navigate(`/passport/${e.target.value}`)}
-                  className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-ink"
+                  className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
                 >
                   {lots.map((l) => (
                     <option key={l.lot_id} value={l.lot_id}>
@@ -127,13 +127,13 @@ export const QrPassportPage: React.FC = () => {
                 </div>
                 <div className="rounded-lg border border-border bg-bg p-3.5">
                   <div className="text-sm text-ink-muted">Status</div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-moss">
+                  <div className="mt-0.5 tabular-nums text-base font-bold text-moss">
                     {passport.status} ({passport.risk_status})
                   </div>
                 </div>
                 <div className="rounded-lg border border-border bg-bg p-3.5">
                   <div className="text-sm text-ink-muted">Freshness Left</div>
-                  <div className="mt-0.5 font-mono text-base font-bold text-ink">
+                  <div className="mt-0.5 tabular-nums text-base font-bold text-ink">
                     {lot ? `${lot.rsl_hours.toFixed(1)}h (${lot.temp_c}°C)` : 'Verified'}
                   </div>
                 </div>
@@ -149,10 +149,10 @@ export const QrPassportPage: React.FC = () => {
                 size={136}
                 level="M"
               />
-              <span className="mt-2 font-mono text-sm font-bold text-soil">
+              <span className="mt-2 tabular-nums text-sm font-bold text-soil">
                 {passport.lot_id}
               </span>
-              <span className="font-mono text-sm text-ink-muted" title={passport.qr_payload}>
+              <span className="tabular-nums text-sm text-ink-muted" title={passport.qr_payload}>
                 {passport.latest_hash.slice(0, 18)}...
               </span>
             </div>
@@ -166,7 +166,7 @@ export const QrPassportPage: React.FC = () => {
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-soil" />
-              <h2 className="text-lg font-bold text-soil">
+              <h2 className="font-heading text-lg font-bold text-soil">
                 Verified Crop History Timeline
               </h2>
             </div>
@@ -211,11 +211,11 @@ export const QrPassportPage: React.FC = () => {
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-md border border-border bg-surface px-2.5 py-0.5 font-mono text-sm font-semibold text-soil">
+                      <span className="rounded-md border border-border bg-surface px-2.5 py-0.5 tabular-nums text-sm font-semibold text-soil">
                         #{idx} • {blk.event_id}
                       </span>
                       <span
-                        className={`rounded-md px-2.5 py-0.5 font-mono text-sm font-semibold ${
+                        className={`rounded-md px-2.5 py-0.5 tabular-nums text-sm font-semibold ${
                           isRescue
                             ? 'bg-moss text-surface'
                             : isCrisis
@@ -226,12 +226,12 @@ export const QrPassportPage: React.FC = () => {
                         {blk.stage}
                       </span>
                     </div>
-                    <span className="font-mono text-sm text-ink-muted">{blk.ts}</span>
+                    <span className="tabular-nums text-sm text-ink-muted">{blk.ts}</span>
                   </div>
 
                   <p className="mt-2 text-base text-ink">{blk.details}</p>
 
-                  <div className="mt-3 space-y-1 rounded-md border border-border bg-surface p-3 font-mono text-sm">
+                  <div className="mt-3 space-y-1 rounded-md border border-border bg-surface p-3 tabular-nums text-sm">
                     <div className="flex items-center gap-1.5 truncate text-ink-muted">
                       <Hash className="h-4 w-4 shrink-0 text-soil" />
                       <span>prev:</span>
@@ -266,7 +266,7 @@ export const QrPassportPage: React.FC = () => {
             {assignedTruck ? (
               <div className="mt-3 space-y-2 rounded-lg border border-border bg-bg p-4 text-base">
                 <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-ink">{assignedTruck.truck_id}</span>
+                  <span className="tabular-nums font-bold text-ink">{assignedTruck.truck_id}</span>
                   {assignedTruck.rerouted && (
                     <span className="rounded-md bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
                       Rerouted
@@ -280,10 +280,10 @@ export const QrPassportPage: React.FC = () => {
                   <br />
                   Destination: <strong className="text-moss">{assignedTruck.destination_id}</strong>
                   <br />
-                  Travel time: <strong className="font-mono text-ink">{assignedTruck.eta_hours}h</strong>
+                  Travel time: <strong className="tabular-nums text-ink">{assignedTruck.eta_hours}h</strong>
                   <br />
                   Conditions:{' '}
-                  <strong className="font-mono text-ink">
+                  <strong className="tabular-nums text-ink">
                     {assignedTruck.temp_c}°C / {assignedTruck.rh_pct}% RH
                   </strong>
                 </div>
@@ -291,7 +291,7 @@ export const QrPassportPage: React.FC = () => {
             ) : (
               <div className="mt-3 rounded-lg border border-border bg-bg p-4 text-base text-ink-muted">
                 Currently at{' '}
-                <strong className="font-mono text-moss">{lot?.location.node_id}</strong> ({lot?.storage_tier})
+                <strong className="tabular-nums text-moss">{lot?.location.node_id}</strong> ({lot?.storage_tier})
                 waiting for dispatch to <strong className="text-ink">{lot?.destination_id}</strong>.
               </div>
             )}
@@ -303,19 +303,19 @@ export const QrPassportPage: React.FC = () => {
                 </div>
                 <div className="mt-2 flex justify-between text-sm">
                   <span className="text-ink-muted">Usual selling:</span>
-                  <span className="font-mono text-ink">
+                  <span className="tabular-nums text-ink">
                     ₹{lot.baseline_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
                 <div className="mt-1 flex justify-between text-sm">
                   <span className="text-ink">With ShelfZero:</span>
-                  <span className="font-mono font-bold text-ink">
+                  <span className="tabular-nums font-bold text-ink">
                     ₹{lot.shelfzero_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
                 <div className="mt-2.5 flex justify-between border-t border-moss/25 pt-2 font-bold text-moss">
                   <span>Extra earned:</span>
-                  <span className="font-mono">
+                  <span className="tabular-nums">
                     +₹{Math.max(0, lot.shelfzero_net_inr - lot.baseline_net_inr).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>

@@ -40,7 +40,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             <Activity className="h-6 w-6 text-soil" />
             <div>
               <div className="flex items-center gap-2">
-                <span className="text-xl font-bold tracking-tight text-soil">
+                <span className="font-heading text-xl font-bold tracking-tight text-soil">
                   ShelfZero
                 </span>
               </div>
@@ -60,7 +60,7 @@ export const CrisisSimulatorBar: React.FC = () => {
                   : 'bg-ink-muted'
               }`}
             />
-            <span className="font-mono text-sm text-ink-muted">{formattedClock}</span>
+            <span className="tabular-nums text-sm text-ink-muted">{formattedClock}</span>
           </div>
         </div>
 
