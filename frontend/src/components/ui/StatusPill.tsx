@@ -13,17 +13,17 @@ const STATUS_MAP: Record<
 > = {
   GREEN: {
     text: 'Safe',
-    classes: 'border-brand-border bg-brand-tint text-brand',
+    classes: 'border-moss/30 bg-moss-tint text-moss',
     icon: <CheckCircle2 className="h-4 w-4 shrink-0" />,
   },
   AMBER: {
-    text: 'Sell soon',
-    classes: 'border-warn-border bg-warn-tint text-warn',
+    text: 'Watch',
+    classes: 'border-ochre/30 bg-ochre-tint text-ochre',
     icon: <Clock className="h-4 w-4 shrink-0" />,
   },
   RED: {
-    text: 'Spoiling risk',
-    classes: 'border-danger-border bg-danger-tint text-danger',
+    text: 'Spoiling',
+    classes: 'border-brick/30 bg-brick-tint text-brick',
     icon: <AlertTriangle className="h-4 w-4 shrink-0" />,
   },
 };

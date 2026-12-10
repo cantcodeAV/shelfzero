@@ -9,7 +9,7 @@ interface ColdChainHeatMapProps {
 
 export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buyers }) => {
   return (
-    <div className="relative h-80 w-full overflow-hidden rounded-lg border border-line bg-surface">
+    <div className="relative h-80 w-full overflow-hidden rounded-lg border border-border bg-surface">
       <MapContainer
         center={[20.06, 73.96]}
         zoom={9}
@@ -24,10 +24,10 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
         {blocks.map((blk) => {
           const color =
             blk.gap_severity === 'CRITICAL'
-              ? '#9A2B2B'
+              ? '#A3402E'
               : blk.gap_severity === 'HIGH'
-              ? '#8A5A12'
-              : '#1F4D3A';
+              ? '#A56A1B'
+              : '#3F5D3A';
           const radius = Math.max(14, Math.min(32, blk.gap_q / 32));
 
           return (
@@ -44,15 +44,15 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
             >
               <Popup>
                 <div className="min-w-[195px] text-sm">
-                  <div className="font-bold text-ink">{blk.block} Taluka</div>
+                  <div className="font-bold text-soil">{blk.block} Taluka</div>
                   <div className="mt-1 text-sm text-ink-muted">
-                    Main Crop: <span className="capitalize font-semibold text-brand">{blk.primary_crop}</span>
+                    Main Crop: <span className="capitalize font-semibold text-moss">{blk.primary_crop}</span>
                     <br />
                     Daily Harvest: {blk.daily_surplus_q} q/day
                     <br />
                     Storage Space: {blk.cold_chain_capacity_q} q/day
                     <br />
-                    <strong className="text-danger">Shortage: {blk.gap_q} q/day ({blk.gap_severity})</strong>
+                    <strong className="text-brick">Shortage: {blk.gap_q} q/day ({blk.gap_severity})</strong>
                   </div>
                 </div>
               </Popup>
@@ -66,15 +66,15 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
             center={[b.lat, b.lng]}
             radius={5}
             pathOptions={{
-              color: '#1F4D3A',
-              fillColor: '#1F4D3A',
+              color: '#3F5D3A',
+              fillColor: '#3F5D3A',
               fillOpacity: 0.9,
               weight: 1.5,
             }}
           >
             <Popup>
               <div className="text-sm">
-                <strong className="text-brand">Option {b.tier}: {b.name}</strong>
+                <strong className="text-moss">Option {b.tier}: {b.name}</strong>
                 <div className="text-sm text-ink-muted">
                   Capacity: {b.intake_capacity_q}q • {b.accepted_crops.join(', ')}
                 </div>
@@ -84,15 +84,15 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
         ))}
       </MapContainer>
 
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-md border border-line bg-surface/95 px-3 py-1.5 text-sm font-medium text-ink">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface/95 px-3 py-1.5 text-sm font-medium text-ink">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-danger" /> High Shortage (&gt;800q)
+          <span className="h-3 w-3 rounded-full bg-brick" /> High Shortage (&gt;800q)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-warn" /> Medium (500–800q)
+          <span className="h-3 w-3 rounded-full bg-ochre" /> Medium (500–800q)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-brand" /> Backup Buyer
+          <span className="h-3 w-3 rounded-full bg-moss" /> Backup Buyer
         </span>
       </div>
     </div>

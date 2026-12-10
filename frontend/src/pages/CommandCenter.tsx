@@ -31,11 +31,11 @@ export const CommandCenter: React.FC = () => {
 
       {/* Active Spoiling Risk Alert Ribbon */}
       {redLots.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-danger-border bg-danger-tint px-4 py-3 text-base text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border border-l-4 border-l-brick bg-brick-tint px-4 py-3 text-base text-ink">
           <div className="flex items-center gap-2.5">
-            <AlertOctagon className="h-5 w-5 shrink-0 text-danger" />
+            <AlertOctagon className="h-5 w-5 shrink-0 text-brick" />
             <span>
-              <strong className="text-danger">Spoiling risk:</strong>{' '}
+              <strong className="text-brick">Spoiling risk:</strong>{' '}
               {redLots
                 .map((l) => `${l.lot_id} (${l.crop}, ${l.effective_rsl_hours}h freshness left vs ${l.eta_hours}h travel)`)
                 .join(' • ')}
@@ -44,7 +44,7 @@ export const CommandCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => void openRescueModalForLot(redLots[0].lot_id)}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-brand px-4 py-2 text-base font-semibold text-white hover:bg-brand-hover"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
           >
             <LifeBuoy className="h-4 w-4" />
             <span>Save my crop</span>
@@ -69,18 +69,18 @@ export const CommandCenter: React.FC = () => {
           <AvailabilityChart compact />
 
           {/* Active Crops List */}
-          <div className="flex flex-1 flex-col rounded-lg border border-line bg-surface p-5">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+          <div className="flex flex-1 flex-col rounded-lg border border-border bg-surface p-5 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
-                <h2 className="text-lg font-bold text-ink">
+                <h2 className="text-lg font-bold text-soil">
                   Active Crop Batches ({filteredLots.length})
                 </h2>
                 <p className="text-sm text-ink-muted">
                   Most urgent freshness first • Tap any crop to view advice
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-md border border-line bg-canvas p-1 text-sm font-medium">
-                <Filter className="ml-1.5 h-4 w-4 text-ink-muted" />
+              <div className="flex items-center gap-1 rounded-md border border-border bg-bg p-1 text-sm font-semibold">
+                <Filter className="ml-1.5 h-4 w-4 text-soil" />
                 {(['all', 'tomato', 'onion', 'potato'] as const).map((c) => (
                   <button
                     key={c}
@@ -88,8 +88,8 @@ export const CommandCenter: React.FC = () => {
                     onClick={() => setCropFilter(c)}
                     className={`min-h-[36px] rounded-md px-2.5 py-1 capitalize transition-colors ${
                       cropFilter === c
-                        ? 'bg-brand font-semibold text-white'
-                        : 'text-ink-muted hover:text-ink'
+                        ? 'bg-moss text-surface'
+                        : 'bg-surface text-soil hover:bg-soil-tint'
                     }`}
                   >
                     {c}
@@ -106,34 +106,34 @@ export const CommandCenter: React.FC = () => {
                   onClick={() => setSelectedLotId(lot.lot_id)}
                   className={`group block w-full rounded-lg border p-3.5 text-left transition-colors ${
                     lot.risk_status === 'RED'
-                      ? 'border-danger-border bg-danger-tint/60 hover:border-danger'
-                      : 'border-line bg-canvas/50 hover:border-brand hover:bg-surface'
+                      ? 'border-border border-l-4 border-l-brick bg-brick-tint hover:border-brick'
+                      : 'border-border bg-bg hover:border-soil hover:bg-soil-tint/40'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-base font-bold text-ink group-hover:text-brand">
+                      <span className="font-mono text-base font-bold text-ink group-hover:text-moss">
                         {lot.lot_id}
                       </span>
-                      <span className="rounded-md border border-line bg-surface px-2 py-0.5 text-sm font-medium capitalize text-ink">
+                      <span className="rounded-md border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
                         {lot.crop} • {lot.quantity_q}q
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <StatusPill status={lot.risk_status} />
-                      <ArrowUpRight className="h-4 w-4 text-ink-muted group-hover:text-brand" />
+                      <ArrowUpRight className="h-4 w-4 text-soil group-hover:text-moss" />
                     </div>
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
                     <span className="flex items-center gap-3">
                       <span className="flex items-center gap-1 font-medium text-ink">
-                        <Clock className="h-4 w-4 text-brand" />
+                        <Clock className="h-4 w-4 text-soil" />
                         {lot.rsl_hours.toFixed(1)}h fresh
                       </span>
                       <span className="flex items-center gap-1">
-                        <Thermometer className="h-4 w-4 text-warn" />
+                        <Thermometer className="h-4 w-4 text-soil" />
                         {lot.temp_c.toFixed(1)}°C
                       </span>
                     </span>

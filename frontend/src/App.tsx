@@ -18,14 +18,14 @@ const ShelfZeroShell: React.FC = () => {
   const { error } = useShelfZeroContext();
 
   return (
-    <div className="flex min-h-screen flex-col bg-canvas text-ink">
+    <div className="flex min-h-screen flex-col bg-bg text-ink">
       {/* Persistent Top Bar */}
       <CrisisSimulatorBar />
 
       {error && (
         <div
           role="status"
-          className="border-b border-warn-border bg-warn-tint px-4 py-2.5 text-center text-base font-medium text-warn"
+          className="border-b border-ochre bg-ochre-tint px-4 py-2.5 text-center text-base font-medium text-ink"
         >
           Connection notice — retrying automatically...
         </div>

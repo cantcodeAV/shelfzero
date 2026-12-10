@@ -35,10 +35,10 @@ export const RoleSidebar: React.FC = () => {
   const redCount = lots.filter((l) => l.risk_status === 'RED').length;
 
   return (
-    <aside className="flex w-full shrink-0 flex-row items-center justify-between border-b border-line bg-surface px-3 py-2 lg:w-64 lg:flex-col lg:items-stretch lg:justify-between lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
+    <aside className="flex w-full shrink-0 flex-row items-center justify-between border-b border-border bg-soil-tint px-3 py-2 lg:w-64 lg:flex-col lg:items-stretch lg:justify-between lg:border-b-0 lg:border-r lg:px-4 lg:py-5">
       {/* Primary Navigation */}
       <nav aria-label="Main navigation" className="flex flex-1 items-center gap-1.5 overflow-x-auto lg:flex-col lg:items-stretch lg:gap-1.5">
-        <div className="mb-1 hidden px-2 text-sm font-semibold text-ink-muted lg:block">
+        <div className="mb-1 hidden px-2 text-sm font-semibold text-soil lg:block">
           Menu
         </div>
         {NAV_ITEMS.map((item) => {
@@ -49,19 +49,19 @@ export const RoleSidebar: React.FC = () => {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex min-h-[48px] items-center gap-3 rounded-md border px-3 py-2.5 text-base font-medium transition-colors whitespace-nowrap ${
+                `flex min-h-[48px] items-center gap-3 rounded-md px-3 py-2.5 text-base font-medium transition-colors whitespace-nowrap ${
                   isActive
-                    ? 'border-brand-border bg-brand-tint font-semibold text-brand'
-                    : 'border-transparent text-ink hover:bg-canvas'
+                    ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
+                    : 'border-l-[3px] border-l-transparent text-ink hover:bg-border/60'
                 }`
               }
             >
-              <Icon className="h-5 w-5 shrink-0 text-brand" />
+              <Icon className="h-5 w-5 shrink-0 text-soil" />
               <div className="min-w-0 flex-1">
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate">{item.label}</span>
                   {item.to === '/' && redCount > 0 && (
-                    <span className="rounded-md border border-danger-border bg-danger-tint px-2 py-0.5 text-sm font-semibold text-danger">
+                    <span className="rounded-md bg-brick px-2 py-0.5 text-sm font-semibold text-surface">
                       {redCount}
                     </span>
                   )}
@@ -76,9 +76,9 @@ export const RoleSidebar: React.FC = () => {
       </nav>
 
       {/* Role Switcher */}
-      <div className="hidden rounded-lg border border-line bg-canvas p-3 lg:mt-6 lg:block">
-        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-ink-muted">
-          <UserCheck className="h-4 w-4 text-brand" />
+      <div className="hidden rounded-lg border border-border bg-surface p-3 lg:mt-6 lg:block">
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-soil">
+          <UserCheck className="h-4 w-4 text-soil" />
           <span>Switch View</span>
         </div>
         <div className="space-y-1">
@@ -92,8 +92,8 @@ export const RoleSidebar: React.FC = () => {
               }}
               className={`flex min-h-[44px] w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
                 role === r.id
-                  ? 'border border-brand-border bg-brand-tint font-semibold text-brand'
-                  : 'text-ink-muted hover:bg-surface hover:text-ink'
+                  ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
+                  : 'text-ink hover:bg-soil-tint'
               }`}
             >
               <span className="truncate">{r.label}</span>

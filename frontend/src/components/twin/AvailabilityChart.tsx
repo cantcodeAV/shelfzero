@@ -35,11 +35,11 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
   }));
 
   return (
-    <div className="rounded-lg border border-line bg-surface p-5">
+    <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2 text-lg font-bold text-ink">
-            <TrendingUp className="h-5 w-5 text-brand" />
+          <div className="flex items-center gap-2 text-lg font-bold text-soil">
+            <TrendingUp className="h-5 w-5 text-soil" />
             <span>7-Day Supply &amp; Price Outlook</span>
           </div>
           <p className="text-sm text-ink-muted">
@@ -47,7 +47,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
           </p>
         </div>
 
-        <div className="flex rounded-md border border-line bg-canvas p-1 text-sm font-semibold">
+        <div className="flex rounded-md border border-border bg-bg p-1 text-sm font-semibold">
           {(['tomato', 'onion', 'potato'] as CropType[]).map((c) => (
             <button
               key={c}
@@ -55,8 +55,8 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               onClick={() => setSelectedCrop(c)}
               className={`min-h-[40px] rounded-md px-3.5 py-1.5 capitalize transition-colors ${
                 selectedCrop === c
-                  ? 'bg-brand text-white'
-                  : 'text-ink-muted hover:text-ink'
+                  ? 'bg-moss text-surface'
+                  : 'bg-surface text-soil hover:bg-soil-tint'
               }`}
             >
               {c}
@@ -66,8 +66,8 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
       </div>
 
       {cropData && cropData.glut_days.length > 0 && (
-        <div className="mt-3 flex items-start gap-2.5 rounded-md border border-warn-border bg-warn-tint px-4 py-3 text-sm text-warn">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+        <div className="mt-3 flex items-start gap-2.5 rounded-md border border-border border-l-4 border-l-ochre bg-ochre-tint px-4 py-3 text-sm text-ink">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ochre" />
           <span>{cropData.advisory}</span>
         </div>
       )}
@@ -75,26 +75,26 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
       <div className={`mt-4 w-full ${compact ? 'h-48' : 'h-64'}`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartRows}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E2E0D8" />
-            <XAxis dataKey="date" stroke="#57554E" fontSize={13} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+            <XAxis dataKey="date" stroke="#6B5B4B" fontSize={13} />
             <YAxis
               yAxisId="left"
-              stroke="#57554E"
+              stroke="#6B4A2F"
               fontSize={13}
               tickFormatter={(v: number) => `${v}q`}
             />
             <YAxis
               yAxisId="right"
               orientation="right"
-              stroke="#1F4D3A"
+              stroke="#3F5D3A"
               fontSize={13}
               tickFormatter={(v: number) => `₹${v}`}
             />
             <Tooltip
               contentStyle={{
-                backgroundColor: '#FFFFFF',
-                borderColor: '#E2E0D8',
-                color: '#1C1C19',
+                backgroundColor: '#FFFDF8',
+                borderColor: '#E1D8C5',
+                color: '#2B2118',
                 fontSize: '14px',
                 borderRadius: '8px',
               }}
@@ -103,7 +103,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               <ReferenceLine
                 yAxisId="left"
                 y={cropData.glut_threshold_q}
-                stroke="#8A5A12"
+                stroke="#A56A1B"
                 strokeDasharray="4 4"
               />
             )}
@@ -112,9 +112,9 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="supply_q"
               name="Incoming Supply (q)"
-              stroke="#57554E"
-              fill="#E2E0D8"
-              fillOpacity={0.5}
+              stroke="#6B4A2F"
+              fill="#F0E4D3"
+              fillOpacity={0.7}
               strokeWidth={2}
             />
             <Line
@@ -122,7 +122,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p50"
               name="Likely Price (₹/q)"
-              stroke="#1F4D3A"
+              stroke="#3F5D3A"
               strokeWidth={2.5}
               dot={{ r: 3 }}
             />
@@ -131,9 +131,9 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p90"
               name="High Price (₹/q)"
-              stroke="#4A7C67"
+              stroke="#C9A97A"
               strokeDasharray="3 3"
-              strokeWidth={1.5}
+              strokeWidth={1.8}
               dot={false}
             />
             <Line
@@ -141,7 +141,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p10"
               name="Low Price (₹/q)"
-              stroke="#8A5A12"
+              stroke="#A56A1B"
               strokeDasharray="3 3"
               strokeWidth={1.5}
               dot={false}

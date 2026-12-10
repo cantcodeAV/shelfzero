@@ -108,12 +108,12 @@ export const StoragePage: React.FC = () => {
     <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
       {/* LEFT: Nearby Storage Hubs & Micro-Storage Booking */}
       <div className="space-y-5 xl:col-span-7">
-        <div className="rounded-lg border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
               <div className="flex items-center gap-2">
-                <Warehouse className="h-5 w-5 text-brand" />
-                <h1 className="text-xl font-bold text-ink sm:text-2xl">
+                <Warehouse className="h-5 w-5 text-soil" />
+                <h1 className="text-xl font-bold text-soil sm:text-2xl">
                   Nearby Storage Rooms &amp; Space
                 </h1>
               </div>
@@ -125,9 +125,9 @@ export const StoragePage: React.FC = () => {
 
           <div className="mt-4 space-y-4">
             {hubs.map((hub) => (
-              <div key={hub.hub_id} className="rounded-lg border border-line bg-canvas p-4">
+              <div key={hub.hub_id} className="rounded-lg border border-border bg-bg p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-base font-bold text-brand">
+                  <span className="text-base font-bold text-soil">
                     {hub.name} ({hub.block})
                   </span>
                   <span className="font-mono text-sm text-ink-muted">{hub.hub_id}</span>
@@ -150,8 +150,8 @@ export const StoragePage: React.FC = () => {
                         }}
                         className={`cursor-pointer rounded-lg border bg-surface p-4 transition-colors ${
                           isSelected
-                            ? 'border-brand bg-brand-tint/30'
-                            : 'border-line hover:border-brand'
+                            ? 'border-moss bg-moss-tint/40'
+                            : 'border-border hover:border-soil'
                         }`}
                       >
                         <div className="flex items-start justify-between gap-2">
@@ -170,10 +170,10 @@ export const StoragePage: React.FC = () => {
 
                         {ch.door_open_sec > 0 && (
                           <div
-                            className={`mt-2.5 flex items-center gap-2 rounded-md border px-3 py-1.5 text-sm font-semibold ${
+                            className={`mt-2.5 flex items-center gap-2 rounded-md border border-l-4 px-3 py-1.5 text-sm font-semibold ${
                               ch.door_open_sec > 120
-                                ? 'border-danger-border bg-danger-tint text-danger'
-                                : 'border-warn-border bg-warn-tint text-warn'
+                                ? 'border-border border-l-brick bg-brick-tint text-brick'
+                                : 'border-border border-l-ochre bg-ochre-tint text-ochre'
                             }`}
                           >
                             <DoorOpen className="h-4 w-4 shrink-0" />
@@ -189,9 +189,9 @@ export const StoragePage: React.FC = () => {
                             {ch.compatibility_warnings.map((w, i) => (
                               <div
                                 key={i}
-                                className="flex items-start gap-2 rounded-md border border-warn-border bg-warn-tint px-3 py-2 text-sm text-warn"
+                                className="flex items-start gap-2 rounded-md border border-border border-l-4 border-l-ochre bg-ochre-tint px-3 py-2 text-sm text-ink"
                               >
-                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ochre" />
                                 <span>{w}</span>
                               </div>
                             ))}
@@ -204,7 +204,7 @@ export const StoragePage: React.FC = () => {
                             Stored Crops (Sell first → last)
                           </div>
                           {chLots.length === 0 ? (
-                            <div className="rounded-md border border-dashed border-line py-2.5 text-center text-sm text-ink-muted">
+                            <div className="rounded-md border border-dashed border-border py-2.5 text-center text-sm text-ink-muted">
                               Space available — ready to book
                             </div>
                           ) : (
@@ -216,10 +216,10 @@ export const StoragePage: React.FC = () => {
                                   e.stopPropagation();
                                   setSelectedLotId(l.lot_id);
                                 }}
-                                className="flex min-h-[44px] w-full items-center justify-between rounded-md border border-line bg-canvas px-3 py-2 text-left text-sm hover:border-brand"
+                                className="flex min-h-[44px] w-full items-center justify-between rounded-md border border-border bg-bg px-3 py-2 text-left text-sm hover:border-soil"
                               >
                                 <span className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded bg-brand-tint px-2 py-0.5 font-mono font-semibold text-brand">
+                                  <span className="rounded bg-moss-tint px-2 py-0.5 font-mono font-semibold text-moss">
                                     #{idx + 1}
                                   </span>
                                   <span className="font-mono font-bold text-ink">{l.lot_id}</span>
@@ -230,10 +230,10 @@ export const StoragePage: React.FC = () => {
                                 <span
                                   className={`font-mono font-bold ${
                                     l.risk_status === 'RED'
-                                      ? 'text-danger'
+                                      ? 'text-brick'
                                       : l.risk_status === 'AMBER'
-                                      ? 'text-warn'
-                                      : 'text-brand'
+                                      ? 'text-ochre'
+                                      : 'text-moss'
                                   }`}
                                 >
                                   {l.rsl_hours.toFixed(0)}h
@@ -252,9 +252,9 @@ export const StoragePage: React.FC = () => {
         </div>
 
         {/* Request Storage Space Card */}
-        <div className="rounded-lg border border-line bg-surface p-5">
-          <div className="flex items-center gap-2 text-lg font-bold text-ink">
-            <PlusCircle className="h-5 w-5 text-brand" />
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-lg font-bold text-soil">
+            <PlusCircle className="h-5 w-5 text-soil" />
             <span>Request Storage Space</span>
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-3 text-base">
@@ -262,7 +262,7 @@ export const StoragePage: React.FC = () => {
               aria-label="Select crop batch to store"
               value={bookLotId}
               onChange={(e) => setBookLotId(e.target.value)}
-              className="min-h-[48px] rounded-md border border-line bg-canvas px-3 py-2 font-mono text-sm text-ink"
+              className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-ink"
             >
               {bookableLots.map((l) => (
                 <option key={l.lot_id} value={l.lot_id}>
@@ -271,27 +271,27 @@ export const StoragePage: React.FC = () => {
               ))}
             </select>
             <span className="text-ink-muted">into</span>
-            <span className="rounded-md border border-brand-border bg-brand-tint px-3 py-2 font-mono text-sm font-semibold text-brand">
+            <span className="rounded-md border border-border bg-soil-tint px-3 py-2 font-mono text-sm font-semibold text-soil">
               {activeChamber?.name} ({activeChamber?.chamber_id})
             </span>
             <button
               type="button"
               onClick={() => void handleBookSlot()}
-              className="min-h-[48px] rounded-md bg-brand px-5 py-2 text-base font-semibold text-white hover:bg-brand-hover"
+              className="min-h-[48px] rounded-md bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
             >
               Request space
             </button>
           </div>
-          {bookStatus && <p className="mt-3 text-base font-medium text-brand">{bookStatus}</p>}
+          {bookStatus && <p className="mt-3 text-base font-medium text-moss">{bookStatus}</p>}
         </div>
       </div>
 
       {/* RIGHT: Chamber Telemetry & Sensor Bench */}
       <div className="space-y-5 xl:col-span-5">
-        <div className="rounded-lg border border-line bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <h2 className="text-lg font-bold text-ink">
+              <h2 className="text-lg font-bold text-soil">
                 Room Conditions: {activeChamber?.name}
               </h2>
               <p className="text-sm text-ink-muted">
@@ -303,36 +303,36 @@ export const StoragePage: React.FC = () => {
               onClick={() => void toggleSensorMode()}
               className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-semibold ${
                 virtualMode
-                  ? 'border-line bg-canvas text-ink'
-                  : 'border-brand-border bg-brand-tint text-brand'
+                  ? 'border-soil bg-surface text-soil hover:bg-soil-tint'
+                  : 'border-moss bg-moss-tint text-moss'
               }`}
             >
-              {virtualMode ? <Radio className="h-4 w-4 text-brand" /> : <Cpu className="h-4 w-4 text-brand" />}
+              {virtualMode ? <Radio className="h-4 w-4 text-soil" /> : <Cpu className="h-4 w-4 text-moss" />}
               <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
             </button>
           </div>
 
           {activeChamber && (
             <div className="mt-4 grid grid-cols-3 gap-3">
-              <div className="rounded-lg border border-line bg-canvas p-3">
+              <div className="rounded-lg border border-border bg-bg p-3">
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <Thermometer className="h-4 w-4 text-warn" /> Temp
+                  <Thermometer className="h-4 w-4 text-soil" /> Temp
                 </div>
                 <div className="mt-1 font-mono text-xl font-bold text-ink">
                   {activeChamber.temp_c}°C
                 </div>
               </div>
-              <div className="rounded-lg border border-line bg-canvas p-3">
+              <div className="rounded-lg border border-border bg-bg p-3">
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <Droplets className="h-4 w-4 text-brand" /> Humidity
+                  <Droplets className="h-4 w-4 text-soil" /> Humidity
                 </div>
                 <div className="mt-1 font-mono text-xl font-bold text-ink">
                   {activeChamber.rh_pct}%
                 </div>
               </div>
-              <div className="rounded-lg border border-line bg-canvas p-3">
+              <div className="rounded-lg border border-border bg-bg p-3">
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <DoorOpen className="h-4 w-4 text-warn" /> Door Open
+                  <DoorOpen className="h-4 w-4 text-soil" /> Door Open
                 </div>
                 <div className="mt-1 font-mono text-xl font-bold text-ink">
                   {activeChamber.door_open_sec}s
@@ -341,17 +341,17 @@ export const StoragePage: React.FC = () => {
             </div>
           )}
 
-          <div className="mt-4 h-56 w-full rounded-lg border border-line bg-canvas p-3">
+          <div className="mt-4 h-56 w-full rounded-lg border border-border bg-bg p-3">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={telemetryData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E2E0D8" />
-                <XAxis dataKey="t" stroke="#57554E" fontSize={12} />
-                <YAxis yAxisId="left" stroke="#9A2B2B" fontSize={12} />
-                <YAxis yAxisId="right" orientation="right" stroke="#1F4D3A" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+                <XAxis dataKey="t" stroke="#6B5B4B" fontSize={12} />
+                <YAxis yAxisId="left" stroke="#6B4A2F" fontSize={12} />
+                <YAxis yAxisId="right" orientation="right" stroke="#3F5D3A" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#E2E0D8',
+                    backgroundColor: '#FFFDF8',
+                    borderColor: '#E1D8C5',
                     fontSize: '13px',
                   }}
                 />
@@ -360,7 +360,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="temp_c"
                   name="Temp (°C)"
-                  stroke="#9A2B2B"
+                  stroke="#6B4A2F"
                   strokeWidth={2.2}
                 />
                 <Line
@@ -368,7 +368,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="rh_pct"
                   name="RH (%)"
-                  stroke="#1F4D3A"
+                  stroke="#3F5D3A"
                   strokeWidth={2.2}
                 />
               </LineChart>
@@ -377,13 +377,13 @@ export const StoragePage: React.FC = () => {
         </div>
 
         {/* ESP32 Sensor Test Bench */}
-        <div className="rounded-lg border border-line bg-surface p-5">
-          <div className="flex items-center gap-2 text-lg font-bold text-ink">
-            <Cpu className="h-5 w-5 text-brand" />
+        <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+          <div className="flex items-center gap-2 text-lg font-bold text-soil">
+            <Cpu className="h-5 w-5 text-soil" />
             <span>Sensor Test Bench (ESP32 + DHT22)</span>
           </div>
           <p className="mt-1 text-sm text-ink-muted">
-            Send a test reading to <code className="font-mono text-brand">POST /api/telemetry/ingest</code>.
+            Send a test reading to <code className="font-mono text-soil">POST /api/telemetry/ingest</code>.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 text-base">
@@ -392,7 +392,7 @@ export const StoragePage: React.FC = () => {
               <select
                 value={simNodeId}
                 onChange={(e) => setSimNodeId(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3 font-mono text-sm text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-sm text-ink"
               >
                 <option value="CHM-PMP-EVAP1">CHM-PMP-EVAP1 (Pimpalgaon Evaporative)</option>
                 <option value="CHM-PMP-ZECC1">CHM-PMP-ZECC1 (Pimpalgaon ZECC)</option>
@@ -410,7 +410,7 @@ export const StoragePage: React.FC = () => {
                 step={0.5}
                 value={simTemp}
                 onChange={(e) => setSimTemp(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
               />
             </label>
 
@@ -421,7 +421,7 @@ export const StoragePage: React.FC = () => {
                 step={1}
                 value={simRh}
                 onChange={(e) => setSimRh(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
               />
             </label>
 
@@ -433,7 +433,7 @@ export const StoragePage: React.FC = () => {
                 step={15}
                 value={simDoorSec}
                 onChange={(e) => setSimDoorSec(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-line bg-canvas px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
               />
             </label>
           </div>
@@ -443,7 +443,7 @@ export const StoragePage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void toggleSensorMode(false)}
-                className="min-h-[48px] rounded-md border border-brand bg-surface px-4 py-2 text-sm font-semibold text-brand hover:bg-brand-tint"
+                className="min-h-[48px] rounded-md border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint"
               >
                 1. Enable ESP32 Live Mode
               </button>
@@ -451,7 +451,7 @@ export const StoragePage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handlePushEsp32Packet()}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-md bg-brand px-4 py-2 text-base font-semibold text-white hover:bg-brand-hover"
+              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-md bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
             >
               <CheckCircle2 className="h-5 w-5" />
               <span>Send Sensor Reading</span>
@@ -459,7 +459,7 @@ export const StoragePage: React.FC = () => {
           </div>
 
           {iotMsg && (
-            <div className="mt-3 rounded-md border border-line bg-canvas px-3.5 py-2.5 text-sm font-medium text-brand">
+            <div className="mt-3 rounded-md border border-border bg-moss-tint px-3.5 py-2.5 text-sm font-medium text-moss">
               {iotMsg}
             </div>
           )}
