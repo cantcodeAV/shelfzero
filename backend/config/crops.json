@@ -1,0 +1,69 @@
+{
+  "metadata": {
+    "source": "ICAR / NHB / FAO Post-Harvest Biological Reference Snapshot",
+    "snapshot_date": "2026-12-01",
+    "notes": "Calibratable Q10 biological decay parameters, optimal RH bands, and cargo compatibility attributes for Nashik corridor crops."
+  },
+  "crops": {
+    "tomato": {
+      "crop": "tomato",
+      "display_name": "Tomato",
+      "marathi_name": "टोमॅटो",
+      "hindi_name": "टमाटर",
+      "t_ref_c": 12.0,
+      "q10": 2.4,
+      "rh_min": 85.0,
+      "rh_max": 95.0,
+      "base_rsl_hours": 96.0,
+      "crush_sensitive": true,
+      "ethylene_producer": true,
+      "ethylene_sensitive": false,
+      "strong_odor": false,
+      "chilling_injury_temp_c": 10.0,
+      "handling_cost_inr_per_q": 65.0,
+      "processing_recovery_ratio": 0.52,
+      "reference_price_inr_per_q": 3600.0,
+      "glut_threshold_q_per_day": 1450.0
+    },
+    "onion": {
+      "crop": "onion",
+      "display_name": "Onion",
+      "marathi_name": "कांदा",
+      "hindi_name": "प्याज़",
+      "t_ref_c": 2.0,
+      "q10": 1.8,
+      "rh_min": 65.0,
+      "rh_max": 70.0,
+      "base_rsl_hours": 360.0,
+      "crush_sensitive": false,
+      "ethylene_producer": false,
+      "ethylene_sensitive": false,
+      "strong_odor": true,
+      "chilling_injury_temp_c": 0.0,
+      "handling_cost_inr_per_q": 50.0,
+      "processing_recovery_ratio": 0.48,
+      "reference_price_inr_per_q": 2400.0,
+      "glut_threshold_q_per_day": 2800.0
+    },
+    "potato": {
+      "crop": "potato",
+      "display_name": "Potato",
+      "marathi_name": "बटाटा",
+      "hindi_name": "आलू",
+      "t_ref_c": 7.0,
+      "q10": 1.9,
+      "rh_min": 90.0,
+      "rh_max": 95.0,
+      "base_rsl_hours": 480.0,
+      "crush_sensitive": false,
+      "ethylene_producer": false,
+      "ethylene_sensitive": true,
+      "strong_odor": false,
+      "chilling_injury_temp_c": 4.0,
+      "handling_cost_inr_per_q": 45.0,
+      "processing_recovery_ratio": 0.55,
+      "reference_price_inr_per_q": 1950.0,
+      "glut_threshold_q_per_day": 1800.0
+    }
+  }
+}

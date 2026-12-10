@@ -1,0 +1,95 @@
+{
+  "metadata": {
+    "source": "Representative Maharashtra / NHB / NCCD Storage & Cold-Chain Tariffs",
+    "snapshot_date": "2026-12-01",
+    "ambient_weather_source": "Open-Meteo / IMD Nashik December Diurnal Baseline",
+    "ambient_temp_c": 24.2,
+    "ambient_rh_pct": 76.0
+  },
+  "tiers": [
+    {
+      "tier_id": "ambient",
+      "name": "Ambient Farm Shade / Open Shed",
+      "billing_mode": "per_q_day",
+      "cost_inr_per_q_day": 0.0,
+      "cost_inr_per_km": null,
+      "mode": "relative",
+      "temp_delta_c": 0.0,
+      "rh_delta_pct": 0.0,
+      "controlled_temp_c": null,
+      "controlled_rh_pct": null,
+      "stationary": true,
+      "description": "Zero-cost farm-gate shaded storage at local Nashik ambient conditions."
+    },
+    {
+      "tier_id": "zecc",
+      "name": "Zero-Energy Cool Chamber (ZECC)",
+      "billing_mode": "per_q_day",
+      "cost_inr_per_q_day": 5.0,
+      "cost_inr_per_km": null,
+      "mode": "relative",
+      "temp_delta_c": -8.0,
+      "rh_delta_pct": 15.0,
+      "controlled_temp_c": null,
+      "controlled_rh_pct": null,
+      "stationary": true,
+      "description": "ICAR brick-and-sand evaporative farm chamber (-8°C vs ambient, +15% RH)."
+    },
+    {
+      "tier_id": "evaporative",
+      "name": "Evaporative / Clay-Pot Store",
+      "billing_mode": "per_q_day",
+      "cost_inr_per_q_day": 8.5,
+      "cost_inr_per_km": null,
+      "mode": "relative",
+      "temp_delta_c": -10.0,
+      "rh_delta_pct": 12.0,
+      "controlled_temp_c": null,
+      "controlled_rh_pct": null,
+      "stationary": true,
+      "description": "Forced-draft evaporative / clay-pot village micro-cooling unit (-10°C vs ambient, +12% RH)."
+    },
+    {
+      "tier_id": "solar",
+      "name": "Solar Community Cooling Hub",
+      "billing_mode": "per_q_day",
+      "cost_inr_per_q_day": 18.0,
+      "cost_inr_per_km": null,
+      "mode": "controlled",
+      "temp_delta_c": null,
+      "rh_delta_pct": null,
+      "controlled_temp_c": 12.0,
+      "controlled_rh_pct": 88.0,
+      "stationary": true,
+      "description": "Off-grid solar phase-change cooling hub held steadily at 12°C."
+    },
+    {
+      "tier_id": "cold",
+      "name": "Conventional Cold Storage",
+      "billing_mode": "per_q_day",
+      "cost_inr_per_q_day": 36.0,
+      "cost_inr_per_km": null,
+      "mode": "controlled",
+      "temp_delta_c": null,
+      "rh_delta_pct": null,
+      "controlled_temp_c": 4.0,
+      "controlled_rh_pct": 90.0,
+      "stationary": true,
+      "description": "Grid-powered multi-chamber ammonia/freon cold store held at 4°C."
+    },
+    {
+      "tier_id": "reefer",
+      "name": "Refrigerated Transport (Reefer)",
+      "billing_mode": "per_km",
+      "cost_inr_per_q_day": 0.0,
+      "cost_inr_per_km": 32.0,
+      "mode": "controlled",
+      "temp_delta_c": null,
+      "rh_delta_pct": null,
+      "controlled_temp_c": 8.0,
+      "controlled_rh_pct": 88.0,
+      "stationary": false,
+      "description": "Active refrigerated transit truck held at 8°C, billed per km."
+    }
+  ]
+}
