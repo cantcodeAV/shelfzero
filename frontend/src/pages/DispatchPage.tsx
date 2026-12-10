@@ -72,7 +72,7 @@ export const DispatchPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-soil" />
-              <h1 className="text-xl font-bold text-soil sm:text-2xl">
+              <h1 className="font-heading text-xl font-bold text-soil sm:text-2xl">
                 Best Place to Keep or Sell Your Crop
               </h1>
             </div>
@@ -88,7 +88,7 @@ export const DispatchPage: React.FC = () => {
               <select
                 value={selectedLotId}
                 onChange={(e) => setSelectedLotId(e.target.value)}
-                className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-ink"
+                className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
               >
                 {lots.map((l) => (
                   <option key={l.lot_id} value={l.lot_id}>
@@ -179,19 +179,19 @@ export const DispatchPage: React.FC = () => {
                           </div>
                         )}
                       </td>
-                      <td className="px-2.5 py-3 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         {t.billing_mode === 'per_km'
                           ? `₹${t.cost_inr_per_km}/km`
                           : `₹${t.cost_inr_per_q_day}/q/d`}
                       </td>
-                      <td className="px-2.5 py-3 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         {t.projected_temp_c}°C / {t.projected_rh_pct}%
                       </td>
-                      <td className="px-2.5 py-3 font-mono">{t.acceleration_factor.toFixed(2)}×</td>
-                      <td className="px-2.5 py-3 font-mono font-bold">
+                      <td className="px-2.5 py-3 tabular-nums">{t.acceleration_factor.toFixed(2)}×</td>
+                      <td className="px-2.5 py-3 tabular-nums font-bold">
                         {t.rsl_end_hours.toFixed(1)}h
                       </td>
-                      <td className="px-2.5 py-3 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         <span
                           className={
                             t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
@@ -246,7 +246,7 @@ export const DispatchPage: React.FC = () => {
                         Spoils before arrival
                       </span>
                     ) : (
-                      <span className="font-mono text-sm text-ink-muted">
+                      <span className="tabular-nums text-sm text-ink-muted">
                         Score ₹{opt.option_score_inr_q.toFixed(0)}/q
                       </span>
                     )}
@@ -254,7 +254,7 @@ export const DispatchPage: React.FC = () => {
                   <p className="mt-1.5 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
 
                   {!opt.blocked && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 font-mono text-sm">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-surface px-3 py-2 tabular-nums text-sm">
                       <span className="text-ink-muted">
                         Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                         {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -277,11 +277,11 @@ export const DispatchPage: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Truck className="h-5 w-5 text-soil" />
-              <h2 className="text-xl font-bold text-soil sm:text-2xl">
+              <h2 className="font-heading text-xl font-bold text-soil sm:text-2xl">
                 Share a Truck with Nearby Farmers
               </h2>
               {comparison && (
-                <span className="rounded-md border border-border bg-soil-tint px-2.5 py-0.5 font-mono text-sm text-soil">
+                <span className="rounded-md border border-border bg-soil-tint px-2.5 py-0.5 tabular-nums text-sm text-soil">
                   Planner: {comparison.solver_used}
                 </span>
               )}
@@ -345,7 +345,7 @@ export const DispatchPage: React.FC = () => {
                 key={l.lot_id}
                 type="button"
                 onClick={() => toggleLotCheck(l.lot_id)}
-                className={`min-h-[44px] rounded-md border px-3 py-1.5 font-mono text-sm transition-colors ${
+                className={`min-h-[44px] rounded-md border px-3 py-1.5 tabular-nums text-sm transition-colors ${
                   active
                     ? 'border-moss bg-moss-tint font-semibold text-moss'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -363,7 +363,7 @@ export const DispatchPage: React.FC = () => {
           <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <div className="rounded-lg border border-border bg-bg p-4">
               <div className="text-sm font-medium text-ink-muted">Trucks Needed</div>
-              <div className="mt-1 font-mono text-xl font-bold text-ink">
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {pooledView
                   ? `${comparison.pooled_trip_count} Shared Truck`
                   : `${comparison.unpooled_trip_count} Solo Trucks`}
@@ -373,7 +373,7 @@ export const DispatchPage: React.FC = () => {
 
             <div className="rounded-lg border border-border bg-bg p-4">
               <div className="text-sm font-medium text-ink-muted">Cost per Quintal</div>
-              <div className="mt-1 font-mono text-xl font-bold text-moss">
+              <div className="mt-1 tabular-nums text-xl font-bold text-moss">
                 ₹{pooledView ? comparison.pooled_cost_per_q.toFixed(0) : comparison.unpooled_cost_per_q.toFixed(0)}/q
               </div>
               <div className="text-sm text-ink-muted">
@@ -383,7 +383,7 @@ export const DispatchPage: React.FC = () => {
 
             <div className="rounded-lg border border-moss/30 bg-moss-tint p-4">
               <div className="text-sm font-semibold text-moss">You Save</div>
-              <div className="mt-1 font-mono text-xl font-bold text-moss">
+              <div className="mt-1 tabular-nums text-xl font-bold text-moss">
                 {comparison.freight_savings_pct.toFixed(1)}% Saved
               </div>
               <div className="text-sm text-ink">
@@ -393,7 +393,7 @@ export const DispatchPage: React.FC = () => {
 
             <div className="rounded-lg border border-border bg-bg p-4">
               <div className="text-sm font-medium text-ink-muted">Truck Space Used</div>
-              <div className="mt-1 font-mono text-xl font-bold text-ink">
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {pooledView
                   ? `${comparison.pooled_avg_fill_rate_pct.toFixed(0)}%`
                   : `${comparison.unpooled_avg_fill_rate_pct.toFixed(0)}%`}
@@ -412,7 +412,7 @@ export const DispatchPage: React.FC = () => {
                 key={rt.route_id}
                 type="button"
                 onClick={() => setSelectedRouteIdx(idx)}
-                className={`min-h-[44px] rounded-md border px-3 py-1.5 font-mono text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-md border px-3 py-1.5 tabular-nums text-sm font-semibold transition-colors ${
                   idx === selectedRouteIdx
                     ? 'border-moss bg-moss text-surface'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -443,7 +443,7 @@ export const DispatchPage: React.FC = () => {
                     <span>Front Separate Section</span>
                     <span className="text-ink-muted">Strong odor</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm text-ink">
+                  <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'ISOLATED_PARTITION')
                       .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q)`)
@@ -456,7 +456,7 @@ export const DispatchPage: React.FC = () => {
                     <span>Top Crate Shelf</span>
                     <span>Crush-safe</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm text-ink">
+                  <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
                       .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
@@ -469,7 +469,7 @@ export const DispatchPage: React.FC = () => {
                     <span>Bottom Heavy Deck</span>
                     <span>Heavy sacks</span>
                   </div>
-                  <div className="mt-1 font-mono text-sm text-ink">
+                  <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'BOTTOM_DECK')
                       .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
@@ -515,7 +515,7 @@ export const DispatchPage: React.FC = () => {
                       <th className="px-2 py-2">Saved</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border font-mono text-ink">
+                  <tbody className="divide-y divide-border tabular-nums text-ink">
                     {primaryRoute.fefo_manifest.map((slot) => (
                       <tr key={slot.lot_id}>
                         <td className="px-2 py-3">
@@ -524,7 +524,7 @@ export const DispatchPage: React.FC = () => {
                           </span>
                         </td>
                         <td className="px-2 py-3 font-sans">
-                          <div className="font-mono font-bold text-ink">{slot.lot_id}</div>
+                          <div className="tabular-nums font-bold text-ink">{slot.lot_id}</div>
                           <div className="text-sm text-ink-muted">{slot.farmer_name}</div>
                         </td>
                         <td className="px-2 py-3 font-sans capitalize">

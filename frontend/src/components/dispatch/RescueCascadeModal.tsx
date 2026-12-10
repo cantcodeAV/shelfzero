@@ -39,7 +39,7 @@ export const RescueCascadeModal: React.FC = () => {
                 <span className="rounded-md bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
                   Save My Crop
                 </span>
-                <span className="font-mono text-base font-bold text-ink">
+                <span className="tabular-nums text-base font-bold text-ink">
                   {activeCrisis.primary_lot_id} • {activeCrisis.crisis_type.replace('_', ' ')}
                 </span>
               </div>
@@ -114,19 +114,19 @@ export const RescueCascadeModal: React.FC = () => {
                   <div className="mt-3 grid grid-cols-3 gap-2 rounded-md border border-border bg-bg p-3 text-sm">
                     <div>
                       <div className="text-ink-muted">Expected</div>
-                      <div className="font-mono text-base font-bold text-ink">
+                      <div className="tabular-nums text-base font-bold text-ink">
                         ₹{opt.salvage_value_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </div>
                     </div>
                     <div>
                       <div className="text-ink-muted">You save</div>
-                      <div className="font-mono text-base font-bold text-moss">
+                      <div className="tabular-nums text-base font-bold text-moss">
                         +₹{opt.loss_avoided_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </div>
                     </div>
                     <div>
                       <div className="text-ink-muted">Distance</div>
-                      <div className="font-mono text-base font-bold text-ink">
+                      <div className="tabular-nums text-base font-bold text-ink">
                         {opt.distance_km}km · {opt.eta_hours}h
                       </div>
                     </div>
@@ -135,7 +135,7 @@ export const RescueCascadeModal: React.FC = () => {
                   <div className="mt-3">
                     <div className="flex justify-between text-sm text-ink-muted">
                       <span>Value recovered</span>
-                      <span className="font-mono font-semibold text-ink">
+                      <span className="tabular-nums font-semibold text-ink">
                         {opt.value_recovery_pct}% · {opt.food_saved_kg} kg saved
                       </span>
                     </div>

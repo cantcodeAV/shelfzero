@@ -113,7 +113,7 @@ export const StoragePage: React.FC = () => {
             <div>
               <div className="flex items-center gap-2">
                 <Warehouse className="h-5 w-5 text-soil" />
-                <h1 className="text-xl font-bold text-soil sm:text-2xl">
+                <h1 className="font-heading text-xl font-bold text-soil sm:text-2xl">
                   Nearby Storage Rooms &amp; Space
                 </h1>
               </div>
@@ -130,7 +130,7 @@ export const StoragePage: React.FC = () => {
                   <span className="text-base font-bold text-soil">
                     {hub.name} ({hub.block})
                   </span>
-                  <span className="font-mono text-sm text-ink-muted">{hub.hub_id}</span>
+                  <span className="tabular-nums text-sm text-ink-muted">{hub.hub_id}</span>
                 </div>
 
                 <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -157,12 +157,12 @@ export const StoragePage: React.FC = () => {
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="text-base font-bold text-ink">{ch.name}</div>
-                            <span className="font-mono text-sm text-ink-muted">
+                            <span className="tabular-nums text-sm text-ink-muted">
                               {ch.storage_tier} • {ch.occupied_q}q / {ch.capacity_q}q ({utilPct}%)
                             </span>
                           </div>
 
-                          <div className="text-right font-mono text-sm">
+                          <div className="text-right tabular-nums text-sm">
                             <div className="font-bold text-ink">{ch.temp_c}°C</div>
                             <div className="text-ink-muted">{ch.rh_pct}% RH</div>
                           </div>
@@ -219,16 +219,16 @@ export const StoragePage: React.FC = () => {
                                 className="flex min-h-[44px] w-full items-center justify-between rounded-md border border-border bg-bg px-3 py-2 text-left text-sm hover:border-soil"
                               >
                                 <span className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded bg-moss-tint px-2 py-0.5 font-mono font-semibold text-moss">
+                                  <span className="rounded bg-moss-tint px-2 py-0.5 tabular-nums font-semibold text-moss">
                                     #{idx + 1}
                                   </span>
-                                  <span className="font-mono font-bold text-ink">{l.lot_id}</span>
+                                  <span className="tabular-nums font-bold text-ink">{l.lot_id}</span>
                                   <span className="capitalize text-ink-muted">
                                     ({l.crop} {l.quantity_q}q)
                                   </span>
                                 </span>
                                 <span
-                                  className={`font-mono font-bold ${
+                                  className={`tabular-nums font-bold ${
                                     l.risk_status === 'RED'
                                       ? 'text-brick'
                                       : l.risk_status === 'AMBER'
@@ -262,7 +262,7 @@ export const StoragePage: React.FC = () => {
               aria-label="Select crop batch to store"
               value={bookLotId}
               onChange={(e) => setBookLotId(e.target.value)}
-              className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 font-mono text-sm text-ink"
+              className="min-h-[48px] rounded-md border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
             >
               {bookableLots.map((l) => (
                 <option key={l.lot_id} value={l.lot_id}>
@@ -271,7 +271,7 @@ export const StoragePage: React.FC = () => {
               ))}
             </select>
             <span className="text-ink-muted">into</span>
-            <span className="rounded-md border border-border bg-soil-tint px-3 py-2 font-mono text-sm font-semibold text-soil">
+            <span className="rounded-md border border-border bg-soil-tint px-3 py-2 tabular-nums text-sm font-semibold text-soil">
               {activeChamber?.name} ({activeChamber?.chamber_id})
             </span>
             <button
@@ -291,7 +291,7 @@ export const StoragePage: React.FC = () => {
         <div className="rounded-lg border border-border bg-surface p-5 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <h2 className="text-lg font-bold text-soil">
+              <h2 className="font-heading text-lg font-bold text-soil">
                 Room Conditions: {activeChamber?.name}
               </h2>
               <p className="text-sm text-ink-muted">
@@ -318,7 +318,7 @@ export const StoragePage: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
                   <Thermometer className="h-4 w-4 text-soil" /> Temp
                 </div>
-                <div className="mt-1 font-mono text-xl font-bold text-ink">
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.temp_c}°C
                 </div>
               </div>
@@ -326,7 +326,7 @@ export const StoragePage: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
                   <Droplets className="h-4 w-4 text-soil" /> Humidity
                 </div>
-                <div className="mt-1 font-mono text-xl font-bold text-ink">
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.rh_pct}%
                 </div>
               </div>
@@ -334,7 +334,7 @@ export const StoragePage: React.FC = () => {
                 <div className="flex items-center gap-1.5 text-sm text-ink-muted">
                   <DoorOpen className="h-4 w-4 text-soil" /> Door Open
                 </div>
-                <div className="mt-1 font-mono text-xl font-bold text-ink">
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.door_open_sec}s
                 </div>
               </div>
@@ -383,7 +383,7 @@ export const StoragePage: React.FC = () => {
             <span>Sensor Test Bench (ESP32 + DHT22)</span>
           </div>
           <p className="mt-1 text-sm text-ink-muted">
-            Send a test reading to <code className="font-mono text-soil">POST /api/telemetry/ingest</code>.
+            Send a test reading to <code className="tabular-nums text-soil">POST /api/telemetry/ingest</code>.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-3 text-base">
@@ -392,7 +392,7 @@ export const StoragePage: React.FC = () => {
               <select
                 value={simNodeId}
                 onChange={(e) => setSimNodeId(e.target.value)}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-sm text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 tabular-nums text-sm text-ink"
               >
                 <option value="CHM-PMP-EVAP1">CHM-PMP-EVAP1 (Pimpalgaon Evaporative)</option>
                 <option value="CHM-PMP-ZECC1">CHM-PMP-ZECC1 (Pimpalgaon ZECC)</option>
@@ -410,7 +410,7 @@ export const StoragePage: React.FC = () => {
                 step={0.5}
                 value={simTemp}
                 onChange={(e) => setSimTemp(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
 
@@ -421,7 +421,7 @@ export const StoragePage: React.FC = () => {
                 step={1}
                 value={simRh}
                 onChange={(e) => setSimRh(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
 
@@ -433,7 +433,7 @@ export const StoragePage: React.FC = () => {
                 step={15}
                 value={simDoorSec}
                 onChange={(e) => setSimDoorSec(Number(e.target.value))}
-                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 font-mono text-base text-ink"
+                className="mt-1.5 min-h-[48px] w-full rounded-md border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
           </div>

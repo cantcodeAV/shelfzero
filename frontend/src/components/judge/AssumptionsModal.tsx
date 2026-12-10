@@ -13,7 +13,7 @@ export const AssumptionsModal: React.FC = () => {
           <div className="flex items-center gap-3">
             <BookOpen className="h-5 w-5 text-soil" />
             <div>
-              <h2 className="text-xl font-bold text-soil">
+              <h2 className="font-heading text-xl font-bold text-soil">
                 Data Sources, Freshness Guide &amp; Notes
               </h2>
               <p className="text-sm text-ink-muted">

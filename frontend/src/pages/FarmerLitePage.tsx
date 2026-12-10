@@ -142,7 +142,7 @@ export const FarmerLitePage: React.FC = () => {
         {/* Language Picker + Voice Read-Aloud */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="text-2xl font-bold text-soil sm:text-[28px]">{copy.title}</h1>
+            <h1 className="font-heading text-2xl font-bold text-soil sm:text-[28px]">{copy.title}</h1>
             <p className="mt-1 text-base text-ink-muted">{copy.subtitle}</p>
           </div>
 
@@ -204,7 +204,7 @@ export const FarmerLitePage: React.FC = () => {
                 'Keep 3 days in Cool Storage (+₹6,500)'}
             </div>
             {featuredLot?.recommended_action && (
-              <p className="mt-1 font-mono text-sm font-semibold text-moss">
+              <p className="mt-1 tabular-nums text-sm font-semibold text-moss">
                 Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                 {featuredLot.recommended_action.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </p>
@@ -233,7 +233,7 @@ export const FarmerLitePage: React.FC = () => {
               <IndianRupee className="h-5 w-5 text-soil" />
               <span>{copy.tileSaved}</span>
             </div>
-            <div className="mt-1.5 font-mono text-2xl font-bold text-moss">
+            <div className="mt-1.5 tabular-nums text-2xl font-bold text-moss">
               ₹{(kpis?.loss_avoided_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </div>
             <p className="mt-1 text-sm text-ink-muted">
@@ -278,7 +278,7 @@ export const FarmerLitePage: React.FC = () => {
 
         {/* Manual Harvest Intake Form */}
         <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-4 rounded-lg border border-border bg-surface p-5">
-          <h2 className="text-xl font-bold text-soil">Log Your Harvest</h2>
+          <h2 className="font-heading text-xl font-bold text-soil">Log Your Harvest</h2>
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             <label className="block text-base font-medium text-ink">
               Farmer Name
@@ -383,7 +383,7 @@ export const FarmerLitePage: React.FC = () => {
               </div>
             </div>
           </div>
-          <span className="rounded-md bg-soil-dark px-2.5 py-1 font-mono text-sm font-semibold uppercase text-surface">
+          <span className="rounded-md bg-soil-dark px-2.5 py-1 tabular-nums text-sm font-semibold uppercase text-surface">
             {language.toUpperCase()}
           </span>
         </div>

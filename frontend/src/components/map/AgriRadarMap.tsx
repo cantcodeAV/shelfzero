@@ -79,7 +79,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
     const icon = makeDivIcon(
       `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:6px;background:${bg};border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:11px;white-space:nowrap;">
         <span>${truckId}</span>
-        <span style="font-size:10px;font-family:monospace;">${tempC.toFixed(1)}°C · ${etaH.toFixed(1)}h</span>
+        <span style="font-size:10px;font-variant-numeric:tabular-nums;">${tempC.toFixed(1)}°C · ${etaH.toFixed(1)}h</span>
       </div>`,
       [88, 40],
     );
@@ -172,7 +172,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
             <Popup>
               <div className="min-w-[185px] text-sm">
                 <div className="font-bold text-soil">{mkt.name}</div>
-                <div className="mt-1 font-mono text-sm text-ink-muted">
+                <div className="mt-1 tabular-nums text-sm text-ink-muted">
                   ID: {mkt.market_id}
                   <br />
                   Distance: {mkt.distance_from_nashik_km} km

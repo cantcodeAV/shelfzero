@@ -107,7 +107,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-soil">Market Prices, Routes &amp; Weather</h2>
+            <h2 className="font-heading text-xl font-bold text-soil">Market Prices, Routes &amp; Weather</h2>
             <button
               type="button"
               disabled={refreshing}
@@ -255,10 +255,10 @@ export const RealDataIntelligencePanel: React.FC = () => {
                       <tr key={`${m.market}-${m.arrival_date}`} className="hover:bg-bg">
                         <td className="px-3 py-2.5 font-medium">{m.market}</td>
                         <td className="px-3 py-2.5 text-ink-muted">{m.district}</td>
-                        <td className="px-3 py-2.5 font-mono text-sm text-ink-muted">{m.arrival_date}</td>
-                        <td className="px-3 py-2.5 text-right font-mono">₹{m.min_price_inr_q}</td>
-                        <td className="px-3 py-2.5 text-right font-mono font-bold text-moss">₹{m.modal_price_inr_q}</td>
-                        <td className="px-3 py-2.5 text-right font-mono">₹{m.max_price_inr_q}</td>
+                        <td className="px-3 py-2.5 tabular-nums text-sm text-ink-muted">{m.arrival_date}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">₹{m.min_price_inr_q}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums font-bold text-moss">₹{m.modal_price_inr_q}</td>
+                        <td className="px-3 py-2.5 text-right tabular-nums">₹{m.max_price_inr_q}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -340,20 +340,20 @@ export const RealDataIntelligencePanel: React.FC = () => {
                       {r.dest_name}
                       <div className="text-sm text-ink-muted">{r.price_source}</div>
                     </td>
-                    <td className="px-3 py-3 text-right font-mono text-sm">
+                    <td className="px-3 py-3 text-right tabular-nums text-sm">
                       {r.distance_km} km · {r.duration_hours}h
                     </td>
-                    <td className="px-3 py-3 text-right font-mono">₹{r.gross_price_inr_q}</td>
-                    <td className="px-3 py-3 text-right font-mono text-ochre">
+                    <td className="px-3 py-3 text-right tabular-nums">₹{r.gross_price_inr_q}</td>
+                    <td className="px-3 py-3 text-right tabular-nums text-ochre">
                       ₹{r.freight_inr_q}/q
                       {r.fastag_toll_inr > 0 && (
                         <div className="text-sm text-ink-muted">Toll ₹{r.fastag_toll_inr}</div>
                       )}
                     </td>
-                    <td className="px-3 py-3 text-right font-mono text-ink-muted">
+                    <td className="px-3 py-3 text-right tabular-nums text-ink-muted">
                       ₹{r.apmc_deduction_inr_q}/q ({r.adat_pct}%)
                     </td>
-                    <td className="px-3 py-3 text-right font-mono font-bold text-moss">
+                    <td className="px-3 py-3 text-right tabular-nums font-bold text-moss">
                       ₹{r.net_realization_inr_q}
                     </td>
                     <td className="px-3 py-3">
@@ -389,19 +389,19 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div key={h.hub_id} className="rounded-lg border border-border bg-bg p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-base font-bold text-soil">{h.name}</span>
-                  <span className="font-mono text-base font-semibold text-moss">
+                  <span className="tabular-nums text-base font-semibold text-moss">
                     {h.current.temp_c}°C · {h.current.rh_pct}% RH
                   </span>
                 </div>
                 <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-ink-muted">
-                  <div>Wet-bulb: <strong className="font-mono text-ink">{h.current.wet_bulb_c}°C</strong></div>
-                  <div>Dew point: <strong className="font-mono text-ink">{h.current.dew_point_c}°C</strong></div>
-                  <div>Cool chamber: <strong className="font-mono text-moss">{h.current.zecc_projected_temp_c}°C</strong></div>
-                  <div>Dryness: <strong className="font-mono text-ink">{h.current.vpd_kpa} kPa</strong></div>
+                  <div>Wet-bulb: <strong className="tabular-nums text-ink">{h.current.wet_bulb_c}°C</strong></div>
+                  <div>Dew point: <strong className="tabular-nums text-ink">{h.current.dew_point_c}°C</strong></div>
+                  <div>Cool chamber: <strong className="tabular-nums text-moss">{h.current.zecc_projected_temp_c}°C</strong></div>
+                  <div>Dryness: <strong className="tabular-nums text-ink">{h.current.vpd_kpa} kPa</strong></div>
                 </div>
                 <div className="mt-3 rounded-md border border-border bg-surface px-3 py-2 text-sm">
                   <span className="font-semibold text-soil">Solar cooling charge:</span>{' '}
-                  <span className="font-mono font-bold text-moss">{h.solar_intelligence.solar_cold_room_charge_pct}%</span>{' '}
+                  <span className="tabular-nums font-bold text-moss">{h.solar_intelligence.solar_cold_room_charge_pct}%</span>{' '}
                   <span className="text-ink-muted">({h.solar_intelligence.recent_30d_kwh_m2_day} kWh/m²/d)</span>
                 </div>
               </div>
@@ -454,19 +454,19 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div className="grid grid-cols-2 gap-3 text-sm">
                 <div className="rounded-md border border-border bg-surface p-3">
                   <div className="text-ink-muted">Verified Markets</div>
-                  <div className="font-mono text-xl font-bold text-moss">{geoData.counts?.verified_maharashtra_apmcs}</div>
+                  <div className="tabular-nums text-xl font-bold text-moss">{geoData.counts?.verified_maharashtra_apmcs}</div>
                 </div>
                 <div className="rounded-md border border-border bg-surface p-3">
                   <div className="text-ink-muted">Mapped Facilities</div>
-                  <div className="font-mono text-xl font-bold text-ink">{geoData.counts?.osm_corridor_facilities_total}</div>
+                  <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.osm_corridor_facilities_total}</div>
                 </div>
                 <div className="rounded-md border border-border bg-surface p-3">
                   <div className="text-ink-muted">Cold-Chain Units</div>
-                  <div className="font-mono text-xl font-bold text-ink">{geoData.counts?.mofpi_mh_cold_chains}</div>
+                  <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.mofpi_mh_cold_chains}</div>
                 </div>
                 <div className="rounded-md border border-border bg-surface p-3">
                   <div className="text-ink-muted">Govt Godowns</div>
-                  <div className="font-mono text-xl font-bold text-ink">{geoData.counts?.mahamarkfed_godowns}</div>
+                  <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.mahamarkfed_godowns}</div>
                 </div>
               </div>
               <p className="text-sm text-ink-muted">

@@ -78,7 +78,7 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
               <span className="truncate text-sm font-medium text-ink-muted">{c.label}</span>
               <Icon className="h-4 w-4 shrink-0 text-soil" />
             </div>
-            <div className={`mt-1 font-mono text-xl font-bold ${c.valueColor}`}>{c.value}</div>
+            <div className={`mt-1 tabular-nums text-xl font-bold ${c.valueColor}`}>{c.value}</div>
             <div className="truncate text-sm text-ink-muted">{c.sub}</div>
           </div>
         );

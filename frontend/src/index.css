@@ -8,12 +8,18 @@
   html {
     background-color: #F5F0E6;
     color: #2B2118;
-    font-family: 'Inter', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
   }
 
   body {
     font-size: 18px;
-    line-height: 1.5;
+    line-height: 1.6;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif;
   }
 
   button:focus-visible,
@@ -44,7 +50,7 @@
 /* Warm Earthy Leaflet Styling */
 .leaflet-container {
   background: #F0E4D3 !important;
-  font-family: 'Inter', 'Noto Sans Devanagari', system-ui, sans-serif;
+  font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
 }
 
 .leaflet-popup-content-wrapper,

@@ -70,7 +70,7 @@ export const VerifyPage: React.FC = () => {
           <div>
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-soil" />
-              <h1 className="text-xl font-bold text-soil sm:text-2xl">
+              <h1 className="font-heading text-xl font-bold text-soil sm:text-2xl">
                 Earnings Saved &amp; Corridor Impact
               </h1>
             </div>
@@ -142,7 +142,7 @@ export const VerifyPage: React.FC = () => {
                 <span className="text-sm font-semibold text-moss">
                   Extra Earnings ({horizonH === 0 ? 'Now' : `+${horizonH}h`})
                 </span>
-                <div className="mt-1 font-mono text-3xl font-bold text-moss">
+                <div className="mt-1 tabular-nums text-3xl font-bold text-moss">
                   +₹
                   {Math.max(
                     0,
@@ -164,13 +164,13 @@ export const VerifyPage: React.FC = () => {
               <div className="mt-4 space-y-1.5 rounded-md border border-border bg-surface p-3.5 text-sm text-ink">
                 <div className="flex justify-between">
                   <span className="text-ink-muted">Crop saved from waste:</span>
-                  <strong className="font-mono text-moss">
+                  <strong className="tabular-nums text-moss">
                     {horizonData.kpis.loss_avoided_kg.toLocaleString('en-IN')} kg
                   </strong>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-ink-muted">Projected spoilage:</span>
-                  <strong className="font-mono text-brick">
+                  <strong className="tabular-nums text-brick">
                     {horizonData.kpis.spoilage_rate_pct.toFixed(1)}%
                   </strong>
                 </div>
@@ -185,7 +185,7 @@ export const VerifyPage: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Scale className="h-5 w-5 text-soil" />
-            <h2 className="text-lg font-bold text-soil">
+            <h2 className="font-heading text-lg font-bold text-soil">
               Batch-by-Batch Savings ({rows.length} Batches)
             </h2>
           </div>
@@ -207,7 +207,7 @@ export const VerifyPage: React.FC = () => {
                 <th className="px-3 py-2.5">Record</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-border font-mono text-ink">
+            <tbody className="divide-y divide-border tabular-nums text-ink">
               {rows.map((r) => (
                 <tr key={r.lot_id} className="hover:bg-bg">
                   <td className="px-3 py-3 font-bold">{r.lot_id}</td>
@@ -265,7 +265,7 @@ export const VerifyPage: React.FC = () => {
           <div className="mb-3 flex items-center gap-2">
             <Flame className="h-5 w-5 text-ochre" />
             <div>
-              <h2 className="text-lg font-bold text-soil">
+              <h2 className="font-heading text-lg font-bold text-soil">
                 Nashik Storage Shortage Map
               </h2>
               <p className="text-sm text-ink-muted">
@@ -293,7 +293,7 @@ export const VerifyPage: React.FC = () => {
                     {g.gap_severity}
                   </span>
                 </div>
-                <div className="mt-1 font-mono text-sm text-ink-muted">
+                <div className="mt-1 tabular-nums text-sm text-ink-muted">
                   Gap: <strong className="text-brick">{g.gap_q}q/d</strong> ({g.primary_crop})
                 </div>
               </div>
@@ -306,7 +306,7 @@ export const VerifyPage: React.FC = () => {
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-soil" />
               <div>
-                <h2 className="text-lg font-bold text-soil">
+                <h2 className="font-heading text-lg font-bold text-soil">
                   Backup Buyers &amp; Processing Plants ({filteredBuyers.length})
                 </h2>
                 <p className="text-sm text-ink-muted">
@@ -348,7 +348,7 @@ export const VerifyPage: React.FC = () => {
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-soil-tint px-2 py-0.5 font-mono text-sm font-semibold text-soil">
+                    <span className="rounded-md bg-soil-tint px-2 py-0.5 tabular-nums text-sm font-semibold text-soil">
                       Option {b.tier}
                     </span>
                     <span className="text-base font-bold text-ink">{b.name}</span>
@@ -356,11 +356,11 @@ export const VerifyPage: React.FC = () => {
                   <div className="mt-1 text-sm text-ink-muted">
                     <span className="capitalize text-ink">{b.category.replace('_', ' ')}</span> • Capacity:{' '}
                     <strong className="text-ink">{b.intake_capacity_q}q</strong> • Contact:{' '}
-                    <span className="font-mono">{b.contact}</span>
+                    <span className="tabular-nums">{b.contact}</span>
                   </div>
                 </div>
 
-                <div className="text-right font-mono text-sm">
+                <div className="text-right tabular-nums text-sm">
                   {Object.entries(b.offer_inr_per_q).map(([crop, price]) => (
                     <div key={crop} className="font-semibold text-moss">
                       <span className="capitalize font-normal text-ink-muted">{crop}:</span> ₹{price}/q
