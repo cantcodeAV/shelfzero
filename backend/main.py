@@ -118,7 +118,7 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
-    allow_credentials=True,
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -139,7 +139,7 @@ async def _broadcast_event(event_type: str, extra: Optional[Dict[str, Any]] = No
 # ---------------------------------------------------------------------------
 
 @app.get("/api/health")
-def health_check() -> Dict[str, Any]:
+async def health_check() -> Dict[str, Any]:
     return {
         "status": "ok",
         "service": "shelfzero-backend",
@@ -150,7 +150,7 @@ def health_check() -> Dict[str, Any]:
 
 
 @app.get("/api/state", response_model=StateSnapshot)
-def get_state() -> StateSnapshot:
+async def get_state() -> StateSnapshot:
     return state_manager.get_state_snapshot()
 
 
@@ -159,7 +159,7 @@ def get_state() -> StateSnapshot:
 # ---------------------------------------------------------------------------
 
 @app.get("/api/lots", response_model=List[Lot])
-def list_lots() -> List[Lot]:
+async def list_lots() -> List[Lot]:
     return state_manager.get_state_snapshot().lots
 
 
@@ -181,7 +181,7 @@ async def create_preset_smallholders(
 
 
 @app.get("/api/lots/{lot_id}/options", response_model=DecisionReport)
-def get_lot_options_alias(
+async def get_lot_options_alias(
     lot_id: str,
     hold_days: int = Query(default=3, ge=1, le=6),
     lambda_risk: float = Query(default=0.35, ge=0.0, le=2.0),
@@ -211,28 +211,28 @@ async def book_storage_slot(payload: StorageBookRequest) -> StorageChamber:
 # ---------------------------------------------------------------------------
 
 @app.get("/api/forecast/availability", response_model=ForecastResponse)
-def get_availability_forecast(
+async def get_availability_forecast(
     crop: str = Query(default="all", pattern="^(all|tomato|onion|potato)$"),
 ) -> ForecastResponse:
     return state_manager.get_availability_forecast(crop=crop)
 
 
 @app.get("/api/analytics/forecast", response_model=ForecastResponse)
-def get_analytics_forecast_alias(
+async def get_analytics_forecast_alias(
     crop: str = Query(default="all", pattern="^(all|tomato|onion|potato)$"),
 ) -> ForecastResponse:
     return state_manager.get_availability_forecast(crop=crop)
 
 
 @app.get("/api/analytics/ledger", response_model=HorizonLedgerResponse)
-def get_analytics_horizon_ledger(
+async def get_analytics_horizon_ledger(
     horizon_h: int = Query(default=0, ge=0, le=72),
 ) -> HorizonLedgerResponse:
     return state_manager.get_horizon_ledger(horizon_hours=horizon_h)
 
 
 @app.get("/api/decisions/{lot_id}", response_model=DecisionReport)
-def get_lot_decisions(
+async def get_lot_decisions(
     lot_id: str,
     hold_days: int = Query(default=3, ge=1, le=6),
     lambda_risk: float = Query(default=0.35, ge=0.0, le=2.0),
@@ -299,7 +299,7 @@ async def approve_rescue(payload: RescueApproveRequest) -> RescueApproveResponse
 
 
 @app.get("/api/rescue/{lot_id}/plan", response_model=List[RescueOption])
-def get_rescue_plan(lot_id: str) -> List[RescueOption]:
+async def get_rescue_plan(lot_id: str) -> List[RescueOption]:
     try:
         return state_manager.get_rescue_plan(lot_id)
     except KeyError as exc:
@@ -378,7 +378,7 @@ async def set_sensor_mode(payload: SensorModeRequest) -> Dict[str, bool]:
 # ---------------------------------------------------------------------------
 
 @app.get("/api/passport/{lot_id}", response_model=PassportResponse)
-def get_passport(lot_id: str) -> PassportResponse:
+async def get_passport(lot_id: str) -> PassportResponse:
     try:
         return state_manager.get_passport(lot_id)
     except KeyError as exc:
@@ -386,7 +386,7 @@ def get_passport(lot_id: str) -> PassportResponse:
 
 
 @app.get("/api/passport/{lot_id}/audit", response_model=PassportAuditResponse)
-def audit_passport(
+async def audit_passport(
     lot_id: str,
     simulate_tamper: bool = Query(default=False),
 ) -> PassportAuditResponse:
@@ -448,6 +448,17 @@ def get_logistics_routes(
         quantity_q=quantity_q,
         day_of_week=day_of_week,
     )
+
+
+@app.post("/api/real-data/refresh")
+async def refresh_real_data_prices() -> Dict[str, Any]:
+    from data_loader import refresh_live_ogd_prices
+    from engines.price_forecaster import train_and_forecast_crop
+
+    res = refresh_live_ogd_prices()
+    if res.get("refreshed"):
+        train_and_forecast_crop.cache_clear()
+    return res
 
 
 # ---------------------------------------------------------------------------

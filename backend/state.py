@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import json
+import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -76,6 +77,7 @@ class ShelfZeroStateManager:
         self.seed_corridor: Dict[str, Any] = _load_json("seed_corridor.json")
 
         self.ledger = TraceabilityLedger()
+        self._lock = threading.RLock()
         self.virtual_mode: bool = True
         self.tick_count: int = 0
         self.sim_dt: datetime = datetime(2026, 12, 10, 10, 30, 0, tzinfo=timezone.utc)
@@ -425,21 +427,24 @@ class ShelfZeroStateManager:
 
                 for slot in route.fefo_manifest:
                     lot = self.lots[slot.lot_id]
+                    already_pooled = lot.pooled
                     lot.status = "IN_TRANSIT"
+                    lot.pooled = True
                     lot.location = Location(
                         lat=truck.lat, lng=truck.lng, node_id=truck.truck_id
                     )
-                    lot.shelfzero_net_inr = round(lot.shelfzero_net_inr + max(0.0, slot.savings_inr), 2)
-                    self.ledger.append_event(
-                        lot_id=lot.lot_id,
-                        stage="POOL_DISPATCHED",
-                        details=(
-                            f"Pooled on {truck.truck_id} ({slot.deck_zone}, FEFO #{slot.fefo_unload_order}); "
-                            f"freight ₹{slot.unpooled_cost_per_q}/q -> ₹{slot.pooled_cost_per_q}/q "
-                            f"({slot.savings_pct}% saved)"
-                        ),
-                        ts=self.sim_time_iso,
-                    )
+                    if not already_pooled:
+                        lot.shelfzero_net_inr = round(lot.shelfzero_net_inr + max(0.0, slot.savings_inr), 2)
+                        self.ledger.append_event(
+                            lot_id=lot.lot_id,
+                            stage="POOL_DISPATCHED",
+                            details=(
+                                f"Pooled on {truck.truck_id} ({slot.deck_zone}, FEFO #{slot.fefo_unload_order}); "
+                                f"freight ₹{slot.unpooled_cost_per_q}/q -> ₹{slot.pooled_cost_per_q}/q "
+                                f"({slot.savings_pct}% saved)"
+                            ),
+                            ts=self.sim_time_iso,
+                        )
 
         return comparison
 
@@ -612,9 +617,10 @@ class ShelfZeroStateManager:
             apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=self.sim_time_iso)
             # If hardy crop (e.g. potato) in a mixed chamber still has high RSL, keep primary perishable lot RED
             if lot.lot_id == affected_lots[0].lot_id and lot.risk_status != "RED":
-                # Ensure targeted severe fault drops primary lot's margin below 12h so Rescue Cascade fires
+                # Persist crisis_af_floor so subsequent simulation_tick calls do not wipe out the RED state
                 af_needed = max(lot.acceleration_factor, lot.rsl_hours / max(lot.eta_hours + 4.0, 5.0))
-                lot.acceleration_factor = round(af_needed, 4)
+                lot.crisis_af_floor = round(af_needed, 4)
+                lot.acceleration_factor = lot.crisis_af_floor
                 lot.effective_rsl_hours = compute_effective_rsl(lot.rsl_hours, lot.acceleration_factor)
                 lot.risk_status = evaluate_risk_status(
                     lot.rsl_hours,
@@ -714,6 +720,8 @@ class ShelfZeroStateManager:
         chosen = next((o for o in options if o.tier == tier), None)
         if chosen is None:
             raise ValueError(f"Rescue tier {tier} not available for lot '{lot_id}'")
+        if not chosen.feasible:
+            raise ValueError(f"Rescue tier {tier} is infeasible for lot '{lot_id}': {chosen.reason}")
 
         # Compute real alert-to-action latency
         triggered_wall = self.crisis_trigger_wall_ts.pop(lot_id, None)
@@ -733,6 +741,7 @@ class ShelfZeroStateManager:
         lot.door_open_sec = 0
         lot.ethylene_exposure = 0.0
         lot.sensor_excursion = False
+        lot.crisis_af_floor = 0.0
         # Stabilize temperature back to safe salvage handling upon diversion/offload
         crop_cfg = self.crops_cfg[lot.crop]
         lot.temp_c = round(min(lot.temp_c, float(crop_cfg["t_ref_c"]) + 3.0), 2)
@@ -866,21 +875,93 @@ class ShelfZeroStateManager:
             affected_ids.append(node_id)
 
         flipped_red: List[str] = []
+        newly_red_lots: List[Lot] = []
         for lid in affected_ids:
             lot = self.lots[lid]
+            prev_risk = lot.risk_status
             crop_cfg = self.crops_cfg[lot.crop]
             lot.temp_c = round(temp_c, 2)
             lot.rh_pct = round(rh_pct, 2)
             lot.door_open_sec = max(0, int(door_open_sec))
-            if (
+            is_excursion = (
                 temp_c > float(crop_cfg["t_ref_c"]) + 10.0
+                or temp_c < float(crop_cfg.get("chilling_injury_temp_c", -5.0))
                 or rh_pct < float(crop_cfg["rh_min"]) - 15.0
                 or door_open_sec > 120
-            ):
-                lot.sensor_excursion = True
+            )
+            lot.sensor_excursion = is_excursion
             apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=self.sim_time_iso)
             if lot.risk_status == "RED":
                 flipped_red.append(lid)
+                if prev_risk != "RED":
+                    newly_red_lots.append(lot)
+
+        if newly_red_lots:
+            primary_lot = min(newly_red_lots, key=lambda l: l.effective_rsl_hours)
+            inferred_crisis: CrisisType = "door_open" if door_open_sec > 120 else "compressor_fail"
+            summary = (
+                f"Live ESP32 sensor excursion on {node_id} ({temp_c:.1f}°C, {rh_pct:.0f}% RH, "
+                f"door={door_open_sec}s): {primary_lot.lot_id} flipped to RED."
+            )
+            for l in newly_red_lots:
+                self.crisis_trigger_wall_ts[l.lot_id] = datetime.now(timezone.utc)
+                self.ledger.append_event(
+                    lot_id=l.lot_id,
+                    stage="CRISIS_DETECTED",
+                    details=(
+                        f"ESP32_TELEMETRY on {node_id}: temp={l.temp_c}°C, RH={l.rh_pct}%, "
+                        f"AF={l.acceleration_factor}x, effective_RSL={l.effective_rsl_hours}h -> RED"
+                    ),
+                    ts=self.sim_time_iso,
+                )
+            forecast = self.get_availability_forecast()
+            options = compute_rescue_cascade_options(
+                lot=primary_lot,
+                markets=self.markets,
+                buyers=self.secondary_buyers,
+                crops_cfg=self.crops_cfg,
+                forecast=forecast,
+            )
+            self._alert_seq += 1
+            self.alerts.insert(
+                0,
+                AlertEvent(
+                    alert_id=f"ALT-{self._alert_seq}",
+                    ts=self.sim_time_iso,
+                    severity="RED",
+                    lot_id=primary_lot.lot_id,
+                    node_id=node_id,
+                    crisis_type=inferred_crisis,
+                    message=summary,
+                    resolved=False,
+                ),
+            )
+            if options:
+                self._wa_seq += 1
+                best_feasible = next((o for o in options if o.feasible), options[0])
+                self.whatsapp_messages.insert(
+                    0,
+                    build_multilingual_whatsapp_alert(
+                        msg_id=f"WA-{self._wa_seq}",
+                        ts=self.sim_time_iso,
+                        lot=primary_lot,
+                        crisis_type=inferred_crisis,
+                        top_option=best_feasible,
+                        crop_cfg=self.crops_cfg[primary_lot.crop],
+                    ),
+                )
+            cascade = RescueCascadeResult(
+                crisis_type=inferred_crisis,
+                target_id=node_id,
+                affected_lot_ids=[l.lot_id for l in newly_red_lots],
+                primary_lot_id=primary_lot.lot_id,
+                triggered_ts=self.sim_time_iso,
+                summary=summary,
+                options=options,
+            )
+            self.active_crisis = cascade
+            for l in newly_red_lots:
+                self.crisis_options_by_lot[l.lot_id] = cascade
 
         self._refresh_chamber_diagnostics()
         return {
@@ -942,11 +1023,19 @@ class ShelfZeroStateManager:
                 # Shadow Naive Baseline: ambient decay + unpooled ₹316/q freight + unmanaged crisis
                 if lot.rescue_tier_applied is not None or lot.risk_status == "RED":
                     naive_rsl = step_rsl(lot.rsl_hours, max(hrs, 8), compute_acceleration_factor(amb_temp + 6.0, amb_rh - 15.0, c_cfg))
-                    naive_spoil = max(78.0 if hrs >= 12 else 45.0, compute_spoilage_pct(naive_rsl, base_rsl))
+                    naive_spoil = max(88.0 if lot.rescue_tier_applied is not None else (78.0 if hrs >= 12 else 45.0), compute_spoilage_pct(naive_rsl, base_rsl))
+                elif lot.storage_tier == "ambient":
+                    naive_af = compute_acceleration_factor(amb_temp, amb_rh, c_cfg)
+                    naive_rsl = step_rsl(lot.rsl_hours, hrs, naive_af)
+                    naive_spoil = round(lot.spoilage_pct, 2) if hrs == 0 else compute_spoilage_pct(naive_rsl, base_rsl)
                 else:
                     naive_af = compute_acceleration_factor(amb_temp, amb_rh, c_cfg)
                     naive_rsl = step_rsl(lot.rsl_hours, hrs, naive_af)
-                    naive_spoil = min(98.0, round(compute_spoilage_pct(naive_rsl, base_rsl) + 12.0 + hrs * 0.22, 2))
+                    naive_spoil = (
+                        min(95.0, round(lot.spoilage_pct + 14.5, 2))
+                        if hrs == 0
+                        else min(98.0, round(compute_spoilage_pct(naive_rsl, base_rsl) + 12.0 + hrs * 0.22, 2))
+                    )
 
                 naive_net = (
                     lot.baseline_net_inr
@@ -1114,13 +1203,20 @@ class ShelfZeroStateManager:
                     ch.rh_pct = lot.rh_pct
                 rp["step"] = (rp["step"] + 1) % max(1, int(pt.get("total_steps", 40)))
 
-        # 1. Advance trucks smoothly along their destination vector
+        # 1. Advance trucks smoothly along sequential highway waypoint segments
         for trk in self.trucks.values():
             if trk.status == "IN_TRANSIT" and trk.waypoints and len(trk.waypoints) >= 2:
-                dest_lat, dest_lng = trk.waypoints[-1]
-                step_frac = 0.015 if trk.eta_hours > 0.2 else 0.0
-                trk.lat = round(trk.lat + (dest_lat - trk.lat) * step_frac, 4)
-                trk.lng = round(trk.lng + (dest_lng - trk.lng) * step_frac, 4)
+                # Find the next waypoint ahead along the polyline rather than cutting straight to waypoints[-1]
+                target_wp = trk.waypoints[-1]
+                for wp in trk.waypoints[1:]:
+                    d_lat = wp[0] - trk.lat
+                    d_lng = wp[1] - trk.lng
+                    if (d_lat * d_lat + d_lng * d_lng) > 0.0004:
+                        target_wp = wp
+                        break
+                step_frac = 0.02 if trk.eta_hours > 0.2 else 0.0
+                trk.lat = round(trk.lat + (target_wp[0] - trk.lat) * step_frac, 4)
+                trk.lng = round(trk.lng + (target_wp[1] - trk.lng) * step_frac, 4)
                 trk.eta_hours = round(max(0.2, trk.eta_hours - dt_hours), 2)
                 for lid in trk.lot_ids:
                     if lid in self.lots:
@@ -1129,8 +1225,10 @@ class ShelfZeroStateManager:
                         lot.location.lng = trk.lng
                         lot.eta_hours = trk.eta_hours
 
-        # 2. Step Q10 decay on every lot
+        # 2. Step Q10 decay on every active (non-rescued / non-delivered) lot
         for lot in self.lots.values():
+            if lot.status in ("RESCUED", "DELIVERED"):
+                continue
             crop_cfg = self.crops_cfg[lot.crop]
             apply_decay_tick(
                 lot,

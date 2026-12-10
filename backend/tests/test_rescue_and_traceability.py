@@ -94,3 +94,55 @@ def test_rescue_tiers_2_3_4_traceability_stages(tier, expected_stage):
     assert resp.lot.rescue_tier_applied == tier
     assert resp.traceability_block.stage == expected_stage
     assert sm.get_passport("LOT-NSK-104").chain_valid is True
+
+
+def test_double_pooling_does_not_double_count_savings_or_blocks():
+    sm = ShelfZeroStateManager()
+    sm.pool_dispatch(apply=True)
+    net_after_first = sm.lots["LOT-NSK-201"].shelfzero_net_inr
+    blocks_after_first = len(sm.get_passport("LOT-NSK-201").blocks)
+
+    # Second apply call should be idempotent for already-pooled lots
+    sm.pool_dispatch(apply=True)
+    assert sm.lots["LOT-NSK-201"].shelfzero_net_inr == net_after_first
+    assert len(sm.get_passport("LOT-NSK-201").blocks) == blocks_after_first
+
+
+def test_crisis_red_status_persists_across_simulation_ticks_and_ambient_baseline_honest():
+    sm = ShelfZeroStateManager()
+    # Ambient onion lot should not receive fake +14.5% spoilage savings over ambient
+    snap = sm.get_state_snapshot()
+    amb_row = next(r for r in snap.counterfactual_ledger if r.lot_id == "LOT-NSK-109")
+    assert amb_row.baseline_spoilage_pct == amb_row.shelfzero_spoilage_pct
+    assert amb_row.kg_saved == 0.0
+
+    # Forced crisis AF floor must survive simulation_tick() until rescued
+    sm.inject_crisis("door_open", "CHM-PMP-EVAP1")
+    assert sm.lots["LOT-NSK-105"].risk_status == "RED"
+    sm.simulation_tick(dt_hours=0.05)
+    assert sm.lots["LOT-NSK-105"].risk_status == "RED"
+
+
+def test_live_esp32_red_excursion_triggers_alert_and_traceability_block():
+    sm = ShelfZeroStateManager()
+    sm.set_sensor_mode(False)
+    res = sm.ingest_iot_telemetry("TRK-01", temp_c=33.0, rh_pct=50.0, door_open_sec=0)
+    assert res["accepted"] is True
+    assert "LOT-NSK-104" in res["red_alert_lot_ids"]
+    assert sm.active_crisis is not None
+    assert sm.active_crisis.primary_lot_id == "LOT-NSK-104"
+    assert any(a.lot_id == "LOT-NSK-104" and not a.resolved for a in sm.alerts)
+    passport = sm.get_passport("LOT-NSK-104")
+    assert any(b.stage == "CRISIS_DETECTED" for b in passport.blocks)
+
+
+def test_approve_infeasible_rescue_tier_raises_value_error():
+    sm = ShelfZeroStateManager()
+    # Set LOT-NSK-104 to very low RSL so Tier 1 (distant APMC) is infeasible
+    sm.lots["LOT-NSK-104"].rsl_hours = 0.5
+    sm.lots["LOT-NSK-104"].temp_c = 34.0
+    sm.inject_crisis("compressor_fail", "TRK-01")
+    t1 = next(o for o in sm.active_crisis.options if o.tier == 1)
+    assert t1.feasible is False
+    with pytest.raises(ValueError, match="infeasible"):
+        sm.approve_rescue("LOT-NSK-104", tier=1)

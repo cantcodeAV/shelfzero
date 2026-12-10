@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CloudSun, Cpu, MapPin, TrendingUp, Truck } from 'lucide-react';
+import { CloudSun, Cpu, MapPin, RefreshCw, TrendingUp, Truck } from 'lucide-react';
 import { shelfZeroApi } from '../../services/api';
 import { ProvenanceBadge } from '../common/ProvenanceBadge';
 
@@ -31,6 +31,27 @@ export const RealDataIntelligencePanel: React.FC = () => {
   const [iotData, setIotData] = useState<any>(null);
   const [geoData, setGeoData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+
+  const handleRefreshLive = async () => {
+    setRefreshing(true);
+    setRefreshMsg(null);
+    try {
+      const res = await shelfZeroApi.refreshRealData();
+      if (res.refreshed) {
+        setRefreshMsg(`Live data.gov.in refreshed (${res.count} records)`);
+        const m = await shelfZeroApi.getMandiIntelligence(crop);
+        setMandiData(m);
+      } else {
+        setRefreshMsg(res.reason ?? 'Refresh skipped');
+      }
+    } catch {
+      setRefreshMsg('Refresh failed');
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -89,6 +110,17 @@ export const RealDataIntelligencePanel: React.FC = () => {
             <h2 className="text-sm font-bold text-white">
               Verified Real-Data Intelligence Hub
             </h2>
+            <button
+              type="button"
+              disabled={refreshing}
+              onClick={() => void handleRefreshLive()}
+              className="inline-flex items-center gap-1 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2 py-1 text-[10px] font-bold text-emerald-300 hover:bg-emerald-500/20 disabled:opacity-50"
+              title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
+            >
+              <RefreshCw className={`h-3 w-3 ${refreshing ? 'animate-spin' : ''}`} />
+              <span>{refreshing ? 'Fetching...' : 'Refresh Live Prices'}</span>
+            </button>
+            {refreshMsg && <span className="text-[10px] text-emerald-300">{refreshMsg}</span>}
             <ProvenanceBadge kind="VERIFIED_CONFIG" text="ZERO FAKE DATA PACK" />
             {loading && (
               <span className="font-mono text-[10px] text-slate-400">Refreshing…</span>

@@ -58,6 +58,8 @@ export interface Lot {
   chamber_id: string | null;
   distance_km: number;
   rescue_tier_applied: number | null;
+  pooled?: boolean;
+  crisis_af_floor?: number;
   telemetry_history: TelemetryPoint[];
 }
 
@@ -231,6 +233,7 @@ export interface WhatsAppMessage {
   message_mr: string;
   message_hi: string;
   action_hint: string | null;
+  recommended_tier?: 1 | 2 | 3 | 4 | null;
   approved: boolean;
 }
 
@@ -518,7 +521,19 @@ export interface StorageBookRequest {
 }
 
 export interface WsFrame {
-  type: 'state' | 'tick' | 'pong' | 'lot_created' | 'storage_booked' | 'dispatch_pooled' | 'crisis_injected' | 'rescue_approved' | 'crisis_reset' | 'iot_telemetry' | 'sensor_mode_changed';
+  type:
+    | 'state'
+    | 'tick'
+    | 'pong'
+    | 'lot_created'
+    | 'preset_lots_created'
+    | 'storage_booked'
+    | 'dispatch_pooled'
+    | 'crisis_injected'
+    | 'rescue_approved'
+    | 'crisis_reset'
+    | 'iot_telemetry'
+    | 'sensor_mode_changed';
   data?: StateSnapshot;
   event?: Record<string, unknown>;
   sim_time?: string;

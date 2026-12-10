@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useRef } from 'react';
 import L from 'leaflet';
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import type { Lot, MarketNode, SecondaryBuyer, StorageHub, Truck } from '../../types/shelfzero';
@@ -61,6 +61,34 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
       ),
     [],
   );
+
+  // Cache truck L.DivIcon instances by visual signature to avoid DOM churn & popup flicker on 2s ticks
+  const truckIconCacheRef = useRef<Map<string, L.DivIcon>>(new Map());
+  const getTruckIcon = (
+    truckId: string,
+    worstRisk: 'RED' | 'AMBER' | 'GREEN',
+    tempC: number,
+    etaH: number,
+  ): L.DivIcon => {
+    const key = `${truckId}|${worstRisk}|${tempC.toFixed(1)}|${etaH.toFixed(1)}`;
+    const existing = truckIconCacheRef.current.get(key);
+    if (existing) return existing;
+    const bg =
+      worstRisk === 'RED' ? '#e11d48' : worstRisk === 'AMBER' ? '#d97706' : '#059669';
+    const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
+    const icon = makeDivIcon(
+      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 7px;border-radius:10px;background:${bg};border:2px solid #ffffff;color:#ffffff;font-weight:800;font-size:10px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,0.65);">
+        <span>🚚 ${truckId}</span>
+        <span style="font-size:9px;font-family:monospace;">${tempC.toFixed(1)}°C • ${etaH.toFixed(1)}h</span>
+      </div>`,
+      [82, 38],
+    );
+    if (truckIconCacheRef.current.size > 60) {
+      truckIconCacheRef.current.clear();
+    }
+    truckIconCacheRef.current.set(key, icon);
+    return icon;
+  };
 
   return (
     <div className="relative h-full min-h-[430px] w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-xl">
@@ -188,32 +216,13 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
               ? 'AMBER'
               : 'GREEN';
 
-            const bg =
-              worstRisk === 'RED'
-                ? '#e11d48'
-                : worstRisk === 'AMBER'
-                ? '#d97706'
-                : '#059669';
-            const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
-
-            const trkIcon = makeDivIcon(
-              `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 7px;border-radius:10px;background:${bg};border:2px solid #ffffff;color:#ffffff;font-weight:800;font-size:10px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,0.65);">
-                <span>🚚 ${trk.truck_id}</span>
-                <span style="font-size:9px;font-family:monospace;">${trk.temp_c.toFixed(1)}°C • ${trk.eta_hours.toFixed(1)}h</span>
-              </div>`,
-              [82, 38],
-            );
+            const trkIcon = getTruckIcon(trk.truck_id, worstRisk, trk.temp_c, trk.eta_hours);
 
             return (
               <Marker
                 key={trk.truck_id}
                 position={[trk.lat, trk.lng]}
                 icon={trkIcon}
-                eventHandlers={{
-                  click: () => {
-                    if (primaryLot) onSelectLot(primaryLot.lot_id);
-                  },
-                }}
               >
                 <Popup>
                   <div className="min-w-[195px] text-xs">

@@ -12,6 +12,31 @@ import pandas as pd
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 
 
+def _load_dotenv_if_present() -> None:
+    """Load optional .env from ShelfZero_Real_Data_Pack/, backend/, or repo root without overwriting OS env."""
+    for env_path in (
+        _REPO_ROOT / "ShelfZero_Real_Data_Pack" / ".env",
+        _REPO_ROOT / "backend" / ".env",
+        _REPO_ROOT / ".env",
+    ):
+        if env_path.exists():
+            try:
+                with env_path.open("r", encoding="utf-8") as f:
+                    for line in f:
+                        line = line.strip()
+                        if line and not line.startswith("#") and "=" in line:
+                            k, v = line.split("=", 1)
+                            k = k.strip()
+                            v = v.strip().strip('"').strip("'")
+                            if k and v:
+                                os.environ.setdefault(k, v)
+            except OSError:
+                pass
+
+
+_load_dotenv_if_present()
+
+
 def get_data_pack_root() -> Optional[Path]:
     """Locate ShelfZero_Real_Data_Pack directory (env override or workspace sibling)."""
     env_dir = os.environ.get("SHELFZERO_DATA_PACK_DIR")
@@ -160,11 +185,39 @@ def load_ceda_daily_df(crop: str) -> pd.DataFrame:
 
 @lru_cache(maxsize=8)
 def load_live_mandi_records(crop: str) -> Dict[str, Any]:
-    """Load Dec 10, 2026 keyless Maharashtra market-level records."""
+    """Load live data.gov.in OGD records (if fetched via API key), falling back to Dec 10, 2026 keyless records."""
     root = get_data_pack_root()
     if not root:
         return {"records": [], "provenance": "UNAVAILABLE"}
     crop_key = crop.lower().strip()
+
+    # 1. Prefer fresh keyed data.gov.in pull if user ran fetch_keyed_real_data.py
+    ogd_live_path = (
+        root
+        / "01_mandi_prices_and_arrivals"
+        / "data_gov_in_snapshots"
+        / "daily_prices_mh_live.json"
+    )
+    if ogd_live_path.exists():
+        try:
+            payload = _read_json(ogd_live_path)
+            raw_recs = payload.get("records") or []
+            matched = [
+                r
+                for r in raw_recs
+                if crop_key in str(r.get("commodity", "")).lower()
+            ]
+            if matched:
+                return {
+                    "records": matched,
+                    "meta": {"fetched_at": payload.get("fetched_at"), "resource_id": payload.get("resource_id")},
+                    "provenance": "DATA_GOV_IN_LIVE_API",
+                    "source": "https://api.data.gov.in/resource/9ef84268-d588-465a-a308-a864a43d0070",
+                }
+        except Exception:
+            pass
+
+    # 2. Fallback to pre-fetched keyless Dec 10, 2026 Maharashtra snapshot
     path = (
         root
         / "01_mandi_prices_and_arrivals"
@@ -243,4 +296,40 @@ def clear_all_caches() -> None:
         load_weather_json,
     ):
         fn.cache_clear()
+
+
+def refresh_live_ogd_prices(timeout_sec: int = 12) -> Dict[str, Any]:
+    """Fetch fresh Maharashtra Agmarknet records from data.gov.in if DATA_GOV_IN_API_KEY is set."""
+    import urllib.parse
+    import urllib.request
+    from datetime import datetime, timezone
+
+    api_key = os.environ.get("DATA_GOV_IN_API_KEY", "").strip()
+    if not api_key:
+        return {"refreshed": False, "reason": "DATA_GOV_IN_API_KEY not configured", "count": 0}
+
+    root = get_data_pack_root()
+    if not root:
+        return {"refreshed": False, "reason": "Data pack directory not found", "count": 0}
+
+    rid = "9ef84268-d588-465a-a308-a864a43d0070"
+    url = (
+        f"https://api.data.gov.in/resource/{rid}?api-key={urllib.parse.quote(api_key)}"
+        "&format=json&limit=500&offset=0&filters[state]=Maharashtra"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "ShelfZero-RealData-Client/2.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp:
+            res = json.loads(resp.read().decode("utf-8"))
+        records = res.get("records", [])
+        if not records:
+            return {"refreshed": False, "reason": "Empty records returned from data.gov.in", "count": 0}
+        fetched_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        out_path = root / "01_mandi_prices_and_arrivals" / "data_gov_in_snapshots" / "daily_prices_mh_live.json"
+        with out_path.open("w", encoding="utf-8") as f:
+            json.dump({"fetched_at": fetched_at, "resource_id": rid, "count": len(records), "records": records}, f, indent=2)
+        clear_all_caches()
+        return {"refreshed": True, "count": len(records), "fetched_at": fetched_at, "source": "data.gov.in"}
+    except Exception as exc:
+        return {"refreshed": False, "reason": str(exc), "count": 0}
 

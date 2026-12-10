@@ -171,4 +171,7 @@ export const shelfZeroApi = {
     if (dayOfWeek) q.set('day_of_week', dayOfWeek);
     return request<Record<string, unknown>>(`/api/logistics/routes?${q.toString()}`);
   },
+
+  refreshRealData: (): Promise<{ refreshed: boolean; count: number; fetched_at?: string; reason?: string }> =>
+    request('/api/real-data/refresh', { method: 'POST' }),
 };

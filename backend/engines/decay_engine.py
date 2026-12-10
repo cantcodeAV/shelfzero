@@ -22,14 +22,20 @@ def compute_acceleration_factor(
     crop_cfg: Dict[str, Any],
     ethylene_exposure: float = 0.0,
 ) -> float:
-    """AF = Q10^((T - T_ref) / 10) * (1 + RH_Penalty), with optional ethylene stress multiplier."""
+    """AF = Q10^((T - T_ref) / 10) * (1 + RH_Penalty), with chilling-injury and ethylene stress multipliers."""
     q10 = float(crop_cfg["q10"])
     t_ref = float(crop_cfg["t_ref_c"])
     rh_min = float(crop_cfg["rh_min"])
     rh_max = float(crop_cfg["rh_max"])
+    chill_temp = float(crop_cfg.get("chilling_injury_temp_c", -5.0))
 
     rh_penalty = compute_rh_penalty(rh_pct, rh_min, rh_max)
     af = (q10 ** ((temp_c - t_ref) / 10.0)) * (1.0 + rh_penalty)
+
+    if temp_c < chill_temp:
+        # Chilling injury accelerates post-harvest pitting/decay below crop threshold (e.g. Tomato <10°C)
+        chill_delta = chill_temp - temp_c
+        af = max(af, 1.0) * (1.0 + 0.18 * chill_delta)
 
     if ethylene_exposure > 0.0:
         # Ethylene exposure accelerates senescence/sprouting sharply in sensitive or overexposed lots
@@ -99,6 +105,8 @@ def apply_decay_tick(
         crop_cfg=crop_cfg,
         ethylene_exposure=lot.ethylene_exposure,
     )
+    if lot.crisis_af_floor > 0.0:
+        af = round(max(af, lot.crisis_af_floor), 4)
     new_rsl = step_rsl(lot.rsl_hours, dt_hours, af)
     effective_rsl = compute_effective_rsl(new_rsl, af)
     spoilage = compute_spoilage_pct(new_rsl, float(crop_cfg["base_rsl_hours"]))

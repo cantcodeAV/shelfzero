@@ -162,14 +162,16 @@ def compute_rescue_cascade_options(
         within_30km = air_km <= 30.0
         rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
         feasible = within_30km and (rsl_arrival > 0.25 or effective_rsl > eta_h)
-        spoil_pct = min(15.0, compute_spoilage_pct(rsl_arrival, base_rsl))
+        spoil_pct = min(15.0, compute_spoilage_pct(rsl_arrival, base_rsl)) if feasible else 100.0
         unit_price = float(b.offer_inr_per_q.get(lot.crop, day0_price * 0.78))
         transport_cost = round(max(250.0, road_km * 14.0), 2)
-        salvage = round(
-            max(0.0, unit_price * (1.0 - spoil_pct / 100.0) * lot.quantity_q - transport_cost), 2
+        salvage = (
+            round(max(0.0, unit_price * (1.0 - spoil_pct / 100.0) * lot.quantity_q - transport_cost), 2)
+            if feasible
+            else 0.0
         )
-        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
-        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2) if feasible else 0.0
+        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1) if feasible else 0.0
 
         opt = RescueOption(
             tier=2,
@@ -187,10 +189,12 @@ def compute_rescue_cascade_options(
             baseline_value_inr=doomed_baseline,
             loss_avoided_inr=loss_avoided,
             value_recovery_pct=recovery_pct,
-            food_saved_kg=food_kg,
+            food_saved_kg=food_kg if feasible else 0.0,
             reason=(
                 f"Flash bulk clearance to {b.name} ({road_km} km, ETA {eta_h}h) at ₹{unit_price:,.0f}/q "
                 f"({recovery_pct:.0f}% value recovery)."
+                if feasible
+                else f"{b.name} unreachable within 30 km / remaining shelf life ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h)."
             ),
         )
         if best_t2 is None or (opt.feasible, opt.salvage_value_inr) > (
@@ -254,7 +258,11 @@ def compute_rescue_cascade_options(
 
     # --- TIER 4: Zero-Waste Floor (Food Bank / Animal Feed) ---
     t4_buyers = [
-        b for b in buyers if b.tier == 4 and b.intake_capacity_q >= lot.quantity_q
+        b
+        for b in buyers
+        if b.tier == 4
+        and lot.crop in b.accepted_crops
+        and b.intake_capacity_q >= lot.quantity_q
     ]
     if t4_buyers:
         # Prefer food bank for edible salvage, or cattle feed cooperative
@@ -278,8 +286,8 @@ def compute_rescue_cascade_options(
                 unit_price_inr_per_q=unit_price,
                 transport_cost_inr=0.0,
                 salvage_value_inr=salvage,
-                baseline_value_inr=0.0,
-                loss_avoided_inr=salvage,
+                baseline_value_inr=doomed_baseline,
+                loss_avoided_inr=round(max(0.0, salvage - doomed_baseline), 2),
                 value_recovery_pct=round((salvage / full_fresh_value) * 100.0, 1),
                 food_saved_kg=food_kg,
                 reason=(
@@ -339,6 +347,7 @@ def build_multilingual_whatsapp_alert(
         message_en=msg_en,
         message_mr=msg_mr,
         message_hi=msg_hi,
-        action_hint="Reply 1 to approve Tier 1 Rescue",
+        action_hint=f"Reply 1 to approve Tier {top_option.tier} Rescue",
+        recommended_tier=top_option.tier,
         approved=False,
     )

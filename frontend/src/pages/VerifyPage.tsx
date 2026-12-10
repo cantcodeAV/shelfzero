@@ -33,11 +33,11 @@ const HORIZONS = [
 
 export const VerifyPage: React.FC = () => {
   const {
+    lots,
     kpis: liveKpis,
     counterfactualLedger,
     gapHeatmap,
     secondaryBuyers,
-    simTime,
   } = useShelfZeroState();
   const navigate = useNavigate();
 
@@ -45,6 +45,7 @@ export const VerifyPage: React.FC = () => {
   const [horizonData, setHorizonData] = useState<HorizonLedgerResponse | null>(null);
   const [buyerTierFilter, setBuyerTierFilter] = useState<number | 'all'>('all');
 
+  // Refetch horizon ledger when horizon changes or corridor KPIs/lot count mutate (not on every 2s tick)
   useEffect(() => {
     void shelfZeroApi
       .getHorizonLedger(horizonH)
@@ -52,7 +53,7 @@ export const VerifyPage: React.FC = () => {
       .catch(() => {
         // fallback gracefully to live snapshot
       });
-  }, [horizonH, simTime]);
+  }, [horizonH, lots.length, liveKpis?.loss_avoided_inr, liveKpis?.transport_cost_per_q]);
 
   const activeKpis = horizonData?.kpis ?? liveKpis;
   const rows = horizonData?.rows ?? counterfactualLedger;

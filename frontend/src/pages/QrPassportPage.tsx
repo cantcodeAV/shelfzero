@@ -19,18 +19,25 @@ import type { PassportAuditResponse } from '../types/shelfzero';
 export const QrPassportPage: React.FC = () => {
   const { lotId: routeLotId } = useParams<{ lotId?: string }>();
   const navigate = useNavigate();
-  const { lots, trucks, simTime } = useShelfZeroState();
+  const { lots, trucks } = useShelfZeroState();
 
   const activeLotId = routeLotId ?? 'LOT-NSK-104';
   const { passport, loading, refetch } = usePassport(activeLotId);
   const [auditResult, setAuditResult] = useState<PassportAuditResponse | null>(null);
   const [auditing, setAuditing] = useState<boolean>(false);
 
-  // Refetch passport whenever corridor state mutates (e.g. after a crisis or rescue!)
+  const lot = lots.find((l) => l.lot_id === activeLotId);
+  const assignedTruck = trucks.find((t) => t.lot_ids.includes(activeLotId));
+
+  // Clear dry-run audit only when switching lots (never on 2s WebSocket ticks)
+  useEffect(() => {
+    setAuditResult(null);
+  }, [activeLotId]);
+
+  // Refetch passport only when the lot's lifecycle/risk/rescue state actually mutates
   useEffect(() => {
     void refetch();
-    setAuditResult(null);
-  }, [activeLotId, simTime, refetch]);
+  }, [activeLotId, lot?.status, lot?.risk_status, lot?.rescue_tier_applied, lot?.pooled, refetch]);
 
   const runCryptographicAudit = async (simulateTamper: boolean) => {
     setAuditing(true);
@@ -42,8 +49,6 @@ export const QrPassportPage: React.FC = () => {
     }
   };
 
-  const lot = lots.find((l) => l.lot_id === activeLotId);
-  const assignedTruck = trucks.find((t) => t.lot_ids.includes(activeLotId));
   const chainValid = auditResult ? auditResult.chain_valid : (passport?.chain_valid ?? true);
 
   return (
@@ -137,11 +142,15 @@ export const QrPassportPage: React.FC = () => {
           {/* Scannable High-Contrast QR Code Card */}
           {passport && (
             <div className="flex flex-col items-center rounded-2xl border border-slate-700 bg-white p-4 text-slate-900 shadow-xl">
-              <QRCodeSVG value={passport.qr_payload} size={132} level="M" />
+              <QRCodeSVG
+                value={`${window.location.origin}/passport/${passport.lot_id}`}
+                size={132}
+                level="M"
+              />
               <span className="mt-2 font-mono text-[11px] font-extrabold text-slate-900">
                 {passport.lot_id}
               </span>
-              <span className="font-mono text-[9px] text-slate-500">
+              <span className="font-mono text-[9px] text-slate-500" title={passport.qr_payload}>
                 {passport.latest_hash.slice(0, 22)}...
               </span>
             </div>

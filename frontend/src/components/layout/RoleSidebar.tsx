@@ -15,7 +15,7 @@ import type { UserRole } from '../../types/shelfzero';
 const NAV_ITEMS = [
   { to: '/', label: 'Command Center', badge: '1', icon: Radar, sub: 'Agri-Radar & Lots' },
   { to: '/farmer', label: 'Farmer Bot & PWA', badge: '2', icon: Bot, sub: 'Marathi/Hindi Intake' },
-  { to: '/dispatch', label: 'Advisor & Pooling', badge: '3', icon: Truck, sub: '6-Tier + OR-Tools' },
+  { to: '/decisions', label: 'Advisor & Pooling', badge: '3', icon: Truck, sub: 'Real-Data + OR-Tools' },
   { to: '/storage', label: 'Storage Console', badge: '4', icon: Warehouse, sub: 'FEFO & Telemetry' },
   { to: '/impact', label: 'Impact Ledger', badge: '5', icon: BarChart3, sub: '7-KPIs & Scrubber' },
   { to: '/passport/LOT-NSK-104', label: 'QR Passport', badge: '6', icon: QrCode, sub: 'SHA-256 Chain' },
@@ -24,7 +24,7 @@ const NAV_ITEMS = [
 const ROLES: { id: UserRole; label: string; routeHint?: string }[] = [
   { id: 'command_operator', label: 'Aggregator / FPO Ops', routeHint: '/' },
   { id: 'farmer', label: 'Farmer / Kisan (मराठी)', routeHint: '/farmer' },
-  { id: 'dispatcher', label: 'Dispatch Coordinator', routeHint: '/dispatch' },
+  { id: 'dispatcher', label: 'Dispatch Coordinator', routeHint: '/decisions' },
   { id: 'hub_manager', label: 'Storage Hub Operator', routeHint: '/storage' },
   { id: 'auditor', label: 'Buyer / QR Auditor', routeHint: '/passport/LOT-NSK-104' },
 ];
