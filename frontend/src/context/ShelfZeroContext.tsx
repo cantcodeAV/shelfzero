@@ -1,0 +1,334 @@
+import React, {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { getLiveWebSocketUrl, shelfZeroApi } from '../services/api';
+import type {
+  AlertEvent,
+  AssumptionsInfo,
+  CounterfactualRow,
+  CrisisType,
+  GapHeatmapBlock,
+  IotTelemetryRequest,
+  IotTelemetryResponse,
+  KPIs,
+  Lot,
+  LotCreateRequest,
+  MarketNode,
+  RescueApproveResponse,
+  RescueCascadeResult,
+  SecondaryBuyer,
+  StateSnapshot,
+  StorageChamber,
+  StorageHub,
+  Truck,
+  UserRole,
+  WhatsAppMessage,
+  WsFrame,
+} from '../types/shelfzero';
+
+export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'polling_fallback';
+
+export interface ShelfZeroContextValue {
+  snapshot: StateSnapshot | null;
+  lots: Lot[];
+  hubs: StorageHub[];
+  markets: MarketNode[];
+  trucks: Truck[];
+  kpis: KPIs | null;
+  alerts: AlertEvent[];
+  secondaryBuyers: SecondaryBuyer[];
+  whatsappMessages: WhatsAppMessage[];
+  gapHeatmap: GapHeatmapBlock[];
+  counterfactualLedger: CounterfactualRow[];
+  assumptions: AssumptionsInfo | null;
+  activeCrisis: RescueCascadeResult | null;
+  virtualMode: boolean;
+  simTime: string;
+  tickCount: number;
+
+  wsStatus: WsConnectionStatus;
+  loading: boolean;
+  error: string | null;
+
+  // UI-agnostic shared coordination state (consumed by upcoming UI/UX components)
+  role: UserRole;
+  setRole: (role: UserRole) => void;
+  selectedLotId: string | null;
+  setSelectedLotId: (lotId: string | null) => void;
+  assumptionsOpen: boolean;
+  setAssumptionsOpen: (open: boolean) => void;
+
+  // Bound backend actions
+  refreshState: () => Promise<StateSnapshot>;
+  createLot: (payload: LotCreateRequest) => Promise<Lot>;
+  bookStorageSlot: (lotId: string, chamberId: string) => Promise<StorageChamber>;
+  injectCrisis: (type: CrisisType, targetId?: string) => Promise<RescueCascadeResult>;
+  approveRescue: (lotId: string, tier: 1 | 2 | 3 | 4) => Promise<RescueApproveResponse>;
+  resetDemo: () => Promise<StateSnapshot>;
+  toggleSensorMode: (virtualMode?: boolean) => Promise<boolean>;
+  sendIotTelemetry: (payload: IotTelemetryRequest) => Promise<IotTelemetryResponse>;
+  dismissActiveCrisis: () => void;
+}
+
+const ShelfZeroContext = createContext<ShelfZeroContextValue | null>(null);
+
+export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [snapshot, setSnapshot] = useState<StateSnapshot | null>(null);
+  const [activeCrisis, setActiveCrisis] = useState<RescueCascadeResult | null>(null);
+  const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('connecting');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const [role, setRole] = useState<UserRole>('command_operator');
+  const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  const [assumptionsOpen, setAssumptionsOpen] = useState<boolean>(false);
+
+  const wsRef = useRef<WebSocket | null>(null);
+  const reconnectTimerRef = useRef<number | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
+  const unmountedRef = useRef<boolean>(false);
+
+  const applySnapshot = useCallback((next: StateSnapshot) => {
+    setSnapshot(next);
+    if (next.active_crisis) {
+      setActiveCrisis(next.active_crisis);
+    } else if (next.active_crisis === null) {
+      setActiveCrisis(null);
+    }
+    setError(null);
+    setLoading(false);
+  }, []);
+
+  const refreshState = useCallback(async () => {
+    const next = await shelfZeroApi.getState();
+    applySnapshot(next);
+    return next;
+  }, [applySnapshot]);
+
+  // Initial HTTP hydration + auto-reconnecting WebSocket /ws/live with HTTP polling fallback
+  useEffect(() => {
+    unmountedRef.current = false;
+
+    void refreshState().catch((err: unknown) => {
+      if (!unmountedRef.current) {
+        setError(err instanceof Error ? err.message : 'Failed to load initial state');
+        setLoading(false);
+      }
+    });
+
+    const startFallbackPolling = () => {
+      if (pollTimerRef.current !== null) return;
+      pollTimerRef.current = window.setInterval(() => {
+        void refreshState().catch(() => {
+          // keep trying silently during backend restarts
+        });
+      }, 4000);
+    };
+
+    const stopFallbackPolling = () => {
+      if (pollTimerRef.current !== null) {
+        window.clearInterval(pollTimerRef.current);
+        pollTimerRef.current = null;
+      }
+    };
+
+    let attempt = 0;
+    const connectWs = () => {
+      if (unmountedRef.current) return;
+      try {
+        setWsStatus(attempt === 0 ? 'connecting' : 'reconnecting');
+        const ws = new WebSocket(getLiveWebSocketUrl());
+        wsRef.current = ws;
+
+        ws.onopen = () => {
+          attempt = 0;
+          setWsStatus('connected');
+          stopFallbackPolling();
+        };
+
+        ws.onmessage = (evt: MessageEvent<string>) => {
+          try {
+            const frame = JSON.parse(evt.data) as WsFrame;
+            if (frame.data) {
+              applySnapshot(frame.data);
+            }
+          } catch {
+            // ignore malformed frames
+          }
+        };
+
+        ws.onerror = () => {
+          ws.close();
+        };
+
+        ws.onclose = () => {
+          if (unmountedRef.current) return;
+          attempt += 1;
+          setWsStatus('polling_fallback');
+          startFallbackPolling();
+          const backoffMs = Math.min(10000, 1000 * Math.pow(1.5, attempt));
+          reconnectTimerRef.current = window.setTimeout(connectWs, backoffMs);
+        };
+      } catch {
+        setWsStatus('polling_fallback');
+        startFallbackPolling();
+      }
+    };
+
+    connectWs();
+
+    return () => {
+      unmountedRef.current = true;
+      stopFallbackPolling();
+      if (reconnectTimerRef.current !== null) {
+        window.clearTimeout(reconnectTimerRef.current);
+      }
+      wsRef.current?.close();
+    };
+  }, [applySnapshot, refreshState]);
+
+  const createLot = useCallback(
+    async (payload: LotCreateRequest) => {
+      const created = await shelfZeroApi.createLot(payload);
+      await refreshState();
+      return created;
+    },
+    [refreshState],
+  );
+
+  const bookStorageSlot = useCallback(
+    async (lotId: string, chamberId: string) => {
+      const chamber = await shelfZeroApi.bookStorageSlot({ lot_id: lotId, chamber_id: chamberId });
+      await refreshState();
+      return chamber;
+    },
+    [refreshState],
+  );
+
+  const injectCrisis = useCallback(
+    async (type: CrisisType, targetId?: string) => {
+      const result = await shelfZeroApi.injectCrisis({ type, target_id: targetId });
+      setActiveCrisis(result);
+      await refreshState();
+      return result;
+    },
+    [refreshState],
+  );
+
+  const approveRescue = useCallback(
+    async (lotId: string, tier: 1 | 2 | 3 | 4) => {
+      const result = await shelfZeroApi.approveRescue({ lot_id: lotId, tier });
+      setActiveCrisis(null);
+      await refreshState();
+      return result;
+    },
+    [refreshState],
+  );
+
+  const resetDemo = useCallback(async () => {
+    const next = await shelfZeroApi.resetCrisis();
+    setActiveCrisis(null);
+    setSelectedLotId(null);
+    applySnapshot(next);
+    return next;
+  }, [applySnapshot]);
+
+  const toggleSensorMode = useCallback(
+    async (nextVirtual?: boolean) => {
+      const target = nextVirtual ?? !(snapshot?.virtual_mode ?? true);
+      const res = await shelfZeroApi.setSensorMode(target);
+      await refreshState();
+      return res.virtual_mode;
+    },
+    [refreshState, snapshot?.virtual_mode],
+  );
+
+  const sendIotTelemetry = useCallback(
+    async (payload: IotTelemetryRequest) => {
+      const res = await shelfZeroApi.sendIotTelemetry(payload);
+      if (res.accepted) {
+        await refreshState();
+      }
+      return res;
+    },
+    [refreshState],
+  );
+
+  const dismissActiveCrisis = useCallback(() => {
+    setActiveCrisis(null);
+  }, []);
+
+  const value = useMemo<ShelfZeroContextValue>(
+    () => ({
+      snapshot,
+      lots: snapshot?.lots ?? [],
+      hubs: snapshot?.hubs ?? [],
+      markets: snapshot?.markets ?? [],
+      trucks: snapshot?.trucks ?? [],
+      kpis: snapshot?.kpis ?? null,
+      alerts: snapshot?.alerts ?? [],
+      secondaryBuyers: snapshot?.secondary_buyers ?? [],
+      whatsappMessages: snapshot?.whatsapp_messages ?? [],
+      gapHeatmap: snapshot?.gap_heatmap ?? [],
+      counterfactualLedger: snapshot?.counterfactual_ledger ?? [],
+      assumptions: snapshot?.assumptions ?? null,
+      activeCrisis,
+      virtualMode: snapshot?.virtual_mode ?? true,
+      simTime: snapshot?.sim_time ?? '',
+      tickCount: snapshot?.tick_count ?? 0,
+      wsStatus,
+      loading,
+      error,
+      role,
+      setRole,
+      selectedLotId,
+      setSelectedLotId,
+      assumptionsOpen,
+      setAssumptionsOpen,
+      refreshState,
+      createLot,
+      bookStorageSlot,
+      injectCrisis,
+      approveRescue,
+      resetDemo,
+      toggleSensorMode,
+      sendIotTelemetry,
+      dismissActiveCrisis,
+    }),
+    [
+      snapshot,
+      activeCrisis,
+      wsStatus,
+      loading,
+      error,
+      role,
+      selectedLotId,
+      assumptionsOpen,
+      refreshState,
+      createLot,
+      bookStorageSlot,
+      injectCrisis,
+      approveRescue,
+      resetDemo,
+      toggleSensorMode,
+      sendIotTelemetry,
+      dismissActiveCrisis,
+    ],
+  );
+
+  return <ShelfZeroContext.Provider value={value}>{children}</ShelfZeroContext.Provider>;
+};
+
+export function useShelfZeroContext(): ShelfZeroContextValue {
+  const ctx = useContext(ShelfZeroContext);
+  if (!ctx) {
+    throw new Error('useShelfZeroContext must be used inside <ShelfZeroProvider>');
+  }
+  return ctx;
+}

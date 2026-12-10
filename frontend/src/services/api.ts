@@ -1,0 +1,118 @@
+import type {
+  CropType,
+  CrisisInjectRequest,
+  DecisionReport,
+  DispatchComparison,
+  DispatchPoolRequest,
+  ForecastResponse,
+  IotTelemetryRequest,
+  IotTelemetryResponse,
+  Lot,
+  LotCreateRequest,
+  PassportResponse,
+  RescueApproveRequest,
+  RescueApproveResponse,
+  RescueCascadeResult,
+  StateSnapshot,
+  StorageBookRequest,
+  StorageChamber,
+} from '../types/shelfzero';
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
+
+async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init?.headers ?? {}),
+    },
+    ...init,
+  });
+
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`;
+    try {
+      const body = (await res.json()) as { detail?: string };
+      if (body.detail) detail = body.detail;
+    } catch {
+      // ignore non-JSON error body
+    }
+    throw new Error(detail);
+  }
+  return (await res.json()) as T;
+}
+
+export function getLiveWebSocketUrl(): string {
+  const explicit = import.meta.env.VITE_WS_URL as string | undefined;
+  if (explicit) return explicit;
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+  return `${protocol}//${window.location.host}/ws/live`;
+}
+
+export const shelfZeroApi = {
+  getState: (): Promise<StateSnapshot> => request<StateSnapshot>('/api/state'),
+
+  createLot: (payload: LotCreateRequest): Promise<Lot> =>
+    request<Lot>('/api/lots', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getAvailabilityForecast: (crop: CropType | 'all' = 'all'): Promise<ForecastResponse> =>
+    request<ForecastResponse>(`/api/forecast/availability?crop=${encodeURIComponent(crop)}`),
+
+  getLotDecisions: (
+    lotId: string,
+    params?: { hold_days?: number; lambda_risk?: number },
+  ): Promise<DecisionReport> => {
+    const query = new URLSearchParams();
+    if (params?.hold_days !== undefined) query.set('hold_days', String(params.hold_days));
+    if (params?.lambda_risk !== undefined) query.set('lambda_risk', String(params.lambda_risk));
+    const qs = query.toString();
+    return request<DecisionReport>(`/api/decisions/${encodeURIComponent(lotId)}${qs ? `?${qs}` : ''}`);
+  },
+
+  poolDispatch: (payload: DispatchPoolRequest = { apply: true }): Promise<DispatchComparison> =>
+    request<DispatchComparison>('/api/dispatch/pool', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  injectCrisis: (payload: CrisisInjectRequest): Promise<RescueCascadeResult> =>
+    request<RescueCascadeResult>('/api/crisis/inject', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  approveRescue: (payload: RescueApproveRequest): Promise<RescueApproveResponse> =>
+    request<RescueApproveResponse>('/api/rescue/approve', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  resetCrisis: (): Promise<StateSnapshot> =>
+    request<StateSnapshot>('/api/crisis/reset', {
+      method: 'POST',
+    }),
+
+  sendIotTelemetry: (payload: IotTelemetryRequest): Promise<IotTelemetryResponse> =>
+    request<IotTelemetryResponse>('/api/iot/telemetry', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  setSensorMode: (virtualMode: boolean): Promise<{ virtual_mode: boolean }> =>
+    request<{ virtual_mode: boolean }>('/api/iot/mode', {
+      method: 'POST',
+      body: JSON.stringify({ virtual_mode: virtualMode }),
+    }),
+
+  bookStorageSlot: (payload: StorageBookRequest): Promise<StorageChamber> =>
+    request<StorageChamber>('/api/storage/book', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getPassport: (lotId: string): Promise<PassportResponse> =>
+    request<PassportResponse>(`/api/passport/${encodeURIComponent(lotId)}`),
+};

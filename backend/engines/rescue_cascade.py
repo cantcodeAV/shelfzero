@@ -1,0 +1,330 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional
+
+from engines.decay_engine import (
+    compute_acceleration_factor,
+    compute_effective_rsl,
+    compute_spoilage_pct,
+    step_rsl,
+)
+from engines.pooling_planner import haversine_km
+from models import (
+    CrisisType,
+    ForecastResponse,
+    Lot,
+    MarketNode,
+    RescueOption,
+    SecondaryBuyer,
+    WhatsAppMessage,
+)
+
+
+TIER_TO_STAGE: Dict[int, str] = {
+    1: "RESCUE_REROUTE",
+    2: "RESCUE_LIQUIDATION",
+    3: "RESCUE_PROCESSING",
+    4: "RESCUE_DONATION",
+}
+
+
+def compute_rescue_cascade_options(
+    lot: Lot,
+    markets: List[MarketNode],
+    buyers: List[SecondaryBuyer],
+    crops_cfg: Dict[str, Any],
+    forecast: ForecastResponse,
+) -> List[RescueOption]:
+    """
+    Compute the ranked 4-Tier Autonomous Rescue Cascade for a RED-status lot:
+      Tier 1: Dynamic Mandi Reroute (nearest reachable APMC maximizing net salvage before RSL=0)
+      Tier 2: Hyperlocal Flash Liquidation (hotels/supermarkets/messes within 30 km)
+      Tier 3: Secondary Processing Pivot (pulp/ketchup/dehydration plant, 40-60% value recovery)
+      Tier 4: Zero-Waste Floor (food bank / animal feed -> ₹0 landfill waste)
+    """
+    crop_cfg = crops_cfg[lot.crop]
+    base_rsl = float(crop_cfg["base_rsl_hours"])
+    ref_price = float(crop_cfg["reference_price_inr_per_q"])
+    day0_price = (
+        forecast.crops[lot.crop].days[0].price_median_inr_q
+        if lot.crop in forecast.crops
+        else ref_price
+    )
+    af = max(
+        lot.acceleration_factor,
+        compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg, lot.ethylene_exposure),
+    )
+    effective_rsl = compute_effective_rsl(lot.rsl_hours, af)
+
+    # Counterfactual baseline if crisis goes unmanaged on original destination/condition:
+    # Lot arrives past or at biological expiry -> catastrophic ~88% spoilage loss
+    unmanaged_rsl = step_rsl(lot.rsl_hours, max(lot.eta_hours, 6.0) * 1.4, af)
+    unmanaged_spoilage = max(85.0, compute_spoilage_pct(unmanaged_rsl, base_rsl))
+    doomed_baseline = round(
+        max(0.0, day0_price * (1.0 - unmanaged_spoilage / 100.0) * lot.quantity_q - 900.0),
+        2,
+    )
+    full_fresh_value = max(1.0, day0_price * lot.quantity_q)
+    food_kg = round(lot.quantity_q * 100.0, 1)
+
+    options: List[RescueOption] = []
+
+    # --- TIER 1: Dynamic Mandi Reroute ---
+    candidate_markets = [m for m in markets if m.market_id != lot.destination_id] or markets
+    best_t1: Optional[RescueOption] = None
+    for mkt in candidate_markets:
+        air_km = haversine_km(lot.location.lat, lot.location.lng, mkt.lat, mkt.lng)
+        road_km = round(max(12.0, air_km * 1.26), 1)
+        eta_h = round(road_km / 42.0, 2)
+        rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
+        feasible = (eta_h < effective_rsl) and (rsl_arrival > 1.0)
+        spoil_pct = compute_spoilage_pct(rsl_arrival, base_rsl) if feasible else 100.0
+        unit_price = round(day0_price * float(mkt.price_multiplier.get(lot.crop, 1.0)), 2)
+        transport_cost = round(max(650.0, road_km * 12.0), 2)
+        salvage = (
+            round(max(0.0, unit_price * (1.0 - spoil_pct / 100.0) * lot.quantity_q - transport_cost), 2)
+            if feasible
+            else 0.0
+        )
+        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
+        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+
+        opt = RescueOption(
+            tier=1,
+            tier_name="Tier 1 — Dynamic Mandi Reroute",
+            target_id=mkt.market_id,
+            target_name=mkt.name,
+            target_lat=mkt.lat,
+            target_lng=mkt.lng,
+            distance_km=road_km,
+            eta_hours=eta_h,
+            feasible=feasible,
+            unit_price_inr_per_q=unit_price,
+            transport_cost_inr=transport_cost,
+            salvage_value_inr=salvage,
+            baseline_value_inr=doomed_baseline,
+            loss_avoided_inr=loss_avoided,
+            value_recovery_pct=recovery_pct,
+            food_saved_kg=food_kg if feasible else 0.0,
+            reason=(
+                f"Divert to {mkt.name} ({road_km} km, ETA {eta_h}h < {effective_rsl:.1f}h effective RSL); "
+                f"recovers ₹{salvage:,.0f} ({recovery_pct:.0f}% value)."
+                if feasible
+                else f"{mkt.name} unreachable within remaining shelf life ({eta_h}h vs {effective_rsl:.1f}h)."
+            ),
+        )
+        if best_t1 is None or (opt.feasible, opt.salvage_value_inr) > (
+            best_t1.feasible,
+            best_t1.salvage_value_inr,
+        ):
+            best_t1 = opt
+    if best_t1 is not None:
+        options.append(best_t1)
+
+    # --- TIER 2: Hyperlocal Flash Liquidation (within 30 km) ---
+    t2_buyers = [
+        b
+        for b in buyers
+        if b.tier == 2
+        and lot.crop in b.accepted_crops
+        and b.intake_capacity_q >= lot.quantity_q
+        and haversine_km(lot.location.lat, lot.location.lng, b.lat, b.lng) <= 30.0
+    ]
+    # Fallback to nearest Tier 2 if lot is at an unusual coordinate >30km from seeded nodes
+    if not t2_buyers:
+        all_t2 = [
+            b for b in buyers if b.tier == 2 and lot.crop in b.accepted_crops and b.intake_capacity_q >= lot.quantity_q
+        ]
+        if all_t2:
+            t2_buyers = [
+                min(all_t2, key=lambda b: haversine_km(lot.location.lat, lot.location.lng, b.lat, b.lng))
+            ]
+
+    best_t2: Optional[RescueOption] = None
+    for b in t2_buyers:
+        air_km = haversine_km(lot.location.lat, lot.location.lng, b.lat, b.lng)
+        road_km = round(max(4.0, air_km * 1.22), 1)
+        eta_h = round(road_km / 34.0, 2)
+        within_30km = air_km <= 30.0
+        rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
+        feasible = within_30km and (rsl_arrival > 0.25 or effective_rsl > eta_h)
+        spoil_pct = min(15.0, compute_spoilage_pct(rsl_arrival, base_rsl))
+        unit_price = float(b.offer_inr_per_q.get(lot.crop, day0_price * 0.78))
+        transport_cost = round(max(250.0, road_km * 14.0), 2)
+        salvage = round(
+            max(0.0, unit_price * (1.0 - spoil_pct / 100.0) * lot.quantity_q - transport_cost), 2
+        )
+        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
+        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+
+        opt = RescueOption(
+            tier=2,
+            tier_name="Tier 2 — Hyperlocal Flash Liquidation (<30 km)",
+            target_id=b.buyer_id,
+            target_name=b.name,
+            target_lat=b.lat,
+            target_lng=b.lng,
+            distance_km=road_km,
+            eta_hours=eta_h,
+            feasible=feasible,
+            unit_price_inr_per_q=unit_price,
+            transport_cost_inr=transport_cost,
+            salvage_value_inr=salvage,
+            baseline_value_inr=doomed_baseline,
+            loss_avoided_inr=loss_avoided,
+            value_recovery_pct=recovery_pct,
+            food_saved_kg=food_kg,
+            reason=(
+                f"Flash bulk clearance to {b.name} ({road_km} km, ETA {eta_h}h) at ₹{unit_price:,.0f}/q "
+                f"({recovery_pct:.0f}% value recovery)."
+            ),
+        )
+        if best_t2 is None or (opt.feasible, opt.salvage_value_inr) > (
+            best_t2.feasible,
+            best_t2.salvage_value_inr,
+        ):
+            best_t2 = opt
+    if best_t2 is not None:
+        options.append(best_t2)
+
+    # --- TIER 3: Secondary Processing Pivot (40–60% value recovery) ---
+    t3_buyers = [
+        b
+        for b in buyers
+        if b.tier == 3
+        and lot.crop in b.accepted_crops
+        and b.intake_capacity_q >= lot.quantity_q
+    ]
+    best_t3: Optional[RescueOption] = None
+    for b in t3_buyers:
+        air_km = haversine_km(lot.location.lat, lot.location.lng, b.lat, b.lng)
+        road_km = round(max(8.0, air_km * 1.24), 1)
+        eta_h = round(road_km / 38.0, 2)
+        unit_price = float(
+            b.offer_inr_per_q.get(
+                lot.crop, day0_price * float(crop_cfg["processing_recovery_ratio"])
+            )
+        )
+        transport_cost = round(max(350.0, road_km * 12.0), 2)
+        # Processing plants accept cosmetically soft/ripe produce (minimal grade rejection)
+        salvage = round(max(0.0, unit_price * 0.96 * lot.quantity_q - transport_cost), 2)
+        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
+        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+
+        opt = RescueOption(
+            tier=3,
+            tier_name="Tier 3 — Secondary Processing Pivot",
+            target_id=b.buyer_id,
+            target_name=b.name,
+            target_lat=b.lat,
+            target_lng=b.lng,
+            distance_km=road_km,
+            eta_hours=eta_h,
+            feasible=True,
+            unit_price_inr_per_q=unit_price,
+            transport_cost_inr=transport_cost,
+            salvage_value_inr=salvage,
+            baseline_value_inr=doomed_baseline,
+            loss_avoided_inr=loss_avoided,
+            value_recovery_pct=recovery_pct,
+            food_saved_kg=food_kg,
+            reason=(
+                f"Pivot to {b.name} ({b.intake_capacity_q:.0f}q intake capacity, {road_km} km) "
+                f"at ₹{unit_price:,.0f}/q ({recovery_pct:.0f}% value recovery)."
+            ),
+        )
+        if best_t3 is None or opt.salvage_value_inr > best_t3.salvage_value_inr:
+            best_t3 = opt
+    if best_t3 is not None:
+        options.append(best_t3)
+
+    # --- TIER 4: Zero-Waste Floor (Food Bank / Animal Feed) ---
+    t4_buyers = [
+        b for b in buyers if b.tier == 4 and b.intake_capacity_q >= lot.quantity_q
+    ]
+    if t4_buyers:
+        # Prefer food bank for edible salvage, or cattle feed cooperative
+        chosen_t4 = next((b for b in t4_buyers if b.category == "food_bank"), t4_buyers[0])
+        air_km = haversine_km(lot.location.lat, lot.location.lng, chosen_t4.lat, chosen_t4.lng)
+        road_km = round(max(5.0, air_km * 1.2), 1)
+        eta_h = round(road_km / 35.0, 2)
+        unit_price = float(chosen_t4.offer_inr_per_q.get(lot.crop, 0.0))
+        salvage = round(unit_price * lot.quantity_q, 2)
+        options.append(
+            RescueOption(
+                tier=4,
+                tier_name="Tier 4 — Zero-Waste Floor (Food Bank / Feed)",
+                target_id=chosen_t4.buyer_id,
+                target_name=chosen_t4.name,
+                target_lat=chosen_t4.lat,
+                target_lng=chosen_t4.lng,
+                distance_km=road_km,
+                eta_hours=eta_h,
+                feasible=True,
+                unit_price_inr_per_q=unit_price,
+                transport_cost_inr=0.0,
+                salvage_value_inr=salvage,
+                baseline_value_inr=0.0,
+                loss_avoided_inr=salvage,
+                value_recovery_pct=round((salvage / full_fresh_value) * 100.0, 1),
+                food_saved_kg=food_kg,
+                reason=(
+                    f"Zero-landfill diversion to {chosen_t4.name} ({road_km} km): "
+                    f"rescues {food_kg:,.0f} kg from waste."
+                ),
+            )
+        )
+
+    options.sort(key=lambda o: o.tier)
+    return options
+
+
+def build_multilingual_whatsapp_alert(
+    msg_id: str,
+    ts: str,
+    lot: Lot,
+    crisis_type: CrisisType,
+    top_option: RescueOption,
+    crop_cfg: Dict[str, Any],
+) -> WhatsAppMessage:
+    """Create English, Marathi, and Hindi WhatsApp alerts for Farmer Lite simulator."""
+    crop_en = crop_cfg["display_name"]
+    crop_mr = crop_cfg["marathi_name"]
+    crop_hi = crop_cfg["hindi_name"]
+
+    crisis_labels = {
+        "compressor_fail": ("Compressor Fault (+12°C)", "कंप्रेसर बिघाड (+12°C)", "कंप्रेसर खराब (+12°C)"),
+        "door_open": ("Storage Door Open Alert", "कोल्ड रूम दरवाजा उघडा अलर्ट", "स्टोरेज दरवाज़ा खुला अलर्ट"),
+        "highway_jam": ("6h Highway Jam Delay", "महामार्गावर ६ तास वाहतूक कोंडी", "हाईवे पर 6 घंटे ट्रैफिक जाम"),
+        "ethylene_alert": ("Ethylene Gas Spike Alert", "इथिलीन वायू वाढीचा इशारा", "एथिलीन गैस बढ़ने का अलर्ट"),
+    }
+    c_en, c_mr, c_hi = crisis_labels[crisis_type]
+
+    msg_en = (
+        f"⚠️ ALERT [{lot.lot_id}]: {c_en} on your {lot.quantity_q}q {crop_en}. "
+        f"Recommended: {top_option.tier_name} -> {top_option.target_name} "
+        f"(saves ₹{top_option.loss_avoided_inr:,.0f}). Reply '1' to APPROVE."
+    )
+    msg_mr = (
+        f"⚠️ सूचना [{lot.lot_id}]: तुमच्या {lot.quantity_q} क्विंटल {crop_mr} साठी {c_mr}. "
+        f"सल्ला: {top_option.target_name} येथे वळवा (₹{top_option.loss_avoided_inr:,.0f} नुकसान वाचेल). "
+        f"मंजुरीसाठी '1' पाठवा."
+    )
+    msg_hi = (
+        f"⚠️ अलर्ट [{lot.lot_id}]: आपके {lot.quantity_q} क्विंटल {crop_hi} पर {c_hi}. "
+        f"सुझाव: {top_option.target_name} भेजें (₹{top_option.loss_avoided_inr:,.0f} नुकसान बचेगा). "
+        f"मंजूरी के लिए '1' दबाएं।"
+    )
+
+    return WhatsAppMessage(
+        msg_id=msg_id,
+        ts=ts,
+        lot_id=lot.lot_id,
+        farmer_name=lot.farmer_name,
+        direction="OUTBOUND",
+        message_en=msg_en,
+        message_mr=msg_mr,
+        message_hi=msg_hi,
+        action_hint="Reply 1 to approve Tier 1 Rescue",
+        approved=False,
+    )
