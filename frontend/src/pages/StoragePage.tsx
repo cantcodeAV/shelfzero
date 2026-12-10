@@ -145,7 +145,10 @@ export const StoragePage: React.FC = () => {
                     return (
                       <div
                         key={ch.chamber_id}
-                        onClick={() => setActiveChamberId(ch.chamber_id)}
+                        onClick={() => {
+                          setActiveChamberId(ch.chamber_id);
+                          setSimNodeId(ch.chamber_id);
+                        }}
                         className={`cursor-pointer rounded-xl border p-3.5 transition ${
                           isSelected
                             ? 'border-emerald-500/60 bg-emerald-950/20 ring-1 ring-emerald-500/30'
@@ -167,9 +170,18 @@ export const StoragePage: React.FC = () => {
                         </div>
 
                         {ch.door_open_sec > 0 && (
-                          <div className="mt-2 flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-950/40 px-2.5 py-1 text-[11px] font-bold text-rose-300">
+                          <div
+                            className={`mt-2 flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                              ch.door_open_sec > 120
+                                ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
+                                : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
+                            }`}
+                          >
                             <DoorOpen className="h-3.5 w-3.5" />
-                            <span>Door Open {ch.door_open_sec}s (&gt;120s limit)</span>
+                            <span>
+                              Door Open {ch.door_open_sec}s
+                              {ch.door_open_sec > 120 ? ' (>120s limit)' : ' (within 120s limit)'}
+                            </span>
                           </div>
                         )}
 
@@ -382,8 +394,10 @@ export const StoragePage: React.FC = () => {
                 className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
               >
                 <option value="CHM-PMP-EVAP1">CHM-PMP-EVAP1 (Pimpalgaon Evaporative)</option>
+                <option value="CHM-PMP-ZECC1">CHM-PMP-ZECC1 (Pimpalgaon ZECC)</option>
                 <option value="TRK-01">TRK-01 (Transit Truck — LOT-NSK-104)</option>
                 <option value="CHM-LSG-SOL1">CHM-LSG-SOL1 (Lasalgaon Solar Hub)</option>
+                <option value="CHM-LSG-AMB1">CHM-LSG-AMB1 (Lasalgaon Onion Chawl)</option>
                 <option value="CHM-SNR-COLD1">CHM-SNR-COLD1 (Sinnar Cold Store)</option>
               </select>
             </label>

@@ -233,8 +233,16 @@ def evaluate_lot_decisions(
     best_sell_now_total = max(sell_now_baselines) if sell_now_baselines else 0.0
 
     # 3. Candidate STORE_THEN_SELL options across hold windows (2d, requested hold_days, 4d)
-    target_market = next((m for m in markets if m.market_id == "APMC-PUNE"), markets[0])
+    target_market = next(
+        (m for m in markets if m.market_id == lot.destination_id),
+        next((m for m in markets if m.market_id == "APMC-PUNE"), markets[0]),
+    )
     candidate_days = sorted({d for d in (2, hold_days, 4) if 1 <= d <= 6})
+
+    # Post-storage transit leg uses insulated/evaporative transit conditions rather than stationary cold-room AF
+    evap_cfg = tier_map.get("evaporative", tier_map["ambient"])
+    transit_temp, transit_rh = get_tier_conditions(evap_cfg, ambient_temp, ambient_rh)
+    af_transit = compute_acceleration_factor(transit_temp, transit_rh, crop_cfg)
 
     for d in candidate_days:
         d_evals, d_rec_tier = evaluate_storage_tiers(
@@ -254,7 +262,7 @@ def evaluate_lot_decisions(
         proj_temp, proj_rh = get_tier_conditions(t_cfg, ambient_temp, ambient_rh)
         af_store = compute_acceleration_factor(proj_temp, proj_rh, crop_cfg)
         rsl_after_store = step_rsl(lot.rsl_hours, d * 24.0, af_store)
-        rsl_end = step_rsl(rsl_after_store, target_market.base_eta_hours, af_store)
+        rsl_end = step_rsl(rsl_after_store, target_market.base_eta_hours, af_transit)
         spoilage_pct = compute_spoilage_pct(rsl_end, base_rsl)
         c_storage = round(float(t_cfg["cost_inr_per_q_day"]) * d, 2)
 
@@ -301,7 +309,7 @@ def evaluate_lot_decisions(
                 blocked=blocked,
                 block_reason=block_reason,
                 reason_code=(
-                    f"Hold {d}d in {chosen_ev.name} ({gain_sign}Rs {abs(gain_vs_today):,.0f} vs today, "
+                    f"Hold {d}d in {chosen_ev.name} ({gain_sign}₹{abs(gain_vs_today):,.0f} vs today, "
                     f"{spoilage_pct:.1f}% spoilage risk)"
                 ),
             )

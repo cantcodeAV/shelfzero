@@ -195,9 +195,11 @@ def compute_counterfactual_and_kpis(
         delta_inr = round(lot.shelfzero_net_inr - lot.baseline_net_inr, 2)
         total_loss_avoided_inr += max(0.0, delta_inr)
 
-        # Counterfactual naive ambient spoilage (typically 14–22% higher, or 88% if rescued from RED crisis)
+        # Counterfactual naive ambient spoilage (88% if rescued from RED crisis, 0% delta if already ambient)
         if lot.rescue_tier_applied is not None:
             baseline_spoil = 88.0
+        elif lot.storage_tier == "ambient":
+            baseline_spoil = round(lot.spoilage_pct, 2)
         else:
             baseline_spoil = min(95.0, round(lot.spoilage_pct + 14.5, 2))
 

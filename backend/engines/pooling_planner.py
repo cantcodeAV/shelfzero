@@ -63,7 +63,9 @@ def _solve_cvrptw_ortools(
         d_row: List[int] = []
         t_row: List[int] = []
         for j in range(num_nodes):
-            if i == j:
+            if i == j or i == 0:
+                # Open-start pickup-to-APMC CVRPTW: vehicles originate at first farm pickup
+                # and terminate at Depot 0 (destination APMC), avoiding bogus APMC->farm deadhead.
                 d_row.append(0)
                 t_row.append(0)
             else:
@@ -75,9 +77,24 @@ def _solve_cvrptw_ortools(
 
     demands = [0] + [int(round(l.quantity_q * 10)) for l in lots]
     cap_int = int(round(capacity_q * 10))
-    # Time windows in minutes: depot open 48h, each lot bounded by its RSL in minutes
+    # Time windows in minutes: depot open 48h, each lot bounded by its wall-clock effective RSL
     time_windows = [(0, 48 * 60)] + [
-        (0, max(120, int(round(min(l.rsl_hours, 72.0) * 60)))) for l in lots
+        (
+            0,
+            max(
+                120,
+                int(
+                    round(
+                        min(
+                            l.effective_rsl_hours if l.effective_rsl_hours > 0 else l.rsl_hours,
+                            72.0,
+                        )
+                        * 60
+                    )
+                ),
+            ),
+        )
+        for l in lots
     ]
 
     manager = pywrapcp.RoutingIndexManager(num_nodes, num_vehicles, 0)
@@ -246,7 +263,7 @@ def plan_pooled_dispatch(
         by_dest.setdefault(l.destination_id, []).append(l)
 
     routes: List[PooledRoute] = []
-    solver_used = "ortools_cvrptw" if HAS_ORTOOLS else "heuristic_fallback"
+    solvers_used: set[str] = set()
     route_counter = 1
 
     total_unpooled_cost = 0.0
@@ -258,20 +275,13 @@ def plan_pooled_dispatch(
         cluster_indices, used = _solve_cvrptw_ortools(
             dest_lots, mkt.lat, mkt.lng, capacity_q=truck_capacity_q
         )
-        solver_used = used
+        solvers_used.add(used)
 
         for idx_group in cluster_indices:
             group_lots = [dest_lots[i] for i in idx_group]
             route_load_q = round(sum(l.quantity_q for l in group_lots), 2)
-            fill_rate = round(min(100.0, (route_load_q / truck_capacity_q) * 100.0), 2)
-
-            # Pooled route cost: ₹3,800 for a full corridor milk-run truck (scales for single-lot edge case)
-            if len(group_lots) == 1:
-                pooled_trip_cost = _unpooled_lot_cost(group_lots[0])
-            else:
-                pooled_trip_cost = round(POOLED_TRUCK_TRIP_INR, 2)
-
-            unpooled_group_cost = round(sum(_unpooled_lot_cost(l) for l in group_lots), 2)
+            effective_cap_q = max(truck_capacity_q, route_load_q)
+            fill_rate = round(min(100.0, (route_load_q / effective_cap_q) * 100.0), 2)
 
             # Build corridor waypoints from pickups -> destination APMC
             waypoints: List[List[float]] = [
@@ -283,6 +293,17 @@ def plan_pooled_dispatch(
             for a, b in zip(waypoints[:-1], waypoints[1:]):
                 route_dist += haversine_km(a[0], a[1], b[0], b[1]) * 1.25
             route_dist = round(max(route_dist, max(l.distance_km for l in group_lots)), 1)
+
+            # Pooled route cost: ₹3,800 for full Nashik->Pune/Mumbai corridor haul (>=140 km),
+            # distance-scaled for shorter intra-district hauls, solo charter for single-lot routes.
+            if len(group_lots) == 1:
+                pooled_trip_cost = _unpooled_lot_cost(group_lots[0])
+            elif route_dist < 140.0:
+                pooled_trip_cost = round(max(2200.0, POOLED_TRUCK_TRIP_INR * (route_dist / 185.0)), 2)
+            else:
+                pooled_trip_cost = round(POOLED_TRUCK_TRIP_INR, 2)
+
+            unpooled_group_cost = round(sum(_unpooled_lot_cost(l) for l in group_lots), 2)
 
             # FEFO unloading order: strictly lowest RSL unloaded first
             fefo_sorted = sorted(group_lots, key=lambda l: (l.rsl_hours, l.lot_id))
@@ -341,7 +362,7 @@ def plan_pooled_dispatch(
                     route_id=f"POOL-RT-{route_counter:02d}",
                     truck_id=f"TRK-POOL-{route_counter:02d}",
                     destination_id=dest_id,
-                    capacity_q=truck_capacity_q,
+                    capacity_q=effective_cap_q,
                     total_load_q=route_load_q,
                     fill_rate_pct=fill_rate,
                     total_distance_km=route_dist,
@@ -374,6 +395,13 @@ def plan_pooled_dispatch(
         sum(r.fill_rate_pct for r in routes) / max(len(routes), 1),
         2,
     )
+
+    if solvers_used == {"ortools_cvrptw"}:
+        solver_used = "ortools_cvrptw"
+    elif "ortools_cvrptw" in solvers_used:
+        solver_used = "ortools_cvrptw+fallback"
+    else:
+        solver_used = "heuristic_fallback"
 
     return DispatchComparison(
         solver_used=solver_used,

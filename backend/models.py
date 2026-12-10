@@ -65,6 +65,8 @@ class Lot(BaseModel):
     chamber_id: Optional[str] = None
     distance_km: float = 185.0
     rescue_tier_applied: Optional[int] = None
+    pooled: bool = False
+    crisis_af_floor: float = 0.0
     telemetry_history: List[TelemetryPoint] = Field(default_factory=list)
 
 
@@ -238,6 +240,7 @@ class WhatsAppMessage(BaseModel):
     message_mr: str
     message_hi: str
     action_hint: Optional[str] = None
+    recommended_tier: Optional[Literal[1, 2, 3, 4]] = None
     approved: bool = False
 
 

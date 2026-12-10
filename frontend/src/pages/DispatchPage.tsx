@@ -36,13 +36,24 @@ export const DispatchPage: React.FC = () => {
     (l) => l.status === 'READY_FOR_DISPATCH' || l.status === 'HARVESTED' || l.lot_id.startsWith('LOT-NSK-20'),
   );
   const [checkedIds, setCheckedIds] = useState<string[]>(['LOT-NSK-201', 'LOT-NSK-202', 'LOT-NSK-203']);
+  const [selectedRouteIdx, setSelectedRouteIdx] = useState<number>(0);
+
+  // Sync checkedIds only when the set of READY_FOR_DISPATCH lot IDs actually changes (not on 2s ticks)
+  const readyIdsSignature = lots
+    .filter((l) => l.status === 'READY_FOR_DISPATCH')
+    .map((l) => l.lot_id)
+    .sort()
+    .join(',');
 
   useEffect(() => {
-    const readyIds = lots.filter((l) => l.status === 'READY_FOR_DISPATCH').map((l) => l.lot_id);
-    if (readyIds.length > 0) {
-      setCheckedIds(readyIds);
+    if (readyIdsSignature) {
+      setCheckedIds(readyIdsSignature.split(','));
     }
-  }, [lots]);
+  }, [readyIdsSignature]);
+
+  useEffect(() => {
+    setSelectedRouteIdx(0);
+  }, [comparison?.routes?.length]);
 
   const toggleLotCheck = (id: string) => {
     setCheckedIds((prev) =>
@@ -50,7 +61,8 @@ export const DispatchPage: React.FC = () => {
     );
   };
 
-  const primaryRoute = comparison?.routes?.[0];
+  const routes = comparison?.routes ?? [];
+  const primaryRoute = routes[selectedRouteIdx] ?? routes[0];
 
   return (
     <div className="space-y-6 p-4">
@@ -386,6 +398,27 @@ export const DispatchPage: React.FC = () => {
               </div>
               <div className="text-[11px] text-slate-400">20q LCV capacity utilization</div>
             </div>
+          </div>
+        )}
+
+        {/* Multi-Truck Route Selector Tabs (when OR-Tools splits load across >1 truck) */}
+        {routes.length > 1 && (
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-xs font-bold text-slate-400">Pooled Trucks ({routes.length}):</span>
+            {routes.map((rt, idx) => (
+              <button
+                key={rt.route_id}
+                type="button"
+                onClick={() => setSelectedRouteIdx(idx)}
+                className={`rounded-lg border px-3 py-1 font-mono text-xs font-bold transition ${
+                  idx === selectedRouteIdx
+                    ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
+                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
+                }`}
+              >
+                {rt.truck_id} → {rt.destination_id} ({rt.total_load_q}q / {rt.capacity_q}q)
+              </button>
+            ))}
           </div>
         )}
 

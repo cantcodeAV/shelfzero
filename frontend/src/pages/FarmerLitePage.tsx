@@ -81,6 +81,7 @@ export const FarmerLitePage: React.FC = () => {
   const [storageTier, setStorageTier] = useState<StorageTierType>('evaporative');
   const [destinationId, setDestinationId] = useState<string>('APMC-PUNE');
   const [chatReply, setChatReply] = useState('');
+  const [chatNotice, setChatNotice] = useState<string | null>(null);
   const [lastCreatedLotId, setLastCreatedLotId] = useState<string | null>(null);
 
   const copy = UI_COPY[language];
@@ -108,10 +109,17 @@ export const FarmerLitePage: React.FC = () => {
     e.preventDefault();
     const trimmed = chatReply.trim();
     if (!trimmed) return;
+    setChatNotice(null);
     if (trimmed === '1') {
       const pending = whatsappMessages.find((m) => m.direction === 'OUTBOUND' && !m.approved);
       const targetLot = pending?.lot_id ?? 'LOT-NSK-104';
-      await approveWhatsAppRescue(targetLot, 1);
+      const targetTier = pending?.recommended_tier ?? 1;
+      const res = await approveWhatsAppRescue(targetLot, targetTier);
+      if (!res) {
+        setChatNotice(`Could not approve Tier ${targetTier} for ${targetLot}. Open Rescue Modal for other tiers.`);
+      }
+    } else {
+      setChatNotice("Bot: Reply '1' to approve the active rescue alert, or use the harvest form on the left.");
     }
     setChatReply('');
   };
@@ -425,11 +433,13 @@ export const FarmerLitePage: React.FC = () => {
                       <button
                         type="button"
                         disabled={submitting}
-                        onClick={() => void approveWhatsAppRescue(msg.lot_id, 1)}
+                        onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
                         className="mt-2.5 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-3 py-2 text-xs font-extrabold text-slate-950 shadow hover:bg-emerald-400 disabled:opacity-50"
                       >
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>Tap &apos;1&apos; — Approve Tier 1 Rescue Reroute</span>
+                        <span>
+                          Tap &apos;1&apos; — Approve Tier {msg.recommended_tier ?? 1} Rescue
+                        </span>
                       </button>
                     )}
                   </div>
@@ -440,6 +450,11 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Reply Input Box */}
+        {chatNotice && (
+          <div className="border-t border-slate-800 bg-slate-900/95 px-3.5 py-2 text-[11px] text-amber-300">
+            {chatNotice}
+          </div>
+        )}
         <form
           onSubmit={(e) => void handleChatSend(e)}
           className="flex items-center gap-2 border-t border-slate-800 bg-[#1f2c34] p-3"

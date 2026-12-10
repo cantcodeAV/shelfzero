@@ -27,8 +27,10 @@ def test_six_tier_storage_advisor_recommends_evaporative_for_fresh_tomato():
     assert ev_map["evaporative"].recommended is True
     assert rec == "evaporative"
     assert ev_map["evaporative"].savings_vs_ambient_inr_per_q > 2000.0
-    # Cold storage at 4C must emit tomato chilling injury warning
+    # Cold storage at 4C must emit tomato chilling injury warning AND be marked infeasible
     assert any("Chilling injury" in w for w in ev_map["cold"].warnings)
+    assert ev_map["cold"].feasible is False
+    assert ev_map["cold"].acceleration_factor > 1.0
 
 
 def test_chamber_compatibility_warnings_ethylene_and_onion():

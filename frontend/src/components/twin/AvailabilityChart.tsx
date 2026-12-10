@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, TrendingUp } from 'lucide-react';
 import {
   Area,
@@ -11,13 +11,19 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { useForecast } from '../../hooks';
+import { useForecast, useShelfZeroState } from '../../hooks';
 import type { CropType } from '../../types/shelfzero';
 
 export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const [selectedCrop, setSelectedCrop] = useState<CropType>('tomato');
-  const { forecast } = useForecast('all');
+  const { lots } = useShelfZeroState();
+  const { forecast, refetch } = useForecast('all');
   const cropData = forecast?.crops?.[selectedCrop];
+
+  // Refresh availability forecast whenever harvest count changes (new lot logged or demo reset)
+  useEffect(() => {
+    void refetch();
+  }, [lots.length, refetch]);
 
   const chartRows = (cropData?.days ?? []).map((d) => ({
     date: d.date.slice(5),

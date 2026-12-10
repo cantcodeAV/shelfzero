@@ -82,7 +82,8 @@ const ShelfZeroContext = createContext<ShelfZeroContextValue | null>(null);
 
 export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [snapshot, setSnapshot] = useState<StateSnapshot | null>(null);
-  const [activeCrisis, setActiveCrisis] = useState<RescueCascadeResult | null>(null);
+  const [manualCrisis, setManualCrisis] = useState<RescueCascadeResult | null>(null);
+  const [dismissedCrisisKey, setDismissedCrisisKey] = useState<string | null>(null);
   const [wsStatus, setWsStatus] = useState<WsConnectionStatus>('connecting');
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,12 +97,21 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const pollTimerRef = useRef<number | null>(null);
   const unmountedRef = useRef<boolean>(false);
 
+  const getCrisisKey = (c: RescueCascadeResult) =>
+    `${c.primary_lot_id}:${c.crisis_type}:${c.triggered_ts}`;
+
+  const activeCrisis = useMemo<RescueCascadeResult | null>(() => {
+    if (manualCrisis) return manualCrisis;
+    const serverCrisis = snapshot?.active_crisis ?? null;
+    if (!serverCrisis) return null;
+    if (dismissedCrisisKey === getCrisisKey(serverCrisis)) return null;
+    return serverCrisis;
+  }, [manualCrisis, snapshot?.active_crisis, dismissedCrisisKey]);
+
   const applySnapshot = useCallback((next: StateSnapshot) => {
     setSnapshot(next);
-    if (next.active_crisis) {
-      setActiveCrisis(next.active_crisis);
-    } else if (next.active_crisis === null) {
-      setActiveCrisis(null);
+    if (!next.active_crisis) {
+      setDismissedCrisisKey(null);
     }
     setError(null);
     setLoading(false);
@@ -217,7 +227,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     async (lotId: string) => {
       const options = await shelfZeroApi.getRescuePlan(lotId);
       const lot = snapshot?.lots.find((l) => l.lot_id === lotId);
-      setActiveCrisis({
+      setDismissedCrisisKey(null);
+      setManualCrisis({
         crisis_type: 'compressor_fail',
         target_id: lot?.location.node_id ?? lotId,
         affected_lot_ids: [lotId],
@@ -242,7 +253,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const injectCrisis = useCallback(
     async (type: CrisisType, targetId?: string) => {
       const result = await shelfZeroApi.injectCrisis({ type, target_id: targetId });
-      setActiveCrisis(result);
+      setManualCrisis(null);
+      setDismissedCrisisKey(null);
       await refreshState();
       return result;
     },
@@ -252,7 +264,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const approveRescue = useCallback(
     async (lotId: string, tier: 1 | 2 | 3 | 4) => {
       const result = await shelfZeroApi.approveRescue({ lot_id: lotId, tier });
-      setActiveCrisis(null);
+      setManualCrisis(null);
+      setDismissedCrisisKey(null);
       await refreshState();
       return result;
     },
@@ -261,7 +274,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const resetDemo = useCallback(async () => {
     const next = await shelfZeroApi.resetCrisis();
-    setActiveCrisis(null);
+    setManualCrisis(null);
+    setDismissedCrisisKey(null);
     setSelectedLotId(null);
     applySnapshot(next);
     return next;
@@ -289,8 +303,11 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const dismissActiveCrisis = useCallback(() => {
-    setActiveCrisis(null);
-  }, []);
+    setManualCrisis(null);
+    if (snapshot?.active_crisis) {
+      setDismissedCrisisKey(getCrisisKey(snapshot.active_crisis));
+    }
+  }, [snapshot?.active_crisis]);
 
   const value = useMemo<ShelfZeroContextValue>(
     () => ({

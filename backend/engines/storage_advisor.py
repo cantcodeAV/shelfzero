@@ -100,14 +100,18 @@ def evaluate_storage_tiers(
             total_cost_per_q = round(float(tier["cost_inr_per_q_day"]) * hold_days, 2)
 
         warnings: List[str] = []
+        biological_incompatible = False
         if lot.crop == "tomato" and proj_temp < float(crop_cfg["chilling_injury_temp_c"]):
             warnings.append(
                 f"Chilling injury risk: {proj_temp}°C is below tomato threshold ({crop_cfg['chilling_injury_temp_c']}°C)."
             )
+            biological_incompatible = True
         if lot.crop == "onion" and proj_rh > 75.0:
             warnings.append(
                 f"High humidity ({proj_rh}%) risks onion sprouting and neck rot (optimal 65–70%)."
             )
+            if proj_rh > 82.0:
+                biological_incompatible = True
         if lot.crop == "potato" and proj_temp < 4.0:
             warnings.append(
                 f"Cold-induced sweetening risk: {proj_temp}°C is below 4.0°C USDA/NHB processing threshold."
@@ -134,6 +138,7 @@ def evaluate_storage_tiers(
 
         feasible = (
             is_stationary
+            and not biological_incompatible
             and avail_cap >= lot.quantity_q
             and rsl_end > margin_req
         )
@@ -143,6 +148,8 @@ def evaluate_storage_tiers(
 
         if not is_stationary:
             reason = f"Transit reefer at {proj_temp}°C (₹{tier['cost_inr_per_km']}/km); preserves RSL during haulage."
+        elif biological_incompatible:
+            reason = f"Infeasible (biological incompatibility): {warnings[0]}"
         elif avail_cap < lot.quantity_q:
             reason = f"Infeasible: insufficient free capacity ({avail_cap}q < {lot.quantity_q}q)."
         elif rsl_end <= margin_req:
