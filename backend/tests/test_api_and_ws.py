@@ -144,3 +144,60 @@ def test_websocket_live_stream_and_tick():
             l["rsl_hours"] for l in tick_frame["data"]["lots"] if l["lot_id"] == "LOT-NSK-104"
         )
         assert next_rsl < initial_rsl
+
+
+def test_blueprint_endpoints_horizon_ledger_presets_and_tamper_audit():
+    client.post("/api/crisis/reset")
+
+    # 1. GET /api/lots & POST /api/lots/preset-smallholders
+    r_lots_before = client.get("/api/lots")
+    assert r_lots_before.status_code == 200
+    before_count = len(r_lots_before.json())
+
+    r_presets = client.post("/api/lots/preset-smallholders", json={"mode": "tomato_cluster"})
+    assert r_presets.status_code == 201
+    created = r_presets.json()
+    assert len(created) == 3
+    assert [l["quantity_q"] for l in created] == [6.0, 8.0, 5.0]
+    assert len(client.get("/api/lots").json()) == before_count + 3
+
+    # 2. GET /api/lots/{id}/options & GET /api/analytics/forecast
+    r_opts = client.get(f"/api/lots/{created[0]['lot_id']}/options?hold_days=3")
+    assert r_opts.status_code == 200
+    assert len(r_opts.json()["storage_tiers"]) == 6
+    assert client.get("/api/analytics/forecast?crop=tomato").status_code == 200
+
+    # 3. GET /api/analytics/ledger?horizon_h=24 (Time Scrubber corridor counterfactual)
+    r_ledger = client.get("/api/analytics/ledger?horizon_h=24")
+    assert r_ledger.status_code == 200
+    ledger = r_ledger.json()
+    assert ledger["horizon_hours"] == 24
+    assert len(ledger["timeline"]) == 4
+    assert ledger["shelfzero_total_inr"] > ledger["naive_total_inr"]
+
+    # 4. POST /api/telemetry/fault + GET /api/rescue/{id}/plan + POST /api/rescue/{id}/approve
+    r_fault = client.post(
+        "/api/telemetry/fault",
+        json={"type": "compressor_failure", "target_id": "TRK-01"},
+    )
+    assert r_fault.status_code == 200
+    r_plan = client.get("/api/rescue/LOT-NSK-104/plan")
+    assert r_plan.status_code == 200
+    assert len(r_plan.json()) == 4
+    r_app = client.post("/api/rescue/LOT-NSK-104/approve", json={"tier": 1})
+    assert r_app.status_code == 200
+    assert r_app.json()["lot"]["status"] == "RESCUED"
+
+    # 5. GET /api/passport/{id}/audit (clean vs simulated tamper dry-run)
+    r_audit_ok = client.get("/api/passport/LOT-NSK-104/audit?simulate_tamper=false")
+    assert r_audit_ok.status_code == 200
+    assert r_audit_ok.json()["chain_valid"] is True
+
+    r_audit_bad = client.get("/api/passport/LOT-NSK-104/audit?simulate_tamper=true")
+    assert r_audit_bad.status_code == 200
+    assert r_audit_bad.json()["chain_valid"] is False
+    assert r_audit_bad.json()["compromised_event_id"] is not None
+
+    # Confirm real chain remains untampered
+    assert client.get("/api/passport/LOT-NSK-104").json()["chain_valid"] is True
+    client.post("/api/crisis/reset")

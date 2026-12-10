@@ -3,7 +3,8 @@ import { useShelfZeroContext } from '../context/ShelfZeroContext';
 import type { FarmerLanguage, LotCreateRequest } from '../types/shelfzero';
 
 export function useFarmerActions() {
-  const { lots, whatsappMessages, kpis, createLot, approveRescue } = useShelfZeroContext();
+  const { lots, whatsappMessages, kpis, createLot, createPresetSmallholders, approveRescue } =
+    useShelfZeroContext();
   const [language, setLanguage] = useState<FarmerLanguage>('mr');
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +52,22 @@ export function useFarmerActions() {
     [language],
   );
 
+  const logPresetSmallholders = useCallback(
+    async (mode: 'mixed_corridor' | 'tomato_cluster' = 'mixed_corridor') => {
+      setSubmitting(true);
+      setError(null);
+      try {
+        return await createPresetSmallholders(mode);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : 'Failed to log preset lots');
+        return null;
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [createPresetSmallholders],
+  );
+
   return {
     language,
     setLanguage,
@@ -60,6 +77,7 @@ export function useFarmerActions() {
     submitting,
     error,
     logHarvest,
+    logPresetSmallholders,
     approveWhatsAppRescue,
     speakText,
   };

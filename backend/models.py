@@ -463,10 +463,63 @@ class RescueApproveResponse(BaseModel):
     alert_to_action_sec: float
 
 
+class PassportBlockAudit(BaseModel):
+    event_id: str
+    stage: str
+    ts: str
+    expected_prev_hash: str
+    actual_prev_hash: str
+    expected_payload_hash: str
+    actual_payload_hash: str
+    valid: bool
+
+
+class PassportAuditResponse(BaseModel):
+    lot_id: str
+    simulated_tamper: bool
+    chain_valid: bool
+    compromised_event_id: Optional[str] = None
+    block_audits: List[PassportBlockAudit]
+
+
+class HorizonComparisonPoint(BaseModel):
+    horizon_hours: int
+    label: str
+    naive_spoilage_pct: float
+    shelfzero_spoilage_pct: float
+    naive_net_inr: float
+    shelfzero_net_inr: float
+    loss_avoided_inr: float
+    loss_avoided_kg: float
+
+
+class HorizonLedgerResponse(BaseModel):
+    horizon_hours: int
+    kpis: KPIs
+    naive_total_inr: float
+    shelfzero_total_inr: float
+    timeline: List[HorizonComparisonPoint]
+    rows: List[CounterfactualRow]
+
+
+class FaultTriggerRequest(BaseModel):
+    type: str
+    target_id: Optional[str] = None
+
+
+class PresetSmallholdersRequest(BaseModel):
+    mode: Literal["mixed_corridor", "tomato_cluster"] = "mixed_corridor"
+
+
+class RescueTierBody(BaseModel):
+    tier: Literal[1, 2, 3, 4] = 1
+
+
 class IotTelemetryRequest(BaseModel):
     node_id: str
     temp_c: float
     rh_pct: float
+    door_open_sec: int = 0
     force: bool = False
 
 

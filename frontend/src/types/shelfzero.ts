@@ -458,7 +458,47 @@ export interface IotTelemetryRequest {
   node_id: string;
   temp_c: number;
   rh_pct: number;
+  door_open_sec?: number;
   force?: boolean;
+}
+
+export interface PassportBlockAudit {
+  event_id: string;
+  stage: string;
+  ts: string;
+  expected_prev_hash: string;
+  actual_prev_hash: string;
+  expected_payload_hash: string;
+  actual_payload_hash: string;
+  valid: boolean;
+}
+
+export interface PassportAuditResponse {
+  lot_id: string;
+  simulated_tamper: boolean;
+  chain_valid: boolean;
+  compromised_event_id: string | null;
+  block_audits: PassportBlockAudit[];
+}
+
+export interface HorizonComparisonPoint {
+  horizon_hours: number;
+  label: string;
+  naive_spoilage_pct: number;
+  shelfzero_spoilage_pct: number;
+  naive_net_inr: number;
+  shelfzero_net_inr: number;
+  loss_avoided_inr: number;
+  loss_avoided_kg: number;
+}
+
+export interface HorizonLedgerResponse {
+  horizon_hours: number;
+  kpis: KPIs;
+  naive_total_inr: number;
+  shelfzero_total_inr: number;
+  timeline: HorizonComparisonPoint[];
+  rows: CounterfactualRow[];
 }
 
 export interface IotTelemetryResponse {

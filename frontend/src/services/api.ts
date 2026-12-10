@@ -5,14 +5,17 @@ import type {
   DispatchComparison,
   DispatchPoolRequest,
   ForecastResponse,
+  HorizonLedgerResponse,
   IotTelemetryRequest,
   IotTelemetryResponse,
   Lot,
   LotCreateRequest,
+  PassportAuditResponse,
   PassportResponse,
   RescueApproveRequest,
   RescueApproveResponse,
   RescueCascadeResult,
+  RescueOption,
   StateSnapshot,
   StorageBookRequest,
   StorageChamber,
@@ -115,4 +118,23 @@ export const shelfZeroApi = {
 
   getPassport: (lotId: string): Promise<PassportResponse> =>
     request<PassportResponse>(`/api/passport/${encodeURIComponent(lotId)}`),
+
+  auditPassport: (lotId: string, simulateTamper = false): Promise<PassportAuditResponse> =>
+    request<PassportAuditResponse>(
+      `/api/passport/${encodeURIComponent(lotId)}/audit?simulate_tamper=${String(simulateTamper)}`,
+    ),
+
+  createPresetSmallholders: (
+    mode: 'mixed_corridor' | 'tomato_cluster' = 'mixed_corridor',
+  ): Promise<Lot[]> =>
+    request<Lot[]>('/api/lots/preset-smallholders', {
+      method: 'POST',
+      body: JSON.stringify({ mode }),
+    }),
+
+  getHorizonLedger: (horizonHours = 0): Promise<HorizonLedgerResponse> =>
+    request<HorizonLedgerResponse>(`/api/analytics/ledger?horizon_h=${horizonHours}`),
+
+  getRescuePlan: (lotId: string): Promise<RescueOption[]> =>
+    request<RescueOption[]>(`/api/rescue/${encodeURIComponent(lotId)}/plan`),
 };

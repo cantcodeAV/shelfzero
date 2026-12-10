@@ -67,8 +67,10 @@ export interface ShelfZeroContextValue {
   // Bound backend actions
   refreshState: () => Promise<StateSnapshot>;
   createLot: (payload: LotCreateRequest) => Promise<Lot>;
+  createPresetSmallholders: (mode?: 'mixed_corridor' | 'tomato_cluster') => Promise<Lot[]>;
   bookStorageSlot: (lotId: string, chamberId: string) => Promise<StorageChamber>;
   injectCrisis: (type: CrisisType, targetId?: string) => Promise<RescueCascadeResult>;
+  openRescueModalForLot: (lotId: string) => Promise<void>;
   approveRescue: (lotId: string, tier: 1 | 2 | 3 | 4) => Promise<RescueApproveResponse>;
   resetDemo: () => Promise<StateSnapshot>;
   toggleSensorMode: (virtualMode?: boolean) => Promise<boolean>;
@@ -202,6 +204,32 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     [refreshState],
   );
 
+  const createPresetSmallholders = useCallback(
+    async (mode: 'mixed_corridor' | 'tomato_cluster' = 'mixed_corridor') => {
+      const created = await shelfZeroApi.createPresetSmallholders(mode);
+      await refreshState();
+      return created;
+    },
+    [refreshState],
+  );
+
+  const openRescueModalForLot = useCallback(
+    async (lotId: string) => {
+      const options = await shelfZeroApi.getRescuePlan(lotId);
+      const lot = snapshot?.lots.find((l) => l.lot_id === lotId);
+      setActiveCrisis({
+        crisis_type: 'compressor_fail',
+        target_id: lot?.location.node_id ?? lotId,
+        affected_lot_ids: [lotId],
+        primary_lot_id: lotId,
+        triggered_ts: snapshot?.sim_time ?? new Date().toISOString(),
+        summary: `Autonomous 4-Tier Salvage Evaluation for ${lotId} (RSL ${lot?.rsl_hours ?? 0}h vs ETA ${lot?.eta_hours ?? 0}h).`,
+        options,
+      });
+    },
+    [snapshot?.lots, snapshot?.sim_time],
+  );
+
   const bookStorageSlot = useCallback(
     async (lotId: string, chamberId: string) => {
       const chamber = await shelfZeroApi.bookStorageSlot({ lot_id: lotId, chamber_id: chamberId });
@@ -293,8 +321,10 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       setAssumptionsOpen,
       refreshState,
       createLot,
+      createPresetSmallholders,
       bookStorageSlot,
       injectCrisis,
+      openRescueModalForLot,
       approveRescue,
       resetDemo,
       toggleSensorMode,
@@ -312,8 +342,10 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       assumptionsOpen,
       refreshState,
       createLot,
+      createPresetSmallholders,
       bookStorageSlot,
       injectCrisis,
+      openRescueModalForLot,
       approveRescue,
       resetDemo,
       toggleSensorMode,

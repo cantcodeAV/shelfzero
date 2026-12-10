@@ -8,6 +8,8 @@ from models import (
     DispatchComparison,
     KPIs,
     Lot,
+    PassportAuditResponse,
+    PassportBlockAudit,
     PassportResponse,
     TraceabilityBlock,
     Truck,
@@ -95,6 +97,56 @@ class TraceabilityLedger:
             latest_hash=latest,
             qr_payload=qr_payload,
             blocks=blocks,
+        )
+
+    def audit_chain(self, lot_id: str, simulate_tamper: bool = False) -> PassportAuditResponse:
+        """
+        Block-by-block SHA-256 verification audit.
+        When simulate_tamper=True, mutates a cloned copy of block #0/#1 without touching real state
+        so judges can observe cryptographic tamper detection live.
+        """
+        source_blocks = [b.model_copy(deep=True) for b in self.get_chain(lot_id)]
+        if simulate_tamper and source_blocks:
+            target_idx = 1 if len(source_blocks) > 1 else 0
+            source_blocks[target_idx].details = (
+                source_blocks[target_idx].details + " [UNAUTHORIZED_GRADE_EDIT]"
+            )
+
+        audits: List[PassportBlockAudit] = []
+        expected_prev = GENESIS_HASH
+        chain_ok = len(source_blocks) > 0
+        compromised_id: Optional[str] = None
+
+        for b in source_blocks:
+            recomputed = compute_payload_hash(
+                b.prev_hash, b.lot_id, b.stage, b.ts, b.details
+            )
+            block_valid = (b.prev_hash == expected_prev) and (b.payload_hash == recomputed)
+            if not block_valid and compromised_id is None:
+                compromised_id = b.event_id
+            if not block_valid:
+                chain_ok = False
+
+            audits.append(
+                PassportBlockAudit(
+                    event_id=b.event_id,
+                    stage=b.stage,
+                    ts=b.ts,
+                    expected_prev_hash=expected_prev,
+                    actual_prev_hash=b.prev_hash,
+                    expected_payload_hash=recomputed,
+                    actual_payload_hash=b.payload_hash,
+                    valid=block_valid,
+                )
+            )
+            expected_prev = b.payload_hash
+
+        return PassportAuditResponse(
+            lot_id=lot_id,
+            simulated_tamper=simulate_tamper,
+            chain_valid=chain_ok,
+            compromised_event_id=compromised_id,
+            block_audits=audits,
         )
 
 
