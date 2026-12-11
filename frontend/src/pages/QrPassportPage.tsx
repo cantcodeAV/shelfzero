@@ -52,11 +52,11 @@ export const QrPassportPage: React.FC = () => {
   const chainValid = auditResult ? auditResult.chain_valid : (passport?.chain_valid ?? true);
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="w-full space-y-4 p-4 sm:p-5">
       {/* HEADER: SAFE RECORD OF YOUR CROP */}
-      <section className="rounded-sm border border-border bg-surface p-6">
-        <div className="flex flex-wrap items-start justify-between gap-6">
-          <div className="space-y-3">
+      <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-3">
               <QrCode className="h-6 w-6 text-soil" />
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
@@ -161,8 +161,8 @@ export const QrPassportPage: React.FC = () => {
       </section>
 
       {/* BODY: CHRONOLOGICAL RECORD TIMELINE + HANDOVER */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <section className="rounded-sm border border-border bg-surface p-5 xl:col-span-8">
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+        <section className="rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Lock className="h-5 w-5 text-soil" />

@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import {
   ArrowRight,
   CheckCircle2,
@@ -72,7 +73,12 @@ export const FarmerLitePage: React.FC = () => {
     approveWhatsAppRescue,
     speakText,
   } = useFarmerActions();
+  const { language: siteLang } = useSiteLanguage();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (siteLang !== language) setLanguage(siteLang);
+  }, [siteLang]);
 
   const [farmerName, setFarmerName] = useState('Ramesh Patil');
   const [crop, setCrop] = useState<CropType>('tomato');
@@ -136,9 +142,9 @@ export const FarmerLitePage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
+    <div className="grid w-full grid-cols-1 items-stretch gap-4 p-4 sm:p-5 xl:grid-cols-12">
       {/* LEFT: Farmer Home & Intake */}
-      <div className="space-y-5 rounded-sm border border-border bg-surface p-5 sm:p-6 xl:col-span-7">
+      <div className="flex flex-col justify-between space-y-4 rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-7">
         {/* Language Picker + Voice Read-Aloud */}
         <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
           <div>
@@ -147,29 +153,6 @@ export const FarmerLitePage: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex rounded-sm border border-border bg-bg p-1">
-              {(
-                [
-                  ['mr', 'मराठी'],
-                  ['hi', 'हिंदी'],
-                  ['en', 'English'],
-                ] as [FarmerLanguage, string][]
-              ).map(([code, lbl]) => (
-                <button
-                  key={code}
-                  type="button"
-                  onClick={() => setLanguage(code)}
-                  className={`min-h-[44px] rounded-sm px-3.5 text-base font-semibold transition-colors ${
-                    language === code
-                      ? 'bg-moss text-surface'
-                      : 'bg-surface text-soil hover:bg-soil-tint'
-                  }`}
-                >
-                  {lbl}
-                </button>
-              ))}
-            </div>
-
             <button
               type="button"
               onClick={handleSpeakLatest}
@@ -277,9 +260,9 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Manual Harvest Intake Form */}
-        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-4 rounded-sm border border-border bg-surface p-5">
+        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-3.5 rounded-sm border border-border bg-surface p-4">
           <h2 className="font-heading text-lg font-semibold text-soil">Log Your Harvest</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block text-base font-medium text-ink">
               Farmer Name
               <input
@@ -389,7 +372,7 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Message Stream */}
-        <div className="max-h-[560px] min-h-[400px] flex-1 space-y-3 overflow-y-auto bg-bg p-4">
+        <div className="min-h-[420px] flex-1 space-y-3 overflow-y-auto bg-bg p-4">
           {whatsappMessages.length === 0 ? (
             <div className="my-10 rounded-sm border border-border bg-surface p-5 text-center text-base text-ink-muted">
               <p className="font-semibold text-soil">No messages yet.</p>

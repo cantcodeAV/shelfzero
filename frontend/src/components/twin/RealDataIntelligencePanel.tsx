@@ -18,8 +18,10 @@ type CropKey = 'tomato' | 'onion' | 'potato';
 type TabKey = 'mandi' | 'logistics' | 'weather' | 'iot_geo';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-export const RealDataIntelligencePanel: React.FC = () => {
-  const [tab, setTab] = useState<TabKey>('mandi');
+export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'storage' }> = ({
+  mode = 'all',
+}) => {
+  const [tab, setTab] = useState<TabKey>(mode === 'storage' ? 'weather' : 'mandi');
   const [crop, setCrop] = useState<CropKey>('tomato');
   const [origin, setOrigin] = useState('apmc_lasalgaon');
   const [qtyQ, setQtyQ] = useState(10);
@@ -95,34 +97,50 @@ export const RealDataIntelligencePanel: React.FC = () => {
     };
   }, []);
 
-  const tabs: { id: TabKey; label: string; icon: React.ReactNode }[] = [
+  const allTabs: { id: TabKey; label: string; icon: React.ReactNode }[] = [
     { id: 'mandi', label: 'Market Prices', icon: <TrendingUp className="h-4 w-4" /> },
     { id: 'logistics', label: 'Routes & Costs', icon: <Truck className="h-4 w-4" /> },
     { id: 'weather', label: 'Weather & Solar', icon: <CloudSun className="h-4 w-4" /> },
     { id: 'iot_geo', label: 'Sensors & Places', icon: <Cpu className="h-4 w-4" /> },
   ];
+  const tabs =
+    mode === 'market'
+      ? allTabs.filter((t) => t.id === 'mandi' || t.id === 'logistics')
+      : mode === 'storage'
+      ? allTabs.filter((t) => t.id === 'weather' || t.id === 'iot_geo')
+      : allTabs;
 
   return (
     <section className="rounded-sm border border-border bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-lg font-semibold text-soil">Market Prices, Routes &amp; Weather</h2>
-            <button
-              type="button"
-              disabled={refreshing}
-              onClick={() => void handleRefreshLive()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:bg-soil-tint disabled:opacity-50"
-              title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
-            >
-              <RefreshCw className={`h-4 w-4 text-soil ${refreshing ? 'animate-spin' : ''}`} />
-              <span>{refreshing ? 'Updating...' : 'Update live prices'}</span>
-            </button>
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              {mode === 'storage'
+                ? 'Corridor Weather, Solar & Sensor Archives'
+                : mode === 'market'
+                ? 'Market Prices & Route Economics'
+                : 'Market Prices, Routes & Weather'}
+            </h2>
+            {mode !== 'storage' && (
+              <button
+                type="button"
+                disabled={refreshing}
+                onClick={() => void handleRefreshLive()}
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:border-moss hover:bg-moss-tint disabled:opacity-50"
+                title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
+              >
+                <RefreshCw className={`h-4 w-4 text-moss ${refreshing ? 'animate-spin' : ''}`} />
+                <span>{refreshing ? 'Updating...' : 'Update live prices'}</span>
+              </button>
+            )}
             {loading && <span className="text-sm text-ink-muted">Loading...</span>}
             {refreshMsg && <span className="text-sm font-medium text-moss">{refreshMsg}</span>}
           </div>
           <p className="mt-1 text-sm text-ink-muted">
-            Real Maharashtra market prices, road costs, weather, and verified cold stores
+            {mode === 'storage'
+              ? 'Open-Meteo weather, NASA solar cooling charge, real sensor recordings & verified cold stores'
+              : 'Real Maharashtra market prices, 7-day forecast, and road transport costs'}
           </p>
         </div>
 

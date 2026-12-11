@@ -66,20 +66,22 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
-      {cards.map((c) => {
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {cards.map((c, idx) => {
         const Icon = c.icon;
         return (
           <div
             key={c.label}
-            className="rounded-sm border border-border bg-surface px-4 py-3"
+            className={`rounded-sm border border-border bg-surface px-4 py-3 ${
+              idx === 0 ? 'sm:col-span-2 lg:col-span-2 bg-moss-tint/35' : ''
+            }`}
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="truncate text-sm font-medium text-ink-muted">{c.label}</span>
-              <Icon className="h-4 w-4 shrink-0 text-soil" />
+              <span className="text-sm font-medium text-ink-muted">{c.label}</span>
+              <Icon className="h-4 w-4 shrink-0 text-moss" />
             </div>
-            <div className={`mt-1 tabular-nums text-xl font-bold ${c.valueColor}`}>{c.value}</div>
-            <div className="truncate text-sm text-ink-muted">{c.sub}</div>
+            <div className={`mt-1.5 tabular-nums text-xl font-semibold ${c.valueColor}`}>{c.value}</div>
+            <div className="mt-0.5 text-sm text-ink-muted">{c.sub}</div>
           </div>
         );
       })}

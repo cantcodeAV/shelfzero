@@ -19,6 +19,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useShelfZeroState } from '../hooks';
 
 export const StoragePage: React.FC = () => {
@@ -105,10 +106,11 @@ export const StoragePage: React.FC = () => {
         ];
 
   return (
-    <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
-      {/* LEFT: Nearby Storage Hubs & Micro-Storage Booking */}
-      <div className="space-y-5 xl:col-span-7">
-        <div className="rounded-sm border border-border bg-surface p-5">
+    <div className="w-full space-y-4 p-4 sm:p-5">
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+      {/* LEFT: Nearby Storage Hubs */}
+      <div className="flex flex-col space-y-4 xl:col-span-7">
+        <div className="flex-1 rounded-sm border border-border bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
               <div className="flex items-center gap-2">
@@ -133,7 +135,7 @@ export const StoragePage: React.FC = () => {
                   <span className="tabular-nums text-sm text-ink-muted">{hub.hub_id}</span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className={`mt-3 grid grid-cols-1 gap-3 ${hub.chambers.length > 1 ? 'md:grid-cols-2' : ''}`}>
                   {hub.chambers.map((ch) => {
                     const isSelected = ch.chamber_id === activeChamber?.chamber_id;
                     const utilPct = Math.min(100, Math.round((ch.occupied_q / ch.capacity_q) * 100));
@@ -219,7 +221,7 @@ export const StoragePage: React.FC = () => {
                                 className="flex min-h-[44px] w-full items-center justify-between rounded-sm border border-border bg-bg px-3 py-2 text-left text-sm hover:border-soil"
                               >
                                 <span className="flex flex-wrap items-center gap-2">
-                                  <span className="rounded bg-moss-tint px-2 py-0.5 tabular-nums font-semibold text-moss">
+                                  <span className="rounded-sm bg-moss-tint px-2 py-0.5 tabular-nums font-semibold text-moss">
                                     #{idx + 1}
                                   </span>
                                   <span className="tabular-nums font-bold text-ink">{l.lot_id}</span>
@@ -250,44 +252,10 @@ export const StoragePage: React.FC = () => {
             ))}
           </div>
         </div>
-
-        {/* Request Storage Space Card */}
-        <div className="rounded-sm border border-border bg-surface p-5">
-          <div className="flex items-center gap-2 text-lg font-semibold text-soil">
-            <PlusCircle className="h-5 w-5 text-soil" />
-            <span>Request Storage Space</span>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-base">
-            <select
-              aria-label="Select crop batch to store"
-              value={bookLotId}
-              onChange={(e) => setBookLotId(e.target.value)}
-              className="min-h-[48px] rounded-sm border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
-            >
-              {bookableLots.map((l) => (
-                <option key={l.lot_id} value={l.lot_id}>
-                  {l.lot_id} ({l.crop}, {l.quantity_q}q)
-                </option>
-              ))}
-            </select>
-            <span className="text-ink-muted">into</span>
-            <span className="rounded-sm border border-border bg-soil-tint px-3 py-2 tabular-nums text-sm font-semibold text-soil">
-              {activeChamber?.name} ({activeChamber?.chamber_id})
-            </span>
-            <button
-              type="button"
-              onClick={() => void handleBookSlot()}
-              className="min-h-[48px] rounded-sm bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
-            >
-              Request space
-            </button>
-          </div>
-          {bookStatus && <p className="mt-3 text-base font-medium text-moss">{bookStatus}</p>}
-        </div>
       </div>
 
-      {/* RIGHT: Chamber Telemetry & Sensor Bench */}
-      <div className="space-y-5 xl:col-span-5">
+      {/* RIGHT: Chamber Telemetry, Sensor Bench & Micro-Storage Booking */}
+      <div className="flex flex-col space-y-4 xl:col-span-5">
         <div className="rounded-sm border border-border bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
@@ -464,7 +432,47 @@ export const StoragePage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Request Storage Space Card */}
+        <div className="flex-1 rounded-sm border border-border bg-surface p-5">
+          <div className="flex items-center gap-2 text-lg font-semibold text-soil">
+            <PlusCircle className="h-5 w-5 text-soil" />
+            <span>Request Storage Space</span>
+          </div>
+          <div className="mt-3 space-y-3 text-base">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Select crop batch to store"
+                value={bookLotId}
+                onChange={(e) => setBookLotId(e.target.value)}
+                className="min-h-[48px] flex-1 rounded-sm border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
+              >
+                {bookableLots.map((l) => (
+                  <option key={l.lot_id} value={l.lot_id}>
+                    {l.lot_id} ({l.crop}, {l.quantity_q}q)
+                  </option>
+                ))}
+              </select>
+              <span className="text-sm text-ink-muted">into</span>
+              <span className="rounded-sm border border-border bg-soil-tint px-3 py-2.5 tabular-nums text-sm font-semibold text-soil">
+                {activeChamber?.name} ({activeChamber?.chamber_id})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleBookSlot()}
+              className="min-h-[48px] w-full rounded-sm bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
+            >
+              Request space
+            </button>
+          </div>
+          {bookStatus && <p className="mt-3 text-base font-medium text-moss">{bookStatus}</p>}
+        </div>
       </div>
+      </div>
+
+      {/* Weather, NASA Solar & Real Cold-Room Sensor Archives (sorted into Storage) */}
+      <RealDataIntelligencePanel mode="storage" />
     </div>
   );
 };
