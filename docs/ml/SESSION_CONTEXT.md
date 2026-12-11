@@ -48,3 +48,10 @@
 1. `$env:SHELFZERO_ML_ROOT="L:\shelfzero_ml"`
 2. Write `ml_research/scripts/r1_market_baselines.py`: causal feature builder, leakage unit tests, baselines (persistence, seasonal naive, rolling median, legacy Ridge reproduced, corrected Ridge) on the `M01_state_chrono_v1` origins/horizons 1–7.
 3. Report crash-event counts per segment **before** fitting any LightGBM.
+
+## Update 2026-12-11 — API keys
+- The CEDA and data.gov.in keys are in `ShelfZero_Real_Data_Pack/.env`. That file is Git-ignored, so **never commit it**. The backend loads it automatically.
+- CEDA key verified (HTTP 200). Market-level acquisition is running in the background:
+  `python -I ml_research/scripts/acquire_ceda_mandi.py` → `L:\shelfzero_ml\data\raw\M01_mandi\`. It is resumable; re-run the same command if interrupted. Log: `L:\shelfzero_ml\logs\acquire_ceda_mandi.log`. The API is rate-limited, so expect several hours for all 42 files.
+- After acquisition: `python -I ml_research/scripts/audit_mandi.py L:\shelfzero_ml\data\raw\M01_mandi L:\shelfzero_ml\data\derived\M01_mandi`, then rebuild the manifest and freeze a per-market split.
+- data.gov.in: the key is stored, but the API returned HTTP 502 (server-side) today. Recheck later.

@@ -47,90 +47,41 @@
   },
   {
    "id": "M01-mandi",
-   "name": "CEDA market-level onion files (Lasalgaon, Pimpalgaon, Vashi, Gultekdi, ...)",
-   "url": "https://api.ceda.ashoka.edu.in/v1",
-   "status": "BLOCKED",
-   "reason": "Each file has only 11 rows (2023-01-01..2025-01-02, 1.5% calendar coverage); arrivals empty. CEDA API returns HTTP 401 without key; no key configured. Owner decision needed to register for a key.",
+   "name": "CEDA Agmarknet MARKET-level daily prices + arrivals, 7 corridor districts x tomato/onion/potato, 2015-01-01..2025-10-30",
+   "url": "https://api.ceda.ashoka.edu.in/v1/agmarknet (POST /prices, /quantities with market_id)",
+   "status": "ACQUIRING",
+   "reason": "Owner supplied CEDA_API_KEY (stored only in git-ignored ShelfZero_Real_Data_Pack/.env). Market-level data confirmed available back to 2015 (CEDA cutoff 2025-10-30). API rate-limits (~6-8 requests per ~50 min, Retry-After honoured) so acquisition runs paced in background via ml_research/scripts/acquire_ceda_mandi.py. Old 11-row pack files superseded. First audit (tomato Nashik/Thane/Mumbai): Pimpalgaon 1,758 / Mumbai 1,534 / Nasik 1,533 reported price days 2019-2025; seasonal gaps up to 146 d; 2 duplicate (market,date) price rows; Lasalgaon tomato sparse (289 days).",
+   "license": "CEDA-AMD terms; attribution required; do not redistribute raw pulls",
    "files": [
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda.csv",
-     "bytes": 1125,
-     "sha256": "baff2430013e5e5737069441938d579ffedbb1e1419ed13f91bcb150453c928c"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Mumbai_prices_2015-01-01_2026-12-10.json",
+     "bytes": 289449,
+     "sha256": "2429cc12d5f6815160e7e984e32ea392c548629bdc6231f68ba2a915e1c99cb5"
     },
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda_provenance.json",
-     "bytes": 484,
-     "sha256": "1def365cb175c283a28c22c79f4dbc6de60ae32f52b41d933a5f85d4b7dc3ec6"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Mumbai_quantities_2015-01-01_2026-12-10.json",
+     "bytes": 432777,
+     "sha256": "78051a0093922e911cc98b508e0bb2fabdc3a3e70c13fd4f749179ab467f3afc"
     },
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda.csv",
-     "bytes": 1070,
-     "sha256": "e6aba8d106647d7ba637cb1c13a36d16f69e03941ac4a80a45b1c1ec86916631"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Nashik_prices_2015-01-01_2026-12-10.json",
+     "bytes": 1636238,
+     "sha256": "b9431c626743916be685f1dd868c1d75eb6ed4e15f04f239a052b94c6bec0b0e"
     },
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda_provenance.json",
-     "bytes": 478,
-     "sha256": "ed56c4ab83869d8c0e3c5eb24fb22bbbcd4d325ca8b0857408ec6067a1098f65"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Nashik_quantities_2015-01-01_2026-12-10.json",
+     "bytes": 1221286,
+     "sha256": "bca3d4b7662d8a207eaad15ec7f2bdc6163b5a4c974efe5cc6478d8b5162a24e"
     },
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda.csv",
-     "bytes": 1213,
-     "sha256": "dba94fcfc06a060e21499ba426876d1fabd667a585ea37d42828a5fc76c4fdd7"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Thane_prices_2015-01-01_2026-12-10.json",
+     "bytes": 484555,
+     "sha256": "ed49552174a8322466b463abc944d3bb4dfa7b15311a2f19cd9e4426860283f8"
     },
     {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda_provenance.json",
-     "bytes": 499,
-     "sha256": "3b6dff7b45bccca8d898c6c1546f01d0106df2626d91872763c3dbfb85b1edb1"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda.csv",
-     "bytes": 1125,
-     "sha256": "0770280074c6a69acc5c9aa5b974c8275fdbe8b6f947417be9236a9258bd10be"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda_provenance.json",
-     "bytes": 486,
-     "sha256": "98484220371d03e12122f8cde4e5f4814427428011a22a1e5b8694e294d62c09"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda.csv",
-     "bytes": 1169,
-     "sha256": "8e4bc1ab788eb9fff785bacefbc8e9954b641d3091e09e2052264c4e050098b2"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda_provenance.json",
-     "bytes": 496,
-     "sha256": "5d0547dd2bd2b2d1e51ed5a1b12c56e8b1c997937c2f0207940cc5e5fa83ba1e"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda.csv",
-     "bytes": 1114,
-     "sha256": "6c76736a19c02f9fa052cae83a9cddeb3c6bed4bd7b44777f799dc918f073e42"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda_provenance.json",
-     "bytes": 486,
-     "sha256": "bfe3a96e9203325624eef65e50130f25debe1d896ae74df3cb0d44d567465b31"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda.csv",
-     "bytes": 1059,
-     "sha256": "ea125a0bae1b5b0a87246a2b44a96a6f2d194eedf6178f844e4574ef23ee7a04"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda_provenance.json",
-     "bytes": 475,
-     "sha256": "a5887527b2618c447de3cac85f254d0259e4a67aecdf781bde398060462b9826"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda.csv",
-     "bytes": 1026,
-     "sha256": "74913a9e19c0a56d92527c6b663ab4e5fce7d8540299ac99e5aa6f2eb4d9a994"
-    },
-    {
-     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda_provenance.json",
-     "bytes": 470,
-     "sha256": "963796ad08ca947d5aad1597042f726cba3b2174945f0981e1355fdcb1002ded"
+     "path": "L:/shelfzero_ml/data/raw/M01_mandi/tomato_Thane_quantities_2015-01-01_2026-12-10.json",
+     "bytes": 116884,
+     "sha256": "839a6284a7f7d4ade67ddac3dec054bd03f4baca721d8e8ae28ef8729c63a36c"
     }
    ]
   },
@@ -149,7 +100,7 @@
    "name": "data.gov.in / Agmarknet OGD snapshots",
    "url": "https://data.gov.in/",
    "status": "CONDITIONAL",
-   "reason": "Repo snapshots only (Sep/Dec 2026, mixed DD/MM/YYYY dates). No API key configured; not a historical training source. Usable only for live-context display.",
+   "reason": "Owner supplied DATA_GOV_IN_API_KEY (git-ignored .env). API returned HTTP 502 (server-side) on 2026-12-11 for both resources incl. no-filter requests; recheck later. Point-in-time snapshots only, not a training history; backend refresh_live_ogd_prices() overwrites a tracked repo file and hits D04 date-format bug -> not invoked.",
    "files": [
     {
      "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/commodities_index_2026-09-03.json",
@@ -504,5 +455,5 @@
    "files": []
   }
  ],
- "generated_utc": "2026-12-11T09:16:29+00:00"
+ "generated_utc": "2026-12-11T09:39:29+00:00"
 }
