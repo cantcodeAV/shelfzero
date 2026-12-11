@@ -1,0 +1,23 @@
+{
+ "spec_id": "R2_market_v1",
+ "frozen_utc": "2026-12-11T15:20:00+05:30",
+ "frozen_before": "any R1/R2 model fit on these series",
+ "unit_of_series": "(crop, market) where market is 'MH_STATE' (CEDA state aggregate) or a CEDA market_id",
+ "series_eligibility": "state series always; mandi series if >= 700 reported modal-price days in 2019-01-01..2023-12-31 (train period only, test coverage not inspected)",
+ "segments": {"train": ["2019-01-01", "2023-12-31"], "val": ["2024-01-08", "2024-06-30"], "test": ["2024-07-08", "2025-10-30"]},
+ "segment_rule": "a row (origin t, horizon h) belongs to a segment iff BOTH t and t+h lie in it; 7-day embargo at boundaries via segment starts",
+ "origins": "calendar days t on which the series reported a modal price (decision made after day-t report)",
+ "horizons_days": [1, 2, 3, 4, 5, 6, 7],
+ "price_target": "modal price at t+h if reported, else missing (row dropped for that horizon); modelled as log(p_{t+h}) - log(p_t), inverted to INR/q",
+ "arrival_target": "reported arrivals at t+h (tonnes for state, CEDA quantity units for markets) if reported, else missing; modelled as log1p(a_{t+h}) - log1p(mean reported a over t-6..t)",
+ "crash_event": "1 if any reported modal price in t+1..t+7 <= 0.85 * p_t; origin excluded if < 4 reported days in t+1..t+7",
+ "glut_event": "SUPPLY PRESSURE (not demand): 1 if mean reported arrivals over t+1..t+7 >= 1.5 * median reported arrivals over t-27..t; excluded if < 4 reported arrival days in window or < 10 in lookback",
+ "quantiles": [0.1, 0.5, 0.9],
+ "interval_nominal": 0.8,
+ "aci": {"gamma": 0.005, "alpha": 0.2, "update_rule": "Gibbs & Candes 2021, per horizon; a residual is used only once t+h has been reported (label available)"},
+ "regimes_for_eval": {"monsoon": "June-September target dates", "glut": "glut_event==1 origin", "shock": "|log p_{t+h} - log p_t| in top 10% of TRAIN distribution per crop", "normal": "none of the above"},
+ "metrics": ["MAE", "RMSE", "MAPE-free WAPE", "pinball(0.1,0.5,0.9)", "coverage80", "width80", "interval score", "PR-AUC", "Brier", "ECE(10 bins)"],
+ "model_selection": "on VAL only; test evaluated once per frozen candidate",
+ "hpo": "Optuna TPE, fixed budget, inner expanding-window CV inside TRAIN (folds validate on 2021, 2022, 2023) with early stopping on fold-validation",
+ "promotion": "P50 MAE >= 5% better than strongest baseline on TEST with paired block-bootstrap 95% CI excluding 0, no crop with >5% deterioration, coverage80 within 0.72-0.88; classifiers must beat prevalence PR-AUC and climatology Brier"
+}
