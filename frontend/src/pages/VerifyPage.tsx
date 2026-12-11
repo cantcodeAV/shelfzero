@@ -63,9 +63,9 @@ export const VerifyPage: React.FC = () => {
       : secondaryBuyers.filter((b) => b.tier === buyerTierFilter);
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="w-full space-y-4 p-4 sm:p-5">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
-      <section className="rounded-sm border border-border bg-surface p-5">
+      <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
@@ -102,8 +102,8 @@ export const VerifyPage: React.FC = () => {
         </div>
 
         {horizonData && (
-          <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="h-60 rounded-sm border border-border bg-bg p-3 xl:col-span-8">
+          <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <div className="h-64 rounded-sm border border-border bg-bg p-3 xl:col-span-8">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={horizonData.timeline}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
@@ -260,8 +260,8 @@ export const VerifyPage: React.FC = () => {
       </section>
 
       {/* BOTTOM SPLIT: STORAGE SHORTAGE MAP + BACKUP BUYERS */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <section className="rounded-sm border border-border bg-surface p-5 xl:col-span-6">
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+        <section className="flex flex-col rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-6">
           <div className="mb-3 flex items-center gap-2">
             <Flame className="h-5 w-5 text-ochre" />
             <div>
@@ -282,7 +282,7 @@ export const VerifyPage: React.FC = () => {
                 <div className="flex items-center justify-between gap-1 font-bold text-ink">
                   <span className="truncate">{g.block}</span>
                   <span
-                    className={`rounded px-2 py-0.5 text-sm font-semibold ${
+                    className={`rounded-sm px-2 py-0.5 text-sm font-semibold ${
                       g.gap_severity === 'CRITICAL'
                         ? 'bg-brick-tint text-brick'
                         : g.gap_severity === 'HIGH'
@@ -301,7 +301,7 @@ export const VerifyPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="rounded-sm border border-border bg-surface p-5 xl:col-span-6">
+        <section className="flex flex-col rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-soil" />
@@ -340,7 +340,7 @@ export const VerifyPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="max-h-[440px] space-y-2.5 overflow-y-auto pr-1">
+          <div className="min-h-[380px] flex-1 space-y-2.5 overflow-y-auto pr-1">
             {filteredBuyers.map((b) => (
               <div
                 key={b.buyer_id}

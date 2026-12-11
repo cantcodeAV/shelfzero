@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
 import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
@@ -64,7 +65,9 @@ const ShelfZeroShell: React.FC = () => {
 export const App: React.FC = () => (
   <BrowserRouter>
     <ShelfZeroProvider>
-      <ShelfZeroShell />
+      <SiteLanguageProvider>
+        <ShelfZeroShell />
+      </SiteLanguageProvider>
     </ShelfZeroProvider>
   </BrowserRouter>
 );
