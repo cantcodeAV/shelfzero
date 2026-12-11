@@ -55,3 +55,12 @@
   `python -I ml_research/scripts/acquire_ceda_mandi.py` → `L:\shelfzero_ml\data\raw\M01_mandi\`. It is resumable; re-run the same command if interrupted. Log: `L:\shelfzero_ml\logs\acquire_ceda_mandi.log`. The API is rate-limited, so expect several hours for all 42 files.
 - After acquisition: `python -I ml_research/scripts/audit_mandi.py L:\shelfzero_ml\data\raw\M01_mandi L:\shelfzero_ml\data\derived\M01_mandi`, then rebuild the manifest and freeze a per-market split.
 - data.gov.in: the key is stored, but the API returned HTTP 502 (server-side) today. Recheck later.
+
+## Update 2026-12-11 (afternoon) — R2 done, paused at 16:00, handed off
+- R2 is complete. See `docs/ml/R2_COMPLETION_REPORT.md`. Artifacts are in `L:/shelfzero_ml/artifacts/market/market-r2-v1/`.
+- R1 baselines were built inside R2 (DL-016). Price P50 was not promoted; intervals and classifiers are advisory (DL-017).
+- At 16:00 the owner paused the work for a handoff to a friend's laptop (RTX 4050 6 GB / 16 GB RAM): `docs/ml/HANDOFF_FOR_NEW_MACHINE.md`. Data bundle: `L:/shelfzero_ml/handoff/shelfzero_ml_market_bundle.zip`.
+- Stopped partway:
+  - CEDA mandi acquisition at 6 of ~42 files.
+  - B01 Zenodo image download at ~100 MB of 1.39 GB.
+- Next phase: R3 tomato vision. It awaits the owner's instruction block. Not started.
