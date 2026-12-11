@@ -2,26 +2,194 @@
  "schema": "shelfzero-ml-dataset-manifest/1",
  "note": "Raw files live outside Git under $SHELFZERO_ML_ROOT/data/raw (default L:/shelfzero_ml). Hashes computed locally by ml_research/scripts/build_manifest.py. Status values: USABLE, USABLE_WITH_SCOPE, CONDITIONAL, DEFERRED, BLOCKED, EXCLUDED.",
  "datasets": [
-  {"id": "M01", "name": "CEDA Agri-Market Maharashtra STATE-level daily (tomato/onion/potato)", "url": "https://ceda.ashoka.edu.in/agmarknet", "publisher": "CEDA, Ashoka University", "license": "CEDA-AMD terms; attribution required; redistribution terms not verified -> do not redistribute outside repo", "source_type": "observational aggregate", "download_date": "pre-existing in repo (retrieved 2026-12-10 per provenance JSON)",
-   "status": "USABLE_WITH_SCOPE", "reason": "~2,444-2,478 daily rows/crop 2019-01-01..2025-10-30, 98-99% calendar coverage, 0 duplicate dates, modal within min/max. STATE aggregate only (fractional averaged prices; market composition unknown). Not mandi-level.",
-   "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_*_maharashtra_state_2019_2025*"]},
-  {"id": "M01-mandi", "name": "CEDA market-level onion files (Lasalgaon, Pimpalgaon, Vashi, Gultekdi, ...)", "url": "https://api.ceda.ashoka.edu.in/v1", "status": "BLOCKED", "reason": "Each file has only 11 rows (2023-01-01..2025-01-02, 1.5% calendar coverage); arrivals empty. CEDA API returns HTTP 401 without key; no key configured. Owner decision needed to register for a key.",
-   "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_*_ceda*"]},
-  {"id": "M02", "name": "Spatio-temporal onion price/weather/event panel 2014-2024", "url": "https://data.mendeley.com/datasets/ds9jmxp9zy/1", "doi": "10.17632/ds9jmxp9zy.1", "license": "CC BY 4.0", "status": "BLOCKED", "reason": "Metadata verified (parquet 113.33 MB sha256 392da113...; csv 556.93 MB). Scripted file download returns HTTP 403 (bot protection); not bypassed. Needs manual browser download by owner into data/raw/M02/. Leakage audit of embedded rolling/event features pending.", "globs": []},
-  {"id": "M03", "name": "data.gov.in / Agmarknet OGD snapshots", "url": "https://data.gov.in/", "status": "CONDITIONAL", "reason": "Repo snapshots only (Sep/Dec 2026, mixed DD/MM/YYYY dates). No API key configured; not a historical training source. Usable only for live-context display.", "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/*"]},
-  {"id": "M04", "name": "Open-Meteo ERA5 daily archive (Nashik, Pune, Lasalgaon, Solapur) 2018-12-01..2025-10-31", "url": "https://archive-api.open-meteo.com/v1/archive", "license": "CC BY 4.0 (Open-Meteo); ERA5 Copernicus", "source_type": "reanalysis (NOT archived forecasts)", "status": "USABLE_WITH_SCOPE", "reason": "2,527 days, 0 missing. Reanalysis = realised weather; only LAGGED values may be features. Archived-forecast API (historical-forecast) not fetched; covers 2022+ only.", "globs": ["L:/shelfzero_ml/data/raw/M04/*"]},
-  {"id": "V01", "name": "Unified Tomato Detection & Ripeness (HF AGK619, rev 95fdcbfb)", "url": "https://huggingface.co/datasets/AGK619/tomato-ripeness-detection", "license": "CC BY 4.0 (6 Roboflow sources, each CC BY 4.0 per card; not individually re-verified)", "status": "USABLE_WITH_SCOPE", "reason": "8,497 det images / 74,486 boxes; 60,123 crops. Published splits LEAK: 464 original-image groups cross splits (Roboflow augmented copies), test crops only from 'def' lab chamber source. Re-split by group+near-dup (V01_grouped_v2). Mostly greenhouse/lab/conveyor, not farmer phone photos; 'srt' tabletop source held out as out-of-source test.", "globs": ["L:/shelfzero_ml/data/raw/V01/*"]},
-  {"id": "V02", "name": "Egyptian tomato fruits (binary/multiclass)", "url": "https://data.mendeley.com/datasets/x4s2jz55dx/1", "doi": "10.17632/x4s2jz55dx.1", "license": "CC BY 4.0", "status": "BLOCKED", "reason": "Metadata verified (Dataset.rar 163.98 MB sha256 0b1bea7b...). Download HTTP 403 (bot protection). Intended external smartphone-domain test; manual download needed.", "globs": []},
-  {"id": "V03", "name": "Pune red/white onion bulbs & leaves (Zenodo 20254934 == Mendeley 42bcyncfhy v2)", "url": "https://zenodo.org/records/20254934", "license": "CC BY 4.0", "status": "DEFERRED", "reason": "Metadata audited: 16,300 images, single phone (motorola edge 50 ultra); bulbs 12,260 (healthy 8,220 / unhealthy 4,040); binary health label only; folder name 'New Onion - Copy' warrants dup check. Same title/creators/near-identical zip size on both repos -> aliases. 1.6 GB image zip deferred until tomato vision gate passes (handoff order).", "globs": ["L:/shelfzero_ml/data/raw/V03/*"]},
-  {"id": "V04", "name": "Diamant potato ROI + surface defect", "url": "https://data.mendeley.com/datasets/4vty9rz7zw/1", "license": "CC BY 4.0", "status": "DEFERRED", "reason": "Description verified (Dhaka markets, 2,386 ROI + 1,724 defect images, pre-split 70/20/10). Public file listing API returned no root files (nested folders) and Mendeley downloads are 403. Potato vision deferred until tomato passes.", "globs": []},
-  {"id": "B01", "name": "Hohenheim tomato e-nose shelf-life (sensor+lab; images)", "url": "https://zenodo.org/records/15469472", "license": "CC BY 4.0", "status": "CONDITIONAL", "reason": "Lab tables: 52 destructively sampled tomatoes (3 scenarios x 6 days x ~3) + 9 continuously tracked tomatoes (3/scenario, 10 days). Endpoints: weight, L*a*b*. Gas sensors not deployable. No temperature series in tables (scenario labels only), no saleability failure event. Sample IDs reused across scenarios. Image archive 1.39 GB: Zenodo connection repeatedly dropped; resumable retry in progress/see SESSION_CONTEXT.", "globs": ["L:/shelfzero_ml/data/raw/B01/*.zip"]},
-  {"id": "B02", "name": "Agroscope/Empa tomato passive cooling blanket (Uganda)", "url": "https://zenodo.org/records/15856413", "license": "CC BY 4.0", "status": "CONDITIONAL", "reason": "Env T/RH series + replicate endpoints. Figure4 'Weight loss %' values 22-133 are physically inconsistent with % fruit mass loss -> excluded pending clarification. Figure7 RSL/FQI are MODEL outputs -> excluded (circular). Figure6 raw per-repetition weight/firmness/colour by day is the candidate endpoint. No fruit IDs; crates/replicates are the independent units.", "globs": ["L:/shelfzero_ml/data/raw/B02/*"]},
-  {"id": "B03", "name": "Dryad tomato neem/beeswax coating shelf-life (Ethiopia)", "url": "https://datadryad.org/dataset/doi:10.5061/dryad.5mkkwh772", "license": "CC0-1.0", "status": "BLOCKED", "reason": "Metadata verified (36-day storage, 15.2-20.4 C, 55-69% RH, 3 replicates). Dryad API file download returns HTTP 401 (auth required). Coating treatments are off-scope for ShelfZero levers anyway; optional.", "globs": []},
-  {"id": "T01", "name": "Hohenheim cold-room DHT22 time series", "url": "https://zenodo.org/records/15130001", "license": "CC BY 4.0", "status": "USABLE_WITH_SCOPE", "reason": "Zenodo md5-verified; repo pack Preprocessed.zip is content-identical (CRC match, recompressed). One room, 2024-09-02..09-11, 9 co-located sensors @5 s (sensors 03/05/09 partial coverage). 56 door-open events (60-1800 s), 9 product in/out cycles. Few independent events -> case-study scale; split by day/event, not by sensor.", "globs": ["L:/shelfzero_ml/data/raw/T01/*"]},
-  {"id": "T02", "name": "Jedermann 50-t apple cold room (TTH_ColdRoom)", "url": "https://data.mendeley.com/datasets/h4sghvyjyt/2", "license": "CC BY 4.0", "status": "CONDITIONAL", "reason": "Repo zip (10.31 MB, sha256 ce570bf4..., 101 files) does not match Mendeley v2 (16.38 MB, 06f2a85c...), BUT the pack's own MANIFEST.json records the v2 hash/size -> the file was re-compressed after packaging (same happened to T01 Preprocessed.zip, whose contents were proven identical). T02 contents unverifiable until original v2 obtained (download 403). Apple domain-shift test only.", "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/jedermann_50t_coldroom_dewpoint/*"]},
-  {"id": "T03", "name": "DHT22 heat-spike 3-hour log", "url": "https://data.mendeley.com/datasets/pdsjz2wjw7/4", "license": "CC BY 4.0", "status": "USABLE_WITH_SCOPE", "reason": "Repo file sha256 matches Mendeley v4 published hash. 5,400 rows @2 s, single sensor, 3 h. Stress test only.", "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/dht22_heat_spikes/*"]},
-  {"id": "T04", "name": "Fruit spoilage IoT Good/Bad", "url": "https://data.mendeley.com/datasets/czz68d9fwj/1", "license": "CC BY 4.0", "status": "EXCLUDED", "reason": "Repo file sha256 matches Mendeley v1 hash. 10,995 rows, 2,880 exact duplicate rows (26%), no timestamps or fruit/lot IDs, inconsistent labels (Good/Bad/BAD), CO2 not deployable. Weak labels, not shelf-life failure.", "globs": ["C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/fruit_tomato_temp_rh_co2/*"]},
-  {"id": "S01", "name": "AI4Bharat IndicVoices / IndicConformer", "url": "https://huggingface.co/ai4bharat", "status": "DEFERRED", "reason": "R7 optional; gated corpora need owner account acceptance. Not acquired in R0.", "globs": []},
-  {"id": "F01", "name": "Chronos-2", "url": "https://huggingface.co/amazon/chronos-2", "status": "DEFERRED", "reason": "R6 optional; checkpoint/licence verification scheduled at R6 start.", "globs": []}
+  {
+   "id": "M01",
+   "name": "CEDA Agri-Market Maharashtra STATE-level daily (tomato/onion/potato)",
+   "url": "https://ceda.ashoka.edu.in/agmarknet",
+   "publisher": "CEDA, Ashoka University",
+   "license": "CEDA-AMD terms; attribution required; redistribution terms not verified -> do not redistribute outside repo",
+   "source_type": "observational aggregate",
+   "download_date": "pre-existing in repo (retrieved 2026-12-10 per provenance JSON)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "~2,444-2,478 daily rows/crop 2019-01-01..2025-10-30, 98-99% calendar coverage, 0 duplicate dates, modal within min/max. STATE aggregate only (fractional averaged prices; market composition unknown). Not mandi-level.",
+   "globs": [
+    "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_*_maharashtra_state_2019_2025*"
+   ]
+  },
+  {
+   "id": "M01-mandi",
+   "name": "CEDA Agmarknet MARKET-level daily prices + arrivals, 7 corridor districts x tomato/onion/potato, 2015-01-01..2025-10-30",
+   "url": "https://api.ceda.ashoka.edu.in/v1/agmarknet (POST /prices, /quantities with market_id)",
+   "status": "ACQUIRING",
+   "reason": "Owner supplied CEDA_API_KEY (stored only in git-ignored ShelfZero_Real_Data_Pack/.env). Market-level data confirmed available back to 2015 (CEDA cutoff 2025-10-30). API rate-limits (~6-8 requests per ~50 min, Retry-After honoured) so acquisition runs paced in background via ml_research/scripts/acquire_ceda_mandi.py. Old 11-row pack files superseded. First audit (tomato Nashik/Thane/Mumbai): Pimpalgaon 1,758 / Mumbai 1,534 / Nasik 1,533 reported price days 2019-2025; seasonal gaps up to 146 d; 2 duplicate (market,date) price rows; Lasalgaon tomato sparse (289 days).",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/M01_mandi/*.json"
+   ],
+   "license": "CEDA-AMD terms; attribution required; do not redistribute raw pulls"
+  },
+  {
+   "id": "M02",
+   "name": "Spatio-temporal onion price/weather/event panel 2014-2024",
+   "url": "https://data.mendeley.com/datasets/ds9jmxp9zy/1",
+   "doi": "10.17632/ds9jmxp9zy.1",
+   "license": "CC BY 4.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (parquet 113.33 MB sha256 392da113...; csv 556.93 MB). Scripted file download returns HTTP 403 (bot protection); not bypassed. Needs manual browser download by owner into data/raw/M02/. Leakage audit of embedded rolling/event features pending.",
+   "globs": []
+  },
+  {
+   "id": "M03",
+   "name": "data.gov.in / Agmarknet OGD snapshots",
+   "url": "https://data.gov.in/",
+   "status": "CONDITIONAL",
+   "reason": "Owner supplied DATA_GOV_IN_API_KEY (git-ignored .env). API returned HTTP 502 (server-side) on 2026-12-11 for both resources incl. no-filter requests; recheck later. Point-in-time snapshots only, not a training history; backend refresh_live_ogd_prices() overwrites a tracked repo file and hits D04 date-format bug -> not invoked.",
+   "globs": [
+    "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/*"
+   ]
+  },
+  {
+   "id": "M04",
+   "name": "Open-Meteo ERA5 daily archive (Nashik, Pune, Lasalgaon, Solapur) 2018-12-01..2025-10-31",
+   "url": "https://archive-api.open-meteo.com/v1/archive",
+   "license": "CC BY 4.0 (Open-Meteo); ERA5 Copernicus",
+   "source_type": "reanalysis (NOT archived forecasts)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "2,527 days, 0 missing. Reanalysis = realised weather; only LAGGED values may be features. Archived-forecast API (historical-forecast) not fetched; covers 2022+ only.",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/M04/*"
+   ]
+  },
+  {
+   "id": "V01",
+   "name": "Unified Tomato Detection & Ripeness (HF AGK619, rev 95fdcbfb)",
+   "url": "https://huggingface.co/datasets/AGK619/tomato-ripeness-detection",
+   "license": "CC BY 4.0 (6 Roboflow sources, each CC BY 4.0 per card; not individually re-verified)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "8,497 det images / 74,486 boxes; 60,123 crops. Published splits LEAK: 464 original-image groups cross splits (Roboflow augmented copies), test crops only from 'def' lab chamber source. Re-split by group+near-dup (V01_grouped_v2). Mostly greenhouse/lab/conveyor, not farmer phone photos; 'srt' tabletop source held out as out-of-source test.",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/V01/*"
+   ]
+  },
+  {
+   "id": "V02",
+   "name": "Egyptian tomato fruits (binary/multiclass)",
+   "url": "https://data.mendeley.com/datasets/x4s2jz55dx/1",
+   "doi": "10.17632/x4s2jz55dx.1",
+   "license": "CC BY 4.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (Dataset.rar 163.98 MB sha256 0b1bea7b...). Download HTTP 403 (bot protection). Intended external smartphone-domain test; manual download needed.",
+   "globs": []
+  },
+  {
+   "id": "V03",
+   "name": "Pune red/white onion bulbs & leaves (Zenodo 20254934 == Mendeley 42bcyncfhy v2)",
+   "url": "https://zenodo.org/records/20254934",
+   "license": "CC BY 4.0",
+   "status": "DEFERRED",
+   "reason": "Metadata audited: 16,300 images, single phone (motorola edge 50 ultra); bulbs 12,260 (healthy 8,220 / unhealthy 4,040); binary health label only; folder name 'New Onion - Copy' warrants dup check. Same title/creators/near-identical zip size on both repos -> aliases. 1.6 GB image zip deferred until tomato vision gate passes (handoff order).",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/V03/*"
+   ]
+  },
+  {
+   "id": "V04",
+   "name": "Diamant potato ROI + surface defect",
+   "url": "https://data.mendeley.com/datasets/4vty9rz7zw/1",
+   "license": "CC BY 4.0",
+   "status": "DEFERRED",
+   "reason": "Description verified (Dhaka markets, 2,386 ROI + 1,724 defect images, pre-split 70/20/10). Public file listing API returned no root files (nested folders) and Mendeley downloads are 403. Potato vision deferred until tomato passes.",
+   "globs": []
+  },
+  {
+   "id": "B01",
+   "name": "Hohenheim tomato e-nose shelf-life (sensor+lab; images)",
+   "url": "https://zenodo.org/records/15469472",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Lab tables: 52 destructively sampled tomatoes (3 scenarios x 6 days x ~3) + 9 continuously tracked tomatoes (3/scenario, 10 days). Endpoints: weight, L*a*b*. Gas sensors not deployable. No temperature series in tables (scenario labels only), no saleability failure event. Sample IDs reused across scenarios. Image archive 1.39 GB: Zenodo connection repeatedly dropped; resumable retry in progress/see SESSION_CONTEXT.",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/B01/*.zip"
+   ]
+  },
+  {
+   "id": "B02",
+   "name": "Agroscope/Empa tomato passive cooling blanket (Uganda)",
+   "url": "https://zenodo.org/records/15856413",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Env T/RH series + replicate endpoints. Figure4 'Weight loss %' values 22-133 are physically inconsistent with % fruit mass loss -> excluded pending clarification. Figure7 RSL/FQI are MODEL outputs -> excluded (circular). Figure6 raw per-repetition weight/firmness/colour by day is the candidate endpoint. No fruit IDs; crates/replicates are the independent units.",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/B02/*"
+   ]
+  },
+  {
+   "id": "B03",
+   "name": "Dryad tomato neem/beeswax coating shelf-life (Ethiopia)",
+   "url": "https://datadryad.org/dataset/doi:10.5061/dryad.5mkkwh772",
+   "license": "CC0-1.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (36-day storage, 15.2-20.4 C, 55-69% RH, 3 replicates). Dryad API file download returns HTTP 401 (auth required). Coating treatments are off-scope for ShelfZero levers anyway; optional.",
+   "globs": []
+  },
+  {
+   "id": "T01",
+   "name": "Hohenheim cold-room DHT22 time series",
+   "url": "https://zenodo.org/records/15130001",
+   "license": "CC BY 4.0",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "Zenodo md5-verified; repo pack Preprocessed.zip is content-identical (CRC match, recompressed). One room, 2024-09-02..09-11, 9 co-located sensors @5 s (sensors 03/05/09 partial coverage). 56 door-open events (60-1800 s), 9 product in/out cycles. Few independent events -> case-study scale; split by day/event, not by sensor.",
+   "globs": [
+    "L:/shelfzero_ml/data/raw/T01/*"
+   ]
+  },
+  {
+   "id": "T02",
+   "name": "Jedermann 50-t apple cold room (TTH_ColdRoom)",
+   "url": "https://data.mendeley.com/datasets/h4sghvyjyt/2",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Repo zip (10.31 MB, sha256 ce570bf4..., 101 files) does not match Mendeley v2 (16.38 MB, 06f2a85c...), BUT the pack's own MANIFEST.json records the v2 hash/size -> the file was re-compressed after packaging (same happened to T01 Preprocessed.zip, whose contents were proven identical). T02 contents unverifiable until original v2 obtained (download 403). Apple domain-shift test only.",
+   "globs": [
+    "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/jedermann_50t_coldroom_dewpoint/*"
+   ]
+  },
+  {
+   "id": "T03",
+   "name": "DHT22 heat-spike 3-hour log",
+   "url": "https://data.mendeley.com/datasets/pdsjz2wjw7/4",
+   "license": "CC BY 4.0",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "Repo file sha256 matches Mendeley v4 published hash. 5,400 rows @2 s, single sensor, 3 h. Stress test only.",
+   "globs": [
+    "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/dht22_heat_spikes/*"
+   ]
+  },
+  {
+   "id": "T04",
+   "name": "Fruit spoilage IoT Good/Bad",
+   "url": "https://data.mendeley.com/datasets/czz68d9fwj/1",
+   "license": "CC BY 4.0",
+   "status": "EXCLUDED",
+   "reason": "Repo file sha256 matches Mendeley v1 hash. 10,995 rows, 2,880 exact duplicate rows (26%), no timestamps or fruit/lot IDs, inconsistent labels (Good/Bad/BAD), CO2 not deployable. Weak labels, not shelf-life failure.",
+   "globs": [
+    "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/fruit_tomato_temp_rh_co2/*"
+   ]
+  },
+  {
+   "id": "S01",
+   "name": "AI4Bharat IndicVoices / IndicConformer",
+   "url": "https://huggingface.co/ai4bharat",
+   "status": "DEFERRED",
+   "reason": "R7 optional; gated corpora need owner account acceptance. Not acquired in R0.",
+   "globs": []
+  },
+  {
+   "id": "F01",
+   "name": "Chronos-2",
+   "url": "https://huggingface.co/amazon/chronos-2",
+   "status": "DEFERRED",
+   "reason": "R6 optional; checkpoint/licence verification scheduled at R6 start.",
+   "globs": []
+  }
  ]
 }
