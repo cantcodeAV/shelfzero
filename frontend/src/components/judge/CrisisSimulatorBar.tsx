@@ -1,22 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertTriangle,
-  Bell,
-  ChevronDown,
-  Cpu,
-  DoorOpen,
-  FlaskConical,
-  Globe,
-  Info,
-  Radio,
-  RotateCcw,
-  SlidersHorizontal,
-  Sprout,
-  TrafficCone,
-  UserCheck,
-  Zap,
-} from 'lucide-react';
+import { Icon } from '../ui/Icon';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import type { FarmerLanguage, UserRole } from '../../types/shelfzero';
@@ -75,7 +59,7 @@ export const CrisisSimulatorBar: React.FC = () => {
         {/* Left: Brand + Live Clock */}
         <div className="flex min-w-0 items-center gap-5">
           <div className="flex items-center gap-3.5">
-            <Sprout className="h-8 w-8 shrink-0 text-sand" />
+            <Icon name="sprout" className="h-8 w-8 shrink-0 text-sand" />
             <div className="min-w-0">
               <span className="font-heading text-2xl font-bold tracking-tight text-surface">
                 ShelfZero
@@ -88,7 +72,7 @@ export const CrisisSimulatorBar: React.FC = () => {
 
           <div className="hidden items-center gap-2 rounded-sm border border-surface/30 bg-transparent px-3.5 py-1.5 text-sm 2xl:flex">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 rounded-sm ${
                 wsStatus === 'connected'
                   ? 'bg-sand'
                   : wsStatus === 'polling_fallback'
@@ -111,15 +95,15 @@ export const CrisisSimulatorBar: React.FC = () => {
                 closeAllMenus();
                 setSimMenuOpen(next);
               }}
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface transition-colors hover:border-surface/70 hover:bg-moss/60"
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
             >
-              <SlidersHorizontal className="h-4 w-4 text-sand" />
+              <Icon name="sliders" className="h-4 w-4 text-sand" />
               <span className="hidden lg:inline">Test Alerts</span>
-              <ChevronDown className="h-4 w-4 text-moss-tint" />
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
             </button>
 
             {simMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2 shadow-sm">
+              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2">
                 <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
                   Simulate Corridor Faults
                 </div>
@@ -131,9 +115,8 @@ export const CrisisSimulatorBar: React.FC = () => {
                       void triggerCrisis('compressor_fail', 'TRK-01');
                       setSimMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
                   >
-                    <Zap className="h-4 w-4 text-moss" />
                     <span>Heat spike (TRK-01)</span>
                   </button>
                   <button
@@ -143,9 +126,8 @@ export const CrisisSimulatorBar: React.FC = () => {
                       void triggerCrisis('door_open', 'CHM-PMP-EVAP1');
                       setSimMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
                   >
-                    <DoorOpen className="h-4 w-4 text-moss" />
                     <span>Door open (Storage)</span>
                   </button>
                   <button
@@ -155,9 +137,8 @@ export const CrisisSimulatorBar: React.FC = () => {
                       void triggerCrisis('highway_jam', 'TRK-01');
                       setSimMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
                   >
-                    <TrafficCone className="h-4 w-4 text-moss" />
                     <span>6h Road jam (NH-160)</span>
                   </button>
                   <button
@@ -167,9 +148,8 @@ export const CrisisSimulatorBar: React.FC = () => {
                       void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1');
                       setSimMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
                   >
-                    <FlaskConical className="h-4 w-4 text-moss" />
                     <span>Gas alert (Mixed room)</span>
                   </button>
                 </div>
@@ -185,14 +165,7 @@ export const CrisisSimulatorBar: React.FC = () => {
                     }}
                     className="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint"
                   >
-                    <span className="flex items-center gap-2.5">
-                      {virtualMode ? (
-                        <Radio className="h-4 w-4 text-moss" />
-                      ) : (
-                        <Cpu className="h-4 w-4 text-moss" />
-                      )}
-                      <span>{virtualMode ? 'Mode: Virtual Sim' : 'Mode: ESP32 Live'}</span>
-                    </span>
+                    <span>{virtualMode ? 'Mode: Virtual Sim' : 'Mode: ESP32 Live'}</span>
                   </button>
                   <button
                     type="button"
@@ -201,9 +174,8 @@ export const CrisisSimulatorBar: React.FC = () => {
                       void reset();
                       setSimMenuOpen(false);
                     }}
-                    className="flex w-full items-center gap-2.5 rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink disabled:opacity-50"
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink disabled:opacity-50"
                   >
-                    <RotateCcw className="h-4 w-4" />
                     <span>Reset demo state</span>
                   </button>
                 </div>
@@ -221,16 +193,16 @@ export const CrisisSimulatorBar: React.FC = () => {
                 setBellOpen(next);
               }}
               aria-label="Open alerts feed"
-              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-sm border transition-colors ${
+              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-sm border ${
                 unresolvedAlerts.length > 0
                   ? 'border-brick bg-brick-tint text-brick'
-                  : 'border-surface/35 bg-transparent text-surface hover:border-surface/70 hover:bg-moss/60'
+                  : 'border-surface/35 bg-transparent text-surface hover:border-surface/70 hover:bg-moss'
               }`}
               title="Live alerts"
             >
-              <Bell className="h-4 w-4" />
+              <Icon name="bell" className="h-4 w-4" />
               {unresolvedAlerts.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brick px-1 text-sm font-semibold text-surface">
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-sm bg-brick px-1 text-sm font-semibold text-surface">
                   {unresolvedAlerts.length}
                 </span>
               )}
@@ -260,12 +232,12 @@ export const CrisisSimulatorBar: React.FC = () => {
                         className={`rounded-sm border p-3 text-sm ${
                           a.resolved
                             ? 'border-border bg-bg text-ink-muted'
-                            : 'border-l-4 border-border border-l-brick bg-brick-tint text-ink'
+                            : 'border-brick bg-brick-tint text-ink'
                         }`}
                       >
                         <div className="flex items-center justify-between font-semibold">
                           <span className="flex items-center gap-1.5">
-                            <AlertTriangle className="h-4 w-4 text-brick" />
+                            <Icon name="alert" className="h-4 w-4 text-brick" />
                             {a.lot_id ?? a.node_id}
                           </span>
                           <span className={a.resolved ? 'text-ink-muted' : 'text-brick'}>
@@ -314,10 +286,10 @@ export const CrisisSimulatorBar: React.FC = () => {
               closeAllMenus();
               setAssumptionsOpen(true);
             }}
-            className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface transition-colors hover:border-surface/70 hover:bg-moss/60"
+            className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
             title="Data sources and assumptions"
           >
-            <Info className="h-4 w-4 text-sand" />
+            <Icon name="info" className="h-4 w-4 text-sand" />
             <span className="hidden xl:inline">Data info</span>
           </button>
 
@@ -330,16 +302,16 @@ export const CrisisSimulatorBar: React.FC = () => {
                 closeAllMenus();
                 setRoleMenuOpen(next);
               }}
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface transition-colors hover:border-surface/70 hover:bg-moss/60"
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
               title="Switch View"
             >
-              <UserCheck className="h-4 w-4 text-sand" />
+              <Icon name="user" className="h-4 w-4 text-sand" />
               <span className="hidden max-w-[150px] truncate md:inline">{currentRoleLabel}</span>
-              <ChevronDown className="h-4 w-4 text-moss-tint" />
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
             </button>
 
             {roleMenuOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-sm border border-border bg-surface p-2 shadow-sm">
+              <div className="absolute right-0 mt-2 w-60 rounded-sm border border-border bg-surface p-2">
                 <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
                   Switch View
                 </div>
@@ -353,10 +325,10 @@ export const CrisisSimulatorBar: React.FC = () => {
                         setRoleMenuOpen(false);
                         if (r.routeHint) navigate(r.routeHint);
                       }}
-                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
                         role === r.id
-                          ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
-                          : 'border-l-[3px] border-l-transparent text-ink hover:bg-soil-tint'
+                          ? 'bg-moss font-semibold text-surface'
+                          : 'text-ink hover:bg-soil-tint'
                       }`}
                     >
                       <span className="truncate">{r.label}</span>
@@ -377,15 +349,15 @@ export const CrisisSimulatorBar: React.FC = () => {
                 setLangMenuOpen(next);
               }}
               aria-label="Select language"
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface transition-colors hover:border-surface/70 hover:bg-moss/60"
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
             >
-              <Globe className="h-4 w-4 text-sand" />
+              <Icon name="globe" className="h-4 w-4 text-sand" />
               <span>{currentLangShort}</span>
-              <ChevronDown className="h-4 w-4 text-moss-tint" />
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
             </button>
 
             {langMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2 shadow-sm">
+              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2">
                 <div className="space-y-1">
                   {LANGUAGES.map((l) => (
                     <button
@@ -395,10 +367,10 @@ export const CrisisSimulatorBar: React.FC = () => {
                         setLanguage(l.code);
                         setLangMenuOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium transition-colors ${
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
                         language === l.code
-                          ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
-                          : 'border-l-[3px] border-l-transparent text-ink hover:bg-soil-tint'
+                          ? 'bg-moss font-semibold text-surface'
+                          : 'text-ink hover:bg-soil-tint'
                       }`}
                     >
                       <span>{l.label}</span>

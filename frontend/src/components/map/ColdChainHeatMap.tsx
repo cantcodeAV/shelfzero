@@ -86,13 +86,13 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
 
       <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-1.5 text-sm font-medium text-ink">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-brick" /> High Shortage (&gt;800q)
+          <span className="h-3 w-3 rounded-sm bg-brick" /> High Shortage (&gt;800q)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-ochre" /> Medium (500–800q)
+          <span className="h-3 w-3 rounded-sm bg-ochre" /> Medium (500–800q)
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-moss" /> Backup Buyer
+          <span className="h-3 w-3 rounded-sm bg-moss" /> Backup Buyer
         </span>
       </div>
     </div>

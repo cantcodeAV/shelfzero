@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { CloudSun, Cpu, MapPin, RefreshCw, TrendingUp, Truck } from 'lucide-react';
+import { Icon } from '../ui/Icon';
 import { shelfZeroApi } from '../../services/api';
 import { ProvenanceBadge } from '../common/ProvenanceBadge';
 
@@ -49,7 +49,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
         setRefreshMsg(res.reason ?? 'Refresh skipped');
       }
     } catch {
-      setRefreshMsg('Refresh failed — using saved prices');
+      setRefreshMsg('Refresh failed: using saved prices');
     } finally {
       setRefreshing(false);
     }
@@ -97,11 +97,11 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
     };
   }, []);
 
-  const allTabs: { id: TabKey; label: string; icon: React.ReactNode }[] = [
-    { id: 'mandi', label: 'Market Prices', icon: <TrendingUp className="h-4 w-4" /> },
-    { id: 'logistics', label: 'Routes & Costs', icon: <Truck className="h-4 w-4" /> },
-    { id: 'weather', label: 'Weather & Solar', icon: <CloudSun className="h-4 w-4" /> },
-    { id: 'iot_geo', label: 'Sensors & Places', icon: <Cpu className="h-4 w-4" /> },
+  const allTabs: { id: TabKey; label: string }[] = [
+    { id: 'mandi', label: 'Market Prices' },
+    { id: 'logistics', label: 'Routes & Costs' },
+    { id: 'weather', label: 'Weather & Solar' },
+    { id: 'iot_geo', label: 'Sensors & Places' },
   ];
   const tabs =
     mode === 'market'
@@ -130,7 +130,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
                 className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:border-moss hover:bg-moss-tint disabled:opacity-50"
                 title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
               >
-                <RefreshCw className={`h-4 w-4 text-moss ${refreshing ? 'animate-spin' : ''}`} />
+                <Icon name="refresh" className="h-4 w-4 text-moss" />
                 <span>{refreshing ? 'Updating...' : 'Update live prices'}</span>
               </button>
             )}
@@ -150,13 +150,12 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-sm border px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-sm font-semibold ${
                 tab === t.id
                   ? 'border-moss bg-moss text-surface'
                   : 'border-soil bg-surface text-soil hover:bg-soil-tint'
               }`}
             >
-              {t.icon}
               <span>{t.label}</span>
             </button>
           ))}
@@ -173,7 +172,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
                   key={c}
                   type="button"
                   onClick={() => setCrop(c)}
-                  className={`min-h-[44px] rounded-sm border px-4 py-2 text-base font-semibold capitalize transition-colors ${
+                  className={`min-h-[44px] rounded-sm border px-4 py-2 text-base font-semibold capitalize ${
                     crop === c
                       ? 'border-moss bg-moss text-surface'
                       : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -202,15 +201,15 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={mandiData.forecast_7d?.days ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#4E6454' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#4E6454' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DCE7D3', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
                     />
-                    <Area type="monotone" dataKey="price_p90" stroke="#7CB359" fill="#DCEFD4" fillOpacity={0.5} name="High (₹/q)" />
-                    <Area type="monotone" dataKey="price_p50" stroke="#356B3D" fill="#DCEFD4" fillOpacity={0.55} name="Likely (₹/q)" />
-                    <Area type="monotone" dataKey="price_p10" stroke="#4E6454" fill="#FDF6E3" fillOpacity={0.4} name="Low (₹/q)" />
+                    <Area type="monotone" dataKey="price_p90" stroke="#C9A97A" fill="#E4EBDC" fillOpacity={0.5} name="High (₹/q)" />
+                    <Area type="monotone" dataKey="price_p50" stroke="#3F5D3A" fill="#E4EBDC" fillOpacity={0.55} name="Likely (₹/q)" />
+                    <Area type="monotone" dataKey="price_p10" stroke="#6B4A2F" fill="#F6E8CF" fillOpacity={0.4} name="Low (₹/q)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -230,13 +229,13 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={mandiData.historical_monthly_trend ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#4E6454' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#4E6454' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DCE7D3', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
                     />
-                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#356B3D" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
+                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#3F5D3A" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -463,8 +462,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
           {geoData && (
             <div className="space-y-3 rounded-sm border border-border bg-bg p-4">
               <div className="flex items-center justify-between">
-                <span className="flex items-center gap-2 text-base font-bold text-soil">
-                  <MapPin className="h-4 w-4 text-soil" />
+                <span className="text-base font-bold text-soil">
                   Verified Maharashtra Facilities
                 </span>
                 <ProvenanceBadge kind="VERIFIED_CONFIG" />

@@ -1,17 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import {
-  AlertOctagon,
-  CheckCircle2,
-  Hash,
-  Lock,
-  QrCode,
-  RefreshCw,
-  ShieldAlert,
-  ShieldCheck,
-  Truck,
-} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { Icon } from '../components/ui/Icon';
 import { usePassport, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { PassportAuditResponse } from '../types/shelfzero';
@@ -58,19 +48,16 @@ export const QrPassportPage: React.FC = () => {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0 flex-1 space-y-3">
             <div className="flex flex-wrap items-center gap-3">
-              <QrCode className="h-6 w-6 text-soil" />
               <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
                 Safe Record of Your Crop
               </h1>
               {chainValid ? (
-                <span className="inline-flex items-center gap-1.5 rounded-sm bg-moss-tint px-3 py-1 text-sm font-semibold text-moss">
-                  <ShieldCheck className="h-4 w-4" />
+                <span className="inline-flex items-center rounded-sm border border-moss bg-moss-tint px-3 py-1 text-sm font-semibold text-moss">
                   Verified Safe ({passport?.block_count ?? 0} entries)
                 </span>
               ) : (
-                <span className="inline-flex items-center gap-1.5 rounded-sm bg-brick-tint px-3 py-1 text-sm font-semibold text-brick">
-                  <ShieldAlert className="h-4 w-4" />
-                  Record changed — mismatch ({auditResult?.compromised_event_id})
+                <span className="inline-flex items-center rounded-sm border border-brick bg-brick-tint px-3 py-1 text-sm font-semibold text-brick">
+                  Record changed: mismatch ({auditResult?.compromised_event_id})
                 </span>
               )}
             </div>
@@ -85,7 +72,7 @@ export const QrPassportPage: React.FC = () => {
                 >
                   {lots.map((l) => (
                     <option key={l.lot_id} value={l.lot_id}>
-                      {l.lot_id} — {l.farmer_name} ({l.crop}, {l.quantity_q}q, {l.status})
+                      {l.lot_id}: {l.farmer_name} ({l.crop}, {l.quantity_q}q, {l.status})
                     </option>
                   ))}
                 </select>
@@ -97,7 +84,7 @@ export const QrPassportPage: React.FC = () => {
                 disabled={auditing || loading}
                 className="inline-flex min-h-[48px] items-center gap-2 rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
               >
-                <RefreshCw className="h-4 w-4" />
+                <Icon name="refresh" className="h-4 w-4" />
                 <span>Verify record</span>
               </button>
 
@@ -105,10 +92,9 @@ export const QrPassportPage: React.FC = () => {
                 type="button"
                 onClick={() => void runCryptographicAudit(true)}
                 disabled={auditing || loading}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-sm border border-soil bg-surface px-4 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
+                className="inline-flex min-h-[48px] items-center rounded-sm border border-soil bg-surface px-4 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
                 title="Tests tamper detection on a cloned copy without modifying real data"
               >
-                <AlertOctagon className="h-4 w-4 text-brick" />
                 <span>Test tamper check</span>
               </button>
             </div>
@@ -164,14 +150,11 @@ export const QrPassportPage: React.FC = () => {
       <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         <section className="rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Lock className="h-5 w-5 text-soil" />
-              <h2 className="font-heading text-lg font-semibold text-soil">
-                Verified Crop History Timeline
-              </h2>
-            </div>
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Verified Crop History Timeline
+            </h2>
             {auditResult?.simulated_tamper && (
-              <span className="rounded-sm bg-brick-tint px-2.5 py-1 text-sm font-semibold text-brick">
+              <span className="rounded-sm border border-brick bg-brick-tint px-2.5 py-1 text-sm font-semibold text-brick">
                 Tamper test active
               </span>
             )}
@@ -189,16 +172,16 @@ export const QrPassportPage: React.FC = () => {
                   key={blk.event_id}
                   className={`relative rounded-sm border p-4 ${
                     isCompromised
-                      ? 'border-border border-l-4 border-l-brick bg-brick-tint'
+                      ? 'border-brick bg-brick-tint'
                       : isRescue
-                      ? 'border-moss/30 bg-moss-tint'
+                      ? 'border-moss bg-moss-tint'
                       : isCrisis
-                      ? 'border-border border-l-4 border-l-ochre bg-ochre-tint'
+                      ? 'border-ochre bg-ochre-tint'
                       : 'border-border bg-bg'
                   }`}
                 >
                   <span
-                    className={`absolute -left-[25px] top-5 h-3.5 w-3.5 rounded-full border-2 border-surface ${
+                    className={`absolute -left-[25px] top-5 h-3.5 w-3.5 rounded-sm border-2 border-surface ${
                       isCompromised
                         ? 'bg-brick'
                         : isRescue
@@ -233,12 +216,10 @@ export const QrPassportPage: React.FC = () => {
 
                   <div className="mt-3 space-y-1 rounded-sm border border-border bg-surface p-3 tabular-nums text-sm">
                     <div className="flex items-center gap-1.5 truncate text-ink-muted">
-                      <Hash className="h-4 w-4 shrink-0 text-soil" />
                       <span>prev:</span>
                       <span className="truncate text-ink">{blk.prev_hash}</span>
                     </div>
                     <div className="flex items-center gap-1.5 truncate text-moss">
-                      <CheckCircle2 className="h-4 w-4 shrink-0" />
                       <span>seal:</span>
                       <span className="truncate font-semibold">{blk.payload_hash}</span>
                     </div>
@@ -258,9 +239,8 @@ export const QrPassportPage: React.FC = () => {
         {/* Right: Handover & Settlement Summary */}
         <section className="space-y-4 xl:col-span-4">
           <div className="rounded-sm border border-border bg-surface p-5">
-            <div className="flex items-center gap-2 text-lg font-semibold text-soil">
-              <Truck className="h-5 w-5 text-soil" />
-              <span>Transport &amp; Handover</span>
+            <div className="font-heading text-lg font-semibold text-soil">
+              Transport &amp; Handover
             </div>
 
             {assignedTruck ? (

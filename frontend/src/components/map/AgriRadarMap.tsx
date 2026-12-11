@@ -38,7 +38,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const hubIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:2px;background:#FFFFFF;border:2px solid #4E6454;color:#4E6454;font-weight:700;font-size:11px;">HUB</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:4px;background:#FFFDF8;border:2px solid #6B4A2F;color:#6B4A2F;font-weight:700;font-size:11px;">HUB</div>`,
         [32, 32],
       ),
     [],
@@ -47,7 +47,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const marketIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;background:#4E6454;border:2px solid #FFFFFF;color:#FFFFFF;font-weight:700;font-size:10px;">APMC</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:4px;background:#6B4A2F;border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:10px;">APMC</div>`,
         [38, 38],
       ),
     [],
@@ -56,7 +56,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const buyerIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:2px;background:#DCEFD4;border:2px solid #4E6454;color:#163621;font-weight:700;font-size:10px;">B</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:#E4EBDC;border:2px solid #3F5D3A;color:#2B2118;font-weight:700;font-size:10px;">B</div>`,
         [22, 22],
       ),
     [],
@@ -74,10 +74,10 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
     const existing = truckIconCacheRef.current.get(key);
     if (existing) return existing;
     const bg =
-      worstRisk === 'RED' ? '#A83B2D' : worstRisk === 'AMBER' ? '#8F6518' : '#356B3D';
+      worstRisk === 'RED' ? '#A3402E' : worstRisk === 'AMBER' ? '#A56A1B' : '#3F5D3A';
     const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
     const icon = makeDivIcon(
-      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:2px;background:${bg};border:2px solid #FFFFFF;color:#FFFFFF;font-weight:700;font-size:11px;white-space:nowrap;">
+      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:4px;background:${bg};border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:11px;white-space:nowrap;">
         <span>${truckId}</span>
         <span style="font-size:10px;font-variant-numeric:tabular-nums;">${tempC.toFixed(1)}°C · ${etaH.toFixed(1)}h</span>
       </div>`,
@@ -261,13 +261,13 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
       {/* Map Legend */}
       <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-2 text-sm font-medium text-ink">
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-moss" /> Safe
+          <span className="h-3 w-3 rounded-sm bg-moss" /> Safe
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-ochre" /> Watch
+          <span className="h-3 w-3 rounded-sm bg-ochre" /> Watch
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-3 w-3 rounded-full bg-brick" /> Spoiling
+          <span className="h-3 w-3 rounded-sm bg-brick" /> Spoiling
         </span>
         <span className="text-soil">■ Storage Hub</span>
         <span className="text-soil">● Market</span>

@@ -1,23 +1,6 @@
 import React from 'react';
-import {
-  AlertTriangle,
-  CheckCircle2,
-  Clock,
-  Factory,
-  HeartHandshake,
-  MapPin,
-  ShieldAlert,
-  Store,
-  X,
-} from 'lucide-react';
+import { Icon } from '../ui/Icon';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
-
-const TIER_ICONS = {
-  1: MapPin,
-  2: Store,
-  3: Factory,
-  4: HeartHandshake,
-};
 
 export const RescueCascadeModal: React.FC = () => {
   const { lots } = useShelfZeroState();
@@ -31,34 +14,31 @@ export const RescueCascadeModal: React.FC = () => {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
       <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-sm border border-border bg-surface">
         {/* Crisis Banner Header */}
-        <div className="flex items-start justify-between border-b border-border border-l-4 border-l-brick bg-brick-tint px-6 py-4">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="mt-1 h-6 w-6 shrink-0 text-brick" />
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-sm bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
-                  Save My Crop
+        <div className="flex items-start justify-between border-b border-brick bg-brick-tint px-6 py-4">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-sm bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
+                Save My Crop
+              </span>
+              <span className="tabular-nums text-base font-bold text-ink">
+                {activeCrisis.primary_lot_id} ({activeCrisis.crisis_type.replace('_', ' ')})
+              </span>
+            </div>
+            <p className="mt-1 text-base text-ink">{activeCrisis.summary}</p>
+            {primaryLot && (
+              <div className="mt-2 flex flex-wrap gap-4 text-sm text-ink-muted">
+                <span>
+                  Crop: <strong className="capitalize text-ink">{primaryLot.crop}</strong> ({primaryLot.quantity_q}q)
                 </span>
-                <span className="tabular-nums text-base font-bold text-ink">
-                  {activeCrisis.primary_lot_id} • {activeCrisis.crisis_type.replace('_', ' ')}
+                <span>
+                  Temp: <strong className="text-brick">{primaryLot.temp_c}°C</strong>
+                </span>
+                <span>
+                  Freshness left: <strong className="text-brick">{primaryLot.effective_rsl_hours}h</strong> vs travel{' '}
+                  <strong className="text-ink">{primaryLot.eta_hours}h</strong>
                 </span>
               </div>
-              <p className="mt-1 text-base text-ink">{activeCrisis.summary}</p>
-              {primaryLot && (
-                <div className="mt-2 flex flex-wrap gap-4 text-sm text-ink-muted">
-                  <span>
-                    Crop: <strong className="capitalize text-ink">{primaryLot.crop}</strong> ({primaryLot.quantity_q}q)
-                  </span>
-                  <span>
-                    Temp: <strong className="text-brick">{primaryLot.temp_c}°C</strong>
-                  </span>
-                  <span>
-                    Freshness left: <strong className="text-brick">{primaryLot.effective_rsl_hours}h</strong> vs travel{' '}
-                    <strong className="text-ink">{primaryLot.eta_hours}h</strong>
-                  </span>
-                </div>
-              )}
-            </div>
+            )}
           </div>
 
           <button
@@ -68,14 +48,13 @@ export const RescueCascadeModal: React.FC = () => {
             className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
             title="Minimize dialog"
           >
-            <X className="h-5 w-5" />
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
 
         {/* 4-Tier Options */}
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto bg-bg p-6 md:grid-cols-2">
           {activeCrisis.options.map((opt, idx) => {
-            const Icon = TIER_ICONS[opt.tier];
             const isTopRecommended =
               opt.feasible &&
               activeCrisis.options.findIndex((o) => o.feasible) === idx;
@@ -93,16 +72,13 @@ export const RescueCascadeModal: React.FC = () => {
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <Icon className="h-5 w-5 text-soil" />
-                      <span className="text-base font-semibold text-soil">{opt.tier_name}</span>
-                    </div>
+                    <span className="text-base font-semibold text-soil">{opt.tier_name}</span>
                     {isTopRecommended ? (
-                      <span className="rounded-sm bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
+                      <span className="rounded-sm border border-moss bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
                         Best choice
                       </span>
                     ) : !opt.feasible ? (
-                      <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
+                      <span className="rounded-sm border border-brick bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
                         Too far
                       </span>
                     ) : null}
@@ -139,9 +115,9 @@ export const RescueCascadeModal: React.FC = () => {
                         {opt.value_recovery_pct}% · {opt.food_saved_kg} kg saved
                       </span>
                     </div>
-                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-soil-tint">
+                    <div className="mt-1.5 h-2 w-full overflow-hidden rounded-sm bg-soil-tint">
                       <div
-                        className="h-full rounded-full bg-moss"
+                        className="h-full rounded-sm bg-moss"
                         style={{ width: `${Math.max(10, Math.min(100, opt.value_recovery_pct))}%` }}
                       />
                     </div>
@@ -152,7 +128,7 @@ export const RescueCascadeModal: React.FC = () => {
                   type="button"
                   disabled={busy || !opt.feasible}
                   onClick={() => void approveTier(activeCrisis.primary_lot_id, opt.tier)}
-                  className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-sm px-4 py-2.5 text-base font-semibold transition-colors ${
+                  className={`mt-4 flex min-h-[48px] w-full items-center justify-center rounded-sm px-4 py-2.5 text-base font-semibold ${
                     !opt.feasible
                       ? 'cursor-not-allowed border border-border bg-bg text-ink-muted'
                       : isTopRecommended
@@ -161,15 +137,9 @@ export const RescueCascadeModal: React.FC = () => {
                   }`}
                 >
                   {opt.feasible ? (
-                    <>
-                      <CheckCircle2 className="h-5 w-5" />
-                      <span>Confirm Option {opt.tier}</span>
-                    </>
+                    <span>Confirm Option {opt.tier}</span>
                   ) : (
-                    <>
-                      <AlertTriangle className="h-5 w-5" />
-                      <span>Not enough freshness left</span>
-                    </>
+                    <span>Not enough freshness left</span>
                   )}
                 </button>
               </div>
@@ -178,8 +148,7 @@ export const RescueCascadeModal: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-6 py-3 text-sm text-ink-muted">
-          <span className="flex items-center gap-2">
-            <Clock className="h-4 w-4 text-soil" />
+          <span>
             Confirming updates the safe crop record, route map, and sends a Marathi/Hindi message.
           </span>
           <button

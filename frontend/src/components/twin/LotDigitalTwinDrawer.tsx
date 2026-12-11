@@ -1,15 +1,5 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import {
-  AlertOctagon,
-  ArrowRight,
-  Clock,
-  Droplets,
-  LifeBuoy,
-  QrCode,
-  Thermometer,
-  X,
-} from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   CartesianGrid,
@@ -22,6 +12,7 @@ import {
 } from 'recharts';
 import { useLotDecisions, useShelfZeroState } from '../../hooks';
 import { StatusPill } from '../ui';
+import { Icon } from '../ui/Icon';
 
 export const LotDigitalTwinDrawer: React.FC = () => {
   const { lots, selectedLotId, setSelectedLotId, openRescueModalForLot } = useShelfZeroState();
@@ -72,7 +63,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             onClick={() => setSelectedLotId(null)}
             className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
           >
-            <X className="h-5 w-5" />
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
 
@@ -81,10 +72,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
           {/* Freshness & Condition Strip */}
           <div className="grid grid-cols-3 gap-3">
             <div className="rounded-sm border border-border bg-surface p-3">
-              <div className="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
-                <Clock className="h-4 w-4 text-soil" />
-                <span>Freshness</span>
-              </div>
+              <div className="text-sm font-medium text-ink-muted">Freshness</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.rsl_hours.toFixed(1)}h
               </div>
@@ -94,10 +82,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             </div>
 
             <div className="rounded-sm border border-border bg-surface p-3">
-              <div className="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
-                <Thermometer className="h-4 w-4 text-soil" />
-                <span>Temp</span>
-              </div>
+              <div className="text-sm font-medium text-ink-muted">Temp</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.temp_c.toFixed(1)}°C
               </div>
@@ -107,10 +92,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             </div>
 
             <div className="rounded-sm border border-border bg-surface p-3">
-              <div className="flex items-center gap-1.5 text-sm font-medium text-ink-muted">
-                <Droplets className="h-4 w-4 text-soil" />
-                <span>Humidity</span>
-              </div>
+              <div className="text-sm font-medium text-ink-muted">Humidity</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {lot.rh_pct.toFixed(0)}%
               </div>
@@ -135,9 +117,9 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 Buffer: {margin >= 0 ? `+${margin.toFixed(1)}h` : `${margin.toFixed(1)}h`}
               </span>
             </div>
-            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-soil-tint">
+            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-sm bg-soil-tint">
               <div
-                className={`h-full rounded-full ${
+                className={`h-full rounded-sm ${
                   lot.risk_status === 'RED'
                     ? 'bg-brick'
                     : lot.risk_status === 'AMBER'
@@ -152,9 +134,8 @@ export const LotDigitalTwinDrawer: React.FC = () => {
               <button
                 type="button"
                 onClick={() => void openRescueModalForLot(lot.lot_id)}
-                className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-sm bg-brick px-4 py-2 text-sm font-semibold text-surface hover:bg-soil-dark"
+                className="flex min-h-[48px] flex-1 items-center justify-center rounded-sm bg-brick px-4 py-2 text-sm font-semibold text-surface hover:bg-soil-dark"
               >
-                <LifeBuoy className="h-4 w-4" />
                 <span>Save my crop</span>
               </button>
               <button
@@ -163,9 +144,8 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                   setSelectedLotId(null);
                   navigate(`/passport/${lot.lot_id}`);
                 }}
-                className="flex min-h-[48px] items-center gap-2 rounded-sm border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint"
+                className="flex min-h-[48px] items-center rounded-sm border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint"
               >
-                <QrCode className="h-4 w-4 text-soil" />
                 <span>Crop record</span>
               </button>
             </div>
@@ -182,14 +162,14 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
-                  <XAxis dataKey="tick" stroke="#4E6454" fontSize={12} />
-                  <YAxis yAxisId="left" stroke="#4E6454" fontSize={12} />
-                  <YAxis yAxisId="right" orientation="right" stroke="#356B3D" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+                  <XAxis dataKey="tick" stroke="#6B5B4B" fontSize={12} />
+                  <YAxis yAxisId="left" stroke="#6B5B4B" fontSize={12} />
+                  <YAxis yAxisId="right" orientation="right" stroke="#3F5D3A" fontSize={12} />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      borderColor: '#DCE7D3',
+                      backgroundColor: '#FFFDF8',
+                      borderColor: '#E1D8C5',
                       fontSize: '13px',
                     }}
                   />
@@ -198,7 +178,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     type="monotone"
                     dataKey="temp"
                     name="Temp (°C)"
-                    stroke="#4E6454"
+                    stroke="#6B4A2F"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -207,7 +187,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     type="monotone"
                     dataKey="rsl"
                     name="Freshness (h)"
-                    stroke="#356B3D"
+                    stroke="#3F5D3A"
                     strokeWidth={2.5}
                     dot={false}
                   />
@@ -244,8 +224,8 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                       </span>
                     )}
                     {opt.blocked && (
-                      <span className="flex items-center gap-1 text-sm font-semibold text-brick">
-                        <AlertOctagon className="h-4 w-4" /> Not safe
+                      <span className="text-sm font-semibold text-brick">
+                        Not safe
                       </span>
                     )}
                   </div>
@@ -282,7 +262,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                 className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
               >
                 <span>Open full crop record</span>
-                <ArrowRight className="h-4 w-4" />
+                <Icon name="arrow-right" className="h-4 w-4" />
               </button>
             </div>
             <div className="rounded-sm border border-border bg-surface p-2">

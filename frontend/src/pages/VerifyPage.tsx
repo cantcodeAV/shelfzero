@@ -1,14 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  ArrowUpRight,
-  Building2,
-  Clock,
-  Flame,
-  QrCode,
-  Scale,
-} from 'lucide-react';
-import {
   Bar,
   BarChart,
   CartesianGrid,
@@ -68,12 +60,9 @@ export const VerifyPage: React.FC = () => {
       <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2">
-              <Clock className="h-5 w-5 text-soil" />
-              <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
-                Earnings Saved &amp; Corridor Impact
-              </h1>
-            </div>
+            <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+              Earnings Saved &amp; Corridor Impact
+            </h1>
             <p className="mt-1 text-base text-ink-muted">
               Compares usual open-shade selling + solo ₹316/q trips against ShelfZero guidance
             </p>
@@ -85,7 +74,7 @@ export const VerifyPage: React.FC = () => {
                 key={item.h}
                 type="button"
                 onClick={() => setHorizonH(item.h)}
-                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 text-sm font-semibold ${
                   horizonH === item.h
                     ? 'bg-moss text-surface'
                     : 'bg-surface text-soil hover:bg-soil-tint'
@@ -106,17 +95,17 @@ export const VerifyPage: React.FC = () => {
             <div className="h-64 rounded-sm border border-border bg-bg p-3 xl:col-span-8">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={horizonData.timeline}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
-                  <XAxis dataKey="label" stroke="#4E6454" fontSize={13} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
+                  <XAxis dataKey="label" stroke="#6B5B4B" fontSize={13} />
                   <YAxis
-                    stroke="#4E6454"
+                    stroke="#6B5B4B"
                     fontSize={12}
                     tickFormatter={(v: number) => `₹${(v / 1000).toFixed(0)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#FFFFFF',
-                      borderColor: '#DCE7D3',
+                      backgroundColor: '#FFFDF8',
+                      borderColor: '#E1D8C5',
                       fontSize: '13px',
                     }}
                   />
@@ -124,13 +113,13 @@ export const VerifyPage: React.FC = () => {
                   <Bar
                     dataKey="naive_net_inr"
                     name="Usual Baseline (₹)"
-                    fill="#4E6454"
+                    fill="#6B4A2F"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="shelfzero_net_inr"
                     name="With ShelfZero (₹)"
-                    fill="#356B3D"
+                    fill="#3F5D3A"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
@@ -183,12 +172,9 @@ export const VerifyPage: React.FC = () => {
       {/* MIDDLE: BATCH-BY-BATCH SAVINGS TABLE */}
       <section className="rounded-sm border border-border bg-surface p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Scale className="h-5 w-5 text-soil" />
-            <h2 className="font-heading text-lg font-semibold text-soil">
-              Batch-by-Batch Savings ({rows.length} Batches)
-            </h2>
-          </div>
+          <h2 className="font-heading text-lg font-semibold text-soil">
+            Batch-by-Batch Savings ({rows.length} Batches)
+          </h2>
           <span className="text-sm text-ink-muted">Tap Verify to open the safe crop record</span>
         </div>
 
@@ -245,11 +231,9 @@ export const VerifyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/passport/${r.lot_id}`)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-1 font-sans text-sm font-semibold text-soil hover:bg-soil-tint"
+                      className="inline-flex min-h-[40px] items-center rounded-sm border border-soil bg-surface px-3 py-1 font-sans text-sm font-semibold text-soil hover:bg-soil-tint"
                     >
-                      <QrCode className="h-4 w-4" />
                       <span>Verify</span>
-                      <ArrowUpRight className="h-4 w-4" />
                     </button>
                   </td>
                 </tr>
@@ -262,16 +246,13 @@ export const VerifyPage: React.FC = () => {
       {/* BOTTOM SPLIT: STORAGE SHORTAGE MAP + BACKUP BUYERS */}
       <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
         <section className="flex flex-col rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-6">
-          <div className="mb-3 flex items-center gap-2">
-            <Flame className="h-5 w-5 text-ochre" />
-            <div>
-              <h2 className="font-heading text-lg font-semibold text-soil">
-                Nashik Storage Shortage Map
-              </h2>
-              <p className="text-sm text-ink-muted">
-                Areas where daily harvest exceeds local cooling capacity
-              </p>
-            </div>
+          <div className="mb-3">
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Nashik Storage Shortage Map
+            </h2>
+            <p className="text-sm text-ink-muted">
+              Areas where daily harvest exceeds local cooling capacity
+            </p>
           </div>
 
           <ColdChainHeatMap blocks={gapHeatmap} buyers={secondaryBuyers} />
@@ -303,16 +284,13 @@ export const VerifyPage: React.FC = () => {
 
         <section className="flex flex-col rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Building2 className="h-5 w-5 text-soil" />
-              <div>
-                <h2 className="font-heading text-lg font-semibold text-soil">
-                  Backup Buyers &amp; Processing Plants ({filteredBuyers.length})
-                </h2>
-                <p className="text-sm text-ink-muted">
-                  Nearby buyers (&lt;30 km), processing plants &amp; food banks
-                </p>
-              </div>
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-soil">
+                Backup Buyers &amp; Processing Plants ({filteredBuyers.length})
+              </h2>
+              <p className="text-sm text-ink-muted">
+                Nearby buyers (&lt;30 km), processing plants &amp; food banks
+              </p>
             </div>
 
             <div className="flex flex-wrap rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
@@ -328,7 +306,7 @@ export const VerifyPage: React.FC = () => {
                   key={String(t)}
                   type="button"
                   onClick={() => setBuyerTierFilter(t)}
-                  className={`min-h-[38px] rounded-sm px-2.5 py-1 transition-colors ${
+                  className={`min-h-[38px] rounded-sm px-2.5 py-1 ${
                     buyerTierFilter === t
                       ? 'bg-moss text-surface'
                       : 'bg-surface text-soil hover:bg-soil-tint'
