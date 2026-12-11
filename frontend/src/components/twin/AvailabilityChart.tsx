@@ -75,26 +75,26 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
       <div className={`mt-4 w-full ${compact ? 'h-48' : 'h-64'}`}>
         <ResponsiveContainer width="100%" height="100%">
           <ComposedChart data={chartRows}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-            <XAxis dataKey="date" stroke="#5B6B61" fontSize={13} />
+            <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+            <XAxis dataKey="date" stroke="#4E6454" fontSize={13} />
             <YAxis
               yAxisId="left"
-              stroke="#5B6B61"
+              stroke="#4E6454"
               fontSize={13}
               tickFormatter={(v: number) => `${v}q`}
             />
             <YAxis
               yAxisId="right"
               orientation="right"
-              stroke="#2E5E44"
+              stroke="#356B3D"
               fontSize={13}
               tickFormatter={(v: number) => `₹${v}`}
             />
             <Tooltip
               contentStyle={{
                 backgroundColor: '#FFFFFF',
-                borderColor: '#DDE5DF',
-                color: '#1A241E',
+                borderColor: '#DCE7D3',
+                color: '#163621',
                 fontSize: '14px',
                 borderRadius: '8px',
               }}
@@ -103,7 +103,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               <ReferenceLine
                 yAxisId="left"
                 y={cropData.glut_threshold_q}
-                stroke="#436652"
+                stroke="#8F6518"
                 strokeDasharray="4 4"
               />
             )}
@@ -112,8 +112,8 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="supply_q"
               name="Incoming Supply (q)"
-              stroke="#5B6B61"
-              fill="#EBF2EE"
+              stroke="#4E6454"
+              fill="#DCEFD4"
               fillOpacity={0.7}
               strokeWidth={2}
             />
@@ -122,7 +122,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p50"
               name="Likely Price (₹/q)"
-              stroke="#2E5E44"
+              stroke="#356B3D"
               strokeWidth={2.5}
               dot={{ r: 3 }}
             />
@@ -131,7 +131,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p90"
               name="High Price (₹/q)"
-              stroke="#9FB8A9"
+              stroke="#7CB359"
               strokeDasharray="3 3"
               strokeWidth={1.8}
               dot={false}
@@ -141,7 +141,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
               type="monotone"
               dataKey="p10"
               name="Low Price (₹/q)"
-              stroke="#436652"
+              stroke="#8F6518"
               strokeDasharray="3 3"
               strokeWidth={1.5}
               dot={false}

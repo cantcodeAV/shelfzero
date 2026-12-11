@@ -24,10 +24,10 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
         {blocks.map((blk) => {
           const color =
             blk.gap_severity === 'CRITICAL'
-              ? '#1E3D2C'
+              ? '#A83B2D'
               : blk.gap_severity === 'HIGH'
-              ? '#436652'
-              : '#2E5E44';
+              ? '#8F6518'
+              : '#356B3D';
           const radius = Math.max(14, Math.min(32, blk.gap_q / 32));
 
           return (
@@ -66,8 +66,8 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
             center={[b.lat, b.lng]}
             radius={5}
             pathOptions={{
-              color: '#2E5E44',
-              fillColor: '#2E5E44',
+              color: '#356B3D',
+              fillColor: '#356B3D',
               fillOpacity: 0.9,
               weight: 1.5,
             }}

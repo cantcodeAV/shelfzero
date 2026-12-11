@@ -63,7 +63,7 @@ export const VerifyPage: React.FC = () => {
       : secondaryBuyers.filter((b) => b.tier === buyerTierFilter);
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
       <section className="rounded-sm border border-border bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -106,17 +106,17 @@ export const VerifyPage: React.FC = () => {
             <div className="h-60 rounded-sm border border-border bg-bg p-3 xl:col-span-8">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={horizonData.timeline}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-                  <XAxis dataKey="label" stroke="#5B6B61" fontSize={13} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                  <XAxis dataKey="label" stroke="#4E6454" fontSize={13} />
                   <YAxis
-                    stroke="#5B6B61"
+                    stroke="#4E6454"
                     fontSize={12}
                     tickFormatter={(v: number) => `₹${(v / 1000).toFixed(0)}k`}
                   />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
-                      borderColor: '#DDE5DF',
+                      borderColor: '#DCE7D3',
                       fontSize: '13px',
                     }}
                   />
@@ -124,13 +124,13 @@ export const VerifyPage: React.FC = () => {
                   <Bar
                     dataKey="naive_net_inr"
                     name="Usual Baseline (₹)"
-                    fill="#5B6B61"
+                    fill="#4E6454"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="shelfzero_net_inr"
                     name="With ShelfZero (₹)"
-                    fill="#2E5E44"
+                    fill="#356B3D"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>

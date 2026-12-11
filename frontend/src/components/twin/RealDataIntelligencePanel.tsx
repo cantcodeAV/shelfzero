@@ -184,15 +184,15 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={mandiData.forecast_7d?.days ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#5B6B61' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#5B6B61' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#4E6454' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#4E6454' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DDE5DF', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DCE7D3', fontSize: 13 }}
                     />
-                    <Area type="monotone" dataKey="price_p90" stroke="#9FB8A9" fill="#EBF2EE" fillOpacity={0.5} name="High (₹/q)" />
-                    <Area type="monotone" dataKey="price_p50" stroke="#2E5E44" fill="#EBF2EE" fillOpacity={0.55} name="Likely (₹/q)" />
-                    <Area type="monotone" dataKey="price_p10" stroke="#5B6B61" fill="#EFF5F1" fillOpacity={0.4} name="Low (₹/q)" />
+                    <Area type="monotone" dataKey="price_p90" stroke="#7CB359" fill="#DCEFD4" fillOpacity={0.5} name="High (₹/q)" />
+                    <Area type="monotone" dataKey="price_p50" stroke="#356B3D" fill="#DCEFD4" fillOpacity={0.55} name="Likely (₹/q)" />
+                    <Area type="monotone" dataKey="price_p10" stroke="#4E6454" fill="#FDF6E3" fillOpacity={0.4} name="Low (₹/q)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -212,13 +212,13 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={mandiData.historical_monthly_trend ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#5B6B61' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#5B6B61' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#4E6454' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#4E6454' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DDE5DF', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DCE7D3', fontSize: 13 }}
                     />
-                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#2E5E44" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
+                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#356B3D" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>

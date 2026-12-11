@@ -52,7 +52,7 @@ export const QrPassportPage: React.FC = () => {
   const chainValid = auditResult ? auditResult.chain_valid : (passport?.chain_valid ?? true);
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-6">
+    <div className="space-y-6 p-4 sm:p-6">
       {/* HEADER: SAFE RECORD OF YOUR CROP */}
       <section className="rounded-sm border border-border bg-surface p-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
