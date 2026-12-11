@@ -73,7 +73,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('compressor_fail', 'TRK-01')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-moss hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-2 text-sm font-medium text-soil transition-colors hover:bg-soil-tint disabled:opacity-50"
             title="Replay Mendeley DHT22 controlled heat spike (+12°C) on TRK-01"
           >
             <Zap className="h-4 w-4 text-soil" />
@@ -84,7 +84,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('door_open', 'CHM-PMP-EVAP1')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-moss hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-2 text-sm font-medium text-soil transition-colors hover:bg-soil-tint disabled:opacity-50"
             title="Replay Zenodo 15130001 cold-room door-open trace on CHM-PMP-EVAP1"
           >
             <DoorOpen className="h-4 w-4 text-soil" />
@@ -95,7 +95,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('highway_jam', 'TRK-01')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-moss hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-2 text-sm font-medium text-soil transition-colors hover:bg-soil-tint disabled:opacity-50"
             title="Inject 6-hour NH-160 Kasara Ghat blockage"
           >
             <TrafficCone className="h-4 w-4 text-soil" />
@@ -106,7 +106,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1')}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-moss hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-2 text-sm font-medium text-soil transition-colors hover:bg-soil-tint disabled:opacity-50"
             title="Inject gas ripening spike in mixed chamber"
           >
             <FlaskConical className="h-4 w-4 text-soil" />
@@ -117,7 +117,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             type="button"
             disabled={busy}
             onClick={() => void reset()}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-ink transition-colors hover:border-moss hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-2 text-sm font-medium text-soil transition-colors hover:bg-soil-tint disabled:opacity-50"
             title="Reset simulation back to clean initial state"
           >
             <RotateCcw className="h-4 w-4 text-soil" />

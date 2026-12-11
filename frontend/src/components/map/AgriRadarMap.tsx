@@ -1,6 +1,5 @@
 import React, { useMemo, useRef } from 'react';
 import L from 'leaflet';
-import { Store, Warehouse } from 'lucide-react';
 import { MapContainer, Marker, Polyline, Popup, TileLayer } from 'react-leaflet';
 import type { Lot, MarketNode, SecondaryBuyer, StorageHub, Truck } from '../../types/shelfzero';
 
@@ -39,7 +38,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const hubIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:2px;background:#FFFFFF;border:2px solid #5B6B61;color:#5B6B61;font-weight:700;font-size:11px;">HUB</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:2px;background:#FFFFFF;border:2px solid #4E6454;color:#4E6454;font-weight:700;font-size:11px;">HUB</div>`,
         [32, 32],
       ),
     [],
@@ -48,7 +47,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const marketIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;background:#5B6B61;border:2px solid #FFFFFF;color:#FFFFFF;font-weight:700;font-size:10px;">APMC</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:999px;background:#4E6454;border:2px solid #FFFFFF;color:#FFFFFF;font-weight:700;font-size:10px;">APMC</div>`,
         [38, 38],
       ),
     [],
@@ -57,7 +56,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const buyerIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:2px;background:#EBF2EE;border:2px solid #5B6B61;color:#1A241E;font-weight:700;font-size:10px;">B</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:2px;background:#DCEFD4;border:2px solid #4E6454;color:#163621;font-weight:700;font-size:10px;">B</div>`,
         [22, 22],
       ),
     [],
@@ -75,7 +74,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
     const existing = truckIconCacheRef.current.get(key);
     if (existing) return existing;
     const bg =
-      worstRisk === 'RED' ? '#1E3D2C' : worstRisk === 'AMBER' ? '#436652' : '#2E5E44';
+      worstRisk === 'RED' ? '#A83B2D' : worstRisk === 'AMBER' ? '#8F6518' : '#356B3D';
     const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
     const icon = makeDivIcon(
       `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:2px;background:${bg};border:2px solid #FFFFFF;color:#FFFFFF;font-weight:700;font-size:11px;white-space:nowrap;">
@@ -111,10 +110,10 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
             const trkLots = trk.lot_ids.map((id) => lotsById[id]).filter(Boolean);
             const hasRed = trkLots.some((l) => l.risk_status === 'RED');
             const color = hasRed
-              ? '#1E3D2C'
+              ? '#A83B2D'
               : trk.rerouted
-              ? '#2E5E44'
-              : '#5B6B61';
+              ? '#356B3D'
+              : '#4E6454';
 
             return (
               <Polyline
@@ -270,12 +269,8 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full bg-brick" /> Spoiling
         </span>
-        <span className="inline-flex items-center gap-1.5 text-soil">
-          <Warehouse className="h-3.5 w-3.5" /> Storage Hub
-        </span>
-        <span className="inline-flex items-center gap-1.5 text-soil">
-          <Store className="h-3.5 w-3.5" /> Market
-        </span>
+        <span className="text-soil">■ Storage Hub</span>
+        <span className="text-soil">● Market</span>
       </div>
     </div>
   );

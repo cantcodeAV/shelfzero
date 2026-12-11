@@ -105,7 +105,7 @@ export const StoragePage: React.FC = () => {
         ];
 
   return (
-    <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 p-5 sm:p-6 xl:grid-cols-12">
+    <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
       {/* LEFT: Nearby Storage Hubs & Micro-Storage Booking */}
       <div className="space-y-5 xl:col-span-7">
         <div className="rounded-sm border border-border bg-surface p-5">
@@ -344,14 +344,14 @@ export const StoragePage: React.FC = () => {
           <div className="mt-4 h-56 w-full rounded-sm border border-border bg-bg p-3">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={telemetryData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-                <XAxis dataKey="t" stroke="#5B6B61" fontSize={12} />
-                <YAxis yAxisId="left" stroke="#5B6B61" fontSize={12} />
-                <YAxis yAxisId="right" orientation="right" stroke="#2E5E44" fontSize={12} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                <XAxis dataKey="t" stroke="#4E6454" fontSize={12} />
+                <YAxis yAxisId="left" stroke="#4E6454" fontSize={12} />
+                <YAxis yAxisId="right" orientation="right" stroke="#356B3D" fontSize={12} />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: '#FFFFFF',
-                    borderColor: '#DDE5DF',
+                    borderColor: '#DCE7D3',
                     fontSize: '13px',
                   }}
                 />
@@ -360,7 +360,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="temp_c"
                   name="Temp (°C)"
-                  stroke="#5B6B61"
+                  stroke="#4E6454"
                   strokeWidth={2.2}
                 />
                 <Line
@@ -368,7 +368,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="rh_pct"
                   name="RH (%)"
-                  stroke="#2E5E44"
+                  stroke="#356B3D"
                   strokeWidth={2.2}
                 />
               </LineChart>

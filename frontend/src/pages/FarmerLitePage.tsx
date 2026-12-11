@@ -136,7 +136,7 @@ export const FarmerLitePage: React.FC = () => {
   };
 
   return (
-    <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-6 p-5 sm:p-6 xl:grid-cols-12">
+    <div className="mx-auto grid max-w-6xl grid-cols-1 gap-6 p-4 sm:p-6 xl:grid-cols-12">
       {/* LEFT: Farmer Home & Intake */}
       <div className="space-y-5 rounded-sm border border-border bg-surface p-5 sm:p-6 xl:col-span-7">
         {/* Language Picker + Voice Read-Aloud */}

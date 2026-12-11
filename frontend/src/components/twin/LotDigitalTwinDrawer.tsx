@@ -182,14 +182,14 @@ export const LotDigitalTwinDrawer: React.FC = () => {
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
-                  <XAxis dataKey="tick" stroke="#5B6B61" fontSize={12} />
-                  <YAxis yAxisId="left" stroke="#5B6B61" fontSize={12} />
-                  <YAxis yAxisId="right" orientation="right" stroke="#2E5E44" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                  <XAxis dataKey="tick" stroke="#4E6454" fontSize={12} />
+                  <YAxis yAxisId="left" stroke="#4E6454" fontSize={12} />
+                  <YAxis yAxisId="right" orientation="right" stroke="#356B3D" fontSize={12} />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#FFFFFF',
-                      borderColor: '#DDE5DF',
+                      borderColor: '#DCE7D3',
                       fontSize: '13px',
                     }}
                   />
@@ -198,7 +198,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     type="monotone"
                     dataKey="temp"
                     name="Temp (°C)"
-                    stroke="#5B6B61"
+                    stroke="#4E6454"
                     strokeWidth={2}
                     dot={false}
                   />
@@ -207,7 +207,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     type="monotone"
                     dataKey="rsl"
                     name="Freshness (h)"
-                    stroke="#2E5E44"
+                    stroke="#356B3D"
                     strokeWidth={2.5}
                     dot={false}
                   />

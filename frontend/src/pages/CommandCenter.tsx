@@ -25,7 +25,7 @@ export const CommandCenter: React.FC = () => {
   const redLots = lots.filter((l) => l.risk_status === 'RED');
 
   return (
-    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-6">
+    <div className="space-y-5 p-4 sm:p-6">
       {/* Top KPI Summary Strip */}
       <KpiStrip kpis={kpis} />
 
