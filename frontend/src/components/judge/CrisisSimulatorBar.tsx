@@ -1,20 +1,23 @@
-
-
 import React, { useState } from 'react';
-import {
-  Activity,
-  AlertTriangle,
-  Bell,
-  Cpu,
-  DoorOpen,
-  FlaskConical,
-  Info,
-  Radio,
-  RotateCcw,
-  TrafficCone,
-  Zap,
-} from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Icon } from '../ui/Icon';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
+import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
+import type { FarmerLanguage, UserRole } from '../../types/shelfzero';
+
+const ROLES: { id: UserRole; label: string; routeHint?: string }[] = [
+  { id: 'command_operator', label: 'Operator View', routeHint: '/' },
+  { id: 'farmer', label: 'Farmer', routeHint: '/farmer' },
+  { id: 'dispatcher', label: 'Truck Coordinator', routeHint: '/decisions' },
+  { id: 'hub_manager', label: 'Storage Operator', routeHint: '/storage' },
+  { id: 'auditor', label: 'Buyer / Record Check', routeHint: '/passport/LOT-NSK-104' },
+];
+
+const LANGUAGES: { code: FarmerLanguage; label: string; short: string }[] = [
+  { code: 'en', label: 'English', short: 'English' },
+  { code: 'mr', label: 'मराठी (Marathi)', short: 'मराठी' },
+  { code: 'hi', label: 'हिंदी (Hindi)', short: 'हिंदी' },
+];
 
 export const CrisisSimulatorBar: React.FC = () => {
   const {
@@ -22,207 +25,248 @@ export const CrisisSimulatorBar: React.FC = () => {
     simTime,
     virtualMode,
     alerts,
+    role,
+    setRole,
     toggleSensorMode,
     setAssumptionsOpen,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
+  const { language, setLanguage } = useSiteLanguage();
   const { busy, triggerCrisis, reset } = useCrisisRescue();
+  const navigate = useNavigate();
+
   const [bellOpen, setBellOpen] = useState(false);
+  const [simMenuOpen, setSimMenuOpen] = useState(false);
+  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
   const formattedClock = simTime ? simTime.replace('T', ' ').replace('Z', ' UTC') : 'Syncing...';
+  const currentRoleLabel = ROLES.find((r) => r.id === role)?.label ?? 'Operator View';
+  const currentLangShort = LANGUAGES.find((l) => l.code === language)?.short ?? 'English';
+
+  const closeAllMenus = () => {
+    setBellOpen(false);
+    setSimMenuOpen(false);
+    setRoleMenuOpen(false);
+    setLangMenuOpen(false);
+  };
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/90 bg-slate-950/95 backdrop-blur-md">
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
-        {/* Brand & Live Pipeline Status */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl border border-emerald-500/40 bg-emerald-500/15 shadow-lg shadow-emerald-950/50">
-              <Activity className="h-5 w-5 text-emerald-400" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="text-base font-extrabold tracking-tight text-white">
-                  SHELF<span className="text-emerald-400">ZERO</span>
-                </span>
-                <span className="rounded border border-emerald-500/30 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
-                  AG-06 TWIN
-                </span>
-                <span
-                  className="hidden rounded border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-sky-300 sm:inline"
-                  title="Backed by ShelfZero Real Data Pack v2 (CEDA 2019-2025, Open-Meteo ERA5, NASA POWER, Zenodo/Mendeley IoT, OSRM 15x15)"
-                >
-                  REAL DATA v2
-                </span>
-              </div>
-              <p className="hidden text-[10px] font-medium tracking-wide text-slate-400 xl:block">
-                Sense → Predict → Decide → Coordinate → Verify
+    <header className="sticky top-0 z-40 border-b border-moss-dark bg-moss-dark text-surface">
+      <div className="flex h-20 items-center justify-between gap-4 px-5 sm:px-7">
+        {/* Left: Brand + Live Clock */}
+        <div className="flex min-w-0 items-center gap-5">
+          <div className="flex items-center gap-3.5">
+            <Icon name="sprout" className="h-8 w-8 shrink-0 text-sand" />
+            <div className="min-w-0">
+              <span className="font-heading text-2xl font-bold tracking-tight text-surface">
+                ShelfZero
+              </span>
+              <p className="hidden truncate text-sm text-moss-tint xl:block">
+                Harvest freshness, market prices &amp; shared transport
               </p>
             </div>
           </div>
 
-          <div className="hidden items-center gap-2 rounded-lg border border-slate-800 bg-slate-900/90 px-2.5 py-1 text-xs md:flex">
+          <div className="hidden items-center gap-2 rounded-sm border border-surface/30 bg-transparent px-3.5 py-1.5 text-sm 2xl:flex">
             <span
-              className={`h-2 w-2 rounded-full ${
+              className={`h-2 w-2 rounded-sm ${
                 wsStatus === 'connected'
-                  ? 'animate-pulse bg-emerald-400'
+                  ? 'bg-sand'
                   : wsStatus === 'polling_fallback'
-                  ? 'bg-amber-400'
-                  : 'bg-slate-500'
+                  ? 'bg-ochre-tint'
+                  : 'bg-moss-tint/60'
               }`}
             />
-            <span className="font-mono text-[11px] text-slate-300">{formattedClock}</span>
+            <span className="tabular-nums text-sm text-moss-tint">{formattedClock}</span>
           </div>
         </div>
 
-        {/* Judge Crisis Simulator Fault Triggers */}
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 hidden text-[10px] font-bold uppercase tracking-wider text-slate-500 lg:inline">
-            Crisis Sim:
-          </span>
-          <button
-            disabled={busy}
-            onClick={() => void triggerCrisis('compressor_fail', 'TRK-01')}
-            className="flex items-center gap-1.5 rounded-lg border border-rose-500/40 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 transition hover:border-rose-400 hover:bg-rose-500/20 disabled:opacity-50"
-            title="Replay Mendeley DHT22 controlled heat spike (+12°C REAL_WAVEFORM_REPLAY) on TRK-01"
-          >
-            <Zap className="h-3.5 w-3.5 text-rose-400" />
-            <span>Compressor +12°C</span>
-          </button>
+        {/* Right: Test Alerts + Bell + Data Info + Switch View + Language Dropdown (far right) */}
+        <div className="flex shrink-0 items-center gap-2.5">
+          {/* Compact Simulator & Sensor Controls Dropdown */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !simMenuOpen;
+                closeAllMenus();
+                setSimMenuOpen(next);
+              }}
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
+            >
+              <Icon name="sliders" className="h-4 w-4 text-sand" />
+              <span className="hidden lg:inline">Test Alerts</span>
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
+            </button>
 
-          <button
-            disabled={busy}
-            onClick={() => void triggerCrisis('door_open', 'CHM-PMP-EVAP1')}
-            className="flex items-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition hover:border-amber-400 hover:bg-amber-500/20 disabled:opacity-50"
-            title="Replay Zenodo 15130001 cold-room door-open trace (REAL_WAVEFORM_REPLAY) on CHM-PMP-EVAP1"
-          >
-            <DoorOpen className="h-3.5 w-3.5 text-amber-400" />
-            <span>Door Open</span>
-          </button>
+            {simMenuOpen && (
+              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2">
+                <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
+                  Simulate Corridor Faults
+                </div>
+                <div className="mt-1 space-y-1">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void triggerCrisis('compressor_fail', 'TRK-01');
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                  >
+                    <span>Heat spike (TRK-01)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void triggerCrisis('door_open', 'CHM-PMP-EVAP1');
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                  >
+                    <span>Door open (Storage)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void triggerCrisis('highway_jam', 'TRK-01');
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                  >
+                    <span>6h Road jam (NH-160)</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1');
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
+                  >
+                    <span>Gas alert (Mixed room)</span>
+                  </button>
+                </div>
 
-          <button
-            disabled={busy}
-            onClick={() => void triggerCrisis('highway_jam', 'TRK-01')}
-            className="flex items-center gap-1.5 rounded-lg border border-orange-500/40 bg-orange-500/10 px-2.5 py-1.5 text-xs font-semibold text-orange-300 transition hover:border-orange-400 hover:bg-orange-500/20 disabled:opacity-50"
-            title="Inject 6-hour NH-160 Kasara Ghat blockage"
-          >
-            <TrafficCone className="h-3.5 w-3.5 text-orange-400" />
-            <span>6h Highway Jam</span>
-          </button>
+                <div className="my-2 border-t border-border" />
 
-          <button
-            disabled={busy}
-            onClick={() => void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1')}
-            className="flex items-center gap-1.5 rounded-lg border border-purple-500/40 bg-purple-500/10 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition hover:border-purple-400 hover:bg-purple-500/20 disabled:opacity-50"
-            title="Inject ethylene cross-contamination spike in mixed chamber"
-          >
-            <FlaskConical className="h-3.5 w-3.5 text-purple-400" />
-            <span className="hidden sm:inline">Ethylene Breach</span>
-          </button>
-
-          <button
-            disabled={busy}
-            onClick={() => void reset()}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-800/90 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-slate-500 hover:bg-slate-700 disabled:opacity-50"
-            title="Reset simulation back to clean initial demo state"
-          >
-            <RotateCcw className="h-3.5 w-3.5 text-slate-300" />
-            <span>Reset</span>
-          </button>
-        </div>
-
-        {/* Right Controls: Sensor Toggle, Alerts Bell, Assumptions */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => void toggleSensorMode()}
-            className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-              virtualMode
-                ? 'border-sky-500/40 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20'
-                : 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200 shadow-sm shadow-emerald-500/20'
-            }`}
-            title="Switch between deterministic Virtual Simulator and live ESP32+DHT22 hardware webhook"
-          >
-            {virtualMode ? <Radio className="h-3.5 w-3.5" /> : <Cpu className="h-3.5 w-3.5 animate-pulse" />}
-            <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
-          </button>
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void toggleSensorMode();
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint"
+                  >
+                    <span>{virtualMode ? 'Mode: Virtual Sim' : 'Mode: ESP32 Live'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void reset();
+                      setSimMenuOpen(false);
+                    }}
+                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink disabled:opacity-50"
+                  >
+                    <span>Reset demo state</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Live Alerts Bell */}
           <div className="relative">
             <button
-              onClick={() => setBellOpen((o) => !o)}
-              className={`relative flex h-8 w-8 items-center justify-center rounded-lg border transition ${
+              type="button"
+              onClick={() => {
+                const next = !bellOpen;
+                closeAllMenus();
+                setBellOpen(next);
+              }}
+              aria-label="Open alerts feed"
+              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-sm border ${
                 unresolvedAlerts.length > 0
-                  ? 'border-rose-500/50 bg-rose-500/15 text-rose-300'
-                  : 'border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700'
+                  ? 'border-brick bg-brick-tint text-brick'
+                  : 'border-surface/35 bg-transparent text-surface hover:border-surface/70 hover:bg-moss'
               }`}
-              title="Live Biological & Cold-Chain Alerts"
+              title="Live alerts"
             >
-              <Bell className="h-4 w-4" />
+              <Icon name="bell" className="h-4 w-4" />
               {unresolvedAlerts.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-500 px-1 text-[10px] font-bold text-white">
+                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-sm bg-brick px-1 text-sm font-semibold text-surface">
                   {unresolvedAlerts.length}
                 </span>
               )}
             </button>
 
             {bellOpen && (
-              <div className="absolute right-0 mt-2 w-80 rounded-xl border border-slate-700 bg-slate-900 p-3 shadow-2xl">
-                <div className="mb-2 flex items-center justify-between border-b border-slate-800 pb-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-300">
-                    Corridor Alert Feed
-                  </span>
+              <div className="absolute right-0 mt-2 w-80 rounded-sm border border-border bg-surface p-4 sm:w-96">
+                <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
+                  <span className="text-base font-semibold text-soil">Alerts</span>
                   <button
+                    type="button"
                     onClick={() => setBellOpen(false)}
-                    className="text-[11px] text-slate-400 hover:text-white"
+                    className="text-sm font-medium text-moss hover:underline"
                   >
                     Close
                   </button>
                 </div>
                 {alerts.length === 0 ? (
-                  <p className="py-4 text-center text-xs text-slate-500">
-                    No active thermal or transit excursions.
+                  <p className="py-4 text-center text-base text-ink-muted">
+                    No active alerts right now.
                   </p>
                 ) : (
-                  <div className="max-h-64 space-y-2 overflow-y-auto">
+                  <div className="max-h-72 space-y-2.5 overflow-y-auto">
                     {alerts.slice(0, 6).map((a) => (
                       <div
                         key={a.alert_id}
-                        className={`rounded-lg border p-2 text-xs ${
+                        className={`rounded-sm border p-3 text-sm ${
                           a.resolved
-                            ? 'border-slate-800 bg-slate-950/60 text-slate-400'
-                            : 'border-rose-500/40 bg-rose-950/30 text-rose-200'
+                            ? 'border-border bg-bg text-ink-muted'
+                            : 'border-brick bg-brick-tint text-ink'
                         }`}
                       >
-                        <div className="flex items-center justify-between font-mono text-[10px]">
-                          <span className="flex items-center gap-1 font-bold">
-                            <AlertTriangle className="h-3 w-3" />
+                        <div className="flex items-center justify-between font-semibold">
+                          <span className="flex items-center gap-1.5">
+                            <Icon name="alert" className="h-4 w-4 text-brick" />
                             {a.lot_id ?? a.node_id}
                           </span>
-                          <span>{a.resolved ? 'RESOLVED' : 'ACTIVE RED'}</span>
+                          <span className={a.resolved ? 'text-ink-muted' : 'text-brick'}>
+                            {a.resolved ? 'Resolved' : 'Spoiling'}
+                          </span>
                         </div>
-                        <p className="mt-1 text-[11px] leading-snug">{a.message}</p>
+                        <p className="mt-1 text-sm leading-snug">{a.message}</p>
                         {a.lot_id && (
-                          <div className="mt-1.5 flex gap-2">
+                          <div className="mt-2 flex gap-3">
                             <button
+                              type="button"
                               onClick={() => {
                                 setSelectedLotId(a.lot_id!);
                                 setBellOpen(false);
                               }}
-                              className="text-[10px] font-semibold text-sky-400 hover:underline"
+                              className="text-sm font-semibold text-moss hover:underline"
                             >
-                              Open Twin
+                              View details
                             </button>
                             {!a.resolved && (
                               <button
+                                type="button"
                                 onClick={() => {
                                   void openRescueModalForLot(a.lot_id!);
                                   setBellOpen(false);
                                 }}
-                                className="text-[10px] font-semibold text-emerald-400 hover:underline"
+                                className="text-sm font-semibold text-brick hover:underline"
                               >
-                                Rescue Cascade →
+                                Save my crop →
                               </button>
                             )}
                           </div>
@@ -235,14 +279,107 @@ export const CrisisSimulatorBar: React.FC = () => {
             )}
           </div>
 
+          {/* Data Info */}
           <button
-            onClick={() => setAssumptionsOpen(true)}
-            className="flex items-center gap-1 rounded-lg border border-slate-700 bg-slate-900 px-2.5 py-1.5 text-xs font-semibold text-slate-200 transition hover:border-emerald-500/50 hover:text-emerald-300"
-            title="Data Sources, Q10 Calibration Assumptions & Real-World Limitations"
+            type="button"
+            onClick={() => {
+              closeAllMenus();
+              setAssumptionsOpen(true);
+            }}
+            className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
+            title="Data sources and assumptions"
           >
-            <Info className="h-3.5 w-3.5 text-emerald-400" />
-            <span className="hidden sm:inline">Assumptions</span>
+            <Icon name="info" className="h-4 w-4 text-sand" />
+            <span className="hidden xl:inline">Data info</span>
           </button>
+
+          {/* Switch View Dropdown (beside Data Info) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !roleMenuOpen;
+                closeAllMenus();
+                setRoleMenuOpen(next);
+              }}
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
+              title="Switch View"
+            >
+              <Icon name="user" className="h-4 w-4 text-sand" />
+              <span className="hidden max-w-[150px] truncate md:inline">{currentRoleLabel}</span>
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
+            </button>
+
+            {roleMenuOpen && (
+              <div className="absolute right-0 mt-2 w-60 rounded-sm border border-border bg-surface p-2">
+                <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
+                  Switch View
+                </div>
+                <div className="mt-1 space-y-1">
+                  {ROLES.map((r) => (
+                    <button
+                      key={r.id}
+                      type="button"
+                      onClick={() => {
+                        setRole(r.id);
+                        setRoleMenuOpen(false);
+                        if (r.routeHint) navigate(r.routeHint);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
+                        role === r.id
+                          ? 'bg-moss font-semibold text-surface'
+                          : 'text-ink hover:bg-soil-tint'
+                      }`}
+                    >
+                      <span className="truncate">{r.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Language Switcher Dropdown (far top-right corner, English default/first) */}
+          <div data-no-translate="true" className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !langMenuOpen;
+                closeAllMenus();
+                setLangMenuOpen(next);
+              }}
+              aria-label="Select language"
+              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
+            >
+              <Icon name="globe" className="h-4 w-4 text-sand" />
+              <span>{currentLangShort}</span>
+              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
+            </button>
+
+            {langMenuOpen && (
+              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2">
+                <div className="space-y-1">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
+                        language === l.code
+                          ? 'bg-moss font-semibold text-surface'
+                          : 'text-ink hover:bg-soil-tint'
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

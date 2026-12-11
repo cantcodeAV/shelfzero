@@ -1,16 +1,5 @@
 import React, { useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  DoorOpen,
-  Droplets,
-  PlusCircle,
-  Radio,
-  Thermometer,
-  Warehouse,
-} from 'lucide-react';
-import {
   CartesianGrid,
   Line,
   LineChart,
@@ -19,6 +8,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useShelfZeroState } from '../hooks';
 
 export const StoragePage: React.FC = () => {
@@ -59,9 +49,9 @@ export const StoragePage: React.FC = () => {
     if (!activeChamber || !bookLotId) return;
     try {
       await bookStorageSlot(bookLotId, activeChamber.chamber_id);
-      setBookStatus(`Booked ${bookLotId} into ${activeChamber.name} & logged SHA-256 block.`);
+      setBookStatus(`Space reserved for ${bookLotId} in ${activeChamber.name} and saved to crop record.`);
     } catch (err: unknown) {
-      setBookStatus(err instanceof Error ? err.message : 'Booking failed');
+      setBookStatus(err instanceof Error ? err.message : 'Could not reserve space right now');
     }
   };
 
@@ -74,10 +64,10 @@ export const StoragePage: React.FC = () => {
       force: !virtualMode,
     });
     if (!res.accepted) {
-      setIotMsg(res.reason ?? 'Switch to ESP32 Live mode first to accept external packets.');
+      setIotMsg(res.reason ?? 'Switch to ESP32 Live mode first to accept external sensor packets.');
     } else {
       setIotMsg(
-        `ESP32 packet ingested on ${simNodeId} (${simTemp}°C, ${simRh}% RH). Affected: ${
+        `Sensor update received for ${simNodeId} (${simTemp}°C, ${simRh}% RH). Updated batches: ${
           res.affected_lot_ids.join(', ') || 'none'
         }`,
       );
@@ -105,36 +95,33 @@ export const StoragePage: React.FC = () => {
         ];
 
   return (
-    <div className="grid grid-cols-1 gap-5 p-4 xl:grid-cols-12">
-      {/* LEFT 60% (7 cols): FEFO Chamber Crate Grid + Micro-Storage Sharing */}
-      <div className="space-y-4 xl:col-span-7">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
+    <div className="w-full space-y-4 p-4 sm:p-5">
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+      {/* LEFT: Nearby Storage Hubs */}
+      <div className="flex flex-col space-y-4 xl:col-span-7">
+        <div className="flex-1 rounded-sm border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <div className="flex items-center gap-2">
-                <Warehouse className="h-5 w-5 text-emerald-400" />
-                <h1 className="text-base font-extrabold text-white">
-                  Storage Operator FEFO Chamber Console
-                </h1>
-              </div>
-              <p className="text-xs text-slate-400">
-                Crate-level FEFO expiry ordering, ethylene/odor conflict diagnostics &amp; village micro-storage sharing
+              <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+                Nearby Storage Rooms &amp; Space
+              </h1>
+              <p className="mt-1 text-base text-ink-muted">
+                Check temperature, free space, and reserve room for your crop
               </p>
             </div>
           </div>
 
-          {/* Hub & Chamber Cards */}
           <div className="mt-4 space-y-4">
             {hubs.map((hub) => (
-              <div key={hub.hub_id} className="rounded-xl border border-slate-800 bg-slate-950 p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-sky-300">
-                    {hub.name} ({hub.block} Block)
+              <div key={hub.hub_id} className="rounded-sm border border-border bg-bg p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-base font-bold text-soil">
+                    {hub.name} ({hub.block})
                   </span>
-                  <span className="font-mono text-[10px] text-slate-500">{hub.hub_id}</span>
+                  <span className="tabular-nums text-sm text-ink-muted">{hub.hub_id}</span>
                 </div>
 
-                <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2">
+                <div className={`mt-3 grid grid-cols-1 gap-3 ${hub.chambers.length > 1 ? 'md:grid-cols-2' : ''}`}>
                   {hub.chambers.map((ch) => {
                     const isSelected = ch.chamber_id === activeChamber?.chamber_id;
                     const utilPct = Math.min(100, Math.round((ch.occupied_q / ch.capacity_q) * 100));
@@ -149,97 +136,93 @@ export const StoragePage: React.FC = () => {
                           setActiveChamberId(ch.chamber_id);
                           setSimNodeId(ch.chamber_id);
                         }}
-                        className={`cursor-pointer rounded-xl border p-3.5 transition ${
+                        className={`cursor-pointer rounded-sm border bg-surface p-4 ${
                           isSelected
-                            ? 'border-emerald-500/60 bg-emerald-950/20 ring-1 ring-emerald-500/30'
-                            : 'border-slate-800 bg-slate-900/70 hover:border-slate-700'
+                            ? 'border-moss bg-moss-tint'
+                            : 'border-border hover:border-soil'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-start justify-between gap-2">
                           <div>
-                            <div className="text-xs font-extrabold text-white">{ch.name}</div>
-                            <span className="font-mono text-[10px] uppercase text-emerald-300">
-                              Tier: {ch.storage_tier} • {ch.occupied_q}q / {ch.capacity_q}q ({utilPct}%)
+                            <div className="text-base font-bold text-ink">{ch.name}</div>
+                            <span className="tabular-nums text-sm text-ink-muted">
+                              {ch.storage_tier} • {ch.occupied_q}q / {ch.capacity_q}q ({utilPct}%)
                             </span>
                           </div>
 
-                          <div className="text-right font-mono text-xs">
-                            <div className="font-bold text-white">{ch.temp_c}°C</div>
-                            <div className="text-[10px] text-sky-300">{ch.rh_pct}% RH</div>
+                          <div className="text-right tabular-nums text-sm">
+                            <div className="font-bold text-ink">{ch.temp_c}°C</div>
+                            <div className="text-ink-muted">{ch.rh_pct}% RH</div>
                           </div>
                         </div>
 
                         {ch.door_open_sec > 0 && (
                           <div
-                            className={`mt-2 flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-bold ${
+                            className={`mt-2.5 rounded-sm border px-3 py-1.5 text-sm font-semibold ${
                               ch.door_open_sec > 120
-                                ? 'border-rose-500/40 bg-rose-950/40 text-rose-300'
-                                : 'border-amber-500/40 bg-amber-950/30 text-amber-300'
+                                ? 'border-brick bg-brick-tint text-brick'
+                                : 'border-ochre bg-ochre-tint text-ochre'
                             }`}
                           >
-                            <DoorOpen className="h-3.5 w-3.5" />
-                            <span>
-                              Door Open {ch.door_open_sec}s
-                              {ch.door_open_sec > 120 ? ' (>120s limit)' : ' (within 120s limit)'}
-                            </span>
+                            Door open {ch.door_open_sec}s
+                            {ch.door_open_sec > 120 ? ' (too long)' : ' (ok)'}
                           </div>
                         )}
 
-                        {/* Compatibility Warnings */}
                         {ch.compatibility_warnings.length > 0 && (
-                          <div className="mt-2 space-y-1">
+                          <div className="mt-2.5 space-y-1.5">
                             {ch.compatibility_warnings.map((w, i) => (
                               <div
                                 key={i}
-                                className="flex items-start gap-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 px-2 py-1 text-[10px] text-amber-200"
+                                className="rounded-sm border border-ochre bg-ochre-tint px-3 py-2 text-sm text-ink"
                               >
-                                <AlertTriangle className="mt-0.5 h-3 w-3 shrink-0 text-amber-400" />
-                                <span>{w}</span>
+                                Warning: {w}
                               </div>
                             ))}
                           </div>
                         )}
 
-                        {/* Visual Crate Slots Sorted by FEFO */}
-                        <div className="mt-3 space-y-1.5">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
-                            FEFO Crate Slots (Dispatch First → Last)
+                        {/* Stored Crops Sorted by Urgency */}
+                        <div className="mt-3 space-y-2">
+                          <div className="text-sm font-semibold text-ink-muted">
+                            Stored Crops (Sell first to last)
                           </div>
                           {chLots.length === 0 ? (
-                            <div className="rounded border border-dashed border-slate-800 py-2 text-center text-[11px] text-slate-500">
-                              Empty chamber — ready for micro-storage booking
+                            <div className="rounded-sm border border-dashed border-border py-2.5 text-center text-sm text-ink-muted">
+                              Space available: ready to book
                             </div>
                           ) : (
                             chLots.map((l, idx) => (
-                              <div
+                              <button
                                 key={l.lot_id}
+                                type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   setSelectedLotId(l.lot_id);
                                 }}
-                                className="flex items-center justify-between rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-[11px] hover:border-emerald-500/40"
+                                className="flex min-h-[44px] w-full items-center justify-between rounded-sm border border-border bg-bg px-3 py-2 text-left text-sm hover:border-soil"
                               >
-                                <span className="flex items-center gap-1.5">
-                                  <span className="rounded bg-emerald-500/20 px-1.5 py-0.2 font-mono text-[10px] font-bold text-emerald-300">
-                                    FEFO #{idx + 1}
+                                <span className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-sm bg-moss-tint px-2 py-0.5 tabular-nums font-semibold text-moss">
+                                    #{idx + 1}
                                   </span>
-                                  <span className="font-mono font-bold text-white">{l.lot_id}</span>
-                                  <span className="capitalize text-slate-400">
+                                  <span className="tabular-nums font-bold text-ink">{l.lot_id}</span>
+                                  <span className="capitalize text-ink-muted">
                                     ({l.crop} {l.quantity_q}q)
                                   </span>
                                 </span>
                                 <span
-                                  className={`font-mono font-bold ${
+                                  className={`tabular-nums font-bold ${
                                     l.risk_status === 'RED'
-                                      ? 'text-rose-400'
+                                      ? 'text-brick'
                                       : l.risk_status === 'AMBER'
-                                      ? 'text-amber-300'
-                                      : 'text-emerald-400'
+                                      ? 'text-ochre'
+                                      : 'text-moss'
                                   }`}
                                 >
                                   {l.rsl_hours.toFixed(0)}h
                                 </span>
-                              </div>
+                              </button>
                             ))
                           )}
                         </div>
@@ -251,106 +234,68 @@ export const StoragePage: React.FC = () => {
             ))}
           </div>
         </div>
-
-        {/* Micro-Storage Sharing Booking Card */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-emerald-300">
-            <PlusCircle className="h-4 w-4" />
-            <span>Community Micro-Storage Sharing Booking</span>
-          </div>
-          <div className="mt-3 flex flex-wrap items-center gap-3 text-xs">
-            <select
-              value={bookLotId}
-              onChange={(e) => setBookLotId(e.target.value)}
-              className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
-            >
-              {bookableLots.map((l) => (
-                <option key={l.lot_id} value={l.lot_id}>
-                  {l.lot_id} ({l.crop}, {l.quantity_q}q)
-                </option>
-              ))}
-            </select>
-            <span className="text-slate-400">into selected chamber</span>
-            <span className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1.5 font-mono font-bold text-emerald-300">
-              {activeChamber?.name} ({activeChamber?.chamber_id})
-            </span>
-            <button
-              onClick={() => void handleBookSlot()}
-              className="rounded-xl bg-emerald-500 px-4 py-2 font-extrabold text-slate-950 hover:bg-emerald-400"
-            >
-              Book Micro-Storage Slot
-            </button>
-          </div>
-          {bookStatus && <p className="mt-2 text-xs text-emerald-300">{bookStatus}</p>}
-        </div>
       </div>
 
-      {/* RIGHT 40% (5 cols): Live Chamber Telemetry Charts + ESP32 Sensor Bench */}
-      <div className="space-y-4 xl:col-span-5">
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-          <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+      {/* RIGHT: Chamber Telemetry, Sensor Bench & Micro-Storage Booking */}
+      <div className="flex flex-col space-y-4 xl:col-span-5">
+        <div className="rounded-sm border border-border bg-surface p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <div>
-              <h2 className="text-sm font-extrabold text-white">
-                Live Chamber Telemetry: {activeChamber?.name}
+              <h2 className="font-heading text-lg font-semibold text-soil">
+                Room Conditions: {activeChamber?.name}
               </h2>
-              <p className="text-[11px] text-slate-400">
-                Source: {virtualMode ? 'Deterministic Q10 Virtual Simulator' : 'Live ESP32 + DHT22 Hardware Stream'}
+              <p className="text-sm text-ink-muted">
+                Source: {virtualMode ? 'Virtual Simulator' : 'Live ESP32 + DHT22 Sensor'}
               </p>
             </div>
             <button
+              type="button"
               onClick={() => void toggleSensorMode()}
-              className={`flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-bold ${
+              className={`inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-sm font-semibold ${
                 virtualMode
-                  ? 'border-sky-500/40 bg-sky-500/10 text-sky-300'
-                  : 'border-emerald-500/50 bg-emerald-500/20 text-emerald-200'
+                  ? 'border-soil bg-surface text-soil hover:bg-soil-tint'
+                  : 'border-moss bg-moss-tint text-moss'
               }`}
             >
-              {virtualMode ? <Radio className="h-3.5 w-3.5" /> : <Cpu className="h-3.5 w-3.5 animate-pulse" />}
               <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
             </button>
           </div>
 
           {activeChamber && (
-            <div className="mt-3 grid grid-cols-3 gap-2.5">
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <Thermometer className="h-3.5 w-3.5 text-rose-400" /> Temp
-                </div>
-                <div className="mt-1 font-mono text-lg font-extrabold text-white">
+            <div className="mt-4 grid grid-cols-3 gap-3">
+              <div className="rounded-sm border border-border bg-bg p-3">
+                <div className="text-sm text-ink-muted">Temp</div>
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.temp_c}°C
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <Droplets className="h-3.5 w-3.5 text-sky-400" /> Humidity
-                </div>
-                <div className="mt-1 font-mono text-lg font-extrabold text-white">
+              <div className="rounded-sm border border-border bg-bg p-3">
+                <div className="text-sm text-ink-muted">Humidity</div>
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.rh_pct}%
                 </div>
               </div>
-              <div className="rounded-xl border border-slate-800 bg-slate-950 p-3">
-                <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <DoorOpen className="h-3.5 w-3.5 text-amber-400" /> Door Open
-                </div>
-                <div className="mt-1 font-mono text-lg font-extrabold text-white">
+              <div className="rounded-sm border border-border bg-bg p-3">
+                <div className="text-sm text-ink-muted">Door Open</div>
+                <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.door_open_sec}s
                 </div>
               </div>
             </div>
           )}
 
-          <div className="mt-4 h-56 w-full rounded-xl border border-slate-800 bg-slate-950 p-3">
+          <div className="mt-4 h-56 w-full rounded-sm border border-border bg-bg p-3">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={telemetryData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#1e293b" />
-                <XAxis dataKey="t" stroke="#64748b" fontSize={10} />
-                <YAxis yAxisId="left" stroke="#f43f5e" fontSize={10} />
-                <YAxis yAxisId="right" orientation="right" stroke="#38bdf8" fontSize={10} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#DCE7D3" />
+                <XAxis dataKey="t" stroke="#4E6454" fontSize={12} />
+                <YAxis yAxisId="left" stroke="#4E6454" fontSize={12} />
+                <YAxis yAxisId="right" orientation="right" stroke="#356B3D" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#0f172a',
-                    borderColor: '#334155',
-                    fontSize: '11px',
+                    backgroundColor: '#FFFDF8',
+                    borderColor: '#E1D8C5',
+                    fontSize: '13px',
                   }}
                 />
                 <Line
@@ -358,7 +303,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="temp_c"
                   name="Temp (°C)"
-                  stroke="#f43f5e"
+                  stroke="#4E6454"
                   strokeWidth={2.2}
                 />
                 <Line
@@ -366,7 +311,7 @@ export const StoragePage: React.FC = () => {
                   type="monotone"
                   dataKey="rh_pct"
                   name="RH (%)"
-                  stroke="#38bdf8"
+                  stroke="#356B3D"
                   strokeWidth={2.2}
                 />
               </LineChart>
@@ -374,94 +319,132 @@ export const StoragePage: React.FC = () => {
           </div>
         </div>
 
-        {/* Interactive ESP32 + DHT22 Webhook Simulator Bench */}
-        <div className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-white">
-            <Cpu className="h-4 w-4 text-emerald-400" />
-            <span>ESP32 + DHT22 Live Webhook Test Bench</span>
+        {/* ESP32 Sensor Test Bench */}
+        <div className="rounded-sm border border-border bg-surface p-5">
+          <div className="font-heading text-lg font-semibold text-soil">
+            Sensor Test Bench (ESP32 + DHT22)
           </div>
-          <p className="mt-1 text-xs text-slate-400">
-            Test physical sensor payloads against <code className="text-emerald-300">POST /api/telemetry/ingest</code>{' '}
-            (firmware included in <code className="text-sky-300">iot_optional/esp32_dht22_node.ino</code>).
+          <p className="mt-1 text-sm text-ink-muted">
+            Send a test reading to <code className="tabular-nums text-soil">POST /api/telemetry/ingest</code>.
           </p>
 
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-            <label className="col-span-2 block font-semibold text-slate-300">
-              Target Sensor Node
+          <div className="mt-4 grid grid-cols-2 gap-3 text-base">
+            <label className="col-span-2 block font-medium text-ink">
+              Sensor Location
               <select
                 value={simNodeId}
                 onChange={(e) => setSimNodeId(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                className="mt-1.5 min-h-[48px] w-full rounded-sm border border-border bg-bg px-3 tabular-nums text-sm text-ink"
               >
                 <option value="CHM-PMP-EVAP1">CHM-PMP-EVAP1 (Pimpalgaon Evaporative)</option>
                 <option value="CHM-PMP-ZECC1">CHM-PMP-ZECC1 (Pimpalgaon ZECC)</option>
-                <option value="TRK-01">TRK-01 (Transit Truck — LOT-NSK-104)</option>
+                <option value="TRK-01">TRK-01 (Transit Truck: LOT-NSK-104)</option>
                 <option value="CHM-LSG-SOL1">CHM-LSG-SOL1 (Lasalgaon Solar Hub)</option>
                 <option value="CHM-LSG-AMB1">CHM-LSG-AMB1 (Lasalgaon Onion Chawl)</option>
                 <option value="CHM-SNR-COLD1">CHM-SNR-COLD1 (Sinnar Cold Store)</option>
               </select>
             </label>
 
-            <label className="block font-semibold text-slate-300">
-              DHT22 Temp (°C)
+            <label className="block font-medium text-ink">
+              Temp (°C)
               <input
                 type="number"
                 step={0.5}
                 value={simTemp}
                 onChange={(e) => setSimTemp(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                className="mt-1.5 min-h-[48px] w-full rounded-sm border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
 
-            <label className="block font-semibold text-slate-300">
-              DHT22 RH (%)
+            <label className="block font-medium text-ink">
+              Humidity (%)
               <input
                 type="number"
                 step={1}
                 value={simRh}
                 onChange={(e) => setSimRh(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                className="mt-1.5 min-h-[48px] w-full rounded-sm border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
 
-            <label className="col-span-2 block font-semibold text-slate-300">
-              Reed Switch Door-Open Duration (sec)
+            <label className="col-span-2 block font-medium text-ink">
+              Door Open Duration (seconds)
               <input
                 type="number"
                 min={0}
                 step={15}
                 value={simDoorSec}
                 onChange={(e) => setSimDoorSec(Number(e.target.value))}
-                className="mt-1 w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-white"
+                className="mt-1.5 min-h-[48px] w-full rounded-sm border border-border bg-bg px-3 tabular-nums text-base text-ink"
               />
             </label>
           </div>
 
-          <div className="mt-3 flex flex-wrap gap-2">
+          <div className="mt-4 flex flex-wrap gap-2">
             {virtualMode && (
               <button
+                type="button"
                 onClick={() => void toggleSensorMode(false)}
-                className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-3 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/25"
+                className="min-h-[48px] rounded-sm border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint"
               >
                 1. Enable ESP32 Live Mode
               </button>
             )}
             <button
+              type="button"
               onClick={() => void handlePushEsp32Packet()}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 hover:bg-emerald-400"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Send ESP32 DHT22 Telemetry Packet</span>
+              <span>Send Sensor Reading</span>
             </button>
           </div>
 
           {iotMsg && (
-            <div className="mt-2.5 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-[11px] text-emerald-300">
+            <div className="mt-3 rounded-sm border border-border bg-moss-tint px-3.5 py-2.5 text-sm font-medium text-moss">
               {iotMsg}
             </div>
           )}
         </div>
+
+        {/* Request Storage Space Card */}
+        <div className="flex-1 rounded-sm border border-border bg-surface p-5">
+          <div className="font-heading text-lg font-semibold text-soil">
+            Request Storage Space
+          </div>
+          <div className="mt-3 space-y-3 text-base">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <select
+                aria-label="Select crop batch to store"
+                value={bookLotId}
+                onChange={(e) => setBookLotId(e.target.value)}
+                className="min-h-[48px] flex-1 rounded-sm border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
+              >
+                {bookableLots.map((l) => (
+                  <option key={l.lot_id} value={l.lot_id}>
+                    {l.lot_id} ({l.crop}, {l.quantity_q}q)
+                  </option>
+                ))}
+              </select>
+              <span className="text-sm text-ink-muted">into</span>
+              <span className="rounded-sm border border-border bg-soil-tint px-3 py-2.5 tabular-nums text-sm font-semibold text-soil">
+                {activeChamber?.name} ({activeChamber?.chamber_id})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => void handleBookSlot()}
+              className="min-h-[48px] w-full rounded-sm bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
+            >
+              Request space
+            </button>
+          </div>
+          {bookStatus && <p className="mt-3 text-base font-medium text-moss">{bookStatus}</p>}
+        </div>
       </div>
+      </div>
+
+      {/* Weather, NASA Solar & Real Cold-Room Sensor Archives (sorted into Storage) */}
+      <RealDataIntelligencePanel mode="storage" />
     </div>
   );
 };

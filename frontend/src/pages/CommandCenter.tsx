@@ -1,8 +1,8 @@
 import React, { useState } from 'react';
-import { AlertOctagon, ArrowUpRight, Clock, Filter, LifeBuoy, Thermometer } from 'lucide-react';
+import { Icon } from '../components/ui/Icon';
 import { KpiStrip } from '../components/judge/KpiStrip';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
-import { AvailabilityChart } from '../components/twin/AvailabilityChart';
+import { StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import type { CropType } from '../types/shelfzero';
 
@@ -24,34 +24,47 @@ export const CommandCenter: React.FC = () => {
   const redLots = lots.filter((l) => l.risk_status === 'RED');
 
   return (
-    <div className="space-y-4 p-4">
-      {/* Top 7-KPI Counterfactual Strip */}
+    <div className="w-full space-y-4 p-4 sm:p-5">
+      {/* Page Title */}
+      <div className="border-b border-border pb-2.5">
+        <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+          Corridor Overview
+        </h1>
+        <p className="mt-1 text-base text-ink-muted">
+          Live crop freshness, active trucks, and storage hubs across the Nashik–Pune–Mumbai corridor
+        </p>
+      </div>
+
+      {/* Top KPI Summary Strip */}
       <KpiStrip kpis={kpis} />
 
-      {/* Active RED Alert Ribbon (if modal minimized while a RED lot exists) */}
+      {/* Clean Single-Line Urgent Alert Banner */}
       {redLots.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-rose-500/60 bg-rose-950/40 px-4 py-2.5 text-xs text-rose-100">
-          <div className="flex items-center gap-2">
-            <AlertOctagon className="h-4 w-4 animate-pulse text-rose-400" />
-            <span>
-              <strong>CRITICAL BIOLOGICAL EXCURSION:</strong>{' '}
-              {redLots.map((l) => `${l.lot_id} (${l.crop}, eff. RSL ${l.effective_rsl_hours}h vs ETA ${l.eta_hours}h)`).join(' • ')}
-            </span>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-brick bg-brick-tint px-4 py-3 text-base text-ink">
+          <div className="flex items-center gap-3">
+            <Icon name="alert" className="h-5 w-5 shrink-0 text-brick" />
+            <div>
+              <strong className="text-brick">
+                {redLots.length} {redLots.length === 1 ? 'crop batch needs' : 'crop batches need'} urgent action
+              </strong>
+              <span className="ml-2 text-sm text-ink-muted">
+                Most urgent: {redLots[0].lot_id} ({redLots[0].crop}, {redLots[0].effective_rsl_hours}h freshness left vs {redLots[0].eta_hours}h travel)
+              </span>
+            </div>
           </div>
           <button
+            type="button"
             onClick={() => void openRescueModalForLot(redLots[0].lot_id)}
-            className="flex items-center gap-1.5 rounded-lg bg-rose-500 px-3 py-1.5 text-xs font-extrabold text-white shadow hover:bg-rose-400"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm bg-moss px-4 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
           >
-            <LifeBuoy className="h-3.5 w-3.5" />
-            <span>Open 4-Tier Rescue Cascade</span>
+            <span>Save my crop</span>
           </button>
         </div>
       )}
 
-      {/* Main 65% Agri-Radar Map + 35% Right Intelligence Column */}
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
-        {/* 65% Width Center Map (8/12 cols on XL) */}
-        <div className="h-[540px] xl:col-span-7 2xl:col-span-8 xl:h-[670px]">
+      {/* Corridor Map + Active Crop Batches */}
+      <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+        <div className="h-[520px] xl:col-span-7 xl:h-[580px] 2xl:col-span-8">
           <AgriRadarMap
             lots={lots}
             hubs={hubs}
@@ -62,31 +75,27 @@ export const CommandCenter: React.FC = () => {
           />
         </div>
 
-        {/* 35% Width Right Stack: 3-7d Forecast + FEFO Active Lot Registry */}
-        <div className="flex flex-col gap-4 xl:col-span-5 2xl:col-span-4">
-          <AvailabilityChart compact />
-
-          {/* Live FEFO Active Lot Registry */}
-          <div className="flex flex-1 flex-col rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2.5">
+        <div className="flex flex-col xl:col-span-5 xl:h-[580px] 2xl:col-span-4">
+          <div className="flex h-full flex-col rounded-sm border border-border bg-surface p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
-                <h2 className="text-xs font-extrabold uppercase tracking-wider text-white">
-                  FEFO Active Lot Registry ({filteredLots.length})
+                <h2 className="font-heading text-lg font-semibold text-soil">
+                  Active Crop Batches ({filteredLots.length})
                 </h2>
-                <p className="text-[11px] text-slate-400">
-                  Sorted by urgency (lowest remaining shelf life first) • Click to open Twin
+                <p className="text-sm text-ink-muted">
+                  Most urgent freshness first • Tap any crop for advice
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-950 p-0.5 text-[10px] font-semibold">
-                <Filter className="ml-1.5 h-3 w-3 text-slate-500" />
+              <div className="flex items-center gap-1 rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
                 {(['all', 'tomato', 'onion', 'potato'] as const).map((c) => (
                   <button
                     key={c}
+                    type="button"
                     onClick={() => setCropFilter(c)}
-                    className={`rounded px-2 py-0.5 capitalize ${
+                    className={`min-h-[34px] rounded-sm px-2.5 py-1 capitalize ${
                       cropFilter === c
-                        ? 'bg-slate-800 text-emerald-300'
-                        : 'text-slate-400 hover:text-white'
+                        ? 'bg-moss text-surface'
+                        : 'bg-surface text-soil hover:bg-soil-tint'
                     }`}
                   >
                     {c}
@@ -95,64 +104,46 @@ export const CommandCenter: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-2.5 max-h-[330px] space-y-2 overflow-y-auto pr-1">
-              {filteredLots.map((lot) => {
-                const badge =
-                  lot.risk_status === 'RED'
-                    ? 'border-rose-500/60 bg-rose-500/20 text-rose-200 sz-pulse-red'
-                    : lot.risk_status === 'AMBER'
-                    ? 'border-amber-500/50 bg-amber-500/15 text-amber-200'
-                    : 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300';
-
-                return (
-                  <div
-                    key={lot.lot_id}
-                    onClick={() => setSelectedLotId(lot.lot_id)}
-                    className={`group cursor-pointer rounded-xl border p-2.5 transition ${
-                      lot.risk_status === 'RED'
-                        ? 'border-rose-500/50 bg-rose-950/25 hover:border-rose-400'
-                        : 'border-slate-800 bg-slate-950/80 hover:border-emerald-500/40 hover:bg-slate-950'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-extrabold text-white group-hover:text-emerald-300">
-                          {lot.lot_id}
-                        </span>
-                        <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] font-semibold capitalize text-slate-300">
-                          {lot.crop} • {lot.quantity_q}q
-                        </span>
-                        <span className="hidden font-mono text-[10px] text-slate-400 sm:inline">
-                          [{lot.storage_tier}]
-                        </span>
-                      </div>
-
-                      <div className="flex items-center gap-1.5">
-                        <span className={`rounded-full border px-2 py-0.5 font-mono text-[10px] font-bold ${badge}`}>
-                          {lot.risk_status}
-                        </span>
-                        <ArrowUpRight className="h-3.5 w-3.5 text-slate-500 group-hover:text-emerald-400" />
-                      </div>
+            <div className="mt-3 max-h-[520px] flex-1 space-y-2.5 overflow-y-auto pr-1">
+              {filteredLots.map((lot) => (
+                <button
+                  key={lot.lot_id}
+                  type="button"
+                  onClick={() => setSelectedLotId(lot.lot_id)}
+                  className={`group block w-full rounded-sm border p-3.5 text-left ${
+                    lot.risk_status === 'RED'
+                      ? 'border-brick bg-brick-tint'
+                      : 'border-border bg-bg hover:border-moss hover:bg-soil-tint'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="tabular-nums text-base font-semibold text-ink group-hover:text-moss">
+                        {lot.lot_id}
+                      </span>
+                      <span className="rounded-sm border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
+                        {lot.crop}, {lot.quantity_q}q
+                      </span>
                     </div>
 
-                    <div className="mt-1.5 flex items-center justify-between font-mono text-[11px] text-slate-400">
-                      <span className="flex items-center gap-2">
-                        <span className="flex items-center gap-1 text-slate-200">
-                          <Clock className="h-3 w-3 text-emerald-400" />
-                          RSL {lot.rsl_hours.toFixed(1)}h
-                        </span>
-                        <span className="flex items-center gap-0.5">
-                          <Thermometer className="h-3 w-3 text-rose-400" />
-                          {lot.temp_c.toFixed(1)}°C
-                        </span>
+                    <StatusPill status={lot.risk_status} />
+                  </div>
+
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
+                    <span className="flex items-center gap-3">
+                      <span className="font-medium text-ink">
+                        {lot.rsl_hours.toFixed(1)}h fresh
                       </span>
                       <span>
-                        {lot.location.node_id} → <strong className="text-slate-200">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
+                        {lot.temp_c.toFixed(1)}°C
                       </span>
-                    </div>
+                    </span>
+                    <span className="tabular-nums">
+                      {lot.location.node_id} to <strong className="text-ink">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
+                    </span>
                   </div>
-                );
-              })}
+                </button>
+              ))}
             </div>
           </div>
         </div>
