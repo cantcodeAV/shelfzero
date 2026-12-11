@@ -1,0 +1,492 @@
+{
+ "ceda_onion_maharashtra_state_2019_2025.csv": {
+  "rows": 2444,
+  "sha256": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94",
+  "bad_dates": 0,
+  "start": "2019-01-01",
+  "end": "2025-10-30",
+  "dup_dates": 0,
+  "calendar_days": 2495,
+  "coverage_pct_of_calendar": 98.0,
+  "min_price_inr_q": {
+   "missing": 28,
+   "zeros": 0,
+   "min": 150.0,
+   "median": 716.4350282485875,
+   "max": 3171.782608695652
+  },
+  "max_price_inr_q": {
+   "missing": 28,
+   "zeros": 0,
+   "min": 568.7857142857143,
+   "median": 1785.716542343133,
+   "max": 11906.396226415094
+  },
+  "modal_price_inr_q": {
+   "missing": 28,
+   "zeros": 0,
+   "min": 406.16326530612247,
+   "median": 1379.95,
+   "max": 7506.450980392156
+  },
+  "arrival_quantity_tonnes": {
+   "missing": 65,
+   "zeros": 0,
+   "min": 2.0,
+   "median": 18486.0,
+   "max": 80038.12000000002
+  },
+  "modal_outside_min_max": 0,
+  "fractional_prices_pct": 96.2,
+  "gaps_gt_3d": 5,
+  "max_gap_days": 15,
+  "weekday_counts": {
+   "Tuesday": 353,
+   "Monday": 350,
+   "Wednesday": 349,
+   "Sunday": 349,
+   "Thursday": 348,
+   "Saturday": 348,
+   "Friday": 347
+  },
+  "rows_per_year": {
+   "2019": 362,
+   "2020": 346,
+   "2021": 361,
+   "2022": 365,
+   "2023": 350,
+   "2024": 358,
+   "2025": 302
+  },
+  "abs_logret_gt_0.5": 4,
+  "both_price_and_qty": 2351
+ },
+ "ceda_potato_maharashtra_state_2019_2025.csv": {
+  "rows": 2467,
+  "sha256": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502",
+  "bad_dates": 0,
+  "start": "2019-01-01",
+  "end": "2025-10-30",
+  "dup_dates": 0,
+  "calendar_days": 2495,
+  "coverage_pct_of_calendar": 98.9,
+  "min_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 550.0,
+   "median": 1189.4736842105262,
+   "max": 3600.0
+  },
+  "max_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 900.0,
+   "median": 1764.065934065934,
+   "max": 4710.0
+  },
+  "modal_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 725.0,
+   "median": 1471.3392857142858,
+   "max": 4500.0
+  },
+  "arrival_quantity_tonnes": {
+   "missing": 79,
+   "zeros": 0,
+   "min": 0.2,
+   "median": 2124.5,
+   "max": 8027.6
+  },
+  "modal_outside_min_max": 0,
+  "fractional_prices_pct": 83.2,
+  "gaps_gt_3d": 2,
+  "max_gap_days": 5,
+  "weekday_counts": {
+   "Tuesday": 354,
+   "Sunday": 354,
+   "Monday": 354,
+   "Thursday": 352,
+   "Saturday": 352,
+   "Friday": 351,
+   "Wednesday": 350
+  },
+  "rows_per_year": {
+   "2019": 365,
+   "2020": 353,
+   "2021": 363,
+   "2022": 365,
+   "2023": 363,
+   "2024": 357,
+   "2025": 301
+  },
+  "abs_logret_gt_0.5": 10,
+  "both_price_and_qty": 2377
+ },
+ "ceda_tomato_maharashtra_state_2019_2025.csv": {
+  "rows": 2478,
+  "sha256": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5",
+  "bad_dates": 0,
+  "start": "2019-01-01",
+  "end": "2025-10-30",
+  "dup_dates": 0,
+  "calendar_days": 2495,
+  "coverage_pct_of_calendar": 99.3,
+  "min_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 250.0,
+   "median": 934.8529411764706,
+   "max": 5929.390243902439
+  },
+  "max_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 400.0,
+   "median": 1737.037037037037,
+   "max": 10407.439024390244
+  },
+  "modal_price_inr_q": {
+   "missing": 11,
+   "zeros": 0,
+   "min": 400.0,
+   "median": 1358.162162162162,
+   "max": 8476.536585365853
+  },
+  "arrival_quantity_tonnes": {
+   "missing": 78,
+   "zeros": 0,
+   "min": 1.0,
+   "median": 1292.15,
+   "max": 10925.699999999997
+  },
+  "modal_outside_min_max": 0,
+  "fractional_prices_pct": 94.4,
+  "gaps_gt_3d": 1,
+  "max_gap_days": 4,
+  "weekday_counts": {
+   "Tuesday": 355,
+   "Thursday": 354,
+   "Friday": 354,
+   "Saturday": 354,
+   "Sunday": 354,
+   "Monday": 354,
+   "Wednesday": 353
+  },
+  "rows_per_year": {
+   "2019": 365,
+   "2020": 362,
+   "2021": 365,
+   "2022": 365,
+   "2023": 363,
+   "2024": 358,
+   "2025": 300
+  },
+  "abs_logret_gt_0.5": 7,
+  "both_price_and_qty": 2389
+ },
+ "onion_ahmednagar_ceda.csv": {
+  "rows": 11,
+  "sha256": "baff2430013e5e5737069441938d579ffedbb1e1419ed13f91bcb150453c928c",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_lasalgaon_ceda.csv": {
+  "rows": 11,
+  "sha256": "e6aba8d106647d7ba637cb1c13a36d16f69e03941ac4a80a45b1c1ec86916631",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_maharashtra_state_ceda.csv": {
+  "rows": 11,
+  "sha256": "dba94fcfc06a060e21499ba426876d1fabd667a585ea37d42828a5fc76c4fdd7",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_mumbai_vashi_ceda.csv": {
+  "rows": 11,
+  "sha256": "0770280074c6a69acc5c9aa5b974c8275fdbe8b6f947417be9236a9258bd10be",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_pimpalgaon_baswant_ceda.csv": {
+  "rows": 11,
+  "sha256": "8e4bc1ab788eb9fff785bacefbc8e9954b641d3091e09e2052264c4e050098b2",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_pune_gultekdi_ceda.csv": {
+  "rows": 11,
+  "sha256": "6c76736a19c02f9fa052cae83a9cddeb3c6bed4bd7b44777f799dc918f073e42",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_solapur_ceda.csv": {
+  "rows": 11,
+  "sha256": "ea125a0bae1b5b0a87246a2b44a96a6f2d194eedf6178f844e4574ef23ee7a04",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ },
+ "onion_yeola_ceda.csv": {
+  "rows": 11,
+  "sha256": "74913a9e19c0a56d92527c6b663ab4e5fce7d8540299ac99e5aa6f2eb4d9a994",
+  "bad_dates": 0,
+  "start": "2023-01-01",
+  "end": "2025-01-02",
+  "dup_dates": 0,
+  "calendar_days": 733,
+  "coverage_pct_of_calendar": 1.5,
+  "min_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 535.2941176470588,
+   "median": 744.5714285714286,
+   "max": 1203.1904761904761
+  },
+  "max_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1643.3529411764705,
+   "median": 1733.469387755102,
+   "max": 3080.910714285714
+  },
+  "modal_price": {
+   "missing": 0,
+   "zeros": 0,
+   "min": 1266.5925925925926,
+   "median": 1374.7368421052631,
+   "max": 2359.464285714286
+  },
+  "arrivals_quintals": {
+   "missing": 11,
+   "zeros": 0,
+   "min": null,
+   "median": null,
+   "max": null
+  }
+ }
+}

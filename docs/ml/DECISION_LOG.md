@@ -1,0 +1,18 @@
+# ShelfZero ML — Decision Log
+
+Format: ID · date · decision · evidence · alternatives considered · reversibility.
+
+| ID | Date | Decision | Evidence / rationale |
+|---|---|---|---|
+| DL-001 | 2026-12-11 | The active repo is `C:\Users\autocad\Desktop\PICT\shelfzero` (main @ `78c6fa7`, clean tree). Work happens on the new local branch `feature/shelfzero-ml-intelligence`. Nothing is pushed. | `git status` was clean. `diff -rq --strip-trailing-cr` against the supplied `shelfzero-main.zip` shows **0 differences**: the snapshot equals HEAD apart from CRLF line endings. |
+| DL-002 | 2026-12-11 | Raw data, environments, caches and weights live on `L:\shelfzero_ml` (390 GB free), outside Git. The repo holds scripts, manifests, split summaries, lock files and docs. | C: has only 38 GB free (94% used). The handoff requires raw data and weights to stay out of Git. |
+| DL-003 | 2026-12-11 | Training env: Python 3.12.14 (uv) + torch 2.11.0+cu128 from the official PyTorch index. No system CUDA toolkit or driver changes. Native Windows, no WSL. | Driver 610.88 supports CUDA 13.3 UMD, so cu128 wheels run. The smoke test passed (FP16/BF16 matmul plus an AMP training step). WSL has no distro installed, and nothing justified adding one. |
+| DL-004 | 2026-12-11 | The backend runtime venv uses Python 3.12 (system Python is 3.14), installed from the unchanged `requirements.txt`. | Gives broad wheel availability (OR-Tools 9.15). The baseline passed 34/34 with OR-Tools actually installed. |
+| DL-005 | 2026-12-11 | Market modelling scope is **Maharashtra state aggregate** until mandi-level daily data exists. No forecast will be labelled as Lasalgaon/Vashi/Gultekdi. | Mandi files have 11 rows each. CEDA API returns 401 without a key. M02 download is 403. |
+| DL-006 | 2026-12-11 | Market split frozen (`M01_state_chrono_v1`, sha256 `ea3e4403…`): dev 2019–2023, val/cal 2024H1, untouched test 2024-07-08..2025-10-30, 7-day origin embargo, crash = ≥15% drop within 7 d. | The handoff's proposed split was adapted because the data ends 2025-10-30. It was frozen before any model fit. |
+| DL-007 | 2026-12-11 | V01's published splits are rejected. We use our grouped split `V01_grouped_v2` (sha256 `6feaf2de…`) with leave-source-out `srt` as the external-domain test. | 464 original photos had augmented copies across published splits, and the official crop test set is single-source (lab chamber). |
+| DL-008 | 2026-12-11 | Near-duplicate threshold dHash ≤2 for grouping detection images. Crop-level residual (~2.5%) accepted and reported. | Random-pair Hamming 1st percentile = 11, so ≤2 is conservative. Crop dHash on uniform 160 px fruit gives false matches, so crops inherit their parent photo's group instead. |
+| DL-009 | 2026-12-11 | No bypass of Mendeley 403 / Dryad 401 / CEDA 401. They are recorded as blockers that need an owner action (manual download or key registration). | Bot protection and auth are access controls. Account creation and key registration are the owner's decisions. |
+| DL-010 | 2026-12-11 | T04 excluded. B02 Figure 4 weight-% and Figure 7 RSL excluded. Gas sensors excluded from deployable biology features. | Duplicates and weak labels (T04). Inconsistent units (B02 Fig 4). Model-output labels would be circular (Fig 7). Gas sensors cannot be deployed on farms. |
+| DL-011 | 2026-12-11 | Onion/potato vision acquisition (V03 images, V04) deferred until the tomato vision gate passes. | Handoff ordering, plus 1.6 GB of avoidable transfer. V03 metadata audited now. |
+| DL-012 | 2026-12-11 | Ultralytics/YOLO AGPL weights are not used by default. Permissive timm backbones come first; a detector licence decision comes at R3 if detection is pursued. | Licence constraint noted in the handoff and on the dataset card. |
