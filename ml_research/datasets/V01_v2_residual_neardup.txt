@@ -1,0 +1,6 @@
+det test_in_domain residual near-dup(h<=2) vs train 0 of 1319
+det val residual near-dup(h<=2) vs train 0 of 1057
+det test_out_of_source residual near-dup(h<=2) vs train 0 of 429
+crop val residual near-dup(h<=2) vs train 182 of 7900
+crop test_in_domain residual near-dup(h<=2) vs train 169 of 6449
+crop test_out_of_source residual near-dup(h<=2) vs train 2 of 576

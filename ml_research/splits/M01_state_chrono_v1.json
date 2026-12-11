@@ -1,0 +1,47 @@
+{
+ "arrival_target": "arrival_quantity_tonnes at t+h if reported; missing != zero",
+ "as_of_rule": "features use only records dated <= t (origin); assumption: day-t aggregate is available at end of day t",
+ "calendar": "calendar days; missing report != zero; no imputation of targets",
+ "crash_event": "modal price at any t+1..t+7 <= 0.85 * last observable modal price at origin t (>=15% drop); origins with <4 observed target days in window are excluded",
+ "embargo_days": 7,
+ "embargo_rule": "first 7 days after each boundary excluded as forecast ORIGINS so no h<=7 target window straddles segments",
+ "frozen_at_utc": "2026-12-11",
+ "horizon_days_max": 7,
+ "price_target": "modal_price_inr_q at t+h if reported; else target missing (not filled)",
+ "rows_per_segment": {
+  "onion": {
+   "file_sha256": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94",
+   "test_untouched": 474,
+   "train_dev": 1784,
+   "val_calibration": 172
+  },
+  "potato": {
+   "file_sha256": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502",
+   "test_untouched": 473,
+   "train_dev": 1809,
+   "val_calibration": 171
+  },
+  "tomato": {
+   "file_sha256": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5",
+   "test_untouched": 473,
+   "train_dev": 1820,
+   "val_calibration": 171
+  }
+ },
+ "scope": "CEDA Maharashtra STATE-level aggregate daily series (tomato, onion, potato). NOT mandi-level.",
+ "segments": {
+  "test_untouched": [
+   "2024-07-08",
+   "2025-10-30"
+  ],
+  "train_dev": [
+   "2019-01-01",
+   "2023-12-31"
+  ],
+  "val_calibration": [
+   "2024-01-08",
+   "2024-06-30"
+  ]
+ },
+ "test_access_policy": "test segment metrics computed once per frozen candidate; no tuning on test"
+}

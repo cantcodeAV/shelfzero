@@ -1,0 +1,29 @@
+{
+ "python": "3.12.14",
+ "torch": "2.11.0+cu128",
+ "cuda": "12.8",
+ "cudnn": 91900,
+ "gpu": "NVIDIA GeForce RTX 4090",
+ "vram_gb": 23.99,
+ "capability": [
+  8,
+  9
+ ],
+ "bf16": true,
+ "torchvision": "0.26.0+cu128",
+ "timm": "1.0.32",
+ "lightgbm": "4.7.0",
+ "sklearn": "1.10.0",
+ "numpy": "2.5.4",
+ "pandas": "3.1.2",
+ "pyarrow": "26.0.1",
+ "onnxruntime": "1.32.0",
+ "ortools": "9.15.6755",
+ "matmul_torch.float16_tflops": 94.3,
+ "matmul_torch.float16_rel_err": 0.0003595593152567744,
+ "matmul_torch.bfloat16_tflops": 98.6,
+ "matmul_torch.bfloat16_rel_err": 0.0031059470493346453,
+ "amp_train_loss_finite": true,
+ "amp_train_peak_vram_gb": 2.33,
+ "lightgbm_quantile_ok": true
+}
