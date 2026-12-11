@@ -1,5 +1,5 @@
 import React from 'react';
-import { BookOpen, AlertCircle, Database, Sliders, X } from 'lucide-react';
+import { Icon } from '../ui/Icon';
 import { useShelfZeroState } from '../../hooks';
 
 export const AssumptionsModal: React.FC = () => {
@@ -10,16 +10,13 @@ export const AssumptionsModal: React.FC = () => {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
       <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-sm border border-border bg-surface">
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
-          <div className="flex items-center gap-3">
-            <BookOpen className="h-5 w-5 text-soil" />
-            <div>
-              <h2 className="font-heading text-lg font-semibold text-soil">
-                Data Sources, Freshness Guide &amp; Notes
-              </h2>
-              <p className="text-sm text-ink-muted">
-                Verified agricultural data sources and calibration settings
-              </p>
-            </div>
+          <div>
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Data Sources, Freshness Guide &amp; Notes
+            </h2>
+            <p className="text-sm text-ink-muted">
+              Verified agricultural data sources and calibration settings
+            </p>
           </div>
           <button
             type="button"
@@ -27,16 +24,15 @@ export const AssumptionsModal: React.FC = () => {
             onClick={() => setAssumptionsOpen(false)}
             className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
           >
-            <X className="h-5 w-5" />
+            <Icon name="close" className="h-5 w-5" />
           </button>
         </div>
 
         <div className="space-y-5 overflow-y-auto bg-bg p-6 text-base leading-relaxed text-ink">
           {/* Crop Freshness Reference Table */}
           <div className="rounded-sm border border-border bg-surface p-4">
-            <div className="mb-3 flex items-center gap-2 text-base font-semibold text-soil">
-              <Sliders className="h-4 w-4 text-soil" />
-              <span>Crop Freshness Reference (ICAR / NHB / USDA)</span>
+            <div className="mb-3 text-base font-semibold text-soil">
+              Crop Freshness Reference (ICAR / NHB / USDA)
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -81,9 +77,8 @@ export const AssumptionsModal: React.FC = () => {
           </div>
 
           <div className="rounded-sm border border-border bg-surface p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-soil">
-              <Database className="h-4 w-4 text-soil" />
-              <span>Offline-Safe Data Snapshots</span>
+            <div className="mb-2 text-base font-semibold text-soil">
+              Offline-Safe Data Snapshots
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
               {(assumptions?.data_sources ?? []).map((item, i) => (
@@ -93,9 +88,8 @@ export const AssumptionsModal: React.FC = () => {
           </div>
 
           <div className="rounded-sm border border-border bg-surface p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-soil">
-              <Sliders className="h-4 w-4 text-soil" />
-              <span>Modeling Assumptions</span>
+            <div className="mb-2 text-base font-semibold text-soil">
+              Modeling Assumptions
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
               {(assumptions?.assumptions ?? []).map((item, i) => (
@@ -104,10 +98,9 @@ export const AssumptionsModal: React.FC = () => {
             </ul>
           </div>
 
-          <div className="rounded-sm border border-border border-l-4 border-l-ochre bg-ochre-tint p-4">
-            <div className="mb-2 flex items-center gap-2 text-base font-semibold text-ochre">
-              <AlertCircle className="h-4 w-4 text-ochre" />
-              <span>Known Limitations &amp; Production Notes</span>
+          <div className="rounded-sm border border-ochre bg-ochre-tint p-4">
+            <div className="mb-2 text-base font-semibold text-ochre">
+              Known Limitations &amp; Production Notes
             </div>
             <ul className="list-disc space-y-1.5 pl-5 text-sm text-ink">
               {(assumptions?.limitations ?? []).map((item, i) => (

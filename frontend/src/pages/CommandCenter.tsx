@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertOctagon, ArrowUpRight, Clock, Filter, LifeBuoy, Thermometer } from 'lucide-react';
+import { Icon } from '../components/ui/Icon';
 import { KpiStrip } from '../components/judge/KpiStrip';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
 import { StatusPill } from '../components/ui';
@@ -40,9 +40,9 @@ export const CommandCenter: React.FC = () => {
 
       {/* Clean Single-Line Urgent Alert Banner */}
       {redLots.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-border border-l-4 border-l-brick bg-brick-tint px-4 py-3 text-base text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-sm border border-brick bg-brick-tint px-4 py-3 text-base text-ink">
           <div className="flex items-center gap-3">
-            <AlertOctagon className="h-5 w-5 shrink-0 text-brick" />
+            <Icon name="alert" className="h-5 w-5 shrink-0 text-brick" />
             <div>
               <strong className="text-brick">
                 {redLots.length} {redLots.length === 1 ? 'crop batch needs' : 'crop batches need'} urgent action
@@ -55,9 +55,8 @@ export const CommandCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => void openRescueModalForLot(redLots[0].lot_id)}
-            className="inline-flex min-h-[44px] shrink-0 items-center gap-2 rounded-sm bg-moss px-4 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm bg-moss px-4 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
           >
-            <LifeBuoy className="h-4 w-4" />
             <span>Save my crop</span>
           </button>
         </div>
@@ -88,13 +87,12 @@ export const CommandCenter: React.FC = () => {
                 </p>
               </div>
               <div className="flex items-center gap-1 rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
-                <Filter className="ml-1.5 h-4 w-4 text-soil" />
                 {(['all', 'tomato', 'onion', 'potato'] as const).map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setCropFilter(c)}
-                    className={`min-h-[34px] rounded-sm px-2.5 py-1 capitalize transition-colors ${
+                    className={`min-h-[34px] rounded-sm px-2.5 py-1 capitalize ${
                       cropFilter === c
                         ? 'bg-moss text-surface'
                         : 'bg-surface text-soil hover:bg-soil-tint'
@@ -112,10 +110,10 @@ export const CommandCenter: React.FC = () => {
                   key={lot.lot_id}
                   type="button"
                   onClick={() => setSelectedLotId(lot.lot_id)}
-                  className={`group block w-full rounded-sm border p-3.5 text-left transition-colors ${
+                  className={`group block w-full rounded-sm border p-3.5 text-left ${
                     lot.risk_status === 'RED'
-                      ? 'border-border border-l-4 border-l-brick bg-brick-tint hover:border-brick'
-                      : 'border-border bg-bg hover:border-moss hover:bg-moss-tint/40'
+                      ? 'border-brick bg-brick-tint'
+                      : 'border-border bg-bg hover:border-moss hover:bg-soil-tint'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -124,29 +122,24 @@ export const CommandCenter: React.FC = () => {
                         {lot.lot_id}
                       </span>
                       <span className="rounded-sm border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
-                        {lot.crop} • {lot.quantity_q}q
+                        {lot.crop}, {lot.quantity_q}q
                       </span>
                     </div>
 
-                    <div className="flex items-center gap-2">
-                      <StatusPill status={lot.risk_status} />
-                      <ArrowUpRight className="h-4 w-4 text-soil group-hover:text-moss" />
-                    </div>
+                    <StatusPill status={lot.risk_status} />
                   </div>
 
                   <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-sm text-ink-muted">
                     <span className="flex items-center gap-3">
-                      <span className="flex items-center gap-1 font-medium text-ink">
-                        <Clock className="h-4 w-4 text-moss" />
+                      <span className="font-medium text-ink">
                         {lot.rsl_hours.toFixed(1)}h fresh
                       </span>
-                      <span className="flex items-center gap-1">
-                        <Thermometer className="h-4 w-4 text-moss" />
+                      <span>
                         {lot.temp_c.toFixed(1)}°C
                       </span>
                     </span>
                     <span className="tabular-nums">
-                      {lot.location.node_id} → <strong className="text-ink">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
+                      {lot.location.node_id} to <strong className="text-ink">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
                     </span>
                   </div>
                 </button>

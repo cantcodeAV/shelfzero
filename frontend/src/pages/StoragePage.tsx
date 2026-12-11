@@ -1,16 +1,5 @@
 import React, { useState } from 'react';
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Cpu,
-  DoorOpen,
-  Droplets,
-  PlusCircle,
-  Radio,
-  Thermometer,
-  Warehouse,
-} from 'lucide-react';
-import {
   CartesianGrid,
   Line,
   LineChart,
@@ -113,12 +102,9 @@ export const StoragePage: React.FC = () => {
         <div className="flex-1 rounded-sm border border-border bg-surface p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <div className="flex items-center gap-2">
-                <Warehouse className="h-5 w-5 text-soil" />
-                <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
-                  Nearby Storage Rooms &amp; Space
-                </h1>
-              </div>
+              <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+                Nearby Storage Rooms &amp; Space
+              </h1>
               <p className="mt-1 text-base text-ink-muted">
                 Check temperature, free space, and reserve room for your crop
               </p>
@@ -150,9 +136,9 @@ export const StoragePage: React.FC = () => {
                           setActiveChamberId(ch.chamber_id);
                           setSimNodeId(ch.chamber_id);
                         }}
-                        className={`cursor-pointer rounded-sm border bg-surface p-4 transition-colors ${
+                        className={`cursor-pointer rounded-sm border bg-surface p-4 ${
                           isSelected
-                            ? 'border-moss bg-moss-tint/40'
+                            ? 'border-moss bg-moss-tint'
                             : 'border-border hover:border-soil'
                         }`}
                       >
@@ -172,17 +158,14 @@ export const StoragePage: React.FC = () => {
 
                         {ch.door_open_sec > 0 && (
                           <div
-                            className={`mt-2.5 flex items-center gap-2 rounded-sm border border-l-4 px-3 py-1.5 text-sm font-semibold ${
+                            className={`mt-2.5 rounded-sm border px-3 py-1.5 text-sm font-semibold ${
                               ch.door_open_sec > 120
-                                ? 'border-border border-l-brick bg-brick-tint text-brick'
-                                : 'border-border border-l-ochre bg-ochre-tint text-ochre'
+                                ? 'border-brick bg-brick-tint text-brick'
+                                : 'border-ochre bg-ochre-tint text-ochre'
                             }`}
                           >
-                            <DoorOpen className="h-4 w-4 shrink-0" />
-                            <span>
-                              Door open {ch.door_open_sec}s
-                              {ch.door_open_sec > 120 ? ' (too long)' : ' (ok)'}
-                            </span>
+                            Door open {ch.door_open_sec}s
+                            {ch.door_open_sec > 120 ? ' (too long)' : ' (ok)'}
                           </div>
                         )}
 
@@ -191,10 +174,9 @@ export const StoragePage: React.FC = () => {
                             {ch.compatibility_warnings.map((w, i) => (
                               <div
                                 key={i}
-                                className="flex items-start gap-2 rounded-sm border border-border border-l-4 border-l-ochre bg-ochre-tint px-3 py-2 text-sm text-ink"
+                                className="rounded-sm border border-ochre bg-ochre-tint px-3 py-2 text-sm text-ink"
                               >
-                                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-ochre" />
-                                <span>{w}</span>
+                                Warning: {w}
                               </div>
                             ))}
                           </div>
@@ -203,11 +185,11 @@ export const StoragePage: React.FC = () => {
                         {/* Stored Crops Sorted by Urgency */}
                         <div className="mt-3 space-y-2">
                           <div className="text-sm font-semibold text-ink-muted">
-                            Stored Crops (Sell first → last)
+                            Stored Crops (Sell first to last)
                           </div>
                           {chLots.length === 0 ? (
                             <div className="rounded-sm border border-dashed border-border py-2.5 text-center text-sm text-ink-muted">
-                              Space available — ready to book
+                              Space available: ready to book
                             </div>
                           ) : (
                             chLots.map((l, idx) => (
@@ -269,13 +251,12 @@ export const StoragePage: React.FC = () => {
             <button
               type="button"
               onClick={() => void toggleSensorMode()}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-sm border px-3.5 py-2 text-sm font-semibold ${
+              className={`inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-sm font-semibold ${
                 virtualMode
                   ? 'border-soil bg-surface text-soil hover:bg-soil-tint'
                   : 'border-moss bg-moss-tint text-moss'
               }`}
             >
-              {virtualMode ? <Radio className="h-4 w-4 text-soil" /> : <Cpu className="h-4 w-4 text-moss" />}
               <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
             </button>
           </div>
@@ -283,25 +264,19 @@ export const StoragePage: React.FC = () => {
           {activeChamber && (
             <div className="mt-4 grid grid-cols-3 gap-3">
               <div className="rounded-sm border border-border bg-bg p-3">
-                <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <Thermometer className="h-4 w-4 text-soil" /> Temp
-                </div>
+                <div className="text-sm text-ink-muted">Temp</div>
                 <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.temp_c}°C
                 </div>
               </div>
               <div className="rounded-sm border border-border bg-bg p-3">
-                <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <Droplets className="h-4 w-4 text-soil" /> Humidity
-                </div>
+                <div className="text-sm text-ink-muted">Humidity</div>
                 <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.rh_pct}%
                 </div>
               </div>
               <div className="rounded-sm border border-border bg-bg p-3">
-                <div className="flex items-center gap-1.5 text-sm text-ink-muted">
-                  <DoorOpen className="h-4 w-4 text-soil" /> Door Open
-                </div>
+                <div className="text-sm text-ink-muted">Door Open</div>
                 <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                   {activeChamber.door_open_sec}s
                 </div>
@@ -318,8 +293,8 @@ export const StoragePage: React.FC = () => {
                 <YAxis yAxisId="right" orientation="right" stroke="#356B3D" fontSize={12} />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FFFFFF',
-                    borderColor: '#DCE7D3',
+                    backgroundColor: '#FFFDF8',
+                    borderColor: '#E1D8C5',
                     fontSize: '13px',
                   }}
                 />
@@ -346,9 +321,8 @@ export const StoragePage: React.FC = () => {
 
         {/* ESP32 Sensor Test Bench */}
         <div className="rounded-sm border border-border bg-surface p-5">
-          <div className="flex items-center gap-2 text-lg font-semibold text-soil">
-            <Cpu className="h-5 w-5 text-soil" />
-            <span>Sensor Test Bench (ESP32 + DHT22)</span>
+          <div className="font-heading text-lg font-semibold text-soil">
+            Sensor Test Bench (ESP32 + DHT22)
           </div>
           <p className="mt-1 text-sm text-ink-muted">
             Send a test reading to <code className="tabular-nums text-soil">POST /api/telemetry/ingest</code>.
@@ -364,7 +338,7 @@ export const StoragePage: React.FC = () => {
               >
                 <option value="CHM-PMP-EVAP1">CHM-PMP-EVAP1 (Pimpalgaon Evaporative)</option>
                 <option value="CHM-PMP-ZECC1">CHM-PMP-ZECC1 (Pimpalgaon ZECC)</option>
-                <option value="TRK-01">TRK-01 (Transit Truck — LOT-NSK-104)</option>
+                <option value="TRK-01">TRK-01 (Transit Truck: LOT-NSK-104)</option>
                 <option value="CHM-LSG-SOL1">CHM-LSG-SOL1 (Lasalgaon Solar Hub)</option>
                 <option value="CHM-LSG-AMB1">CHM-LSG-AMB1 (Lasalgaon Onion Chawl)</option>
                 <option value="CHM-SNR-COLD1">CHM-SNR-COLD1 (Sinnar Cold Store)</option>
@@ -419,9 +393,8 @@ export const StoragePage: React.FC = () => {
             <button
               type="button"
               onClick={() => void handlePushEsp32Packet()}
-              className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
+              className="flex min-h-[48px] flex-1 items-center justify-center rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
             >
-              <CheckCircle2 className="h-5 w-5" />
               <span>Send Sensor Reading</span>
             </button>
           </div>
@@ -435,9 +408,8 @@ export const StoragePage: React.FC = () => {
 
         {/* Request Storage Space Card */}
         <div className="flex-1 rounded-sm border border-border bg-surface p-5">
-          <div className="flex items-center gap-2 text-lg font-semibold text-soil">
-            <PlusCircle className="h-5 w-5 text-soil" />
-            <span>Request Storage Space</span>
+          <div className="font-heading text-lg font-semibold text-soil">
+            Request Storage Space
           </div>
           <div className="mt-3 space-y-3 text-base">
             <div className="flex flex-wrap items-center gap-2.5">

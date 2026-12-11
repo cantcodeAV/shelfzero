@@ -32,9 +32,9 @@ const PHRASE_DICT: Record<string, { mr: string; hi: string }> = {
   'Truck Coordinator': { mr: 'ट्रक समन्वयक', hi: 'ट्रक समन्वयक' },
   'Storage Operator': { mr: 'साठवणूक ऑपरेटर', hi: 'स्टोरेज ऑपरेटर' },
   'Buyer / Record Check': { mr: 'खरेदीदार / नोंद तपासणी', hi: 'खरीदार / रिकॉर्ड जांच' },
-  'Connection notice — retrying automatically...': {
-    mr: 'कनेक्शन सूचना — आपोआप पुन्हा प्रयत्न करत आहे...',
-    hi: 'कनेक्शन सूचना — स्वतः पुनः प्रयास कर रहा है...',
+  'Connection notice: retrying automatically...': {
+    mr: 'कनेक्शन सूचना: आपोआप पुन्हा प्रयत्न करत आहे...',
+    hi: 'कनेक्शन सूचना: स्वतः पुनः प्रयास कर रहा है...',
   },
 
   // Sidebar Navigation
@@ -163,7 +163,7 @@ const PHRASE_DICT: Record<string, { mr: string; hi: string }> = {
   'Request space': { mr: 'जागा आरक्षित करा', hi: 'जगह बुक करें' },
   'Room Conditions:': { mr: 'खोलीची स्थिती:', hi: 'कक्ष की स्थिति:' },
   'Stored Crops (Sell first → last)': { mr: 'साठवलेली पिके (प्रथम → शेवटी विका)', hi: 'संग्रहीत फसलें (पहले → बाद में बेचें)' },
-  'Space available — ready to book': { mr: 'जागा उपलब्ध — बुकिंगसाठी तयार', hi: 'जगह उपलब्ध — बुकिंग के लिए तैयार' },
+  'Space available: ready to book': { mr: 'जागा उपलब्ध: बुकिंगसाठी तयार', hi: 'जगह उपलब्ध: बुकिंग के लिए तैयार' },
   'Sensor Test Bench (ESP32 + DHT22)': { mr: 'सेन्सर चाचणी केंद्र (ESP32 + DHT22)', hi: 'सेंसर टेस्ट बेंच (ESP32 + DHT22)' },
   'Send Sensor Reading': { mr: 'सेन्सर वाचन पाठवा', hi: 'सेंसर रीडिंग भेजें' },
   '1. Enable ESP32 Live Mode': { mr: '१. ESP32 लाईव्ह मोड सुरू करा', hi: '१. ESP32 लाइव मोड चालू करें' },

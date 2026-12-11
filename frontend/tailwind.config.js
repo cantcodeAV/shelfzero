@@ -21,12 +21,14 @@ export default {
         brick: '#A3402E',
         'brick-tint': '#F5DDD6',
       },
+      borderRadius: {
+        none: '0px',
+        sm: '4px',
+        DEFAULT: '4px',
+      },
       fontFamily: {
         heading: ['Poppins', 'Noto Sans Devanagari', 'sans-serif'],
         sans: ['Noto Sans', 'Noto Sans Devanagari', 'sans-serif'],
-      },
-      animation: {
-        'pulse-fast': 'pulse 1.6s cubic-bezier(0.4, 0, 0.6, 1) infinite',
       },
     },
   },

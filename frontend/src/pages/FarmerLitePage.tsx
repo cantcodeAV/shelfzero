@@ -1,17 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
-import {
-  ArrowRight,
-  CheckCircle2,
-  IndianRupee,
-  MessageCircle,
-  Send,
-  Sparkles,
-  Sprout,
-  Truck,
-  Volume2,
-} from 'lucide-react';
+import { Icon } from '../components/ui/Icon';
 import { useFarmerActions } from '../hooks';
 import type { CropType, FarmerLanguage, GradeType, StorageTierType } from '../types/shelfzero';
 
@@ -30,7 +20,7 @@ const UI_COPY: Record<
 > = {
   mr: {
     title: 'किसान लाईट (Kisan Lite)',
-    subtitle: 'नाशिक कॉरिडॉर शेतकरी पोर्टल — साध्या मराठीत बाजार व साठवणूक सल्ला',
+    subtitle: 'नाशिक कॉरिडॉर शेतकरी पोर्टल: साध्या मराठीत बाजार व साठवणूक सल्ला',
     tileHarvest: 'काढणी नोंदवा',
     tileBestAction: 'सर्वोत्तम बाजार सल्ला',
     tileShareTruck: 'शेअर्ड ट्रक (₹200/क्विं.)',
@@ -40,7 +30,7 @@ const UI_COPY: Record<
   },
   hi: {
     title: 'किसान लाइट (Kisan Lite)',
-    subtitle: 'नाशिक कॉरिडोर किसान पोर्टल — सरल हिंदी में मंडी और स्टोरेज सलाह',
+    subtitle: 'नाशिक कॉरिडोर किसान पोर्टल: सरल हिंदी में मंडी और स्टोरेज सलाह',
     tileHarvest: 'फसल दर्ज करें',
     tileBestAction: 'सर्वोत्तम मंडी सलाह',
     tileShareTruck: 'साझा ट्रक (₹200/क्विं.)',
@@ -158,7 +148,7 @@ export const FarmerLitePage: React.FC = () => {
               onClick={handleSpeakLatest}
               className="inline-flex min-h-[48px] items-center gap-2 rounded-sm border border-soil bg-surface px-4 text-base font-semibold text-soil hover:bg-soil-tint"
             >
-              <Volume2 className="h-5 w-5 text-soil" />
+              <Icon name="speaker" className="h-5 w-5 text-soil" />
               <span>{copy.readAloud}</span>
             </button>
           </div>
@@ -167,9 +157,8 @@ export const FarmerLitePage: React.FC = () => {
         {/* 4 Clear Action & Summary Cards */}
         <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
           <div className="rounded-sm border border-border bg-bg p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-soil">
-              <Sprout className="h-5 w-5 text-soil" />
-              <span>{copy.tileHarvest}</span>
+            <div className="text-base font-semibold text-soil">
+              {copy.tileHarvest}
             </div>
             <div className="mt-1.5 text-xl font-bold text-ink">
               {lots.length} Active Crop Batches
@@ -177,10 +166,9 @@ export const FarmerLitePage: React.FC = () => {
             <p className="mt-1 text-sm text-ink-muted">Freshness days &amp; safe crop record</p>
           </div>
 
-          <div className="rounded-sm border border-moss/30 bg-moss-tint p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-moss">
-              <Sparkles className="h-5 w-5 text-moss" />
-              <span>{copy.tileBestAction}</span>
+          <div className="rounded-sm border border-moss bg-surface p-4">
+            <div className="text-base font-semibold text-moss">
+              {copy.tileBestAction}
             </div>
             <div className="mt-1.5 text-base font-bold text-ink">
               {featuredLot?.recommended_action?.reason_code ??
@@ -188,7 +176,7 @@ export const FarmerLitePage: React.FC = () => {
             </div>
             {featuredLot?.recommended_action && (
               <p className="mt-1 tabular-nums text-sm font-semibold text-moss">
-                Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
+                Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} to ₹
                 {featuredLot.recommended_action.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
               </p>
             )}
@@ -197,24 +185,22 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/dispatch')}
-            className="flex min-h-[84px] items-center justify-between rounded-sm border border-border bg-surface p-4 text-left transition-colors hover:border-soil hover:bg-soil-tint/40"
+            className="flex min-h-[84px] items-center justify-between rounded-sm border border-border bg-surface p-4 text-left hover:border-soil hover:bg-soil-tint"
           >
             <div>
-              <div className="flex items-center gap-2 text-base font-semibold text-soil">
-                <Truck className="h-5 w-5 text-soil" />
-                <span>{copy.tileShareTruck}</span>
+              <div className="text-base font-semibold text-soil">
+                {copy.tileShareTruck}
               </div>
               <div className="mt-1 text-base font-bold text-ink">
-                Save 37% with shared truck (₹316 → ₹200/q)
+                Save 37% with shared truck (₹316 to ₹200/q)
               </div>
             </div>
-            <ArrowRight className="h-5 w-5 shrink-0 text-soil" />
+            <Icon name="arrow-right" className="h-5 w-5 shrink-0 text-soil" />
           </button>
 
-          <div className="rounded-sm border border-border bg-soil-tint p-4">
-            <div className="flex items-center gap-2 text-base font-semibold text-soil">
-              <IndianRupee className="h-5 w-5 text-soil" />
-              <span>{copy.tileSaved}</span>
+          <div className="rounded-sm border border-border bg-bg p-4">
+            <div className="text-base font-semibold text-soil">
+              {copy.tileSaved}
             </div>
             <div className="mt-1.5 tabular-nums text-2xl font-bold text-moss">
               ₹{(kpis?.loss_avoided_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
@@ -346,9 +332,8 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-sm bg-moss px-5 text-lg font-semibold text-surface transition-colors hover:bg-moss-dark disabled:opacity-50"
+            className="flex min-h-[52px] w-full items-center justify-center rounded-sm bg-moss px-5 text-lg font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
           >
-            <CheckCircle2 className="h-5 w-5" />
             <span>{copy.submitBtn}</span>
           </button>
         </form>
@@ -357,13 +342,10 @@ export const FarmerLitePage: React.FC = () => {
       {/* RIGHT: Vernacular Advisory Messages */}
       <div className="flex flex-col overflow-hidden rounded-sm border border-border bg-surface xl:col-span-5">
         <div className="flex items-center justify-between border-b border-border bg-soil px-5 py-4 text-surface">
-          <div className="flex items-center gap-3">
-            <MessageCircle className="h-6 w-6" />
-            <div>
-              <div className="text-lg font-bold">Farmer Messages</div>
-              <div className="text-sm text-soil-tint">
-                Instant crop advice &amp; 1-tap approval
-              </div>
+          <div>
+            <div className="text-lg font-bold">Farmer Messages</div>
+            <div className="text-sm text-soil-tint">
+              Crop advice &amp; 1-tap approval
             </div>
           </div>
           <span className="rounded-sm bg-soil-dark px-2.5 py-1 tabular-nums text-sm font-semibold uppercase text-surface">
@@ -404,7 +386,7 @@ export const FarmerLitePage: React.FC = () => {
                         className="inline-flex h-9 w-9 items-center justify-center rounded-sm border border-border bg-bg text-soil hover:bg-soil-tint"
                         title="Read message aloud"
                       >
-                        <Volume2 className="h-4 w-4" />
+                        <Icon name="speaker" className="h-4 w-4" />
                       </button>
                     </div>
                     <p>{getMsgBody(msg)}</p>
@@ -414,11 +396,10 @@ export const FarmerLitePage: React.FC = () => {
                         type="button"
                         disabled={submitting}
                         onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
-                        className="mt-3 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+                        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
                       >
-                        <CheckCircle2 className="h-5 w-5" />
                         <span>
-                          Tap &apos;1&apos; — Confirm Option {msg.recommended_tier ?? 1}
+                          Tap &apos;1&apos;: Confirm Option {msg.recommended_tier ?? 1}
                         </span>
                       </button>
                     )}
@@ -453,7 +434,7 @@ export const FarmerLitePage: React.FC = () => {
             className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm bg-moss text-surface hover:bg-moss-dark"
             title="Send reply"
           >
-            <Send className="h-5 w-5" />
+            <Icon name="send" className="h-5 w-5" />
           </button>
         </form>
       </div>

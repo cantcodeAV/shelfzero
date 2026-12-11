@@ -28,7 +28,7 @@ const ShelfZeroShell: React.FC = () => {
           role="status"
           className="border-b border-ochre bg-ochre-tint px-4 py-2.5 text-center text-base font-medium text-ink"
         >
-          Connection notice — retrying automatically...
+          Connection notice: retrying automatically...
         </div>
       )}
 

@@ -1,8 +1,8 @@
 import React from 'react';
-import { ChevronRight } from 'lucide-react';
+import { Icon } from './Icon';
 
 interface ActionCardProps {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   title: string;
   description: string;
   onClick?: () => void;
@@ -19,15 +19,15 @@ export const ActionCard: React.FC<ActionCardProps> = ({
   <button
     type="button"
     onClick={onClick}
-    className={`flex min-h-[72px] w-full items-center justify-between gap-4 rounded-sm border border-border bg-surface p-5 text-left transition-colors hover:border-soil hover:bg-soil-tint/40 ${className}`}
+    className={`flex min-h-[72px] w-full items-center justify-between gap-4 rounded-sm border border-border bg-surface p-5 text-left hover:border-soil hover:bg-soil-tint ${className}`}
   >
-    <div className="flex items-start gap-4">
-      <span className="mt-0.5 text-soil">{icon}</span>
+    <div className="flex items-start gap-3">
+      {icon && <span className="mt-0.5 text-soil">{icon}</span>}
       <div>
         <div className="font-heading text-lg font-semibold text-ink">{title}</div>
         <div className="mt-0.5 text-base text-ink-muted">{description}</div>
       </div>
     </div>
-    <ChevronRight className="h-5 w-5 shrink-0 text-soil" />
+    <Icon name="arrow-right" className="h-5 w-5 shrink-0 text-soil" />
   </button>
 );
