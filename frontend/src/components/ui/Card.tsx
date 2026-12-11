@@ -11,7 +11,7 @@ export const Card: React.FC<CardProps> = ({
   ...rest
 }) => (
   <div
-    className={`rounded-lg border border-border bg-surface shadow-sm ${padded ? 'p-5' : ''} ${className}`}
+    className={`rounded-sm border border-border bg-surface ${padded ? 'p-5' : ''} ${className}`}
     {...rest}
   >
     {children}

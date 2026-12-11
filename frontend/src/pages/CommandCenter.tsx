@@ -25,13 +25,13 @@ export const CommandCenter: React.FC = () => {
   const redLots = lots.filter((l) => l.risk_status === 'RED');
 
   return (
-    <div className="space-y-5 p-4 sm:p-6">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-6">
       {/* Top KPI Summary Strip */}
       <KpiStrip kpis={kpis} />
 
       {/* Active Spoiling Risk Alert Ribbon */}
       {redLots.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border border-l-4 border-l-brick bg-brick-tint px-4 py-3 text-base text-ink">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border border-l-4 border-l-brick bg-brick-tint px-4 py-3 text-base text-ink">
           <div className="flex items-center gap-2.5">
             <AlertOctagon className="h-5 w-5 shrink-0 text-brick" />
             <span>
@@ -44,7 +44,7 @@ export const CommandCenter: React.FC = () => {
           <button
             type="button"
             onClick={() => void openRescueModalForLot(redLots[0].lot_id)}
-            className="inline-flex min-h-[48px] items-center gap-2 rounded-md bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
+            className="inline-flex min-h-[48px] items-center gap-2 rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark"
           >
             <LifeBuoy className="h-4 w-4" />
             <span>Save my crop</span>
@@ -69,24 +69,24 @@ export const CommandCenter: React.FC = () => {
           <AvailabilityChart compact />
 
           {/* Active Crops List */}
-          <div className="flex flex-1 flex-col rounded-lg border border-border bg-surface p-5 shadow-sm">
+          <div className="flex flex-1 flex-col rounded-sm border border-border bg-surface p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
               <div>
-                <h2 className="font-heading text-lg font-bold text-soil">
+                <h2 className="font-heading text-lg font-semibold text-soil">
                   Active Crop Batches ({filteredLots.length})
                 </h2>
                 <p className="text-sm text-ink-muted">
                   Most urgent freshness first • Tap any crop to view advice
                 </p>
               </div>
-              <div className="flex items-center gap-1 rounded-md border border-border bg-bg p-1 text-sm font-semibold">
+              <div className="flex items-center gap-1 rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
                 <Filter className="ml-1.5 h-4 w-4 text-soil" />
                 {(['all', 'tomato', 'onion', 'potato'] as const).map((c) => (
                   <button
                     key={c}
                     type="button"
                     onClick={() => setCropFilter(c)}
-                    className={`min-h-[36px] rounded-md px-2.5 py-1 capitalize transition-colors ${
+                    className={`min-h-[36px] rounded-sm px-2.5 py-1 capitalize transition-colors ${
                       cropFilter === c
                         ? 'bg-moss text-surface'
                         : 'bg-surface text-soil hover:bg-soil-tint'
@@ -104,7 +104,7 @@ export const CommandCenter: React.FC = () => {
                   key={lot.lot_id}
                   type="button"
                   onClick={() => setSelectedLotId(lot.lot_id)}
-                  className={`group block w-full rounded-lg border p-3.5 text-left transition-colors ${
+                  className={`group block w-full rounded-sm border p-3.5 text-left transition-colors ${
                     lot.risk_status === 'RED'
                       ? 'border-border border-l-4 border-l-brick bg-brick-tint hover:border-brick'
                       : 'border-border bg-bg hover:border-soil hover:bg-soil-tint/40'
@@ -115,7 +115,7 @@ export const CommandCenter: React.FC = () => {
                       <span className="tabular-nums text-base font-bold text-ink group-hover:text-moss">
                         {lot.lot_id}
                       </span>
-                      <span className="rounded-md border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
+                      <span className="rounded-sm border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
                         {lot.crop} • {lot.quantity_q}q
                       </span>
                     </div>

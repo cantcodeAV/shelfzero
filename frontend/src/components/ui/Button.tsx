@@ -26,7 +26,7 @@ export const Button: React.FC<ButtonProps> = ({
   ...rest
 }) => (
   <button
-    className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
+    className={`inline-flex min-h-[48px] items-center justify-center gap-2 rounded-sm px-4 py-2.5 text-base font-semibold transition-colors ${
       VARIANT_CLASSES[variant]
     } ${fullWidth ? 'w-full' : ''} ${className}`}
     {...rest}

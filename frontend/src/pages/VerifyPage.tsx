@@ -63,14 +63,14 @@ export const VerifyPage: React.FC = () => {
       : secondaryBuyers.filter((b) => b.tier === buyerTierFilter);
 
   return (
-    <div className="space-y-6 p-4 sm:p-6">
+    <div className="mx-auto max-w-[1440px] space-y-6 p-5 sm:p-6">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
-      <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <section className="rounded-sm border border-border bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
               <Clock className="h-5 w-5 text-soil" />
-              <h1 className="font-heading text-xl font-bold text-soil sm:text-2xl">
+              <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
                 Earnings Saved &amp; Corridor Impact
               </h1>
             </div>
@@ -79,13 +79,13 @@ export const VerifyPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex flex-wrap rounded-md border border-border bg-bg p-1">
+          <div className="flex flex-wrap rounded-sm border border-border bg-bg p-1">
             {HORIZONS.map((item) => (
               <button
                 key={item.h}
                 type="button"
                 onClick={() => setHorizonH(item.h)}
-                className={`min-h-[44px] rounded-md px-3.5 py-1.5 text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 text-sm font-semibold transition-colors ${
                   horizonH === item.h
                     ? 'bg-moss text-surface'
                     : 'bg-surface text-soil hover:bg-soil-tint'
@@ -103,20 +103,20 @@ export const VerifyPage: React.FC = () => {
 
         {horizonData && (
           <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-12">
-            <div className="h-60 rounded-lg border border-border bg-bg p-3 xl:col-span-8">
+            <div className="h-60 rounded-sm border border-border bg-bg p-3 xl:col-span-8">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={horizonData.timeline}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                  <XAxis dataKey="label" stroke="#6B5B4B" fontSize={13} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
+                  <XAxis dataKey="label" stroke="#5B6B61" fontSize={13} />
                   <YAxis
-                    stroke="#6B5B4B"
+                    stroke="#5B6B61"
                     fontSize={12}
                     tickFormatter={(v: number) => `₹${(v / 1000).toFixed(0)}k`}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#FFFDF8',
-                      borderColor: '#E1D8C5',
+                      backgroundColor: '#FFFFFF',
+                      borderColor: '#DDE5DF',
                       fontSize: '13px',
                     }}
                   />
@@ -124,25 +124,25 @@ export const VerifyPage: React.FC = () => {
                   <Bar
                     dataKey="naive_net_inr"
                     name="Usual Baseline (₹)"
-                    fill="#6B4A2F"
+                    fill="#5B6B61"
                     radius={[4, 4, 0, 0]}
                   />
                   <Bar
                     dataKey="shelfzero_net_inr"
                     name="With ShelfZero (₹)"
-                    fill="#3F5D3A"
+                    fill="#2E5E44"
                     radius={[4, 4, 0, 0]}
                   />
                 </BarChart>
               </ResponsiveContainer>
             </div>
 
-            <div className="flex flex-col justify-between rounded-lg border border-moss/30 bg-moss-tint p-5 xl:col-span-4">
+            <div className="flex flex-col justify-between rounded-sm border border-moss/30 bg-moss-tint p-5 xl:col-span-4">
               <div>
                 <span className="text-sm font-semibold text-moss">
                   Extra Earnings ({horizonH === 0 ? 'Now' : `+${horizonH}h`})
                 </span>
-                <div className="mt-1 tabular-nums text-3xl font-bold text-moss">
+                <div className="mt-1 tabular-nums text-2xl font-semibold text-moss">
                   +₹
                   {Math.max(
                     0,
@@ -161,7 +161,7 @@ export const VerifyPage: React.FC = () => {
                   without planning.
                 </p>
               </div>
-              <div className="mt-4 space-y-1.5 rounded-md border border-border bg-surface p-3.5 text-sm text-ink">
+              <div className="mt-4 space-y-1.5 rounded-sm border border-border bg-surface p-3.5 text-sm text-ink">
                 <div className="flex justify-between">
                   <span className="text-ink-muted">Crop saved from waste:</span>
                   <strong className="tabular-nums text-moss">
@@ -181,18 +181,18 @@ export const VerifyPage: React.FC = () => {
       </section>
 
       {/* MIDDLE: BATCH-BY-BATCH SAVINGS TABLE */}
-      <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+      <section className="rounded-sm border border-border bg-surface p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Scale className="h-5 w-5 text-soil" />
-            <h2 className="font-heading text-lg font-bold text-soil">
+            <h2 className="font-heading text-lg font-semibold text-soil">
               Batch-by-Batch Savings ({rows.length} Batches)
             </h2>
           </div>
           <span className="text-sm text-ink-muted">Tap Verify to open the safe crop record</span>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+        <div className="overflow-x-auto rounded-sm border border-border bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
               <tr>
@@ -219,7 +219,7 @@ export const VerifyPage: React.FC = () => {
                   </td>
                   <td className="px-3 py-3 font-sans">
                     <span
-                      className={`rounded-md px-2 py-0.5 text-sm font-semibold ${
+                      className={`rounded-sm px-2 py-0.5 text-sm font-semibold ${
                         r.status === 'RESCUED'
                           ? 'bg-moss-tint text-moss'
                           : r.risk_status === 'RED'
@@ -245,7 +245,7 @@ export const VerifyPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => navigate(`/passport/${r.lot_id}`)}
-                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-soil bg-surface px-3 py-1 font-sans text-sm font-semibold text-soil hover:bg-soil-tint"
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-1 font-sans text-sm font-semibold text-soil hover:bg-soil-tint"
                     >
                       <QrCode className="h-4 w-4" />
                       <span>Verify</span>
@@ -261,11 +261,11 @@ export const VerifyPage: React.FC = () => {
 
       {/* BOTTOM SPLIT: STORAGE SHORTAGE MAP + BACKUP BUYERS */}
       <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <section className="rounded-lg border border-border bg-surface p-5 shadow-sm xl:col-span-6">
+        <section className="rounded-sm border border-border bg-surface p-5 xl:col-span-6">
           <div className="mb-3 flex items-center gap-2">
             <Flame className="h-5 w-5 text-ochre" />
             <div>
-              <h2 className="font-heading text-lg font-bold text-soil">
+              <h2 className="font-heading text-lg font-semibold text-soil">
                 Nashik Storage Shortage Map
               </h2>
               <p className="text-sm text-ink-muted">
@@ -278,7 +278,7 @@ export const VerifyPage: React.FC = () => {
 
           <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
             {gapHeatmap.map((g) => (
-              <div key={g.block} className="rounded-md border border-border bg-bg p-3 text-sm">
+              <div key={g.block} className="rounded-sm border border-border bg-bg p-3 text-sm">
                 <div className="flex items-center justify-between gap-1 font-bold text-ink">
                   <span className="truncate">{g.block}</span>
                   <span
@@ -301,12 +301,12 @@ export const VerifyPage: React.FC = () => {
           </div>
         </section>
 
-        <section className="rounded-lg border border-border bg-surface p-5 shadow-sm xl:col-span-6">
+        <section className="rounded-sm border border-border bg-surface p-5 xl:col-span-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Building2 className="h-5 w-5 text-soil" />
               <div>
-                <h2 className="font-heading text-lg font-bold text-soil">
+                <h2 className="font-heading text-lg font-semibold text-soil">
                   Backup Buyers &amp; Processing Plants ({filteredBuyers.length})
                 </h2>
                 <p className="text-sm text-ink-muted">
@@ -315,7 +315,7 @@ export const VerifyPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="flex flex-wrap rounded-md border border-border bg-bg p-1 text-sm font-semibold">
+            <div className="flex flex-wrap rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
               {(
                 [
                   ['all', 'All'],
@@ -328,7 +328,7 @@ export const VerifyPage: React.FC = () => {
                   key={String(t)}
                   type="button"
                   onClick={() => setBuyerTierFilter(t)}
-                  className={`min-h-[38px] rounded-md px-2.5 py-1 transition-colors ${
+                  className={`min-h-[38px] rounded-sm px-2.5 py-1 transition-colors ${
                     buyerTierFilter === t
                       ? 'bg-moss text-surface'
                       : 'bg-surface text-soil hover:bg-soil-tint'
@@ -344,11 +344,11 @@ export const VerifyPage: React.FC = () => {
             {filteredBuyers.map((b) => (
               <div
                 key={b.buyer_id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-bg p-3.5 text-sm"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-bg p-3.5 text-sm"
               >
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-md bg-soil-tint px-2 py-0.5 tabular-nums text-sm font-semibold text-soil">
+                    <span className="rounded-sm bg-soil-tint px-2 py-0.5 tabular-nums text-sm font-semibold text-soil">
                       Option {b.tier}
                     </span>
                     <span className="text-base font-bold text-ink">{b.name}</span>

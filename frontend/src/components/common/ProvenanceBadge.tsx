@@ -47,7 +47,7 @@ export const ProvenanceBadge: React.FC<{
   const cfg = STYLES[kind];
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2.5 py-0.5 text-sm font-medium ${cfg.bg}`}
+      className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-sm font-medium ${cfg.bg}`}
     >
       {text ?? cfg.label}
     </span>
