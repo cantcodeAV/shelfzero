@@ -1,0 +1,59 @@
+..................................                                       [100%]
+============================== warnings summary ===============================
+.venv\Lib\site-packages\fastapi\testclient.py:1
+  C:\Users\autocad\Desktop\PICT\shelfzero\backend\.venv\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyPacked has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type SwigPyObject has no __module__ attribute
+
+<frozen importlib._bootstrap>:488
+  <frozen importlib._bootstrap>:488: DeprecationWarning: builtin type swigvarlink has no __module__ attribute
+
+tests/test_real_data_integration.py::test_ceda_price_forecaster_and_mandi_intelligence
+tests/test_real_data_integration.py::test_ceda_price_forecaster_and_mandi_intelligence
+tests/test_real_data_integration.py::test_ceda_price_forecaster_and_mandi_intelligence
+  C:\Users\autocad\Desktop\PICT\shelfzero\backend\engines\price_forecaster.py:27: Pandas4Warning: Series.dt.dayofyear is deprecated and will be removed in a future version. Use Series.dt.day_of_year instead.
+    doy = work["date"].dt.dayofyear.astype(float)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=================================== PASSES ====================================
+=========================== short test summary info ===========================
+PASSED tests/test_api_and_ws.py::test_full_rest_api_and_demo_flow
+PASSED tests/test_api_and_ws.py::test_create_lot_and_iot_telemetry_mode_toggle
+PASSED tests/test_api_and_ws.py::test_websocket_live_stream_and_tick
+PASSED tests/test_api_and_ws.py::test_blueprint_endpoints_horizon_ledger_presets_and_tamper_audit
+PASSED tests/test_decay_engine.py::test_rh_penalty_exact_spec_boundaries
+PASSED tests/test_decay_engine.py::test_q10_acceleration_factor_all_three_crops
+PASSED tests/test_decay_engine.py::test_step_rsl_and_zero_floor
+PASSED tests/test_decay_engine.py::test_risk_triage_thresholds_and_excursions
+PASSED tests/test_pooling_planner.py::test_pooled_dispatch_ortools_smallholder_savings_and_rules
+PASSED tests/test_pooling_planner.py::test_heuristic_fallback_clusters_within_truck_capacity
+PASSED tests/test_real_data_integration.py::test_data_pack_provenance_and_dec2026_tariff_override
+PASSED tests/test_real_data_integration.py::test_weather_solar_and_stull_wet_bulb
+PASSED tests/test_real_data_integration.py::test_usda_biology_hazards_and_vpd_transpiration
+PASSED tests/test_real_data_integration.py::test_ceda_price_forecaster_and_mandi_intelligence
+PASSED tests/test_real_data_integration.py::test_real_iot_waveform_replay_and_state_tick
+PASSED tests/test_real_data_integration.py::test_osrm_logistics_apmc_fees_and_geo_infrastructure
+PASSED tests/test_real_data_integration.py::test_new_real_data_rest_endpoints
+PASSED tests/test_rescue_and_traceability.py::test_all_four_crisis_injections_targeted_red_flip[compressor_fail-TRK-01-LOT-NSK-104]
+PASSED tests/test_rescue_and_traceability.py::test_all_four_crisis_injections_targeted_red_flip[highway_jam-TRK-01-LOT-NSK-104]
+PASSED tests/test_rescue_and_traceability.py::test_all_four_crisis_injections_targeted_red_flip[door_open-CHM-PMP-EVAP1-LOT-NSK-105]
+PASSED tests/test_rescue_and_traceability.py::test_all_four_crisis_injections_targeted_red_flip[ethylene_alert-CHM-PMP-EVAP1-LOT-NSK-105]
+PASSED tests/test_rescue_and_traceability.py::test_rescue_approval_updates_kpis_truck_route_and_hash_chain
+PASSED tests/test_rescue_and_traceability.py::test_rescue_tiers_2_3_4_traceability_stages[2-RESCUE_LIQUIDATION]
+PASSED tests/test_rescue_and_traceability.py::test_rescue_tiers_2_3_4_traceability_stages[3-RESCUE_PROCESSING]
+PASSED tests/test_rescue_and_traceability.py::test_rescue_tiers_2_3_4_traceability_stages[4-RESCUE_DONATION]
+PASSED tests/test_rescue_and_traceability.py::test_double_pooling_does_not_double_count_savings_or_blocks
+PASSED tests/test_rescue_and_traceability.py::test_crisis_red_status_persists_across_simulation_ticks_and_ambient_baseline_honest
+PASSED tests/test_rescue_and_traceability.py::test_live_esp32_red_excursion_triggers_alert_and_traceability_block
+PASSED tests/test_rescue_and_traceability.py::test_approve_infeasible_rescue_tier_raises_value_error
+PASSED tests/test_storage_and_decisions.py::test_six_tier_storage_advisor_recommends_evaporative_for_fresh_tomato
+PASSED tests/test_storage_and_decisions.py::test_chamber_compatibility_warnings_ethylene_and_onion
+PASSED tests/test_storage_and_decisions.py::test_decision_engine_scoring_formula_and_guardrails
+PASSED tests/test_storage_and_decisions.py::test_decision_report_recommends_store_then_sell_and_hard_blocks_zero_rsl
+PASSED tests/test_storage_and_decisions.py::test_availability_forecast_detects_tomato_glut_days
+34 passed, 7 warnings in 5.70s

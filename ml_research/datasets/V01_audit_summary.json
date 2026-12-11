@@ -1,0 +1,115 @@
+{
+ "corrupt": 0,
+ "det": {
+  "n": 8497,
+  "by_split_src": {
+   "train|cnv": 252,
+   "valid|cnv": 17,
+   "train|def": 2224,
+   "valid|def": 191,
+   "test|def": 86,
+   "train|cls": 585,
+   "train|pap": 3186,
+   "train|srt": 303,
+   "valid|cls": 167,
+   "valid|pap": 447,
+   "valid|srt": 85,
+   "test|cls": 84,
+   "test|pap": 229,
+   "test|srt": 41,
+   "train|sx": 534,
+   "valid|sx": 45,
+   "test|sx": 21
+  },
+  "md5_cross_split": 0,
+  "md5_duplicate_files": 101,
+  "groups": 3746,
+  "groups_cross_split": 464,
+  "near_dup_test_vs_train_h4": 93,
+  "near_dup_valid_vs_train_h4": 264,
+  "box_class_counts": {
+   "u_conveyor|0": 3928,
+   "u_defects|2": 5379,
+   "u_defects|1": 9870,
+   "u_defects|0": 4556,
+   "u_defects|3": 1363,
+   "u_extra|0": 26850,
+   "u_extra|2": 9928,
+   "u_extra|1": 7082,
+   "u_extra|3": 212,
+   "u_sxsc7|0": 5318
+  },
+  "no_label_file": 0,
+  "empty_label": 14,
+  "size_wh": [
+   [
+    "(640, 640)",
+    7897
+   ],
+   [
+    "(2048, 1367)",
+    545
+   ],
+   [
+    "(1080, 1920)",
+    38
+   ],
+   [
+    "(1367, 2048)",
+    17
+   ]
+  ]
+ },
+ "crop": {
+  "n": 60123,
+  "by_split_src": {
+   "train|cls": 613,
+   "train|def": 14339,
+   "train|pap": 34987,
+   "train|srt": 837,
+   "val|cls": 268,
+   "val|def": 546,
+   "val|pap": 7588,
+   "val|srt": 177,
+   "test|def": 768
+  },
+  "md5_cross_split": 0,
+  "md5_duplicate_files": 961,
+  "groups": 3073,
+  "groups_cross_split": 458,
+  "near_dup_val_vs_train_h4": 519,
+  "near_dup_test_vs_train_h4": 338,
+  "aug_in_split": {
+   "train|False": 47161,
+   "train|True": 3615,
+   "val|False": 8579,
+   "test|False": 768
+  },
+  "cls_split": {
+   "train|raw": 24589,
+   "train|half_ripe": 10827,
+   "train|ripe": 10540,
+   "train|rotten": 4820,
+   "val|raw": 4708,
+   "val|half_ripe": 1611,
+   "val|ripe": 2180,
+   "val|rotten": 80,
+   "test|raw": 186,
+   "test|half_ripe": 339,
+   "test|ripe": 196,
+   "test|rotten": 47
+  },
+  "cls_src_test": {
+   "def|raw": 186,
+   "def|half_ripe": 339,
+   "def|ripe": 196,
+   "def|rotten": 47
+  },
+  "size_wh": [
+   [
+    "(160, 160)",
+    60123
+   ]
+  ]
+ }
+}

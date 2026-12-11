@@ -1,0 +1,508 @@
+{
+ "schema": "shelfzero-ml-dataset-manifest/1",
+ "note": "Raw files live outside Git under $SHELFZERO_ML_ROOT/data/raw (default L:/shelfzero_ml). Hashes computed locally by ml_research/scripts/build_manifest.py. Status values: USABLE, USABLE_WITH_SCOPE, CONDITIONAL, DEFERRED, BLOCKED, EXCLUDED.",
+ "datasets": [
+  {
+   "id": "M01",
+   "name": "CEDA Agri-Market Maharashtra STATE-level daily (tomato/onion/potato)",
+   "url": "https://ceda.ashoka.edu.in/agmarknet",
+   "publisher": "CEDA, Ashoka University",
+   "license": "CEDA-AMD terms; attribution required; redistribution terms not verified -> do not redistribute outside repo",
+   "source_type": "observational aggregate",
+   "download_date": "pre-existing in repo (retrieved 2026-12-10 per provenance JSON)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "~2,444-2,478 daily rows/crop 2019-01-01..2025-10-30, 98-99% calendar coverage, 0 duplicate dates, modal within min/max. STATE aggregate only (fractional averaged prices; market composition unknown). Not mandi-level.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_onion_maharashtra_state_2019_2025.csv",
+     "bytes": 254731,
+     "sha256": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_onion_maharashtra_state_2019_2025_provenance.json",
+     "bytes": 689,
+     "sha256": "1429e86b55bf82533f6400d5344f8a657242a594d36ce7c5e2d86c925b9293c4"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_potato_maharashtra_state_2019_2025.csv",
+     "bytes": 243221,
+     "sha256": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_potato_maharashtra_state_2019_2025_provenance.json",
+     "bytes": 696,
+     "sha256": "a98f6ff339bbef6da3d7d6472f9ad5324f0781e203c403de5e0fcd9baa74711a"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_tomato_maharashtra_state_2019_2025.csv",
+     "bytes": 254238,
+     "sha256": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/ceda_tomato_maharashtra_state_2019_2025_provenance.json",
+     "bytes": 696,
+     "sha256": "87ef51fd9f6585ec39dfe2484728d625157d39a2ae742f6bed69031360f0cacc"
+    }
+   ]
+  },
+  {
+   "id": "M01-mandi",
+   "name": "CEDA market-level onion files (Lasalgaon, Pimpalgaon, Vashi, Gultekdi, ...)",
+   "url": "https://api.ceda.ashoka.edu.in/v1",
+   "status": "BLOCKED",
+   "reason": "Each file has only 11 rows (2023-01-01..2025-01-02, 1.5% calendar coverage); arrivals empty. CEDA API returns HTTP 401 without key; no key configured. Owner decision needed to register for a key.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda.csv",
+     "bytes": 1125,
+     "sha256": "baff2430013e5e5737069441938d579ffedbb1e1419ed13f91bcb150453c928c"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_ahmednagar_ceda_provenance.json",
+     "bytes": 484,
+     "sha256": "1def365cb175c283a28c22c79f4dbc6de60ae32f52b41d933a5f85d4b7dc3ec6"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda.csv",
+     "bytes": 1070,
+     "sha256": "e6aba8d106647d7ba637cb1c13a36d16f69e03941ac4a80a45b1c1ec86916631"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_lasalgaon_ceda_provenance.json",
+     "bytes": 478,
+     "sha256": "ed56c4ab83869d8c0e3c5eb24fb22bbbcd4d325ca8b0857408ec6067a1098f65"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda.csv",
+     "bytes": 1213,
+     "sha256": "dba94fcfc06a060e21499ba426876d1fabd667a585ea37d42828a5fc76c4fdd7"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_maharashtra_state_ceda_provenance.json",
+     "bytes": 499,
+     "sha256": "3b6dff7b45bccca8d898c6c1546f01d0106df2626d91872763c3dbfb85b1edb1"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda.csv",
+     "bytes": 1125,
+     "sha256": "0770280074c6a69acc5c9aa5b974c8275fdbe8b6f947417be9236a9258bd10be"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_mumbai_vashi_ceda_provenance.json",
+     "bytes": 486,
+     "sha256": "98484220371d03e12122f8cde4e5f4814427428011a22a1e5b8694e294d62c09"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda.csv",
+     "bytes": 1169,
+     "sha256": "8e4bc1ab788eb9fff785bacefbc8e9954b641d3091e09e2052264c4e050098b2"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pimpalgaon_baswant_ceda_provenance.json",
+     "bytes": 496,
+     "sha256": "5d0547dd2bd2b2d1e51ed5a1b12c56e8b1c997937c2f0207940cc5e5fa83ba1e"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda.csv",
+     "bytes": 1114,
+     "sha256": "6c76736a19c02f9fa052cae83a9cddeb3c6bed4bd7b44777f799dc918f073e42"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_pune_gultekdi_ceda_provenance.json",
+     "bytes": 486,
+     "sha256": "bfe3a96e9203325624eef65e50130f25debe1d896ae74df3cb0d44d567465b31"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda.csv",
+     "bytes": 1059,
+     "sha256": "ea125a0bae1b5b0a87246a2b44a96a6f2d194eedf6178f844e4574ef23ee7a04"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_solapur_ceda_provenance.json",
+     "bytes": 475,
+     "sha256": "a5887527b2618c447de3cac85f254d0259e4a67aecdf781bde398060462b9826"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda.csv",
+     "bytes": 1026,
+     "sha256": "74913a9e19c0a56d92527c6b663ab4e5fce7d8540299ac99e5aa6f2eb4d9a994"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/ceda_observed/onion_yeola_ceda_provenance.json",
+     "bytes": 470,
+     "sha256": "963796ad08ca947d5aad1597042f726cba3b2174945f0981e1355fdcb1002ded"
+    }
+   ]
+  },
+  {
+   "id": "M02",
+   "name": "Spatio-temporal onion price/weather/event panel 2014-2024",
+   "url": "https://data.mendeley.com/datasets/ds9jmxp9zy/1",
+   "doi": "10.17632/ds9jmxp9zy.1",
+   "license": "CC BY 4.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (parquet 113.33 MB sha256 392da113...; csv 556.93 MB). Scripted file download returns HTTP 403 (bot protection); not bypassed. Needs manual browser download by owner into data/raw/M02/. Leakage audit of embedded rolling/event features pending.",
+   "files": []
+  },
+  {
+   "id": "M03",
+   "name": "data.gov.in / Agmarknet OGD snapshots",
+   "url": "https://data.gov.in/",
+   "status": "CONDITIONAL",
+   "reason": "Repo snapshots only (Sep/Dec 2026, mixed DD/MM/YYYY dates). No API key configured; not a historical training source. Usable only for live-context display.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/commodities_index_2026-09-03.json",
+     "bytes": 36201,
+     "sha256": "7ea2701f9cc57bd26a24b280cc25ebc88b4a4681d673a936a917bba055fa0c7a"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/daily_prices_mh_live.json",
+     "bytes": 391006,
+     "sha256": "b060f63701eee73b97df44de0fbff125c4f08872a4ed2645eaba53b6d10d7d62"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/maharashtra_live_all_2026-09-03.json",
+     "bytes": 325417,
+     "sha256": "000a394709feb2d5ae0b65e4378255f45c20f7096817a63f6a8298305aebe7f7"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_onion_arbitrage_2026-09-03.json",
+     "bytes": 191844,
+     "sha256": "6581c18fcb97ff1f472143138ae8e1eb3cf4ca410f020aa14857a8d0dfb8de3e"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_potato_arbitrage_2026-09-03.json",
+     "bytes": 147870,
+     "sha256": "e9aced617b01e2da487276ac13b7f09ac3ba674041d496c8d3b2570d7934b002"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/national_tomato_arbitrage_2026-09-03.json",
+     "bytes": 126162,
+     "sha256": "6933658cfa227acf3920204cef4209b2582db5533f67b170f7a0ea9a19529ec4"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/onion_maharashtra_2026-09-03.json",
+     "bytes": 15811,
+     "sha256": "407a5dd293172fff88d625f27f0125cec278e42ea3088b31f5badd50b706b4bb"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/pan_india_live_all_2026-09-03.json",
+     "bytes": 4004497,
+     "sha256": "0878f9524be0c6fdd0591baf4a555cc4075841a1c230c9bedf296d9c1094342f"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/pan_india_states_summary_2026-09-03.json",
+     "bytes": 4694,
+     "sha256": "ef494382bde74da3d5e65bda72fe747f6730f5acf0735465190daa75354b5ebc"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/potato_maharashtra_2026-09-03.json",
+     "bytes": 9320,
+     "sha256": "033a95a77e3796de879016dc8f7cd8e3eb00aafd90176d36807f8029614eb8f7"
+    },
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/01_mandi_prices_and_arrivals/data_gov_in_snapshots/tomato_maharashtra_2026-09-03.json",
+     "bytes": 10595,
+     "sha256": "dcaec99584c6253955fb5dd3cc656aa79847b149b07b40642484c17e55f45e2f"
+    }
+   ]
+  },
+  {
+   "id": "M04",
+   "name": "Open-Meteo ERA5 daily archive (Nashik, Pune, Lasalgaon, Solapur) 2018-12-01..2025-10-31",
+   "url": "https://archive-api.open-meteo.com/v1/archive",
+   "license": "CC BY 4.0 (Open-Meteo); ERA5 Copernicus",
+   "source_type": "reanalysis (NOT archived forecasts)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "2,527 days, 0 missing. Reanalysis = realised weather; only LAGGED values may be features. Archived-forecast API (historical-forecast) not fetched; covers 2022+ only.",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/M04/era5_daily_lasalgaon_2018_2025.json",
+     "bytes": 91687,
+     "sha256": "da1c4b59b6972b6dee6574239fff29c864c57321be016bcf38f67bf0070425e1"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/M04/era5_daily_nashik_2018_2025.json",
+     "bytes": 91699,
+     "sha256": "339a1fcad586410e2b96c719dd26aa7bd3c0f46046208c6b8bf20f1b90210b25"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/M04/era5_daily_pune_2018_2025.json",
+     "bytes": 91730,
+     "sha256": "0573aa52f43cf2ed6f906eb8e8b5a605ae27d10b9799a7a168ee4aba8511ac42"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/M04/era5_daily_solapur_2018_2025.json",
+     "bytes": 91751,
+     "sha256": "cfaca95cc93c9f7c0481b4517c595b1f4e17bc5b3203f70ac6d11aa767d4464f"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/M04/fetched_at_utc.txt",
+     "bytes": 21,
+     "sha256": "4fade446215e14e2fc8cb6708925ccfec06994c30249ad7ef243cf28e8afcd03"
+    }
+   ]
+  },
+  {
+   "id": "V01",
+   "name": "Unified Tomato Detection & Ripeness (HF AGK619, rev 95fdcbfb)",
+   "url": "https://huggingface.co/datasets/AGK619/tomato-ripeness-detection",
+   "license": "CC BY 4.0 (6 Roboflow sources, each CC BY 4.0 per card; not individually re-verified)",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "8,497 det images / 74,486 boxes; 60,123 crops. Published splits LEAK: 464 original-image groups cross splits (Roboflow augmented copies), test crops only from 'def' lab chamber source. Re-split by group+near-dup (V01_grouped_v2). Mostly greenhouse/lab/conveyor, not farmer phone photos; 'srt' tabletop source held out as out-of-source test.",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/V01/README.md",
+     "bytes": 3879,
+     "sha256": "8500fb0e0483992023242080f41d79d485f019430b5b592f7a3fcb4311056757"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/V01/conveyor_holdout.txt",
+     "bytes": 4386,
+     "sha256": "2dee325aa05f7de6e65837bd1c4f9c81bfb6a4f7c9536617a8b363bbccf8995f"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/V01/sxsc7_holdout.txt",
+     "bytes": 5632,
+     "sha256": "8429e12f9b454d5ecbbd0b14b9ff4cc38a91ff821e9ee2942c25ee2ba92e98bf"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/V01/tomato_ripeness_crops.zip",
+     "bytes": 427498287,
+     "sha256": "39b163cb1ffcadc8938fd7fd5ee560561b543be7698079ad6d6299159b951909"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/V01/tomato_unified_detection.zip",
+     "bytes": 403089235,
+     "sha256": "a2db36336cd2bd6ed298f41756659d75419b1e21409d89583a8f19f62ebdcbd4"
+    }
+   ]
+  },
+  {
+   "id": "V02",
+   "name": "Egyptian tomato fruits (binary/multiclass)",
+   "url": "https://data.mendeley.com/datasets/x4s2jz55dx/1",
+   "doi": "10.17632/x4s2jz55dx.1",
+   "license": "CC BY 4.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (Dataset.rar 163.98 MB sha256 0b1bea7b...). Download HTTP 403 (bot protection). Intended external smartphone-domain test; manual download needed.",
+   "files": []
+  },
+  {
+   "id": "V03",
+   "name": "Pune red/white onion bulbs & leaves (Zenodo 20254934 == Mendeley 42bcyncfhy v2)",
+   "url": "https://zenodo.org/records/20254934",
+   "license": "CC BY 4.0",
+   "status": "DEFERRED",
+   "reason": "Metadata audited: 16,300 images, single phone (motorola edge 50 ultra); bulbs 12,260 (healthy 8,220 / unhealthy 4,040); binary health label only; folder name 'New Onion - Copy' warrants dup check. Same title/creators/near-identical zip size on both repos -> aliases. 1.6 GB image zip deferred until tomato vision gate passes (handoff order).",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/V03/All Metadata.xlsx",
+     "bytes": 1312773,
+     "sha256": "c16fe1648ea89a4ffbdf382702ff8c5140e478efd685764b528284f63282558d"
+    }
+   ]
+  },
+  {
+   "id": "V04",
+   "name": "Diamant potato ROI + surface defect",
+   "url": "https://data.mendeley.com/datasets/4vty9rz7zw/1",
+   "license": "CC BY 4.0",
+   "status": "DEFERRED",
+   "reason": "Description verified (Dhaka markets, 2,386 ROI + 1,724 defect images, pre-split 70/20/10). Public file listing API returned no root files (nested folders) and Mendeley downloads are 403. Potato vision deferred until tomato passes.",
+   "files": []
+  },
+  {
+   "id": "B01",
+   "name": "Hohenheim tomato e-nose shelf-life (sensor+lab; images)",
+   "url": "https://zenodo.org/records/15469472",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Lab tables: 52 destructively sampled tomatoes (3 scenarios x 6 days x ~3) + 9 continuously tracked tomatoes (3/scenario, 10 days). Endpoints: weight, L*a*b*. Gas sensors not deployable. No temperature series in tables (scenario labels only), no saleability failure event. Sample IDs reused across scenarios. Image archive 1.39 GB: Zenodo connection repeatedly dropped; resumable retry in progress/see SESSION_CONTEXT.",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/B01/Sensor and Laboratory Data.zip",
+     "bytes": 15443,
+     "sha256": "0261e0a8b47835008fa907d7784d4611fea58e69c3c69a38f9c40e9692f33df8"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B01/Statistical Analysis Results.zip",
+     "bytes": 9529,
+     "sha256": "9ead5557a75f566fabf9d5cad1b6908104ce6db1b5ab3b64542c9944dc1ba49f"
+    }
+   ]
+  },
+  {
+   "id": "B02",
+   "name": "Agroscope/Empa tomato passive cooling blanket (Uganda)",
+   "url": "https://zenodo.org/records/15856413",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Env T/RH series + replicate endpoints. Figure4 'Weight loss %' values 22-133 are physically inconsistent with % fruit mass loss -> excluded pending clarification. Figure7 RSL/FQI are MODEL outputs -> excluded (circular). Figure6 raw per-repetition weight/firmness/colour by day is the candidate endpoint. No fruit IDs; crates/replicates are the independent units.",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure2_data_a,b.xlsx",
+     "bytes": 552758,
+     "sha256": "0a73db1307caa99763d71913431ea756e9d82923278be24a27ea3fda8b006699"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure3_data_rev.xlsx",
+     "bytes": 414456,
+     "sha256": "f51e7d471a374363c45b20f1073173326d5a14ec001334298479308b5aeebf7f"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure4_data_.xlsx",
+     "bytes": 30150,
+     "sha256": "4dc38504deea7c7a674a6c1a7d4f7b82f9bd18b1223f93718b7aac6fb3824d20"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure5_data_rev.xlsx",
+     "bytes": 721938,
+     "sha256": "987851a675a32bb46f7bd9a1c64eef1f353ef238f86d3df156394bfd317b35dc"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure6_data.xlsx",
+     "bytes": 284955,
+     "sha256": "9faaf6461227689047c46d391511a5e757f2784305e7969262051e51bc4d35fe"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure7_a_b_rev.xlsx",
+     "bytes": 151808,
+     "sha256": "1321ce1c9b3a782ee72eafacc50558ddf17be4d7128f6f54de704bf3863ff81d"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure7_c_d_rev.xlsx",
+     "bytes": 161686,
+     "sha256": "2c835dd323e24847434fa4e60466dec54c35a8ef5acf0da38362c6db1157016b"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/B02/Figure8_heatmap_rev.xlsx",
+     "bytes": 13057,
+     "sha256": "4d4eb7ead77762c3ce98573bba9ef3225d2d5f4ac7553e8ac9c2dcf09662e12c"
+    }
+   ]
+  },
+  {
+   "id": "B03",
+   "name": "Dryad tomato neem/beeswax coating shelf-life (Ethiopia)",
+   "url": "https://datadryad.org/dataset/doi:10.5061/dryad.5mkkwh772",
+   "license": "CC0-1.0",
+   "status": "BLOCKED",
+   "reason": "Metadata verified (36-day storage, 15.2-20.4 C, 55-69% RH, 3 replicates). Dryad API file download returns HTTP 401 (auth required). Coating treatments are off-scope for ShelfZero levers anyway; optional.",
+   "files": []
+  },
+  {
+   "id": "T01",
+   "name": "Hohenheim cold-room DHT22 time series",
+   "url": "https://zenodo.org/records/15130001",
+   "license": "CC BY 4.0",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "Zenodo md5-verified; repo pack Preprocessed.zip is content-identical (CRC match, recompressed). One room, 2024-09-02..09-11, 9 co-located sensors @5 s (sensors 03/05/09 partial coverage). 56 door-open events (60-1800 s), 9 product in/out cycles. Few independent events -> case-study scale; split by day/event, not by sensor.",
+   "files": [
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/Arduino_setup_sketch_v1.png",
+     "bytes": 187863,
+     "sha256": "aabe40642406b5f0474fd7e2c5147a4421303b8308641343da5c90dd24b82ad8"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/DataPreliminaryAnalysis.ipynb",
+     "bytes": 18836,
+     "sha256": "6ddfa69696a8fa29dadad82568ee241812508cf0bb0e31734c6843a7af37519a"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/DataPreprocessing.ipynb",
+     "bytes": 11978,
+     "sha256": "933057fb881862f3bb9cf9274986c4f1b4db154ffee77abc90bc8ec0133a5d93"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/Preprocessed.zip",
+     "bytes": 5819018,
+     "sha256": "0b25c63ea246063991b6a1e7422b50ca1f8ae4abc77450190aa964135811d55d"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/Raw.zip",
+     "bytes": 5056109,
+     "sha256": "3590d19a2002cb473061af9ffbffacd7036e962b0f79b86d237590a74f0ec324"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/experiment_actions.csv",
+     "bytes": 5362,
+     "sha256": "8ac92d6c4c628233aa083ef53cdf86e30275ec73d01670ca342922c5dc8b4f2e"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/overview.csv",
+     "bytes": 73881,
+     "sha256": "faeeaa33ffc5cd0771a9c5218c4c8ab478cec90895627f9ca2b28cfcf34ca173"
+    },
+    {
+     "path": "L:/shelfzero_ml/data/raw/T01/temphum_logger.ino",
+     "bytes": 4655,
+     "sha256": "a2ec656df691131bf8510459faeb87d842a5598bb7f4c8c2c0bcc19903dd0807"
+    }
+   ]
+  },
+  {
+   "id": "T02",
+   "name": "Jedermann 50-t apple cold room (TTH_ColdRoom)",
+   "url": "https://data.mendeley.com/datasets/h4sghvyjyt/2",
+   "license": "CC BY 4.0",
+   "status": "CONDITIONAL",
+   "reason": "Repo zip (10.31 MB, sha256 ce570bf4..., 101 files) does not match Mendeley v2 (16.38 MB, 06f2a85c...), BUT the pack's own MANIFEST.json records the v2 hash/size -> the file was re-compressed after packaging (same happened to T01 Preprocessed.zip, whose contents were proven identical). T02 contents unverifiable until original v2 obtained (download 403). Apple domain-shift test only.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/jedermann_50t_coldroom_dewpoint/TTH_ColdRoom_June19.zip",
+     "bytes": 10312067,
+     "sha256": "ce570bf4f2ea2f4b715301ef7dd38a0fc48a6800b4bab79795119701aa6f87a4"
+    }
+   ]
+  },
+  {
+   "id": "T03",
+   "name": "DHT22 heat-spike 3-hour log",
+   "url": "https://data.mendeley.com/datasets/pdsjz2wjw7/4",
+   "license": "CC BY 4.0",
+   "status": "USABLE_WITH_SCOPE",
+   "reason": "Repo file sha256 matches Mendeley v4 published hash. 5,400 rows @2 s, single sensor, 3 h. Stress test only.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/dht22_heat_spikes/data_3hrs.csv",
+     "bytes": 144384,
+     "sha256": "a86f047b9ec4abc9c0b4e3d81ce54c53c86fd98e259be7d2133523565be6fad4"
+    }
+   ]
+  },
+  {
+   "id": "T04",
+   "name": "Fruit spoilage IoT Good/Bad",
+   "url": "https://data.mendeley.com/datasets/czz68d9fwj/1",
+   "license": "CC BY 4.0",
+   "status": "EXCLUDED",
+   "reason": "Repo file sha256 matches Mendeley v1 hash. 10,995 rows, 2,880 exact duplicate rows (26%), no timestamps or fruit/lot IDs, inconsistent labels (Good/Bad/BAD), CO2 not deployable. Weak labels, not shelf-life failure.",
+   "files": [
+    {
+     "path": "C:/Users/autocad/Desktop/PICT/shelfzero/ShelfZero_Real_Data_Pack/03_iot_cold_room_and_transit_waveforms/mendeley_iot_datasets/fruit_tomato_temp_rh_co2/Dataset.csv",
+     "bytes": 385517,
+     "sha256": "218f76f061a12b0a38c55107e5be3b377e9eecb33f1a1840ef2b4e4618a5e5aa"
+    }
+   ]
+  },
+  {
+   "id": "S01",
+   "name": "AI4Bharat IndicVoices / IndicConformer",
+   "url": "https://huggingface.co/ai4bharat",
+   "status": "DEFERRED",
+   "reason": "R7 optional; gated corpora need owner account acceptance. Not acquired in R0.",
+   "files": []
+  },
+  {
+   "id": "F01",
+   "name": "Chronos-2",
+   "url": "https://huggingface.co/amazon/chronos-2",
+   "status": "DEFERRED",
+   "reason": "R6 optional; checkpoint/licence verification scheduled at R6 start.",
+   "files": []
+  }
+ ],
+ "generated_utc": "2026-12-11T09:16:29+00:00"
+}
