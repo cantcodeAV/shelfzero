@@ -49,7 +49,7 @@ export const RoleSidebar: React.FC = () => {
               to={item.to}
               end={item.to === '/'}
               className={({ isActive }) =>
-                `flex min-h-[48px] items-center gap-3 rounded-md px-3 py-2.5 text-base font-medium transition-colors whitespace-nowrap ${
+                `flex min-h-[48px] items-center gap-3 rounded-sm px-3 py-2.5 text-base font-medium transition-colors whitespace-nowrap ${
                   isActive
                     ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
                     : 'border-l-[3px] border-l-transparent text-ink hover:bg-border/60'
@@ -61,7 +61,7 @@ export const RoleSidebar: React.FC = () => {
                 <div className="flex items-center justify-between gap-2">
                   <span className="truncate">{item.label}</span>
                   {item.to === '/' && redCount > 0 && (
-                    <span className="rounded-md bg-brick px-2 py-0.5 text-sm font-semibold text-surface">
+                    <span className="rounded-sm bg-brick px-2 py-0.5 text-sm font-semibold text-surface">
                       {redCount}
                     </span>
                   )}
@@ -76,7 +76,7 @@ export const RoleSidebar: React.FC = () => {
       </nav>
 
       {/* Role Switcher */}
-      <div className="hidden rounded-lg border border-border bg-surface p-3 lg:mt-6 lg:block">
+      <div className="hidden rounded-sm border border-border bg-surface p-3 lg:mt-6 lg:block">
         <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-soil">
           <UserCheck className="h-4 w-4 text-soil" />
           <span>Switch View</span>
@@ -90,7 +90,7 @@ export const RoleSidebar: React.FC = () => {
                 setRole(r.id);
                 if (r.routeHint) navigate(r.routeHint);
               }}
-              className={`flex min-h-[44px] w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-medium transition-colors ${
+              className={`flex min-h-[44px] w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm font-medium transition-colors ${
                 role === r.id
                   ? 'border-l-[3px] border-l-moss bg-moss-tint font-semibold text-moss'
                   : 'text-ink hover:bg-soil-tint'

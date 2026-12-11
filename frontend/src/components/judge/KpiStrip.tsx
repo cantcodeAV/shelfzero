@@ -72,7 +72,7 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
         return (
           <div
             key={c.label}
-            className="rounded-lg border border-border bg-surface px-4 py-3 shadow-sm"
+            className="rounded-sm border border-border bg-surface px-4 py-3"
           >
             <div className="flex items-center justify-between gap-2">
               <span className="truncate text-sm font-medium text-ink-muted">{c.label}</span>

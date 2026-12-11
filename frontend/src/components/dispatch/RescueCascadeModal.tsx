@@ -29,14 +29,14 @@ export const RescueCascadeModal: React.FC = () => {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-border bg-surface shadow-md">
+      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-sm border border-border bg-surface">
         {/* Crisis Banner Header */}
         <div className="flex items-start justify-between border-b border-border border-l-4 border-l-brick bg-brick-tint px-6 py-4">
           <div className="flex items-start gap-3">
             <ShieldAlert className="mt-1 h-6 w-6 shrink-0 text-brick" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-md bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
+                <span className="rounded-sm bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
                   Save My Crop
                 </span>
                 <span className="tabular-nums text-base font-bold text-ink">
@@ -65,7 +65,7 @@ export const RescueCascadeModal: React.FC = () => {
             type="button"
             aria-label="Close save crop dialog"
             onClick={dismissActiveCrisis}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-soil bg-surface text-soil hover:bg-soil-tint"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
             title="Minimize dialog"
           >
             <X className="h-5 w-5" />
@@ -83,7 +83,7 @@ export const RescueCascadeModal: React.FC = () => {
             return (
               <div
                 key={opt.tier}
-                className={`flex flex-col justify-between rounded-lg border bg-surface p-5 ${
+                className={`flex flex-col justify-between rounded-sm border bg-surface p-5 ${
                   !opt.feasible
                     ? 'border-border opacity-65'
                     : isTopRecommended
@@ -98,11 +98,11 @@ export const RescueCascadeModal: React.FC = () => {
                       <span className="text-base font-semibold text-soil">{opt.tier_name}</span>
                     </div>
                     {isTopRecommended ? (
-                      <span className="rounded-md bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
+                      <span className="rounded-sm bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
                         Best choice
                       </span>
                     ) : !opt.feasible ? (
-                      <span className="rounded-md bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
+                      <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
                         Too far
                       </span>
                     ) : null}
@@ -111,7 +111,7 @@ export const RescueCascadeModal: React.FC = () => {
                   <div className="mt-2 text-lg font-bold text-ink">{opt.target_name}</div>
                   <p className="mt-1 text-sm leading-relaxed text-ink-muted">{opt.reason}</p>
 
-                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-md border border-border bg-bg p-3 text-sm">
+                  <div className="mt-3 grid grid-cols-3 gap-2 rounded-sm border border-border bg-bg p-3 text-sm">
                     <div>
                       <div className="text-ink-muted">Expected</div>
                       <div className="tabular-nums text-base font-bold text-ink">
@@ -152,7 +152,7 @@ export const RescueCascadeModal: React.FC = () => {
                   type="button"
                   disabled={busy || !opt.feasible}
                   onClick={() => void approveTier(activeCrisis.primary_lot_id, opt.tier)}
-                  className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-md px-4 py-2.5 text-base font-semibold transition-colors ${
+                  className={`mt-4 flex min-h-[48px] w-full items-center justify-center gap-2 rounded-sm px-4 py-2.5 text-base font-semibold transition-colors ${
                     !opt.feasible
                       ? 'cursor-not-allowed border border-border bg-bg text-ink-muted'
                       : isTopRecommended

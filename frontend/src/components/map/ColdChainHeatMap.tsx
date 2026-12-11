@@ -9,7 +9,7 @@ interface ColdChainHeatMapProps {
 
 export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buyers }) => {
   return (
-    <div className="relative h-80 w-full overflow-hidden rounded-lg border border-border bg-surface">
+    <div className="relative h-80 w-full overflow-hidden rounded-sm border border-border bg-surface">
       <MapContainer
         center={[20.06, 73.96]}
         zoom={9}
@@ -24,10 +24,10 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
         {blocks.map((blk) => {
           const color =
             blk.gap_severity === 'CRITICAL'
-              ? '#A3402E'
+              ? '#1E3D2C'
               : blk.gap_severity === 'HIGH'
-              ? '#A56A1B'
-              : '#3F5D3A';
+              ? '#436652'
+              : '#2E5E44';
           const radius = Math.max(14, Math.min(32, blk.gap_q / 32));
 
           return (
@@ -66,8 +66,8 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
             center={[b.lat, b.lng]}
             radius={5}
             pathOptions={{
-              color: '#3F5D3A',
-              fillColor: '#3F5D3A',
+              color: '#2E5E44',
+              fillColor: '#2E5E44',
               fillOpacity: 0.9,
               weight: 1.5,
             }}
@@ -84,7 +84,7 @@ export const ColdChainHeatMap: React.FC<ColdChainHeatMapProps> = ({ blocks, buye
         ))}
       </MapContainer>
 
-      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-md border border-border bg-surface/95 px-3 py-1.5 text-sm font-medium text-ink">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-1.5 text-sm font-medium text-ink">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-full bg-brick" /> High Shortage (&gt;800q)
         </span>

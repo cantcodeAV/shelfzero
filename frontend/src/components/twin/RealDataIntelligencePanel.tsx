@@ -103,16 +103,16 @@ export const RealDataIntelligencePanel: React.FC = () => {
   ];
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-5 shadow-sm">
+    <section className="rounded-sm border border-border bg-surface p-5">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-xl font-bold text-soil">Market Prices, Routes &amp; Weather</h2>
+            <h2 className="font-heading text-lg font-semibold text-soil">Market Prices, Routes &amp; Weather</h2>
             <button
               type="button"
               disabled={refreshing}
               onClick={() => void handleRefreshLive()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-soil bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:bg-soil-tint disabled:opacity-50"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-soil bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:bg-soil-tint disabled:opacity-50"
               title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
             >
               <RefreshCw className={`h-4 w-4 text-soil ${refreshing ? 'animate-spin' : ''}`} />
@@ -132,7 +132,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-md border px-3.5 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-sm border px-3.5 py-2 text-sm font-semibold transition-colors ${
                 tab === t.id
                   ? 'border-moss bg-moss text-surface'
                   : 'border-soil bg-surface text-soil hover:bg-soil-tint'
@@ -155,7 +155,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
                   key={c}
                   type="button"
                   onClick={() => setCrop(c)}
-                  className={`min-h-[44px] rounded-md border px-4 py-2 text-base font-semibold capitalize transition-colors ${
+                  className={`min-h-[44px] rounded-sm border px-4 py-2 text-base font-semibold capitalize transition-colors ${
                     crop === c
                       ? 'border-moss bg-moss text-surface'
                       : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -174,7 +174,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {/* 7-Day Forecast */}
-            <div className="rounded-lg border border-border bg-bg p-4">
+            <div className="rounded-sm border border-border bg-bg p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-base font-semibold text-soil">
                   Next 7 Days Price Outlook (₹/quintal)
@@ -184,15 +184,15 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={mandiData.forecast_7d?.days ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
+                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#5B6B61' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#5B6B61' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DDE5DF', fontSize: 13 }}
                     />
-                    <Area type="monotone" dataKey="price_p90" stroke="#C9A97A" fill="#F0E4D3" fillOpacity={0.5} name="High (₹/q)" />
-                    <Area type="monotone" dataKey="price_p50" stroke="#3F5D3A" fill="#E4EBDC" fillOpacity={0.55} name="Likely (₹/q)" />
-                    <Area type="monotone" dataKey="price_p10" stroke="#6B4A2F" fill="#F6E8CF" fillOpacity={0.4} name="Low (₹/q)" />
+                    <Area type="monotone" dataKey="price_p90" stroke="#9FB8A9" fill="#EBF2EE" fillOpacity={0.5} name="High (₹/q)" />
+                    <Area type="monotone" dataKey="price_p50" stroke="#2E5E44" fill="#EBF2EE" fillOpacity={0.55} name="Likely (₹/q)" />
+                    <Area type="monotone" dataKey="price_p10" stroke="#5B6B61" fill="#EFF5F1" fillOpacity={0.4} name="Low (₹/q)" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -202,7 +202,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
             </div>
 
             {/* Historical Monthly Trend */}
-            <div className="rounded-lg border border-border bg-bg p-4">
+            <div className="rounded-sm border border-border bg-bg p-4">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-base font-semibold text-soil">
                   Past Monthly Price Trend
@@ -212,13 +212,13 @@ export const RealDataIntelligencePanel: React.FC = () => {
               <div className="h-52">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={mandiData.historical_monthly_trend ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
+                    <CartesianGrid strokeDasharray="3 3" stroke="#DDE5DF" />
+                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#5B6B61' }} />
+                    <YAxis tick={{ fontSize: 12, fill: '#5B6B61' }} />
                     <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
+                      contentStyle={{ backgroundColor: '#FFFFFF', borderColor: '#DDE5DF', fontSize: 13 }}
                     />
-                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#3F5D3A" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
+                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#2E5E44" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -229,7 +229,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
           </div>
 
           {/* Market Comparisons Table */}
-          <div className="rounded-lg border border-border bg-surface p-4">
+          <div className="rounded-sm border border-border bg-surface p-4">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <span className="text-base font-semibold text-soil">
                 Nearby &amp; Maharashtra Market Prices (₹ per quintal)
@@ -276,7 +276,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
               aria-label="Origin market"
               value={origin}
               onChange={(e) => setOrigin(e.target.value)}
-              className="min-h-[48px] rounded-md border border-border bg-surface px-3 py-2 text-base text-ink"
+              className="min-h-[48px] rounded-sm border border-border bg-surface px-3 py-2 text-base text-ink"
             >
               <option value="apmc_lasalgaon">From: Lasalgaon APMC</option>
               <option value="apmc_pimpalgaon">From: Pimpalgaon Baswant</option>
@@ -287,7 +287,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
               aria-label="Crop"
               value={crop}
               onChange={(e) => setCrop(e.target.value as CropKey)}
-              className="min-h-[48px] rounded-md border border-border bg-surface px-3 py-2 text-base text-ink"
+              className="min-h-[48px] rounded-sm border border-border bg-surface px-3 py-2 text-base text-ink"
             >
               <option value="tomato">Tomato (6% fee)</option>
               <option value="onion">Onion (4% fee)</option>
@@ -301,7 +301,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
                 max={100}
                 value={qtyQ}
                 onChange={(e) => setQtyQ(Math.max(1, Number(e.target.value) || 10))}
-                className="min-h-[48px] w-24 rounded-md border border-border bg-surface px-3 py-2 text-base text-ink"
+                className="min-h-[48px] w-24 rounded-sm border border-border bg-surface px-3 py-2 text-base text-ink"
               />
               <span className="text-sm text-ink-muted">quintal</span>
             </div>
@@ -309,7 +309,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
               aria-label="Dispatch day"
               value={dayOfWeek}
               onChange={(e) => setDayOfWeek(e.target.value)}
-              className="min-h-[48px] rounded-md border border-border bg-surface px-3 py-2 text-base text-ink"
+              className="min-h-[48px] rounded-sm border border-border bg-surface px-3 py-2 text-base text-ink"
             >
               {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map((d) => (
                 <option key={d} value={d}>
@@ -320,7 +320,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
             <ProvenanceBadge kind="OSRM_ROUTING" />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-border bg-surface">
+          <div className="overflow-x-auto rounded-sm border border-border bg-surface">
             <table className="w-full text-left text-base">
               <thead className="border-b border-border bg-soil-tint text-sm font-semibold text-soil">
                 <tr>
@@ -358,11 +358,11 @@ export const RealDataIntelligencePanel: React.FC = () => {
                     </td>
                     <td className="px-3 py-3">
                       {r.closed_on_selected_day ? (
-                        <span className="rounded-md bg-brick-tint px-2.5 py-1 text-sm font-semibold text-brick">
+                        <span className="rounded-sm bg-brick-tint px-2.5 py-1 text-sm font-semibold text-brick">
                           Closed ({r.weekly_closed_day})
                         </span>
                       ) : idx === 0 ? (
-                        <span className="rounded-md bg-moss-tint px-2.5 py-1 text-sm font-semibold text-moss">
+                        <span className="rounded-sm bg-moss-tint px-2.5 py-1 text-sm font-semibold text-moss">
                           Best net
                         </span>
                       ) : (
@@ -386,7 +386,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
           </div>
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {(weatherData.hubs ?? []).map((h: any) => (
-              <div key={h.hub_id} className="rounded-lg border border-border bg-bg p-4">
+              <div key={h.hub_id} className="rounded-sm border border-border bg-bg p-4">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-base font-bold text-soil">{h.name}</span>
                   <span className="tabular-nums text-base font-semibold text-moss">
@@ -399,7 +399,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
                   <div>Cool chamber: <strong className="tabular-nums text-moss">{h.current.zecc_projected_temp_c}°C</strong></div>
                   <div>Dryness: <strong className="tabular-nums text-ink">{h.current.vpd_kpa} kPa</strong></div>
                 </div>
-                <div className="mt-3 rounded-md border border-border bg-surface px-3 py-2 text-sm">
+                <div className="mt-3 rounded-sm border border-border bg-surface px-3 py-2 text-sm">
                   <span className="font-semibold text-soil">Solar cooling charge:</span>{' '}
                   <span className="tabular-nums font-bold text-moss">{h.solar_intelligence.solar_cold_room_charge_pct}%</span>{' '}
                   <span className="text-ink-muted">({h.solar_intelligence.recent_30d_kwh_m2_day} kWh/m²/d)</span>
@@ -414,25 +414,25 @@ export const RealDataIntelligencePanel: React.FC = () => {
       {tab === 'iot_geo' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
           {iotData && (
-            <div className="space-y-3 rounded-lg border border-border bg-bg p-4">
+            <div className="space-y-3 rounded-sm border border-border bg-bg p-4">
               <div className="flex items-center justify-between">
                 <span className="text-base font-bold text-soil">Real Cold-Room Sensor Recordings</span>
                 <ProvenanceBadge kind="REAL_WAVEFORM_REPLAY" />
               </div>
               <div className="space-y-2.5 text-sm text-ink">
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="font-semibold text-ink">{iotData.door_open_waveform?.dataset}</div>
                   <div className="mt-0.5 text-ink-muted">
                     {iotData.door_open_waveform?.door_events_logged} door open/close events recorded · replays on Door Open test.
                   </div>
                 </div>
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="font-semibold text-ink">{iotData.compressor_fail_waveform?.dataset}</div>
                   <div className="mt-0.5 text-ink-muted">
                     {iotData.compressor_fail_waveform?.total_raw_samples} sensor readings · peak {iotData.compressor_fail_waveform?.peak_temp_c}°C.
                   </div>
                 </div>
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="font-semibold text-ink">{iotData.tomato_co2_spoilage_profile?.dataset}</div>
                   <div className="mt-0.5 text-ink-muted">
                     Fresh tomato CO2: {iotData.tomato_co2_spoilage_profile?.tomato_good?.mean_co2_ppm} ppm vs spoiled: {iotData.tomato_co2_spoilage_profile?.tomato_bad?.mean_co2_ppm} ppm.
@@ -443,7 +443,7 @@ export const RealDataIntelligencePanel: React.FC = () => {
           )}
 
           {geoData && (
-            <div className="space-y-3 rounded-lg border border-border bg-bg p-4">
+            <div className="space-y-3 rounded-sm border border-border bg-bg p-4">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-base font-bold text-soil">
                   <MapPin className="h-4 w-4 text-soil" />
@@ -452,19 +452,19 @@ export const RealDataIntelligencePanel: React.FC = () => {
                 <ProvenanceBadge kind="VERIFIED_CONFIG" />
               </div>
               <div className="grid grid-cols-2 gap-3 text-sm">
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="text-ink-muted">Verified Markets</div>
                   <div className="tabular-nums text-xl font-bold text-moss">{geoData.counts?.verified_maharashtra_apmcs}</div>
                 </div>
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="text-ink-muted">Mapped Facilities</div>
                   <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.osm_corridor_facilities_total}</div>
                 </div>
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="text-ink-muted">Cold-Chain Units</div>
                   <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.mofpi_mh_cold_chains}</div>
                 </div>
-                <div className="rounded-md border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-surface p-3">
                   <div className="text-ink-muted">Govt Godowns</div>
                   <div className="tabular-nums text-xl font-bold text-ink">{geoData.counts?.mahamarkfed_godowns}</div>
                 </div>
