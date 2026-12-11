@@ -1,5 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
 import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
@@ -18,21 +19,24 @@ const ShelfZeroShell: React.FC = () => {
   const { error } = useShelfZeroContext();
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-950 text-slate-100">
-      {/* Persistent Top Judge Bar (4 Fault Triggers + Virtual/ESP32 Toggle + Alerts + Assumptions) */}
+    <div className="flex min-h-screen flex-col bg-bg text-ink">
+      {/* Persistent Top Bar */}
       <CrisisSimulatorBar />
 
       {error && (
-        <div className="border-b border-rose-500/40 bg-rose-950/60 px-4 py-1.5 text-center text-xs text-rose-200">
-          Backend Connection Notice: {error} — retrying automatically...
+        <div
+          role="status"
+          className="border-b border-ochre bg-ochre-tint px-4 py-2.5 text-center text-base font-medium text-ink"
+        >
+          Connection notice: retrying automatically...
         </div>
       )}
 
-      {/* Persistent Left Role & Page Sidebar + Main Viewport */}
+      {/* Navigation + Main Viewport */}
       <div className="flex flex-1 flex-col lg:flex-row">
         <RoleSidebar />
 
-        <main className="min-w-0 flex-1 overflow-x-hidden">
+        <main className="min-w-0 flex-1 overflow-x-hidden pb-20 lg:pb-8">
           <Routes>
             {/* Blueprint + Original Spec Route Parity */}
             <Route path="/" element={<CommandCenter />} />
@@ -61,7 +65,9 @@ const ShelfZeroShell: React.FC = () => {
 export const App: React.FC = () => (
   <BrowserRouter>
     <ShelfZeroProvider>
-      <ShelfZeroShell />
+      <SiteLanguageProvider>
+        <ShelfZeroShell />
+      </SiteLanguageProvider>
     </ShelfZeroProvider>
   </BrowserRouter>
 );

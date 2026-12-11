@@ -1,14 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  AlertTriangle,
-  Award,
-  CheckCircle2,
-  Layers,
-  Package,
-  ShieldCheck,
-  Sparkles,
-  Truck,
-} from 'lucide-react';
+import { Icon } from '../components/ui/Icon';
 import { useDispatchPooling, useLotDecisions, useShelfZeroState } from '../hooks';
 
 export const DispatchPage: React.FC = () => {
@@ -65,56 +56,53 @@ export const DispatchPage: React.FC = () => {
   const primaryRoute = routes[selectedRouteIdx] ?? routes[0];
 
   return (
-    <div className="space-y-6 p-4">
-      {/* SECTION 1: 6-TIER STORAGE ADVISOR & SELL / STORE / PROCESS RANKER */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+    <div className="w-full space-y-4 p-4 sm:p-5">
+      {/* SECTION 1: STORAGE & SELL / STORE / PROCESS ADVICE */}
+      <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-emerald-400" />
-              <h1 className="text-base font-extrabold text-white">
-                6-Tier Storage Advisor &amp; Risk-Adjusted Sell / Store / Process Engine
-              </h1>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Cheapest-feasible biological preservation tier + quantile Option Score = Median − λ·(Median − P10)
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Best Place to Keep or Sell Your Crop
+            </h2>
+            <p className="mt-1 text-base text-ink-muted">
+              Compare 6 storage options and expected rupee earnings before selling
             </p>
           </div>
 
           {/* Interactive Controls */}
-          <div className="flex flex-wrap items-center gap-3 text-xs">
-            <label className="flex items-center gap-1.5 font-semibold text-slate-300">
-              <span>Lot:</span>
+          <div className="flex flex-wrap items-center gap-3 text-base">
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span>Crop batch:</span>
               <select
                 value={selectedLotId}
                 onChange={(e) => setSelectedLotId(e.target.value)}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white"
+                className="min-h-[48px] rounded-sm border border-border bg-bg px-3 py-2 tabular-nums text-sm text-ink"
               >
                 {lots.map((l) => (
                   <option key={l.lot_id} value={l.lot_id}>
-                    {l.lot_id} ({l.crop}, {l.quantity_q}q, RSL {l.rsl_hours.toFixed(0)}h)
+                    {l.lot_id} ({l.crop}, {l.quantity_q}q, {l.rsl_hours.toFixed(0)}h fresh)
                   </option>
                 ))}
               </select>
             </label>
 
-            <label className="flex items-center gap-1.5 font-semibold text-slate-300">
-              <span>Hold Window:</span>
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span>Keep for:</span>
               <select
                 value={holdDays}
                 onChange={(e) => setHoldDays(Number(e.target.value))}
-                className="rounded-lg border border-slate-700 bg-slate-950 px-2.5 py-1.5 font-mono text-xs text-white"
+                className="min-h-[48px] rounded-sm border border-border bg-bg px-3 py-2 text-base text-ink"
               >
                 {[1, 2, 3, 4, 5].map((d) => (
                   <option key={d} value={d}>
-                    {d} {d === 1 ? 'Day' : 'Days'} ({d * 24}h)
+                    {d} {d === 1 ? 'Day' : 'Days'}
                   </option>
                 ))}
               </select>
             </label>
 
-            <label className="flex items-center gap-2 font-semibold text-slate-300">
-              <span>Risk λ ({lambdaRisk.toFixed(2)}):</span>
+            <label className="flex items-center gap-2 text-sm font-medium text-ink-muted">
+              <span>Safety ({lambdaRisk.toFixed(2)}):</span>
               <input
                 type="range"
                 min={0}
@@ -122,95 +110,93 @@ export const DispatchPage: React.FC = () => {
                 step={0.05}
                 value={lambdaRisk}
                 onChange={(e) => setLambdaRisk(Number(e.target.value))}
-                className="w-20 accent-emerald-500"
+                className="w-24 accent-moss"
               />
             </label>
           </div>
         </div>
 
-        {/* 2-Column Split: 6-Tier Comparison Table (Left) + Sell/Store/Process Ranked Cards (Right) */}
-        <div className="mt-4 grid grid-cols-1 gap-5 xl:grid-cols-12">
-          {/* Left 7 cols: 6-Tier Storage Advisor Table */}
-          <div className="xl:col-span-7">
-            <div className="mb-2 flex items-center justify-between">
-              <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
-                6 Indian Storage Tiers — Feasibility &amp; Savings vs. Ambient
+        {/* 2-Column Split: 6-Tier Comparison Table (Left) + Ranked Actions (Right) */}
+        <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+          <div className="flex flex-col xl:col-span-7">
+            <div className="mb-2.5 flex items-center justify-between">
+              <span className="text-base font-semibold text-soil">
+                Storage Options &amp; Savings vs Open Shade
               </span>
-              {decisionLoading && <span className="text-xs text-emerald-400">Simulating Q10...</span>}
+              {decisionLoading && <span className="text-sm text-moss">Checking freshness...</span>}
             </div>
 
-            <div className="overflow-x-auto rounded-xl border border-slate-800 bg-slate-950">
-              <table className="w-full text-left text-xs">
-                <thead className="border-b border-slate-800 bg-slate-900/70 text-[10px] font-bold uppercase text-slate-400">
+            <div className="overflow-x-auto rounded-sm border border-border bg-surface">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
                   <tr>
-                    <th className="px-3 py-2.5">Storage Tier</th>
-                    <th className="px-2.5 py-2.5">Tariff</th>
+                    <th className="px-3 py-2.5">Storage Type</th>
+                    <th className="px-2.5 py-2.5">Cost</th>
                     <th className="px-2.5 py-2.5">Temp / RH</th>
-                    <th className="px-2.5 py-2.5">AF</th>
-                    <th className="px-2.5 py-2.5">End RSL</th>
-                    <th className="px-2.5 py-2.5">vs Ambient</th>
-                    <th className="px-3 py-2.5">Status</th>
+                    <th className="px-2.5 py-2.5">Rate</th>
+                    <th className="px-2.5 py-2.5">Fresh Left</th>
+                    <th className="px-2.5 py-2.5">Extra Earned</th>
+                    <th className="px-3 py-2.5">Result</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-800/80">
+                <tbody className="divide-y divide-border">
                   {(report?.storage_tiers ?? []).map((t) => (
                     <tr
                       key={t.tier_id}
                       className={
                         t.recommended
-                          ? 'bg-emerald-500/10 font-medium text-white'
+                          ? 'bg-moss-tint font-medium text-ink'
                           : t.feasible
-                          ? 'text-slate-200'
-                          : 'text-slate-500'
+                          ? 'text-ink'
+                          : 'text-ink-muted opacity-70'
                       }
                     >
-                      <td className="px-3 py-2.5">
-                        <div className="flex items-center gap-1.5 font-bold">
+                      <td className="px-3 py-3">
+                        <div className="flex flex-wrap items-center gap-2 font-semibold">
                           <span>{t.name}</span>
                           {t.recommended && (
-                            <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950">
-                              CHEAPEST FEASIBLE
+                            <span className="rounded-sm bg-moss px-2 py-0.5 text-sm font-semibold text-surface">
+                              Best value
                             </span>
                           )}
                         </div>
                         {t.warnings.length > 0 && (
-                          <div className="mt-0.5 flex items-center gap-1 text-[10px] text-amber-400">
-                            <AlertTriangle className="h-3 w-3 shrink-0" />
-                            <span>{t.warnings[0]}</span>
+                          <div className="mt-1 text-sm text-ochre">
+                            Note: {t.warnings[0]}
                           </div>
                         )}
                       </td>
-                      <td className="px-2.5 py-2.5 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         {t.billing_mode === 'per_km'
                           ? `₹${t.cost_inr_per_km}/km`
                           : `₹${t.cost_inr_per_q_day}/q/d`}
                       </td>
-                      <td className="px-2.5 py-2.5 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         {t.projected_temp_c}°C / {t.projected_rh_pct}%
                       </td>
-                      <td className="px-2.5 py-2.5 font-mono">{t.acceleration_factor.toFixed(2)}×</td>
-                      <td className="px-2.5 py-2.5 font-mono font-bold">
+                      <td className="px-2.5 py-3 tabular-nums">{t.acceleration_factor.toFixed(2)}×</td>
+                      <td className="px-2.5 py-3 tabular-nums font-bold">
                         {t.rsl_end_hours.toFixed(1)}h
                       </td>
-                      <td className="px-2.5 py-2.5 font-mono">
+                      <td className="px-2.5 py-3 tabular-nums">
                         <span
                           className={
-                            t.savings_vs_ambient_inr_per_q > 0 ? 'text-emerald-400 font-bold' : 'text-slate-400'
+                            t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
                           }
                         >
                           {t.savings_vs_ambient_inr_per_q >= 0 ? '+' : ''}₹
                           {t.savings_vs_ambient_inr_per_q.toFixed(0)}/q
                         </span>
                       </td>
-                      <td className="px-3 py-2.5">
+                      <td className="px-3 py-3">
                         {t.recommended ? (
-                          <span className="inline-flex items-center gap-1 font-bold text-emerald-400">
-                            <Award className="h-3.5 w-3.5" /> Winner
+                          <span className="font-semibold text-moss">
+                            Best
                           </span>
                         ) : t.feasible ? (
-                          <span className="text-sky-300">Feasible</span>
+                          <span className="text-ink">Works</span>
                         ) : (
-                          <span className="text-rose-400/80">Infeasible</span>
+                          <span className="text-brick">Not safe</span>
                         )}
                       </td>
                     </tr>
@@ -220,48 +206,47 @@ export const DispatchPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Right 5 cols: Ranked Sell / Store / Process Decision Cards */}
-          <div className="xl:col-span-5">
-            <div className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
-              Ranked Action Recommendations (P10–P90 Rupee Bands)
+          <div className="flex flex-col xl:col-span-5">
+            <div className="mb-2.5 text-base font-semibold text-soil">
+              Recommended Actions (Expected Rupees)
             </div>
-            <div className="max-h-[360px] space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-[460px] flex-1 space-y-2.5 overflow-y-auto pr-1">
               {(report?.options ?? []).map((opt) => (
                 <div
                   key={opt.option_id}
-                  className={`rounded-xl border p-3.5 transition ${
+                  className={`rounded-sm border p-4 ${
                     opt.blocked
-                      ? 'border-slate-800 bg-slate-950/40 opacity-55'
+                      ? 'border-border bg-bg opacity-65'
                       : opt.recommended
-                      ? 'border-emerald-500/60 bg-emerald-950/25 ring-1 ring-emerald-500/30'
-                      : 'border-slate-800 bg-slate-950/80'
+                      ? 'border-moss bg-moss-tint'
+                      : 'border-border bg-surface'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-extrabold text-white">{opt.label}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-base font-bold text-ink">{opt.label}</span>
                     {opt.recommended ? (
-                      <span className="rounded-full bg-emerald-500 px-2 py-0.5 text-[10px] font-extrabold text-slate-950">
-                        RECOMMENDED
+                      <span className="rounded-sm bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
+                        Recommended
                       </span>
                     ) : opt.blocked ? (
-                      <span className="rounded bg-rose-500/20 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                        HARD-BLOCKED (RSL≤0)
+                      <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
+                        Spoils before arrival
                       </span>
                     ) : (
-                      <span className="font-mono text-[10px] text-slate-400">
+                      <span className="tabular-nums text-sm text-ink-muted">
                         Score ₹{opt.option_score_inr_q.toFixed(0)}/q
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs text-slate-300">{opt.block_reason ?? opt.reason_code}</p>
+                  <p className="mt-1.5 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
 
                   {!opt.blocked && (
-                    <div className="mt-2 flex items-center justify-between rounded-lg bg-slate-900 px-3 py-1.5 font-mono text-xs">
-                      <span className="text-[11px] text-slate-400">
-                        Band: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2 tabular-nums text-sm">
+                      <span className="text-ink-muted">
+                        Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
                         {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </span>
-                      <span className="font-extrabold text-emerald-400">
+                      <span className="text-base font-bold text-moss">
                         ₹{opt.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                       </span>
                     </div>
@@ -273,69 +258,71 @@ export const DispatchPage: React.FC = () => {
         </div>
       </section>
 
-      {/* SECTION 2: GOOGLE OR-TOOLS CVRPTW SMALLHOLDER POOLED DISPATCH */}
-      <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      {/* SECTION 2: SHARE A TRUCK WITH NEARBY FARMERS */}
+      <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <div className="flex items-center gap-2">
-              <Truck className="h-5 w-5 text-sky-400" />
-              <h2 className="text-base font-extrabold text-white">
-                Google OR-Tools CVRPTW Smallholder Pooled Dispatch Planner
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="font-heading text-lg font-semibold text-soil">
+                Share a Truck with Nearby Farmers
               </h2>
               {comparison && (
-                <span className="rounded border border-sky-500/40 bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-300">
-                  Solver: {comparison.solver_used}
+                <span className="rounded-sm border border-border bg-soil-tint px-2.5 py-0.5 tabular-nums text-sm text-soil">
+                  Planner: {comparison.solver_used}
                 </span>
               )}
             </div>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Consolidates fragmented 5–8q smallholder lots into shared milk-run trucks with crush, ethylene, and odor zoning + exact quintal-km freight split.
+            <p className="mt-1 text-base text-ink-muted">
+              Combine nearby 5–8 quintal batches into one truck to cut transport cost per quintal
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Unpooled vs Pooled Toggle */}
-            <div className="flex rounded-xl border border-slate-700 bg-slate-950 p-1 text-xs font-bold">
+            {/* Solo vs Shared Toggle */}
+            <div className="flex rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
               <button
+                type="button"
                 onClick={() => setPooledView(false)}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  !pooledView ? 'bg-amber-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 transition-colors ${
+                  !pooledView ? 'bg-soil text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
-                Unpooled Solo (₹{comparison?.unpooled_cost_per_q.toFixed(0) ?? 316}/q)
+                Solo Truck (₹{comparison?.unpooled_cost_per_q.toFixed(0) ?? 316}/q)
               </button>
               <button
+                type="button"
                 onClick={() => setPooledView(true)}
-                className={`rounded-lg px-3 py-1.5 transition ${
-                  pooledView ? 'bg-emerald-500 text-slate-950' : 'text-slate-400 hover:text-white'
+                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 transition-colors ${
+                  pooledView ? 'bg-moss text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
-                OR-Tools Pooled (₹{comparison?.pooled_cost_per_q.toFixed(0) ?? 200}/q)
+                Shared Truck (₹{comparison?.pooled_cost_per_q.toFixed(0) ?? 200}/q)
               </button>
             </div>
 
             <button
+              type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void previewPooling(checkedIds)}
-              className="rounded-xl border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-bold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+              className="min-h-[48px] rounded-sm border border-soil bg-surface px-4 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
             >
-              Re-Solve Preview
+              Recalculate
             </button>
 
             <button
+              type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void commitPooling(checkedIds)}
-              className="flex items-center gap-1.5 rounded-xl bg-emerald-500 px-4 py-2 text-xs font-extrabold text-slate-950 shadow-lg shadow-emerald-500/20 hover:bg-emerald-400 disabled:opacity-50"
+              className="inline-flex min-h-[48px] items-center rounded-sm bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
             >
-              <CheckCircle2 className="h-4 w-4" />
-              <span>Commit Pooled Manifest</span>
+              <span>Confirm Shared Truck</span>
             </button>
           </div>
         </div>
 
-        {/* Selectable Smallholder Candidate Lots */}
+        {/* Selectable Candidate Batches */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-xs font-bold text-slate-400">Select Lots to Pool:</span>
+          <span className="text-base font-semibold text-soil">Select batches to share:</span>
           {candidateLots.map((l) => {
             const active = checkedIds.includes(l.lot_id);
             return (
@@ -343,14 +330,20 @@ export const DispatchPage: React.FC = () => {
                 key={l.lot_id}
                 type="button"
                 onClick={() => toggleLotCheck(l.lot_id)}
-                className={`rounded-lg border px-2.5 py-1 font-mono text-xs transition ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 tabular-nums text-sm transition-colors ${
                   active
-                    ? 'border-emerald-500/60 bg-emerald-500/15 font-bold text-emerald-200'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
+                    ? 'border-moss bg-moss-tint font-semibold text-moss'
+                    : 'border-border bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
-                {active ? '☑ ' : '☐ '}
-                {l.lot_id} ({l.crop} {l.quantity_q}q)
+                {active ? (
+                  <Icon name="check-box" className="h-4 w-4 shrink-0 text-moss" />
+                ) : (
+                  <Icon name="square-box" className="h-4 w-4 shrink-0 text-ink-muted" />
+                )}
+                <span>
+                  {l.lot_id} ({l.crop} {l.quantity_q}q)
+                </span>
               </button>
             );
           })}
@@ -358,62 +351,62 @@ export const DispatchPage: React.FC = () => {
 
         {/* Comparison Summary Cards */}
         {comparison && (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-              <div className="text-[10px] font-bold uppercase text-slate-400">Trips Required</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-white">
+          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-sm border border-border bg-bg p-4">
+              <div className="text-sm font-medium text-ink-muted">Trucks Needed</div>
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {pooledView
                   ? `${comparison.pooled_trip_count} Shared Truck`
-                  : `${comparison.unpooled_trip_count} Solo Mini-Trucks`}
+                  : `${comparison.unpooled_trip_count} Solo Trucks`}
               </div>
-              <div className="text-[11px] text-slate-400">Total load: {comparison.total_quantity_q} q</div>
+              <div className="text-sm text-ink-muted">Total load: {comparison.total_quantity_q} q</div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-              <div className="text-[10px] font-bold uppercase text-slate-400">Freight Cost / Quintal</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-emerald-400">
+            <div className="rounded-sm border border-border bg-bg p-4">
+              <div className="text-sm font-medium text-ink-muted">Cost per Quintal</div>
+              <div className="mt-1 tabular-nums text-xl font-bold text-moss">
                 ₹{pooledView ? comparison.pooled_cost_per_q.toFixed(0) : comparison.unpooled_cost_per_q.toFixed(0)}/q
               </div>
-              <div className="text-[11px] text-slate-400">
-                Solo ₹{comparison.unpooled_cost_per_q.toFixed(0)}/q → Pooled ₹{comparison.pooled_cost_per_q.toFixed(0)}/q
+              <div className="text-sm text-ink-muted">
+                Solo ₹{comparison.unpooled_cost_per_q.toFixed(0)}/q → Shared ₹{comparison.pooled_cost_per_q.toFixed(0)}/q
               </div>
             </div>
 
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
-              <div className="text-[10px] font-bold uppercase text-emerald-300">Smallholder Savings</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-emerald-400">
+            <div className="rounded-sm border border-moss/30 bg-moss-tint p-4">
+              <div className="text-sm font-semibold text-moss">You Save</div>
+              <div className="mt-1 tabular-nums text-xl font-bold text-moss">
                 {comparison.freight_savings_pct.toFixed(1)}% Saved
               </div>
-              <div className="text-[11px] text-emerald-200/80">
-                ₹{comparison.total_savings_inr.toLocaleString('en-IN')} total freight cut
+              <div className="text-sm text-ink">
+                ₹{comparison.total_savings_inr.toLocaleString('en-IN')} total saved
               </div>
             </div>
 
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-3.5">
-              <div className="text-[10px] font-bold uppercase text-slate-400">Vehicle Fill Rate</div>
-              <div className="mt-1 font-mono text-xl font-extrabold text-sky-300">
+            <div className="rounded-sm border border-border bg-bg p-4">
+              <div className="text-sm font-medium text-ink-muted">Truck Space Used</div>
+              <div className="mt-1 tabular-nums text-xl font-bold text-ink">
                 {pooledView
                   ? `${comparison.pooled_avg_fill_rate_pct.toFixed(0)}%`
                   : `${comparison.unpooled_avg_fill_rate_pct.toFixed(0)}%`}
               </div>
-              <div className="text-[11px] text-slate-400">20q LCV capacity utilization</div>
+              <div className="text-sm text-ink-muted">20 quintal truck capacity</div>
             </div>
           </div>
         )}
 
-        {/* Multi-Truck Route Selector Tabs (when OR-Tools splits load across >1 truck) */}
+        {/* Multi-Truck Tabs */}
         {routes.length > 1 && (
           <div className="mt-4 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-bold text-slate-400">Pooled Trucks ({routes.length}):</span>
+            <span className="text-sm font-semibold text-ink-muted">Shared Trucks ({routes.length}):</span>
             {routes.map((rt, idx) => (
               <button
                 key={rt.route_id}
                 type="button"
                 onClick={() => setSelectedRouteIdx(idx)}
-                className={`rounded-lg border px-3 py-1 font-mono text-xs font-bold transition ${
+                className={`min-h-[44px] rounded-sm border px-3 py-1.5 tabular-nums text-sm font-semibold transition-colors ${
                   idx === selectedRouteIdx
-                    ? 'border-emerald-500/60 bg-emerald-500/20 text-emerald-200'
-                    : 'border-slate-800 bg-slate-950 text-slate-400 hover:text-white'
+                    ? 'border-moss bg-moss text-surface'
+                    : 'border-border bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
                 {rt.truck_id} → {rt.destination_id} ({rt.total_load_q}q / {rt.capacity_q}q)
@@ -422,57 +415,54 @@ export const DispatchPage: React.FC = () => {
           </div>
         )}
 
-        {/* Visual Cargo Compatibility Deck Diagram + FEFO Quintal-km Split Table */}
+        {/* Cargo Loading Plan & Cost Split Table */}
         {primaryRoute && (
-          <div className="mt-5 grid grid-cols-1 gap-5 xl:grid-cols-12">
-            {/* Left 5 cols: Physical Cargo Compatibility & Truck Load Diagram */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 xl:col-span-5">
-              <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-white">
-                <Layers className="h-4 w-4 text-emerald-400" />
-                <span>Physical Cargo Zoning &amp; Compatibility Diagram</span>
+          <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
+            <div className="flex flex-col rounded-sm border border-border bg-bg p-4 xl:col-span-5">
+              <div className="text-base font-bold text-soil">
+                Safe Truck Loading Plan
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-400">
-                Truck {primaryRoute.truck_id} ({primaryRoute.total_load_q}q / {primaryRoute.capacity_q}q) →{' '}
+              <p className="mt-1 text-sm text-ink-muted">
+                Truck {primaryRoute.truck_id} ({primaryRoute.total_load_q}q / {primaryRoute.capacity_q}q) to{' '}
                 {primaryRoute.destination_id}
               </p>
 
-              {/* Visual 3-Compartment Truck Schematic */}
-              <div className="mt-3 space-y-2 rounded-xl border-2 border-slate-700 bg-slate-900 p-3">
-                <div className="rounded-lg border border-purple-500/40 bg-purple-950/30 p-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-purple-300">
-                    <span>FRONT ISOLATED PARTITION (Sealed Odor Bulkhead)</span>
-                    <span>Strong Odor</span>
+              <div className="mt-3 space-y-2.5 rounded-sm border border-border bg-surface p-3">
+                <div className="rounded-sm border border-border bg-bg p-3">
+                  <div className="flex items-center justify-between text-sm font-semibold text-soil">
+                    <span>Front Separate Section</span>
+                    <span className="text-ink-muted">Strong odor</span>
                   </div>
-                  <div className="mt-1 font-mono text-xs text-white">
+                  <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'ISOLATED_PARTITION')
                       .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q)`)
-                      .join(', ') || 'Empty (No odor-producing onions in batch)'}
-                  </div>
-                </div>
-
-                <div className="rounded-lg border border-rose-500/40 bg-rose-950/30 p-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-rose-300">
-                    <span>TOP DECK CRATED + ETHYLENE VENT BAFFLE</span>
-                    <span>Crush-Safe</span>
-                  </div>
-                  <div className="mt-1 font-mono text-xs text-white">
-                    {primaryRoute.fefo_manifest
-                      .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
-                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, FEFO #${s.fefo_unload_order})`)
                       .join(', ') || 'Empty'}
                   </div>
                 </div>
 
-                <div className="rounded-lg border border-amber-500/40 bg-amber-950/30 p-2.5">
-                  <div className="flex items-center justify-between text-[11px] font-bold text-amber-300">
-                    <span>BOTTOM HEAVY DECK (Load-Bearing Base)</span>
-                    <span>Heavy Sacks</span>
+                <div className="rounded-sm border border-moss bg-surface p-3">
+                  <div className="flex items-center justify-between text-sm font-semibold text-moss">
+                    <span>Top Crate Shelf</span>
+                    <span>Crush-safe</span>
                   </div>
-                  <div className="mt-1 font-mono text-xs text-white">
+                  <div className="mt-1 tabular-nums text-sm text-ink">
+                    {primaryRoute.fefo_manifest
+                      .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
+                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
+                      .join(', ') || 'Empty'}
+                  </div>
+                </div>
+
+                <div className="rounded-sm border border-ochre bg-surface p-3">
+                  <div className="flex items-center justify-between text-sm font-semibold text-ochre">
+                    <span>Bottom Heavy Deck</span>
+                    <span>Heavy sacks</span>
+                  </div>
+                  <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'BOTTOM_DECK')
-                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, FEFO #${s.fefo_unload_order})`)
+                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
                       .join(', ') || 'Empty'}
                   </div>
                 </div>
@@ -480,66 +470,63 @@ export const DispatchPage: React.FC = () => {
 
               <div className="mt-3 space-y-1.5">
                 {primaryRoute.compatibility_checks.map((chk, idx) => (
-                  <div key={idx} className="flex items-start gap-1.5 text-[11px] text-emerald-300">
-                    <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                    <span>{chk}</span>
+                  <div key={idx} className="text-sm text-moss">
+                    - {chk}
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Right 7 cols: FEFO Unload Manifest & Exact Quintal-km Split */}
-            <div className="rounded-xl border border-slate-800 bg-slate-950 p-4 xl:col-span-7">
-              <div className="mb-2.5 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-white">
-                  <Package className="h-4 w-4 text-sky-400" />
-                  <span>FEFO Unloading Sequence &amp; Quintal-km Freight Split</span>
+            <div className="rounded-sm border border-border bg-surface p-4 xl:col-span-7">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="text-base font-bold text-soil">
+                  Unloading Order &amp; Fair Cost Split
                 </div>
                 {comparison?.applied && (
-                  <span className="rounded bg-emerald-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
-                    DISPATCHED &amp; HASH-LOGGED
+                  <span className="rounded-sm bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
+                    Confirmed &amp; saved
                   </span>
                 )}
               </div>
 
               <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-slate-800 text-[10px] font-bold uppercase text-slate-400">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
                     <tr>
-                      <th className="py-2">FEFO #</th>
-                      <th className="py-2">Lot / Farmer</th>
-                      <th className="py-2">Crop &amp; Qty</th>
-                      <th className="py-2">RSL</th>
-                      <th className="py-2">q × km</th>
-                      <th className="py-2">Solo ₹/q</th>
-                      <th className="py-2">Pooled ₹/q</th>
-                      <th className="py-2">Saved</th>
+                      <th className="px-2 py-2">Order</th>
+                      <th className="px-2 py-2">Farmer</th>
+                      <th className="px-2 py-2">Crop</th>
+                      <th className="px-2 py-2">Freshness</th>
+                      <th className="px-2 py-2">q × km</th>
+                      <th className="px-2 py-2">Solo ₹/q</th>
+                      <th className="px-2 py-2">Shared ₹/q</th>
+                      <th className="px-2 py-2">Saved</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800/70 font-mono">
+                  <tbody className="divide-y divide-border tabular-nums text-ink">
                     {primaryRoute.fefo_manifest.map((slot) => (
-                      <tr key={slot.lot_id} className="text-slate-200">
-                        <td className="py-2.5">
-                          <span className="rounded bg-emerald-500/20 px-2 py-0.5 font-bold text-emerald-300">
+                      <tr key={slot.lot_id}>
+                        <td className="px-2 py-3">
+                          <span className="rounded-sm bg-moss-tint px-2 py-0.5 font-bold text-moss">
                             #{slot.fefo_unload_order}
                           </span>
                         </td>
-                        <td className="py-2.5 font-sans">
-                          <div className="font-mono font-bold text-white">{slot.lot_id}</div>
-                          <div className="text-[11px] text-slate-400">{slot.farmer_name}</div>
+                        <td className="px-2 py-3 font-sans">
+                          <div className="tabular-nums font-bold text-ink">{slot.lot_id}</div>
+                          <div className="text-sm text-ink-muted">{slot.farmer_name}</div>
                         </td>
-                        <td className="py-2.5 capitalize">
+                        <td className="px-2 py-3 font-sans capitalize">
                           {slot.crop} ({slot.quantity_q}q)
                         </td>
-                        <td className="py-2.5 text-amber-300">{slot.rsl_hours.toFixed(1)}h</td>
-                        <td className="py-2.5 text-slate-400">{slot.quintal_km.toFixed(0)}</td>
-                        <td className="py-2.5 text-slate-400 line-through">
+                        <td className="px-2 py-3 text-ochre">{slot.rsl_hours.toFixed(1)}h</td>
+                        <td className="px-2 py-3 text-ink-muted">{slot.quintal_km.toFixed(0)}</td>
+                        <td className="px-2 py-3 text-ink-muted line-through">
                           ₹{slot.unpooled_cost_per_q.toFixed(0)}
                         </td>
-                        <td className="py-2.5 font-bold text-emerald-400">
+                        <td className="px-2 py-3 font-bold text-moss">
                           ₹{slot.pooled_cost_per_q.toFixed(0)}
                         </td>
-                        <td className="py-2.5 font-bold text-emerald-300">
+                        <td className="px-2 py-3 font-bold text-moss">
                           −{slot.savings_pct.toFixed(0)}% (₹{slot.savings_inr.toFixed(0)})
                         </td>
                       </tr>

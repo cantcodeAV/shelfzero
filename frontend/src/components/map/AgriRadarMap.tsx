@@ -38,8 +38,8 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const hubIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:10px;background:#0f172a;border:2px solid #38bdf8;color:#38bdf8;font-weight:800;font-size:11px;box-shadow:0 0 12px rgba(56,189,248,0.45);">HUB</div>`,
-        [30, 30],
+        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:4px;background:#FFFDF8;border:2px solid #6B4A2F;color:#6B4A2F;font-weight:700;font-size:11px;">HUB</div>`,
+        [32, 32],
       ),
     [],
   );
@@ -47,8 +47,8 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const marketIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:999px;background:#1e1b4b;border:2px solid #a78bfa;color:#e9d5ff;font-weight:800;font-size:10px;box-shadow:0 0 14px rgba(167,139,250,0.45);">APMC</div>`,
-        [34, 34],
+        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:4px;background:#6B4A2F;border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:10px;">APMC</div>`,
+        [38, 38],
       ),
     [],
   );
@@ -56,8 +56,8 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const buyerIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:#022c22;border:1.5px solid #14b8a6;color:#5eead4;font-weight:700;font-size:9px;">B</div>`,
-        [20, 20],
+        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:#E4EBDC;border:2px solid #3F5D3A;color:#2B2118;font-weight:700;font-size:10px;">B</div>`,
+        [22, 22],
       ),
     [],
   );
@@ -74,14 +74,14 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
     const existing = truckIconCacheRef.current.get(key);
     if (existing) return existing;
     const bg =
-      worstRisk === 'RED' ? '#e11d48' : worstRisk === 'AMBER' ? '#d97706' : '#059669';
+      worstRisk === 'RED' ? '#A3402E' : worstRisk === 'AMBER' ? '#A56A1B' : '#3F5D3A';
     const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
     const icon = makeDivIcon(
-      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:3px 7px;border-radius:10px;background:${bg};border:2px solid #ffffff;color:#ffffff;font-weight:800;font-size:10px;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,0.65);">
-        <span>🚚 ${truckId}</span>
-        <span style="font-size:9px;font-family:monospace;">${tempC.toFixed(1)}°C • ${etaH.toFixed(1)}h</span>
+      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:4px;background:${bg};border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:11px;white-space:nowrap;">
+        <span>${truckId}</span>
+        <span style="font-size:10px;font-variant-numeric:tabular-nums;">${tempC.toFixed(1)}°C · ${etaH.toFixed(1)}h</span>
       </div>`,
-      [82, 38],
+      [88, 40],
     );
     if (truckIconCacheRef.current.size > 60) {
       truckIconCacheRef.current.clear();
@@ -91,16 +91,16 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   };
 
   return (
-    <div className="relative h-full min-h-[430px] w-full overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-xl">
+    <div className="relative h-full min-h-[430px] w-full overflow-hidden rounded-sm border border-border bg-surface">
       <MapContainer
         center={[19.52, 73.72]}
         zoom={8}
         scrollWheelZoom={true}
-        className="h-full min-h-[430px] w-full z-0"
+        className="z-0 h-full min-h-[430px] w-full"
       >
         <TileLayer
-          attribution='&copy; <a href="https://carto.com/">CARTO</a> &copy; OpenStreetMap'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+          url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         />
 
         {/* Active Truck Route Polylines */}
@@ -110,10 +110,10 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
             const trkLots = trk.lot_ids.map((id) => lotsById[id]).filter(Boolean);
             const hasRed = trkLots.some((l) => l.risk_status === 'RED');
             const color = hasRed
-              ? '#f43f5e'
+              ? '#A83B2D'
               : trk.rerouted
-              ? '#10b981'
-              : '#38bdf8';
+              ? '#356B3D'
+              : '#4E6454';
 
             return (
               <Polyline
@@ -121,7 +121,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
                 positions={trk.waypoints}
                 pathOptions={{
                   color,
-                  weight: trk.rerouted || hasRed ? 4 : 2.8,
+                  weight: trk.rerouted || hasRed ? 4 : 3,
                   opacity: 0.9,
                   dashArray: '10 6',
                   className: 'sz-animated-route',
@@ -139,25 +139,25 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
           return (
             <Marker key={hub.hub_id} position={[hub.lat, hub.lng]} icon={hubIcon}>
               <Popup>
-                <div className="min-w-[190px] text-xs">
-                  <div className="font-bold text-sky-300">{hub.name}</div>
-                  <div className="mt-0.5 text-[11px] text-slate-300">
+                <div className="min-w-[200px] text-sm">
+                  <div className="font-bold text-soil">{hub.name}</div>
+                  <div className="mt-0.5 text-sm text-ink-muted">
                     Block: {hub.block} • Load: {totalOcc}q / {totalCap}q
                   </div>
-                  <div className="mt-1.5 space-y-1">
+                  <div className="mt-2 space-y-1">
                     {hub.chambers.map((c) => (
-                      <div key={c.chamber_id} className="rounded bg-slate-800/80 px-2 py-1 text-[10px]">
-                        <span className="font-semibold text-white">{c.name}</span>: {c.temp_c}°C /{' '}
-                        {c.rh_pct}% RH
+                      <div key={c.chamber_id} className="rounded bg-bg px-2 py-1 text-sm text-ink">
+                        <span className="font-semibold">{c.name}</span>: {c.temp_c}°C / {c.rh_pct}% RH
                       </div>
                     ))}
                   </div>
                   {firstLotId && (
                     <button
+                      type="button"
                       onClick={() => onSelectLot(firstLotId)}
-                      className="mt-2 w-full rounded bg-sky-500/20 px-2 py-1 text-[11px] font-bold text-sky-300 hover:bg-sky-500/30"
+                      className="mt-2 w-full rounded-sm bg-moss px-3 py-1.5 text-sm font-semibold text-surface hover:bg-moss-dark"
                     >
-                      Inspect Stored Lot ({firstLotId})
+                      View Stored Crop ({firstLotId})
                     </button>
                   )}
                 </div>
@@ -170,14 +170,14 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
         {markets.map((mkt) => (
           <Marker key={mkt.market_id} position={[mkt.lat, mkt.lng]} icon={marketIcon}>
             <Popup>
-              <div className="min-w-[175px] text-xs">
-                <div className="font-bold text-purple-300">{mkt.name}</div>
-                <div className="mt-1 font-mono text-[11px] text-slate-300">
+              <div className="min-w-[185px] text-sm">
+                <div className="font-bold text-soil">{mkt.name}</div>
+                <div className="mt-1 tabular-nums text-sm text-ink-muted">
                   ID: {mkt.market_id}
                   <br />
-                  Corridor Dist: {mkt.distance_from_nashik_km} km
+                  Distance: {mkt.distance_from_nashik_km} km
                   <br />
-                  Base Haul: ₹{mkt.transport_cost_per_q}/q ({mkt.base_eta_hours}h)
+                  Transport: ₹{mkt.transport_cost_per_q}/q ({mkt.base_eta_hours}h)
                 </div>
               </div>
             </Popup>
@@ -188,14 +188,14 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
         {secondaryBuyers.map((b) => (
           <Marker key={b.buyer_id} position={[b.lat, b.lng]} icon={buyerIcon}>
             <Popup>
-              <div className="min-w-[175px] text-xs">
-                <div className="font-bold text-teal-300">
-                  Tier {b.tier}: {b.name}
+              <div className="min-w-[185px] text-sm">
+                <div className="font-bold text-soil">
+                  Option {b.tier}: {b.name}
                 </div>
-                <div className="mt-1 text-[11px] text-slate-300">
-                  Category: <span className="capitalize">{b.category.replace('_', ' ')}</span>
+                <div className="mt-1 text-sm text-ink-muted">
+                  Type: <span className="capitalize">{b.category.replace('_', ' ')}</span>
                   <br />
-                  Intake Capacity: {b.intake_capacity_q} q
+                  Capacity: {b.intake_capacity_q} q
                   <br />
                   Crops: {b.accepted_crops.join(', ')}
                 </div>
@@ -225,29 +225,30 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
                 icon={trkIcon}
               >
                 <Popup>
-                  <div className="min-w-[195px] text-xs">
-                    <div className="flex items-center justify-between font-bold text-white">
+                  <div className="min-w-[205px] text-sm">
+                    <div className="flex items-center justify-between font-bold text-ink">
                       <span>{trk.truck_id}</span>
                       {trk.rerouted && (
-                        <span className="rounded bg-emerald-500 px-1.5 py-0.5 text-[9px] font-extrabold text-slate-950">
-                          REROUTED
+                        <span className="rounded bg-moss px-2 py-0.5 text-sm font-semibold text-surface">
+                          Rerouted
                         </span>
                       )}
                     </div>
-                    <div className="mt-1 text-[11px] text-slate-300">
+                    <div className="mt-1 text-sm text-ink-muted">
                       {trk.vehicle_type}
                       <br />
-                      Dest: <strong className="text-emerald-300">{trk.destination_id}</strong> (ETA{' '}
+                      To: <strong className="text-ink">{trk.destination_id}</strong> (ETA{' '}
                       {trk.eta_hours}h)
                       <br />
-                      Telemetry: {trk.temp_c}°C / {trk.rh_pct}% RH
+                      Temp: {trk.temp_c}°C / {trk.rh_pct}% RH
                     </div>
                     {primaryLot && (
                       <button
+                        type="button"
                         onClick={() => onSelectLot(primaryLot.lot_id)}
-                        className="mt-2 w-full rounded bg-emerald-500 px-2 py-1 text-[11px] font-extrabold text-slate-950 hover:bg-emerald-400"
+                        className="mt-2 w-full rounded-sm bg-moss px-3 py-1.5 text-sm font-semibold text-surface hover:bg-moss-dark"
                       >
-                        Open Digital Twin ({primaryLot.lot_id})
+                        View Crop ({primaryLot.lot_id})
                       </button>
                     )}
                   </div>
@@ -257,20 +258,19 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
           })}
       </MapContainer>
 
-      {/* Floating Map Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-2 rounded-xl border border-slate-800 bg-slate-950/90 px-3 py-2 text-[10px] font-semibold text-slate-300 backdrop-blur-md">
-        <span className="flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" /> Safe (&gt;48h)
+      {/* Map Legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-2 text-sm font-medium text-ink">
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-moss" /> Safe
         </span>
-        <span className="flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-amber-500" /> Watch (12–48h)
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-ochre" /> Watch
         </span>
-        <span className="flex items-center gap-1">
-          <span className="h-2.5 w-2.5 rounded-full bg-rose-500" /> Critical (&lt;12h / Rescue)
+        <span className="flex items-center gap-1.5">
+          <span className="h-3 w-3 rounded-sm bg-brick" /> Spoiling
         </span>
-        <span className="flex items-center gap-1 text-sky-300">■ Hub</span>
-        <span className="flex items-center gap-1 text-purple-300">● APMC</span>
-        <span className="flex items-center gap-1 text-teal-300">◆ Salvage Buyer</span>
+        <span className="text-soil">■ Storage Hub</span>
+        <span className="text-soil">● Market</span>
       </div>
     </div>
   );

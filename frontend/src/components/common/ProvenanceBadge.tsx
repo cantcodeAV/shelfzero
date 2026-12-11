@@ -11,32 +11,32 @@ export type ProvenanceKind =
 
 const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   HISTORICAL: {
-    bg: 'border-sky-500/40 bg-sky-500/10 text-sky-300',
-    label: 'HISTORICAL OBSERVED',
+    bg: 'border-border bg-soil-tint text-soil',
+    label: 'Historical data',
   },
   FORECAST: {
-    bg: 'border-violet-500/40 bg-violet-500/10 text-violet-300',
-    label: 'CQR FORECAST',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
+    label: 'Price forecast',
   },
   LIVE_OBSERVED: {
-    bg: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300',
-    label: 'OBSERVED DEC 2026',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
+    label: 'Recent market data',
   },
   REAL_WAVEFORM_REPLAY: {
-    bg: 'border-amber-500/40 bg-amber-500/10 text-amber-300',
-    label: 'REAL WAVEFORM REPLAY',
+    bg: 'border-ochre/30 bg-ochre-tint text-ochre',
+    label: 'Sensor replay',
   },
   OSRM_ROUTING: {
-    bg: 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300',
-    label: 'OSRM 15×15 ROAD',
+    bg: 'border-border bg-soil-tint text-soil',
+    label: 'Road route data',
   },
   VERIFIED_CONFIG: {
-    bg: 'border-teal-500/40 bg-teal-500/10 text-teal-300',
-    label: 'VERIFIED GROUND TRUTH',
+    bg: 'border-moss/30 bg-moss-tint text-moss',
+    label: 'Verified data',
   },
   AUTHORIZED_DEMO_INPUT: {
-    bg: 'border-slate-500/40 bg-slate-500/10 text-slate-300',
-    label: 'DEMO INPUT',
+    bg: 'border-border bg-bg text-ink-muted',
+    label: 'Demo input',
   },
 };
 
@@ -47,10 +47,9 @@ export const ProvenanceBadge: React.FC<{
   const cfg = STYLES[kind];
   return (
     <span
-      className={`inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide ${cfg.bg}`}
+      className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-sm font-medium ${cfg.bg}`}
     >
       {text ?? cfg.label}
     </span>
   );
 };
-
