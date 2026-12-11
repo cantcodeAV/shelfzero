@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
 import { useFarmerActions } from '../hooks';
@@ -56,15 +55,12 @@ export const FarmerLitePage: React.FC = () => {
     setLanguage,
     lots,
     whatsappMessages,
-    kpis,
     submitting,
     logHarvest,
-    logPresetSmallholders,
     approveWhatsAppRescue,
     speakText,
   } = useFarmerActions();
   const { language: siteLang } = useSiteLanguage();
-  const navigate = useNavigate();
 
   useEffect(() => {
     if (siteLang !== language) setLanguage(siteLang);
@@ -134,19 +130,18 @@ export const FarmerLitePage: React.FC = () => {
   return (
     <div className="grid w-full grid-cols-1 items-stretch gap-4 p-4 sm:p-5 xl:grid-cols-12">
       {/* LEFT: Farmer Home & Intake */}
-      <div className="flex flex-col justify-between space-y-4 rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-7">
-        {/* Language Picker + Voice Read-Aloud */}
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border pb-4">
+      <div className="flex flex-col space-y-4 rounded-sm border border-border bg-surface p-4 sm:p-5 xl:col-span-7">
+        {/* Header + Voice Read-Aloud */}
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
             <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">{copy.title}</h1>
-            <p className="mt-1 text-base text-ink-muted">{copy.subtitle}</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={handleSpeakLatest}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-sm border border-soil bg-surface px-4 text-base font-semibold text-soil hover:bg-soil-tint"
+              className="inline-flex min-h-[48px] items-center gap-2 rounded-full border border-soil bg-surface px-5 text-base font-semibold text-soil hover:bg-soil-tint"
             >
               <Icon name="speaker" className="h-5 w-5 text-soil" />
               <span>{copy.readAloud}</span>
@@ -154,101 +149,11 @@ export const FarmerLitePage: React.FC = () => {
           </div>
         </div>
 
-        {/* 4 Clear Action & Summary Cards */}
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-          <div className="rounded-sm border border-border bg-bg p-4">
-            <div className="text-base font-semibold text-soil">
-              {copy.tileHarvest}
-            </div>
-            <div className="mt-1.5 text-xl font-bold text-ink">
-              {lots.length} Active Crop Batches
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">Freshness days &amp; safe crop record</p>
-          </div>
-
-          <div className="rounded-sm border border-moss bg-surface p-4">
-            <div className="text-base font-semibold text-moss">
-              {copy.tileBestAction}
-            </div>
-            <div className="mt-1.5 text-base font-bold text-ink">
-              {featuredLot?.recommended_action?.reason_code ??
-                'Keep 3 days in Cool Storage (+₹6,500)'}
-            </div>
-            {featuredLot?.recommended_action && (
-              <p className="mt-1 tabular-nums text-sm font-semibold text-moss">
-                Expected: ₹{featuredLot.recommended_action.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} to ₹
-                {featuredLot.recommended_action.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/dispatch')}
-            className="flex min-h-[84px] items-center justify-between rounded-sm border border-border bg-surface p-4 text-left hover:border-soil hover:bg-soil-tint"
-          >
-            <div>
-              <div className="text-base font-semibold text-soil">
-                {copy.tileShareTruck}
-              </div>
-              <div className="mt-1 text-base font-bold text-ink">
-                Save 37% with shared truck (₹316 to ₹200/q)
-              </div>
-            </div>
-            <Icon name="arrow-right" className="h-5 w-5 shrink-0 text-soil" />
-          </button>
-
-          <div className="rounded-sm border border-border bg-bg p-4">
-            <div className="text-base font-semibold text-soil">
-              {copy.tileSaved}
-            </div>
-            <div className="mt-1.5 tabular-nums text-2xl font-bold text-moss">
-              ₹{(kpis?.loss_avoided_inr ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              {(kpis?.loss_avoided_kg ?? 0).toLocaleString('en-IN')} kg crop saved from spoiling
-            </p>
-          </div>
-        </div>
-
-        {/* Quick-Fill Sample Batches Helper */}
-        <div className="rounded-sm border border-border bg-bg p-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <div className="text-base font-semibold text-soil">Quick Sample Batches</div>
-              <p className="text-sm text-ink-muted">
-                Add three nearby farmer batches (6q + 8q + 5q = 19q) for shared truck planning:
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  await logPresetSmallholders('tomato_cluster');
-                }}
-                className="min-h-[48px] rounded-sm border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
-              >
-                + 6q + 8q + 5q Tomato
-              </button>
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={async () => {
-                  await logPresetSmallholders('mixed_corridor');
-                }}
-                className="min-h-[48px] rounded-sm border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
-              >
-                + Tomato / Potato / Onion
-              </button>
-            </div>
-          </div>
-        </div>
-
         {/* Manual Harvest Intake Form */}
-        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="space-y-3.5 rounded-sm border border-border bg-surface p-4">
-          <h2 className="font-heading text-lg font-semibold text-soil">Log Your Harvest</h2>
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+        <form onSubmit={(e) => void handleHarvestSubmit(e)} className="flex flex-1 flex-col justify-between space-y-4 pt-1">
+          <div className="space-y-4">
+            <h2 className="font-heading text-lg font-semibold text-soil">Log Your Harvest</h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <label className="block text-base font-medium text-ink">
               Farmer Name
               <input
@@ -328,11 +233,12 @@ export const FarmerLitePage: React.FC = () => {
               </select>
             </label>
           </div>
+          </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="flex min-h-[52px] w-full items-center justify-center rounded-sm bg-moss px-5 text-lg font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+            className="flex min-h-[52px] w-full items-center justify-center rounded-full bg-moss px-5 text-lg font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
           >
             <span>{copy.submitBtn}</span>
           </button>
@@ -354,7 +260,7 @@ export const FarmerLitePage: React.FC = () => {
         </div>
 
         {/* Message Stream */}
-        <div className="min-h-[420px] flex-1 space-y-3 overflow-y-auto bg-bg p-4">
+        <div className="max-h-[380px] min-h-[280px] flex-1 space-y-3 overflow-y-auto bg-bg p-4">
           {whatsappMessages.length === 0 ? (
             <div className="my-10 rounded-sm border border-border bg-surface p-5 text-center text-base text-ink-muted">
               <p className="font-semibold text-soil">No messages yet.</p>
@@ -378,7 +284,7 @@ export const FarmerLitePage: React.FC = () => {
                     }`}
                   >
                     <div className="mb-1.5 flex items-center justify-between gap-3 text-sm font-semibold text-soil">
-                      <span>{msg.farmer_name} ({msg.lot_id})</span>
+                      <span>{msg.farmer_name}</span>
                       <button
                         type="button"
                         onClick={() => speakText(getMsgBody(msg))}
@@ -396,7 +302,7 @@ export const FarmerLitePage: React.FC = () => {
                         type="button"
                         disabled={submitting}
                         onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
-                        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+                        className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
                       >
                         <span>
                           Tap &apos;1&apos;: Confirm Option {msg.recommended_tier ?? 1}
@@ -431,7 +337,7 @@ export const FarmerLitePage: React.FC = () => {
           <button
             type="submit"
             aria-label="Send reply"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-sm bg-moss text-surface hover:bg-moss-dark"
+            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-moss text-surface hover:bg-moss-dark"
             title="Send reply"
           >
             <Icon name="send" className="h-5 w-5" />

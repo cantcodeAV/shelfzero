@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Icon } from '../components/ui/Icon';
 import { useDispatchPooling, useLotDecisions, useShelfZeroState } from '../hooks';
+import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
 
 export const DispatchPage: React.FC = () => {
   const { lots } = useShelfZeroState();
@@ -64,9 +65,6 @@ export const DispatchPage: React.FC = () => {
             <h2 className="font-heading text-lg font-semibold text-soil">
               Best Place to Keep or Sell Your Crop
             </h2>
-            <p className="mt-1 text-base text-ink-muted">
-              Compare 6 storage options and expected rupee earnings before selling
-            </p>
           </div>
 
           {/* Interactive Controls */}
@@ -80,7 +78,7 @@ export const DispatchPage: React.FC = () => {
               >
                 {lots.map((l) => (
                   <option key={l.lot_id} value={l.lot_id}>
-                    {l.lot_id} ({l.crop}, {l.quantity_q}q, {l.rsl_hours.toFixed(0)}h fresh)
+                    {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q, {l.rsl_hours.toFixed(0)}h fresh)
                   </option>
                 ))}
               </select>
@@ -146,9 +144,7 @@ export const DispatchPage: React.FC = () => {
                       className={
                         t.recommended
                           ? 'bg-moss-tint font-medium text-ink'
-                          : t.feasible
-                          ? 'text-ink'
-                          : 'text-ink-muted opacity-70'
+                          : 'text-ink'
                       }
                     >
                       <td className="px-3 py-3">
@@ -210,13 +206,13 @@ export const DispatchPage: React.FC = () => {
             <div className="mb-2.5 text-base font-semibold text-soil">
               Recommended Actions (Expected Rupees)
             </div>
-            <div className="max-h-[460px] flex-1 space-y-2.5 overflow-y-auto pr-1">
+            <div className="max-h-[600px] flex-1 space-y-2.5 overflow-y-auto pr-1">
               {(report?.options ?? []).map((opt) => (
                 <div
                   key={opt.option_id}
                   className={`rounded-sm border p-4 ${
                     opt.blocked
-                      ? 'border-border bg-bg opacity-65'
+                      ? 'border-border bg-bg'
                       : opt.recommended
                       ? 'border-moss bg-moss-tint'
                       : 'border-border bg-surface'
@@ -272,18 +268,15 @@ export const DispatchPage: React.FC = () => {
                 </span>
               )}
             </div>
-            <p className="mt-1 text-base text-ink-muted">
-              Combine nearby 5–8 quintal batches into one truck to cut transport cost per quintal
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Solo vs Shared Toggle */}
-            <div className="flex rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
+            <div className="flex rounded-full border border-border bg-bg p-1 text-sm font-semibold">
               <button
                 type="button"
                 onClick={() => setPooledView(false)}
-                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 transition-colors ${
+                className={`min-h-[44px] rounded-full px-4 py-1.5 ${
                   !pooledView ? 'bg-soil text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
@@ -292,7 +285,7 @@ export const DispatchPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setPooledView(true)}
-                className={`min-h-[44px] rounded-sm px-3.5 py-1.5 transition-colors ${
+                className={`min-h-[44px] rounded-full px-4 py-1.5 ${
                   pooledView ? 'bg-moss text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
@@ -304,7 +297,7 @@ export const DispatchPage: React.FC = () => {
               type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void previewPooling(checkedIds)}
-              className="min-h-[48px] rounded-sm border border-soil bg-surface px-4 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
+              className="min-h-[48px] rounded-full border border-soil bg-surface px-5 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
             >
               Recalculate
             </button>
@@ -313,7 +306,7 @@ export const DispatchPage: React.FC = () => {
               type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void commitPooling(checkedIds)}
-              className="inline-flex min-h-[48px] items-center rounded-sm bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+              className="inline-flex min-h-[48px] items-center rounded-full bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
             >
               <span>Confirm Shared Truck</span>
             </button>
@@ -330,7 +323,7 @@ export const DispatchPage: React.FC = () => {
                 key={l.lot_id}
                 type="button"
                 onClick={() => toggleLotCheck(l.lot_id)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border px-3 py-1.5 tabular-nums text-sm transition-colors ${
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 tabular-nums text-sm ${
                   active
                     ? 'border-moss bg-moss-tint font-semibold text-moss'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -342,7 +335,7 @@ export const DispatchPage: React.FC = () => {
                   <Icon name="square-box" className="h-4 w-4 shrink-0 text-ink-muted" />
                 )}
                 <span>
-                  {l.lot_id} ({l.crop} {l.quantity_q}q)
+                  {l.farmer_name} ({friendlyCrop(l.crop)} {l.quantity_q}q)
                 </span>
               </button>
             );
@@ -403,13 +396,13 @@ export const DispatchPage: React.FC = () => {
                 key={rt.route_id}
                 type="button"
                 onClick={() => setSelectedRouteIdx(idx)}
-                className={`min-h-[44px] rounded-sm border px-3 py-1.5 tabular-nums text-sm font-semibold transition-colors ${
+                className={`min-h-[44px] rounded-full border px-4 py-1.5 tabular-nums text-sm font-semibold ${
                   idx === selectedRouteIdx
                     ? 'border-moss bg-moss text-surface'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
                 }`}
               >
-                {rt.truck_id} → {rt.destination_id} ({rt.total_load_q}q / {rt.capacity_q}q)
+                {friendlyPlace(rt.truck_id)} to {friendlyPlace(rt.destination_id)} ({rt.total_load_q}q / {rt.capacity_q}q)
               </button>
             ))}
           </div>
@@ -422,10 +415,6 @@ export const DispatchPage: React.FC = () => {
               <div className="text-base font-bold text-soil">
                 Safe Truck Loading Plan
               </div>
-              <p className="mt-1 text-sm text-ink-muted">
-                Truck {primaryRoute.truck_id} ({primaryRoute.total_load_q}q / {primaryRoute.capacity_q}q) to{' '}
-                {primaryRoute.destination_id}
-              </p>
 
               <div className="mt-3 space-y-2.5 rounded-sm border border-border bg-surface p-3">
                 <div className="rounded-sm border border-border bg-bg p-3">
@@ -436,7 +425,7 @@ export const DispatchPage: React.FC = () => {
                   <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'ISOLATED_PARTITION')
-                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q)`)
+                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q)`)
                       .join(', ') || 'Empty'}
                   </div>
                 </div>
@@ -449,7 +438,7 @@ export const DispatchPage: React.FC = () => {
                   <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
-                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
+                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
                       .join(', ') || 'Empty'}
                   </div>
                 </div>
@@ -462,18 +451,10 @@ export const DispatchPage: React.FC = () => {
                   <div className="mt-1 tabular-nums text-sm text-ink">
                     {primaryRoute.fefo_manifest
                       .filter((s) => s.deck_zone === 'BOTTOM_DECK')
-                      .map((s) => `${s.lot_id} (${s.crop} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
+                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
                       .join(', ') || 'Empty'}
                   </div>
                 </div>
-              </div>
-
-              <div className="mt-3 space-y-1.5">
-                {primaryRoute.compatibility_checks.map((chk, idx) => (
-                  <div key={idx} className="text-sm text-moss">
-                    - {chk}
-                  </div>
-                ))}
               </div>
             </div>
 
@@ -497,7 +478,6 @@ export const DispatchPage: React.FC = () => {
                       <th className="px-2 py-2">Farmer</th>
                       <th className="px-2 py-2">Crop</th>
                       <th className="px-2 py-2">Freshness</th>
-                      <th className="px-2 py-2">q × km</th>
                       <th className="px-2 py-2">Solo ₹/q</th>
                       <th className="px-2 py-2">Shared ₹/q</th>
                       <th className="px-2 py-2">Saved</th>
@@ -507,19 +487,17 @@ export const DispatchPage: React.FC = () => {
                     {primaryRoute.fefo_manifest.map((slot) => (
                       <tr key={slot.lot_id}>
                         <td className="px-2 py-3">
-                          <span className="rounded-sm bg-moss-tint px-2 py-0.5 font-bold text-moss">
+                          <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-bold text-moss">
                             #{slot.fefo_unload_order}
                           </span>
                         </td>
                         <td className="px-2 py-3 font-sans">
-                          <div className="tabular-nums font-bold text-ink">{slot.lot_id}</div>
-                          <div className="text-sm text-ink-muted">{slot.farmer_name}</div>
+                          <div className="font-bold text-ink">{slot.farmer_name}</div>
                         </td>
                         <td className="px-2 py-3 font-sans capitalize">
                           {slot.crop} ({slot.quantity_q}q)
                         </td>
                         <td className="px-2 py-3 text-ochre">{slot.rsl_hours.toFixed(1)}h</td>
-                        <td className="px-2 py-3 text-ink-muted">{slot.quintal_km.toFixed(0)}</td>
                         <td className="px-2 py-3 text-ink-muted line-through">
                           ₹{slot.unpooled_cost_per_q.toFixed(0)}
                         </td>

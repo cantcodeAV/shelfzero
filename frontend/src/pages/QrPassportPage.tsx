@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Icon } from '../components/ui/Icon';
 import { usePassport, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
+import { friendlyCrop, friendlyPlace, friendlyStage } from '../utils/friendlyNames';
 import type { PassportAuditResponse } from '../types/shelfzero';
 
 export const QrPassportPage: React.FC = () => {
@@ -52,11 +53,11 @@ export const QrPassportPage: React.FC = () => {
                 Safe Record of Your Crop
               </h1>
               {chainValid ? (
-                <span className="inline-flex items-center rounded-sm border border-moss bg-moss-tint px-3 py-1 text-sm font-semibold text-moss">
+                <span className="inline-flex items-center rounded-full border border-moss bg-moss-tint px-3.5 py-1 text-sm font-semibold text-moss">
                   Verified Safe ({passport?.block_count ?? 0} entries)
                 </span>
               ) : (
-                <span className="inline-flex items-center rounded-sm border border-brick bg-brick-tint px-3 py-1 text-sm font-semibold text-brick">
+                <span className="inline-flex items-center rounded-full border border-brick bg-brick-tint px-3.5 py-1 text-sm font-semibold text-brick">
                   Record changed: mismatch ({auditResult?.compromised_event_id})
                 </span>
               )}
@@ -72,7 +73,7 @@ export const QrPassportPage: React.FC = () => {
                 >
                   {lots.map((l) => (
                     <option key={l.lot_id} value={l.lot_id}>
-                      {l.lot_id}: {l.farmer_name} ({l.crop}, {l.quantity_q}q, {l.status})
+                      {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q)
                     </option>
                   ))}
                 </select>
@@ -82,20 +83,10 @@ export const QrPassportPage: React.FC = () => {
                 type="button"
                 onClick={() => void runCryptographicAudit(false)}
                 disabled={auditing || loading}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-sm bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-full bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
               >
                 <Icon name="refresh" className="h-4 w-4" />
                 <span>Verify record</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => void runCryptographicAudit(true)}
-                disabled={auditing || loading}
-                className="inline-flex min-h-[48px] items-center rounded-sm border border-soil bg-surface px-4 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
-                title="Tests tamper detection on a cloned copy without modifying real data"
-              >
-                <span>Test tamper check</span>
               </button>
             </div>
 
@@ -135,11 +126,11 @@ export const QrPassportPage: React.FC = () => {
                 size={136}
                 level="M"
               />
-              <span className="mt-2 tabular-nums text-sm font-bold text-soil">
-                {passport.lot_id}
+              <span className="mt-2 text-sm font-bold text-soil">
+                {passport.farmer_name}
               </span>
-              <span className="tabular-nums text-sm text-ink-muted" title={passport.qr_payload}>
-                {passport.latest_hash.slice(0, 18)}...
+              <span className="text-sm capitalize text-ink-muted">
+                {passport.crop} · {passport.quantity_q}q
               </span>
             </div>
           )}
@@ -194,11 +185,11 @@ export const QrPassportPage: React.FC = () => {
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-sm border border-border bg-surface px-2.5 py-0.5 tabular-nums text-sm font-semibold text-soil">
-                        #{idx} • {blk.event_id}
+                      <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 tabular-nums text-sm font-semibold text-soil">
+                        Step {idx + 1}
                       </span>
                       <span
-                        className={`rounded-sm px-2.5 py-0.5 tabular-nums text-sm font-semibold ${
+                        className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
                           isRescue
                             ? 'bg-moss text-surface'
                             : isCrisis
@@ -206,30 +197,13 @@ export const QrPassportPage: React.FC = () => {
                             : 'border border-border bg-surface text-ink'
                         }`}
                       >
-                        {blk.stage}
+                        {friendlyStage(blk.stage)}
                       </span>
                     </div>
                     <span className="tabular-nums text-sm text-ink-muted">{blk.ts}</span>
                   </div>
 
                   <p className="mt-2 text-base text-ink">{blk.details}</p>
-
-                  <div className="mt-3 space-y-1 rounded-sm border border-border bg-surface p-3 tabular-nums text-sm">
-                    <div className="flex items-center gap-1.5 truncate text-ink-muted">
-                      <span>prev:</span>
-                      <span className="truncate text-ink">{blk.prev_hash}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 truncate text-moss">
-                      <span>seal:</span>
-                      <span className="truncate font-semibold">{blk.payload_hash}</span>
-                    </div>
-                    {isCompromised && blockAudit && (
-                      <div className="mt-1.5 rounded-sm bg-brick-tint p-2 text-brick">
-                        Mismatch detected: expected {blockAudit.expected_payload_hash.slice(0, 16)}... ≠ stored{' '}
-                        {blockAudit.actual_payload_hash.slice(0, 16)}...
-                      </div>
-                    )}
-                  </div>
                 </div>
               );
             })}
@@ -237,18 +211,19 @@ export const QrPassportPage: React.FC = () => {
         </section>
 
         {/* Right: Handover & Settlement Summary */}
-        <section className="space-y-4 xl:col-span-4">
-          <div className="rounded-sm border border-border bg-surface p-5">
-            <div className="font-heading text-lg font-semibold text-soil">
-              Transport &amp; Handover
-            </div>
+        <section className="flex flex-col xl:col-span-4">
+          <div className="flex flex-1 flex-col justify-between rounded-sm border border-border bg-surface p-5">
+            <div>
+              <div className="font-heading text-lg font-semibold text-soil">
+                Transport &amp; Handover
+              </div>
 
             {assignedTruck ? (
               <div className="mt-3 space-y-2 rounded-sm border border-border bg-bg p-4 text-base">
                 <div className="flex items-center justify-between">
-                  <span className="tabular-nums font-bold text-ink">{assignedTruck.truck_id}</span>
+                  <span className="font-bold text-ink">{friendlyPlace(assignedTruck.truck_id)}</span>
                   {assignedTruck.rerouted && (
-                    <span className="rounded-sm bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
+                    <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
                       Rerouted
                     </span>
                   )}
@@ -258,7 +233,7 @@ export const QrPassportPage: React.FC = () => {
                   <br />
                   Vehicle: {assignedTruck.vehicle_type}
                   <br />
-                  Destination: <strong className="text-moss">{assignedTruck.destination_id}</strong>
+                  Destination: <strong className="text-moss">{friendlyPlace(assignedTruck.destination_id)}</strong>
                   <br />
                   Travel time: <strong className="tabular-nums text-ink">{assignedTruck.eta_hours}h</strong>
                   <br />
@@ -271,10 +246,11 @@ export const QrPassportPage: React.FC = () => {
             ) : (
               <div className="mt-3 rounded-sm border border-border bg-bg p-4 text-base text-ink-muted">
                 Currently at{' '}
-                <strong className="tabular-nums text-moss">{lot?.location.node_id}</strong> ({lot?.storage_tier})
-                waiting for dispatch to <strong className="text-ink">{lot?.destination_id}</strong>.
+                <strong className="text-moss">{friendlyPlace(lot?.location.node_id)}</strong> ({lot?.storage_tier})
+                waiting for dispatch to <strong className="text-ink">{friendlyPlace(lot?.destination_id)}</strong>.
               </div>
             )}
+            </div>
 
             {lot && (
               <div className="mt-4 rounded-sm border border-moss/30 bg-moss-tint p-4 text-base">

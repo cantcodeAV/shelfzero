@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
 import { Icon } from '../components/ui/Icon';
-import { KpiStrip } from '../components/judge/KpiStrip';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
 import { StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
+import { friendlyPlace } from '../utils/friendlyNames';
 import type { CropType } from '../types/shelfzero';
 
 export const CommandCenter: React.FC = () => {
@@ -13,7 +13,6 @@ export const CommandCenter: React.FC = () => {
     markets,
     trucks,
     secondaryBuyers,
-    kpis,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
@@ -30,13 +29,7 @@ export const CommandCenter: React.FC = () => {
         <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
           Corridor Overview
         </h1>
-        <p className="mt-1 text-base text-ink-muted">
-          Live crop freshness, active trucks, and storage hubs across the Nashik–Pune–Mumbai corridor
-        </p>
       </div>
-
-      {/* Top KPI Summary Strip */}
-      <KpiStrip kpis={kpis} />
 
       {/* Clean Single-Line Urgent Alert Banner */}
       {redLots.length > 0 && (
@@ -48,14 +41,14 @@ export const CommandCenter: React.FC = () => {
                 {redLots.length} {redLots.length === 1 ? 'crop batch needs' : 'crop batches need'} urgent action
               </strong>
               <span className="ml-2 text-sm text-ink-muted">
-                Most urgent: {redLots[0].lot_id} ({redLots[0].crop}, {redLots[0].effective_rsl_hours}h freshness left vs {redLots[0].eta_hours}h travel)
+                Most urgent: {redLots[0].farmer_name} ({redLots[0].crop}, {redLots[0].effective_rsl_hours}h freshness left vs {redLots[0].eta_hours}h travel)
               </span>
             </div>
           </div>
           <button
             type="button"
             onClick={() => void openRescueModalForLot(redLots[0].lot_id)}
-            className="inline-flex min-h-[44px] shrink-0 items-center rounded-sm bg-moss px-4 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
+            className="inline-flex min-h-[44px] shrink-0 items-center rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
           >
             <span>Save my crop</span>
           </button>
@@ -82,26 +75,18 @@ export const CommandCenter: React.FC = () => {
                 <h2 className="font-heading text-lg font-semibold text-soil">
                   Active Crop Batches ({filteredLots.length})
                 </h2>
-                <p className="text-sm text-ink-muted">
-                  Most urgent freshness first • Tap any crop for advice
-                </p>
               </div>
-              <div className="flex items-center gap-1 rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
-                {(['all', 'tomato', 'onion', 'potato'] as const).map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setCropFilter(c)}
-                    className={`min-h-[34px] rounded-sm px-2.5 py-1 capitalize ${
-                      cropFilter === c
-                        ? 'bg-moss text-surface'
-                        : 'bg-surface text-soil hover:bg-soil-tint'
-                    }`}
-                  >
-                    {c}
-                  </button>
-                ))}
-              </div>
+              <select
+                aria-label="Filter crop batches"
+                value={cropFilter}
+                onChange={(e) => setCropFilter(e.target.value as CropType | 'all')}
+                className="min-h-[40px] rounded-full border border-border bg-bg px-4 py-1 text-sm font-semibold text-soil"
+              >
+                <option value="all">All</option>
+                <option value="tomato">Tomato</option>
+                <option value="onion">Onion</option>
+                <option value="potato">Potato</option>
+              </select>
             </div>
 
             <div className="mt-3 max-h-[520px] flex-1 space-y-2.5 overflow-y-auto pr-1">
@@ -118,10 +103,10 @@ export const CommandCenter: React.FC = () => {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="tabular-nums text-base font-semibold text-ink group-hover:text-moss">
-                        {lot.lot_id}
+                      <span className="text-base font-semibold text-ink group-hover:text-moss">
+                        {lot.farmer_name}
                       </span>
-                      <span className="rounded-sm border border-border bg-surface px-2 py-0.5 text-sm font-medium capitalize text-soil">
+                      <span className="rounded-full border border-border bg-surface px-2.5 py-0.5 text-sm font-medium capitalize text-soil">
                         {lot.crop}, {lot.quantity_q}q
                       </span>
                     </div>
@@ -139,7 +124,7 @@ export const CommandCenter: React.FC = () => {
                       </span>
                     </span>
                     <span className="tabular-nums">
-                      {lot.location.node_id} to <strong className="text-ink">{lot.destination_id}</strong> ({lot.eta_hours.toFixed(1)}h)
+                      {friendlyPlace(lot.location.node_id)} to <strong className="text-ink">{friendlyPlace(lot.destination_id)}</strong> ({lot.eta_hours.toFixed(1)}h)
                     </span>
                   </div>
                 </button>
