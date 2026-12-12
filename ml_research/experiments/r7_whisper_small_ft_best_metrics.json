@@ -1,0 +1,33 @@
+{
+ "model": "L:/shelfzero_ml/r7/whisper-small_ft/best",
+ "mode": "zeroshot",
+ "splits": "{('hindi', 'dev'): 1836, ('hindi', 'test'): 2823, ('hindi', 'train'): 30738, ('marathi', 'dev'): 987, ('marathi', 'test'): 2182, ('marathi', 'train'): 23955}",
+ "dev": {
+  "hindi": {
+   "n": 1836,
+   "WER": 0.1525489925793186,
+   "CER": 0.10134088464840012
+  },
+  "marathi": {
+   "n": 987,
+   "WER": 0.16421376345435718,
+   "CER": 0.10848012449858463
+  },
+  "mean_WER": 0.15838137801683788
+ },
+ "test": {
+  "hindi": {
+   "n": 2823,
+   "WER": 0.1696112569928074,
+   "CER": 0.11306551071493987
+  },
+  "marathi": {
+   "n": 2182,
+   "WER": 0.18699872637774947,
+   "CER": 0.1252685750570376
+  },
+  "mean_WER": 0.17830499168527844
+ },
+ "seconds": 1269,
+ "peak_vram_gb": 2.59
+}

@@ -20,6 +20,8 @@ proc = WhisperProcessor.from_pretrained(MODEL)
 tok, fe = proc.tokenizer, proc.feature_extractor
 dev = torch.device("cuda")
 torch.backends.cuda.matmul.allow_tf32 = True
+# Never let the caching allocator exceed dedicated VRAM: on Windows WDDM the excess silently spills to system RAM (~3x slower).
+# (VRAM cap is applied inside main(): calling CUDA at import time made every DataLoader worker create a CUDA context)
 
 
 def norm(s):
@@ -50,11 +52,11 @@ def collate(b):
 
 
 @torch.no_grad()
-def evaluate(model, df, bs=64, max_n=None):
-    model.eval(); res = {}; preds_all = []
+def evaluate(model, df, bs=32, max_n=None):
+    torch.cuda.empty_cache(); model.eval(); res = {}; preds_all = []
     for lang, g in df.groupby("lang"):
         if max_n: g = g.sample(min(max_n, len(g)), random_state=0)
-        dl = DataLoader(DS(g), batch_size=bs, num_workers=6, collate_fn=collate, persistent_workers=False)
+        dl = DataLoader(DS(g), batch_size=bs, num_workers=int(os.environ.get("NW_EVAL", "4")), collate_fn=collate, persistent_workers=False)
         hyp = []
         for f, _, _ in dl:
             with torch.autocast("cuda", dtype=torch.bfloat16):
@@ -66,11 +68,12 @@ def evaluate(model, df, bs=64, max_n=None):
         res[lang] = {"n": len(R), "WER": float(jiwer.wer(R, Hh)), "CER": float(jiwer.cer(R, Hh))}
         preds_all += [{"lang": lang, "ref": r, "hyp": h} for r, h in zip(R, Hh)]
     res["mean_WER"] = float(np.mean([res[l]["WER"] for l in LANG]))
-    model.train(); return res, preds_all
+    torch.cuda.empty_cache(); model.train(); return res, preds_all
 
 
 def main():
     global model
+    torch.cuda.set_per_process_memory_fraction(float(os.environ.get("VRAM_FRAC", "0.90")))
     model = WhisperForConditionalGeneration.from_pretrained(MODEL, torch_dtype=torch.float32).to(dev)
     model.generation_config.forced_decoder_ids = None
     log = {"model": MODEL, "mode": MODE, "splits": IDX.groupby(["lang", "split"]).size().to_dict().__repr__()}
@@ -83,8 +86,9 @@ def main():
         model.config.use_cache = False
         model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
         ACC = 2  # effective batch = BS * ACC
+        model.train()  # from_pretrained returns eval mode; gradient checkpointing only runs in train mode
         tr = IDX[IDX.split == "train"]
-        dl = DataLoader(DS(tr), batch_size=BS, shuffle=True, num_workers=10, collate_fn=collate, persistent_workers=True, prefetch_factor=4, drop_last=True)
+        dl = DataLoader(DS(tr), batch_size=BS, shuffle=True, num_workers=int(os.environ.get("NW", "6")), collate_fn=collate, persistent_workers=True, prefetch_factor=4, drop_last=True)
         steps = EPOCHS * len(dl) // ACC; warm = min(500, steps // 10)
         opt = torch.optim.AdamW(model.parameters(), lr=1e-5 if "small" not in MODEL else 2e-5, weight_decay=0.01, fused=True)
         sch = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1, (s + 1) / warm) * max(0.0, 0.5 * (1 + math.cos(math.pi * min(1, s / steps)))))
@@ -99,7 +103,7 @@ def main():
                 if micro % ACC: continue
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 opt.step(); sch.step(); opt.zero_grad(set_to_none=True); step += 1; loss = loss * ACC
-                if step % 100 == 0: print(f"ep {ep} step {step}/{steps} loss {loss.item():.4f} {time.time()-t0:.0f}s", flush=True)
+                if step % 100 == 0: print(f"ep {ep} step {step}/{steps} loss {loss.item():.4f} {time.time()-t0:.0f}s maxmem {torch.cuda.max_memory_reserved()/2**30:.1f}GB", flush=True)
                 if step % eval_every == 0 or step == steps:
                     model.config.use_cache = True
                     r, _ = evaluate(model, IDX[IDX.split == "dev"])
