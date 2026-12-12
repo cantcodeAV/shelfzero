@@ -71,6 +71,8 @@ export const FarmerHomePage: React.FC = () => {
     trucks,
     alerts,
     whatsappMessages,
+    activeFarmerId,
+    activeFarmer,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
@@ -99,7 +101,6 @@ export const FarmerHomePage: React.FC = () => {
   const [grade, setGrade] = useState<GradeType>('A');
   const [storageTier, setStorageTier] = useState<StorageTierType>('evaporative');
   const [destinationId, setDestinationId] = useState<string>('APMC-PUNE');
-  const [farmerName, setFarmerName] = useState<string>('');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
   const [showAllBatches, setShowAllBatches] = useState<boolean>(false);
 
@@ -117,7 +118,9 @@ export const FarmerHomePage: React.FC = () => {
   const unitMultiplier = unitMode === 'crate' ? 0.25 : unitMode === 'bag' ? 0.5 : 1;
   const quantityQ = Math.max(1, Math.round(unitCount * unitMultiplier * 2) / 2);
 
-  const realBatches = lots.filter((l) => l.is_real_batch);
+  const realBatches = lots.filter(
+    (l) => l.is_real_batch && (!activeFarmerId || l.farmer_id === activeFarmerId),
+  );
   const redLots = realBatches.filter((l) => l.risk_status === 'RED');
   const amberLots = realBatches.filter((l) => l.risk_status === 'AMBER');
   const urgentLot = redLots[0] ?? amberLots[0] ?? null;
@@ -139,7 +142,8 @@ export const FarmerHomePage: React.FC = () => {
   const handleSaveHarvest = async () => {
     setSavedNotice(false);
     const created = await logHarvest({
-      farmer_name: farmerName.trim() || t.farmerProfileName,
+      farmer_id: activeFarmerId,
+      farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
       crop,
       quantity_q: quantityQ,
       grade,
@@ -288,9 +292,14 @@ export const FarmerHomePage: React.FC = () => {
             </svg>
           </div>
           <div>
-            <h1 className="font-heading text-xl font-bold text-[#1E4D2B] sm:text-2xl">
-              {t.greetingTitle}
-            </h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="font-heading text-xl font-bold text-[#1E4D2B] sm:text-2xl">
+                {t.greetingPrefix}, {activeFarmer?.farmer_name ?? t.farmerProfileName}!
+              </h1>
+              <span className="rounded-full border border-[#2D6A3E]/30 bg-moss-tint px-2.5 py-0.5 font-mono text-xs font-bold text-[#1E4D2B]">
+                {t.farmerIdLabel}: {activeFarmerId}
+              </span>
+            </div>
             <p className="text-sm text-ink-muted sm:text-base">{t.greetingSub}</p>
           </div>
         </div>
@@ -654,16 +663,17 @@ export const FarmerHomePage: React.FC = () => {
                     </div>
                   </div>
 
-                  <label className="block text-sm font-semibold text-ink-muted">
-                    {t.farmerNameLabel}
-                    <input
-                      type="text"
-                      value={farmerName}
-                      onChange={(e) => setFarmerName(e.target.value)}
-                      placeholder={t.farmerProfileName}
-                      className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-surface px-3.5 text-base text-ink"
-                    />
-                  </label>
+                  <div className="rounded-[10px] border border-border bg-bg px-3.5 py-2.5">
+                    <div className="text-xs font-semibold text-ink-muted">{t.farmerNameLabel}</div>
+                    <div className="mt-0.5 flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-base font-bold text-ink">
+                        {activeFarmer?.farmer_name ?? t.farmerProfileName}
+                      </span>
+                      <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-mono text-xs font-bold text-[#1E4D2B]">
+                        {t.farmerIdLabel}: {activeFarmerId}
+                      </span>
+                    </div>
+                  </div>
 
                   {/* Clean Summary */}
                   <div className="rounded-[10px] border border-[#2D6A3E]/30 bg-moss-tint/50 px-4 py-3 text-sm font-semibold text-[#1E4D2B]">
@@ -718,78 +728,78 @@ export const FarmerHomePage: React.FC = () => {
               </div>
             ) : (
               <div className="overflow-x-auto">
-              <table className="w-full min-w-[540px] text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border text-xs font-semibold text-ink-muted">
-                    <th className="py-2 pr-3">{t.colBatch}</th>
-                    <th className="py-2 pr-3">{t.colCrop}</th>
-                    <th className="py-2 pr-3">{t.colQuantity}</th>
-                    <th className="py-2 pr-3">{t.colFreshness}</th>
-                    <th className="py-2 pr-3">{t.colEstValue}</th>
-                    <th className="py-2 pr-3">{t.colStatus}</th>
-                    <th className="py-2 text-right">{t.colAction}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/70">
-                  {visibleBatches.map((lot) => {
-                    const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
-                    const pct = Math.max(5, Math.min(100, Math.round((lot.effective_rsl_hours / baseRsl) * 100)));
-                    const barColor =
-                      lot.risk_status === 'RED'
-                        ? 'bg-brick'
-                        : lot.risk_status === 'AMBER'
-                          ? 'bg-ochre'
-                          : 'bg-[#2D6A3E]';
-                    const badgeCls =
-                      lot.risk_status === 'RED'
-                        ? 'bg-brick-tint text-brick'
-                        : lot.risk_status === 'AMBER'
-                          ? 'bg-ochre-tint text-ochre'
-                          : 'bg-moss-tint text-[#2D6A3E]';
+                <table className="w-full min-w-[540px] text-left text-sm">
+                  <thead>
+                    <tr className="border-b border-border text-xs font-semibold text-ink-muted">
+                      <th className="py-2 pr-3">{t.colBatch}</th>
+                      <th className="py-2 pr-3">{t.colCrop}</th>
+                      <th className="py-2 pr-3">{t.colQuantity}</th>
+                      <th className="py-2 pr-3">{t.colFreshness}</th>
+                      <th className="py-2 pr-3">{t.colEstValue}</th>
+                      <th className="py-2 pr-3">{t.colStatus}</th>
+                      <th className="py-2 text-right">{t.colAction}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/70">
+                    {visibleBatches.map((lot) => {
+                      const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
+                      const pct = Math.max(5, Math.min(100, Math.round((lot.effective_rsl_hours / baseRsl) * 100)));
+                      const barColor =
+                        lot.risk_status === 'RED'
+                          ? 'bg-brick'
+                          : lot.risk_status === 'AMBER'
+                            ? 'bg-ochre'
+                            : 'bg-[#2D6A3E]';
+                      const badgeCls =
+                        lot.risk_status === 'RED'
+                          ? 'bg-brick-tint text-brick'
+                          : lot.risk_status === 'AMBER'
+                            ? 'bg-ochre-tint text-ochre'
+                            : 'bg-moss-tint text-[#2D6A3E]';
 
-                    return (
-                      <tr key={lot.lot_id}>
-                        <td className="py-3 pr-3 font-semibold text-ink">
-                          {lot.farmer_name}
-                        </td>
-                        <td className="py-3 pr-3 font-bold text-ink">
-                          {cropName(lot.crop, language)}
-                        </td>
-                        <td className="py-3 pr-3 tabular-nums font-medium text-ink">
-                          <div>{fmtDigits(lot.quantity_q, language)} {t.quintalsUnit}</div>
-                          <div className="text-xs text-ink-muted">{fmtDigits(lot.temp_c.toFixed(1), language)}°C</div>
-                        </td>
-                        <td className="py-3 pr-3">
-                          <div className="text-xs font-semibold text-ink">
-                            {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft} ({fmtDigits(pct, language)}%)
-                          </div>
-                          <div className="mt-1 h-2 w-28 overflow-hidden rounded-full bg-border/60">
-                            <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
-                          </div>
-                        </td>
-                        <td className="py-3 pr-3 tabular-nums font-bold text-[#1E4D2B]">
-                          ₹{fmtDigits(Math.round(lot.shelfzero_net_inr).toLocaleString('en-IN'), language)}
-                        </td>
-                        <td className="py-3 pr-3">
-                          <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${badgeCls}`}>
-                            {riskLabel(lot.risk_status, language)}
-                          </span>
-                        </td>
-                        <td className="py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedLotId(lot.lot_id)}
-                            className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#2D6A3E] px-3 py-1.5 text-xs font-bold text-surface hover:bg-[#1E4D2B]"
-                          >
-                            <Icon name="eye" className="h-3.5 w-3.5" />
-                            <span>{t.viewBtn}</span>
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      return (
+                        <tr key={lot.lot_id}>
+                          <td className="py-3 pr-3 font-semibold text-ink">
+                            {lot.farmer_name}
+                          </td>
+                          <td className="py-3 pr-3 font-bold text-ink">
+                            {cropName(lot.crop, language)}
+                          </td>
+                          <td className="py-3 pr-3 tabular-nums font-medium text-ink">
+                            <div>{fmtDigits(lot.quantity_q, language)} {t.quintalsUnit}</div>
+                            <div className="text-xs text-ink-muted">{fmtDigits(lot.temp_c.toFixed(1), language)}°C</div>
+                          </td>
+                          <td className="py-3 pr-3">
+                            <div className="text-xs font-semibold text-ink">
+                              {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft} ({fmtDigits(pct, language)}%)
+                            </div>
+                            <div className="mt-1 h-2 w-28 overflow-hidden rounded-full bg-border/60">
+                              <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                            </div>
+                          </td>
+                          <td className="py-3 pr-3 tabular-nums font-bold text-[#1E4D2B]">
+                            ₹{fmtDigits(Math.round(lot.shelfzero_net_inr).toLocaleString('en-IN'), language)}
+                          </td>
+                          <td className="py-3 pr-3">
+                            <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${badgeCls}`}>
+                              {riskLabel(lot.risk_status, language)}
+                            </span>
+                          </td>
+                          <td className="py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedLotId(lot.lot_id)}
+                              className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#2D6A3E] px-3 py-1.5 text-xs font-bold text-surface hover:bg-[#1E4D2B]"
+                            >
+                              <Icon name="eye" className="h-3.5 w-3.5" />
+                              <span>{t.viewBtn}</span>
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               </div>
             )}
           </section>

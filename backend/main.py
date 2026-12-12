@@ -12,10 +12,29 @@ _BACKEND_DIR = str(Path(__file__).resolve().parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, Header, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
+from auth_service import (
+    auth_provider_name,
+    is_supabase_configured,
+    issue_local_token,
+    supabase_login,
+    supabase_register,
+    verify_local_token,
+    verify_supabase_token,
+)
 from data_loader import get_provenance_summary, get_verified_domain_bundle
+from db_store import (
+    authenticate_local_farmer,
+    create_farmer,
+    ensure_local_profile_mirror,
+    get_farmer,
+    list_farmers,
+    load_supabase_batches_for_user,
+    register_local_farmer,
+    sync_batch_to_supabase,
+)
 from engines.iot_replay import get_all_waveforms_summary
 from engines.logistics_economics import (
     compare_corridor_routes,
@@ -32,11 +51,18 @@ from engines.price_forecaster import get_mandi_intelligence
 from pydantic import BaseModel
 from engines.weather_service import get_corridor_weather_summary
 from models import (
+    AuthConfigResponse,
     CrisisInjectRequest,
     CrisisType,
     DecisionReport,
     DispatchComparison,
     DispatchPoolRequest,
+    FarmerAuthResponse,
+    FarmerCreateRequest,
+    FarmerLoginRequest,
+    FarmerPlanRequest,
+    FarmerProfile,
+    FarmerRegisterRequest,
     FaultTriggerRequest,
     ForecastResponse,
     HorizonLedgerResponse,
@@ -59,23 +85,109 @@ from models import (
 from state import ShelfZeroStateManager
 
 
+def _clean_farmer_id(x_farmer_id: Optional[str]) -> Optional[str]:
+    if not x_farmer_id:
+        return None
+    val = x_farmer_id.strip()
+    return val or None
+
+
+def _verify_bearer_token(token: str) -> Optional[Dict[str, Any]]:
+    clean = token.strip()
+    if not clean:
+        return None
+    if is_supabase_configured():
+        user = verify_supabase_token(clean)
+        if user:
+            ensure_local_profile_mirror(
+                farmer_id=user["farmer_id"],
+                email=user.get("email", ""),
+                farmer_name=user.get("farmer_name", "Farmer"),
+                village=user.get("village", ""),
+                supabase_uid=str(user.get("uid", "")),
+            )
+            return {**user, "access_token": clean}
+        # Allow local guest demo token strictly scoped to FRM-1001 for direct access
+        guest_payload = verify_local_token(clean)
+        if guest_payload and guest_payload.get("farmer_id") == "FRM-1001":
+            profile = get_farmer("FRM-1001")
+            if profile:
+                return {**profile, "provider": "local_guest", "access_token": clean}
+        return None
+
+    payload = verify_local_token(clean)
+    if not payload:
+        return None
+    profile = get_farmer(payload["farmer_id"])
+    if not profile:
+        return None
+    return {**profile, "provider": "local_sqlite", "access_token": clean}
+
+
+def _resolve_farmer_context(authorization: Optional[str]) -> Optional[Dict[str, Any]]:
+    if not authorization:
+        return None
+    parts = authorization.strip().split(" ", 1)
+    if len(parts) != 2 or parts[0].lower() != "bearer":
+        raise HTTPException(status_code=401, detail="Invalid authorization scheme; Bearer token required.")
+    user = _verify_bearer_token(parts[1])
+    if user is None:
+        raise HTTPException(status_code=401, detail="Session expired or invalid token. Please log in again.")
+    return user
+
+
+def _sync_lot_if_supabase(lot: Lot, user: Optional[Dict[str, Any]]) -> None:
+    if (
+        user
+        and user.get("provider") == "supabase"
+        and user.get("uid")
+        and user.get("access_token")
+        and lot.is_real_batch
+    ):
+        sync_batch_to_supabase(lot, str(user["uid"]), str(user["access_token"]))
+
+
 class ConnectionManager:
-    """Tracks connected WebSocket subscribers and broadcasts live state frames."""
+    """Tracks connected WebSocket subscribers (optionally scoped per farmer_id) and broadcasts state frames."""
 
     def __init__(self) -> None:
-        self.active_connections: List[WebSocket] = []
+        self.active_connections: Dict[WebSocket, Optional[str]] = {}
 
-    async def connect(self, websocket: WebSocket) -> None:
+    async def connect(self, websocket: WebSocket, farmer_id: Optional[str] = None) -> None:
         await websocket.accept()
-        self.active_connections.append(websocket)
+        self.active_connections[websocket] = _clean_farmer_id(farmer_id)
 
     def disconnect(self, websocket: WebSocket) -> None:
-        if websocket in self.active_connections:
-            self.active_connections.remove(websocket)
+        self.active_connections.pop(websocket, None)
 
-    async def broadcast_json(self, payload: Dict[str, Any]) -> None:
+    async def broadcast_snapshot(
+        self,
+        event_type: str,
+        state_mgr: ShelfZeroStateManager,
+        extra: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        if not self.active_connections:
+            return
+        cache: Dict[Optional[str], Dict[str, Any]] = {}
         stale: List[WebSocket] = []
-        for ws in list(self.active_connections):
+        for ws, fid in list(self.active_connections.items()):
+            if fid not in cache:
+                cache[fid] = state_mgr.get_state_snapshot(farmer_id=fid).model_dump()
+            payload: Dict[str, Any] = {"type": event_type, "data": cache[fid]}
+            if extra:
+                if fid is None:
+                    payload["event"] = extra
+                else:
+                    owned = False
+                    lot_id = extra.get("lot_id") or extra.get("primary_lot_id")
+                    if isinstance(lot_id, str):
+                        try:
+                            state_mgr.assert_lot_owner(lot_id, fid)
+                            owned = True
+                        except (KeyError, PermissionError):
+                            owned = False
+                    if owned:
+                        payload["event"] = extra
             try:
                 await ws.send_json(payload)
             except Exception:
@@ -96,12 +208,11 @@ async def _simulation_loop() -> None:
         await asyncio.sleep(TICK_INTERVAL_SECONDS if use_sim_tick else 10.0)
         if ws_manager.active_connections:
             if use_sim_tick:
-                snapshot = state_manager.simulation_tick(dt_hours=0.05)
-                await ws_manager.broadcast_json({"type": "tick", "data": snapshot.model_dump()})
+                state_manager.simulation_tick(dt_hours=0.05)
+                await ws_manager.broadcast_snapshot("tick", state_manager)
             else:
                 state_manager.sync_real_time_decay()
-                snapshot = state_manager.get_state_snapshot()
-                await ws_manager.broadcast_json({"type": "state", "data": snapshot.model_dump()})
+                await ws_manager.broadcast_snapshot("state", state_manager)
 
 
 @asynccontextmanager
@@ -138,13 +249,7 @@ app.add_middleware(
 
 
 async def _broadcast_event(event_type: str, extra: Optional[Dict[str, Any]] = None) -> None:
-    if not ws_manager.active_connections:
-        return
-    snapshot = state_manager.get_state_snapshot()
-    payload: Dict[str, Any] = {"type": event_type, "data": snapshot.model_dump()}
-    if extra:
-        payload["event"] = extra
-    await ws_manager.broadcast_json(payload)
+    await ws_manager.broadcast_snapshot(event_type, state_manager, extra=extra)
 
 
 # ---------------------------------------------------------------------------
@@ -162,9 +267,144 @@ async def health_check() -> Dict[str, Any]:
     }
 
 
+@app.get("/api/auth/config", response_model=AuthConfigResponse)
+async def get_auth_config() -> AuthConfigResponse:
+    supa = is_supabase_configured()
+    return AuthConfigResponse(
+        provider=auth_provider_name(),
+        supabase_configured=supa,
+        demo_accounts_enabled=not supa,
+    )
+
+
+@app.post("/api/auth/register", response_model=FarmerAuthResponse, status_code=201)
+async def auth_register(payload: FarmerRegisterRequest) -> FarmerAuthResponse:
+    if is_supabase_configured():
+        try:
+            res = supabase_register(
+                email=payload.email,
+                password=payload.password,
+                farmer_name=payload.farmer_name,
+                village=payload.village,
+            )
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+        if not res.get("requires_email_confirmation") and res.get("farmer_id"):
+            ensure_local_profile_mirror(
+                farmer_id=res["farmer_id"],
+                email=res["email"],
+                farmer_name=res["farmer_name"],
+                village=res.get("village", ""),
+                supabase_uid=str(res.get("uid", "")),
+            )
+        return FarmerAuthResponse(**{k: v for k, v in res.items() if k != "uid"})
+
+    try:
+        farmer = register_local_farmer(
+            email=payload.email,
+            password=payload.password,
+            farmer_name=payload.farmer_name,
+            village=payload.village,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/login", response_model=FarmerAuthResponse)
+async def auth_login(payload: FarmerLoginRequest) -> FarmerAuthResponse:
+    if is_supabase_configured():
+        try:
+            res = supabase_login(email=payload.email, password=payload.password)
+        except PermissionError as exc:
+            raise HTTPException(status_code=401, detail=str(exc)) from exc
+        except RuntimeError as exc:
+            raise HTTPException(status_code=500, detail=str(exc)) from exc
+        ensure_local_profile_mirror(
+            farmer_id=res["farmer_id"],
+            email=res["email"],
+            farmer_name=res["farmer_name"],
+            village=res.get("village", ""),
+            supabase_uid=str(res.get("uid", "")),
+        )
+        if res.get("access_token"):
+            state_manager.hydrate_farmer_lots(
+                load_supabase_batches_for_user(str(res["access_token"]))
+            )
+        return FarmerAuthResponse(**{k: v for k, v in res.items() if k != "uid"})
+
+    try:
+        farmer = authenticate_local_farmer(email=payload.email, password=payload.password)
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/guest", response_model=FarmerAuthResponse)
+async def auth_guest() -> FarmerAuthResponse:
+    """Issue a scoped direct-access session for default demo farmer FRM-1001."""
+    profile = get_farmer("FRM-1001")
+    if profile is None:
+        raise HTTPException(status_code=404, detail="Default demo farmer FRM-1001 unavailable.")
+    token = issue_local_token(profile)
+    return FarmerAuthResponse(
+        farmer_id=profile["farmer_id"],
+        farmer_name=profile["farmer_name"],
+        village=profile.get("village", ""),
+        email="",
+        access_token=token,
+        provider="local_guest",
+        requires_email_confirmation=False,
+    )
+
+
+@app.get("/api/auth/me", response_model=FarmerProfile)
+async def auth_me(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> FarmerProfile:
+    user = _resolve_farmer_context(authorization)
+    if user is None:
+        raise HTTPException(status_code=401, detail="Authentication required.")
+    if user.get("provider") == "supabase" and user.get("access_token"):
+        state_manager.hydrate_farmer_lots(
+            load_supabase_batches_for_user(str(user["access_token"]))
+        )
+    return FarmerProfile(
+        farmer_id=user["farmer_id"],
+        farmer_name=user["farmer_name"],
+        village=user.get("village", ""),
+        email=user.get("email", ""),
+    )
+
+
+@app.get("/api/farmers", response_model=List[FarmerProfile])
+async def get_farmers() -> List[FarmerProfile]:
+    return [
+        FarmerProfile(farmer_id=row["farmer_id"], farmer_name=row["farmer_name"], village=row.get("village", ""))
+        for row in list_farmers()
+    ]
+
+
+@app.post("/api/farmers", response_model=FarmerProfile, status_code=201)
+async def register_farmer(payload: FarmerCreateRequest) -> FarmerProfile:
+    try:
+        created = create_farmer(payload.farmer_name, payload.village)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return FarmerProfile(**created)
+
+
 @app.get("/api/state", response_model=StateSnapshot)
-async def get_state() -> StateSnapshot:
-    return state_manager.get_state_snapshot()
+async def get_state(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> StateSnapshot:
+    user = _resolve_farmer_context(authorization)
+    return state_manager.get_state_snapshot(farmer_id=user["farmer_id"] if user else None)
 
 
 # ---------------------------------------------------------------------------
@@ -172,13 +412,24 @@ async def get_state() -> StateSnapshot:
 # ---------------------------------------------------------------------------
 
 @app.get("/api/lots", response_model=List[Lot])
-async def list_lots() -> List[Lot]:
-    return state_manager.get_state_snapshot().lots
+async def list_lots(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[Lot]:
+    user = _resolve_farmer_context(authorization)
+    return state_manager.get_state_snapshot(farmer_id=user["farmer_id"] if user else None).lots
 
 
 @app.post("/api/lots", response_model=Lot, status_code=201)
-async def create_lot(payload: LotCreateRequest) -> Lot:
+async def create_lot(
+    payload: LotCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Lot:
+    user = _resolve_farmer_context(authorization)
+    if user:
+        payload.farmer_id = user["farmer_id"]
+        payload.farmer_name = user["farmer_name"]
     lot = state_manager.create_lot(payload)
+    _sync_lot_if_supabase(lot, user)
     await _broadcast_event("lot_created", {"lot_id": lot.lot_id})
     return lot
 
@@ -193,24 +444,62 @@ async def create_preset_smallholders(
     return created
 
 
+@app.post("/api/lots/{lot_id}/plan", response_model=Lot)
+async def save_farmer_sell_plan(
+    lot_id: str,
+    payload: FarmerPlanRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Lot:
+    user = _resolve_farmer_context(authorization)
+    try:
+        lot = state_manager.apply_farmer_plan(
+            lot_id=lot_id,
+            req=payload,
+            farmer_id=user["farmer_id"] if user else None,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    _sync_lot_if_supabase(lot, user)
+    await _broadcast_event("lot_plan_confirmed", {"lot_id": lot.lot_id})
+    return lot
+
+
 @app.get("/api/lots/{lot_id}/options", response_model=DecisionReport)
 async def get_lot_options_alias(
     lot_id: str,
     hold_days: int = Query(default=3, ge=1, le=6),
     lambda_risk: float = Query(default=0.35, ge=0.0, le=2.0),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> DecisionReport:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         return state_manager.get_lot_decisions(
             lot_id=lot_id, hold_days=hold_days, lambda_risk=lambda_risk
         )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/storage/book", response_model=StorageChamber)
-async def book_storage_slot(payload: StorageBookRequest) -> StorageChamber:
+async def book_storage_slot(
+    payload: StorageBookRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> StorageChamber:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(payload.lot_id, user["farmer_id"] if user else None)
         chamber = state_manager.book_storage_slot(payload.lot_id, payload.chamber_id)
+        if payload.lot_id in state_manager.lots:
+            _sync_lot_if_supabase(state_manager.lots[payload.lot_id], user)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -240,8 +529,12 @@ async def get_analytics_forecast_alias(
 @app.get("/api/analytics/ledger", response_model=HorizonLedgerResponse)
 async def get_analytics_horizon_ledger(
     horizon_h: int = Query(default=0, ge=0, le=72),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> HorizonLedgerResponse:
-    return state_manager.get_horizon_ledger(horizon_hours=horizon_h)
+    user = _resolve_farmer_context(authorization)
+    return state_manager.get_horizon_ledger(
+        horizon_hours=horizon_h, farmer_id=user["farmer_id"] if user else None
+    )
 
 
 @app.get("/api/decisions/{lot_id}", response_model=DecisionReport)
@@ -249,11 +542,16 @@ async def get_lot_decisions(
     lot_id: str,
     hold_days: int = Query(default=3, ge=1, le=6),
     lambda_risk: float = Query(default=0.35, ge=0.0, le=2.0),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> DecisionReport:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         return state_manager.get_lot_decisions(
             lot_id=lot_id, hold_days=hold_days, lambda_risk=lambda_risk
         )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -265,9 +563,25 @@ async def get_lot_decisions(
 @app.post("/api/dispatch/pool", response_model=DispatchComparison)
 async def pool_dispatch(
     payload: Optional[DispatchPoolRequest] = None,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> DispatchComparison:
     req = payload or DispatchPoolRequest()
-    result = state_manager.pool_dispatch(lot_ids=req.lot_ids, apply=req.apply)
+    user = _resolve_farmer_context(authorization)
+    try:
+        result = state_manager.pool_dispatch(
+            lot_ids=req.lot_ids,
+            apply=req.apply,
+            farmer_id=user["farmer_id"] if user else None,
+        )
+        if req.apply and user:
+            for route in result.routes:
+                for slot in route.fefo_manifest:
+                    if slot.lot_id in state_manager.lots:
+                        _sync_lot_if_supabase(state_manager.lots[slot.lot_id], user)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
     if req.apply:
         await _broadcast_event("dispatch_pooled", {"routes": len(result.routes)})
     return result
@@ -297,9 +611,17 @@ async def inject_crisis(payload: CrisisInjectRequest) -> RescueCascadeResult:
 
 
 @app.post("/api/rescue/approve", response_model=RescueApproveResponse)
-async def approve_rescue(payload: RescueApproveRequest) -> RescueApproveResponse:
+async def approve_rescue(
+    payload: RescueApproveRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> RescueApproveResponse:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(payload.lot_id, user["farmer_id"] if user else None)
         result = state_manager.approve_rescue(lot_id=payload.lot_id, tier=payload.tier)
+        _sync_lot_if_supabase(result.lot, user)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -312,17 +634,33 @@ async def approve_rescue(payload: RescueApproveRequest) -> RescueApproveResponse
 
 
 @app.get("/api/rescue/{lot_id}/plan", response_model=List[RescueOption])
-async def get_rescue_plan(lot_id: str) -> List[RescueOption]:
+async def get_rescue_plan(
+    lot_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[RescueOption]:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         return state_manager.get_rescue_plan(lot_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/rescue/{lot_id}/approve", response_model=RescueApproveResponse)
-async def approve_rescue_by_path(lot_id: str, payload: RescueTierBody) -> RescueApproveResponse:
+async def approve_rescue_by_path(
+    lot_id: str,
+    payload: RescueTierBody,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> RescueApproveResponse:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         result = state_manager.approve_rescue(lot_id=lot_id, tier=payload.tier)
+        _sync_lot_if_supabase(result.lot, user)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -391,9 +729,16 @@ async def set_sensor_mode(payload: SensorModeRequest) -> Dict[str, bool]:
 # ---------------------------------------------------------------------------
 
 @app.get("/api/passport/{lot_id}", response_model=PassportResponse)
-async def get_passport(lot_id: str) -> PassportResponse:
+async def get_passport(
+    lot_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> PassportResponse:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         return state_manager.get_passport(lot_id)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -402,9 +747,14 @@ async def get_passport(lot_id: str) -> PassportResponse:
 async def audit_passport(
     lot_id: str,
     simulate_tamper: bool = Query(default=False),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> PassportAuditResponse:
+    user = _resolve_farmer_context(authorization)
     try:
+        state_manager.assert_lot_owner(lot_id, user["farmer_id"] if user else None)
         return state_manager.audit_passport(lot_id=lot_id, simulate_tamper=simulate_tamper)
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
@@ -525,17 +875,26 @@ def ml_vision_assess(req: VisionAssessRequest) -> Dict[str, Any]:
 
 @app.websocket("/ws/live")
 async def websocket_live(websocket: WebSocket) -> None:
-    await ws_manager.connect(websocket)
+    token = _clean_farmer_id(websocket.query_params.get("token"))
+    farmer_id: Optional[str] = None
+    if token:
+        user = _verify_bearer_token(token)
+        if user is None:
+            await websocket.close(code=4401)
+            return
+        farmer_id = user["farmer_id"]
+    await ws_manager.connect(websocket, farmer_id=farmer_id)
     try:
         # Push initial snapshot immediately upon connect
-        initial = state_manager.get_state_snapshot()
+        initial = state_manager.get_state_snapshot(farmer_id=farmer_id)
         await websocket.send_json({"type": "state", "data": initial.model_dump()})
         while True:
             msg = await websocket.receive_text()
             if msg.strip().lower() == "ping":
                 await websocket.send_json({"type": "pong", "sim_time": state_manager.sim_time_iso})
             elif msg.strip().lower() == "tick":
-                snap = state_manager.simulation_tick(dt_hours=0.05)
+                state_manager.simulation_tick(dt_hours=0.05)
+                snap = state_manager.get_state_snapshot(farmer_id=farmer_id)
                 await websocket.send_json({"type": "tick", "data": snap.model_dump()})
     except WebSocketDisconnect:
         ws_manager.disconnect(websocket)

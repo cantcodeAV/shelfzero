@@ -36,8 +36,11 @@ export function friendlyStage(stage: string): string {
   const MAP: Record<string, string> = {
     HARVEST_LOGGED: 'Harvest Logged',
     STORAGE_BOOKED: 'Storage Reserved',
+    STORAGE_ASSIGNED: 'Storage Reserved',
     IN_STORAGE: 'In Storage',
     POOLED_DISPATCH: 'Shared Truck Planned',
+    POOL_DISPATCHED: 'Shared Truck Planned',
+    PLAN_CONFIRMED: 'Farmer Plan Confirmed',
     IN_TRANSIT: 'On the Way',
     CRISIS_DETECTED: 'Freshness Alert',
     RESCUE_TIER_1: 'Moved to Nearby Market',

@@ -1,9 +1,12 @@
 import type {
+  AuthConfigResponse,
   CropType,
   CrisisInjectRequest,
   DecisionReport,
   DispatchComparison,
   DispatchPoolRequest,
+  FarmerAuthResponse,
+  FarmerProfile,
   ForecastResponse,
   HorizonLedgerResponse,
   IotTelemetryRequest,
@@ -25,14 +28,37 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
+let _authToken: string | null =
+  typeof window !== 'undefined'
+    ? window.localStorage.getItem('shelfzero_auth_token')
+    : null;
+
+let _onUnauthorizedHandler: (() => void) | null = null;
+
+export function setApiAuthToken(token: string | null): void {
+  _authToken = token;
+}
+
+export function setOnUnauthorized(handler: (() => void) | null): void {
+  _onUnauthorizedHandler = handler;
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
+  const authHeader: Record<string, string> = _authToken
+    ? { Authorization: `Bearer ${_authToken}` }
+    : {};
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
+      ...authHeader,
       ...(init?.headers ?? {}),
     },
     ...init,
   });
+
+  if (res.status === 401 && _authToken && _onUnauthorizedHandler && !path.startsWith('/api/auth/')) {
+    _onUnauthorizedHandler();
+  }
 
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
@@ -47,18 +73,69 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
-export function getLiveWebSocketUrl(): string {
+export function getLiveWebSocketUrl(token?: string | null): string {
   const explicit = import.meta.env.VITE_WS_URL as string | undefined;
-  if (explicit) return explicit;
+  const tok = token === undefined ? _authToken : token;
+  const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
+  if (explicit) return `${explicit}${qs}`;
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  return `${protocol}//${window.location.host}/ws/live`;
+  return `${protocol}//${window.location.host}/ws/live${qs}`;
 }
 
 export const shelfZeroApi = {
+  getAuthConfig: (): Promise<AuthConfigResponse> =>
+    request<AuthConfigResponse>('/api/auth/config'),
+
+  loginFarmer: (email: string, password: string): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password }),
+    }),
+
+  registerFarmerAccount: (
+    farmer_name: string,
+    email: string,
+    password: string,
+    village = '',
+  ): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ farmer_name, email, password, village }),
+    }),
+
+  getAuthMe: (): Promise<FarmerProfile> => request<FarmerProfile>('/api/auth/me'),
+
+  guestSession: (): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/guest', { method: 'POST' }),
+
+  getFarmers: (): Promise<FarmerProfile[]> => request<FarmerProfile[]>('/api/farmers'),
+
+  createFarmer: (farmer_name: string, village = ''): Promise<FarmerProfile> =>
+    request<FarmerProfile>('/api/farmers', {
+      method: 'POST',
+      body: JSON.stringify({ farmer_name, village }),
+    }),
+
   getState: (): Promise<StateSnapshot> => request<StateSnapshot>('/api/state'),
 
   createLot: (payload: LotCreateRequest): Promise<Lot> =>
     request<Lot>('/api/lots', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  saveFarmerPlan: (
+    lotId: string,
+    payload: {
+      buyer_id?: string | null;
+      buyer_name: string;
+      buyer_type: 'mandi' | 'buyer';
+      offer_inr_per_q?: number | null;
+      storage_chamber_id?: string | null;
+      transport_mode: 'shared' | 'solo' | 'self';
+    },
+  ): Promise<Lot> =>
+    request<Lot>(`/api/lots/${encodeURIComponent(lotId)}/plan`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
