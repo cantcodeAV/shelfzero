@@ -1,0 +1,32 @@
+{
+ "15m_T01_all": {
+  "persistence": 0.3452,
+  "t02_lgb": 0.478,
+  "n": 2540
+ },
+ "15m_T01_test20": {
+  "persistence": 0.2161,
+  "t02_lgb": 0.2748,
+  "n": 508
+ },
+ "30m_T01_all": {
+  "persistence": 0.5317,
+  "t02_lgb": 0.7822,
+  "n": 2537
+ },
+ "30m_T01_test20": {
+  "persistence": 0.319,
+  "t02_lgb": 0.4285,
+  "n": 508
+ },
+ "60m_T01_all": {
+  "persistence": 0.7979,
+  "t02_lgb": 1.0206,
+  "n": 2531
+ },
+ "60m_T01_test20": {
+  "persistence": 0.5019,
+  "t02_lgb": 0.592,
+  "n": 507
+ }
+}

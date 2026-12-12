@@ -19,7 +19,7 @@ FEATS = [c for c in pl.feature_columns(O) if c not in ("y_crash", "y_glut")]
 for c in pl.CAT: O[c] = O[c].astype("category")
 TR = O[O.segment == "train"]; VA = O.index[O.segment == "val"]; TE = O.index[O.segment == "test"]
 FOLDS = [(TR.index[TR.target_date < pd.Timestamp(f"{Y}-01-01")], TR.index[(TR.origin >= pd.Timestamp(f"{Y}-01-01")) & (TR.target_date <= pd.Timestamp(f"{Y}-12-31"))]) for Y in (2021, 2022, 2023)]
-T = 24
+T = 14
 
 
 def fit(fam, prm, tri, vai=None, n=None):

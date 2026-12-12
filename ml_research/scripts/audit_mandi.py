@@ -38,7 +38,7 @@ for (c, mid, mn, dist), g in M.groupby(["crop", "market_id", "market_name", "dis
     yrs = gp.date.dt.year
     rows.append(dict(crop=c, district=dist, market_id=mid, market=mn, first=gp.date.min().date(), last=gp.date.max().date(),
                      price_days=len(gp), qty_days=int(g.qty_reported.sum()), coverage_pct=round(100 * len(gp) / span, 1),
-                     days_2019_2025=int(((yrs >= 2019) & (yrs <= 2025)).sum()), max_gap_d=int(gp.date.diff().dt.days.max() or 0),
+                     days_2019_2025=int(((yrs >= 2019) & (yrs <= 2025)).sum()), max_gap_d=int(pd.Series(gp.date.diff().dt.days).fillna(0).max()),
                      zero_or_neg_price=int((gp.modal_price <= 0).sum()), modal_outside_minmax=int(g.modal_outside_minmax.sum()),
                      jumps_gt_0_7=int((lr > 0.7).sum()), qty_zero=int((g.quantity == 0).sum())))
 S = pd.DataFrame(rows).sort_values(["crop", "days_2019_2025"], ascending=[True, False])

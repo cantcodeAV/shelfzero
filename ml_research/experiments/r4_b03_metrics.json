@@ -1,0 +1,60 @@
+{
+ "n_units": 48,
+ "n_treatments": 16,
+ "shelf_life_days": {
+  "count": 48.0,
+  "mean": 34.08,
+  "std": 2.06,
+  "min": 28.0,
+  "25%": 33.0,
+  "50%": 34.0,
+  "75%": 36.0,
+  "max": 36.0
+ },
+ "early_features": [
+  "AA_d4",
+  "AA_d8",
+  "Marketability_d8",
+  "TA_d4",
+  "TA_d8",
+  "TSS_d4",
+  "TSS_d8",
+  "WL_d4",
+  "WL_d8",
+  "pH_d4",
+  "pH_d8"
+ ],
+ "cv": "leave-one-treatment-out",
+ "results": {
+  "early_traits": {
+   "MAE_model_days": 0.47,
+   "MAE_baseline_days": 1.557,
+   "diff_CI95_treatment_bootstrap": [
+    -1.73,
+    -0.564
+   ]
+  },
+  "early_traits+dose": {
+   "MAE_model_days": 0.485,
+   "MAE_baseline_days": 1.557,
+   "diff_CI95_treatment_bootstrap": [
+    -1.685,
+    -0.568
+   ]
+  },
+  "dose_only": {
+   "MAE_model_days": 0.834,
+   "MAE_baseline_days": 1.557,
+   "diff_CI95_treatment_bootstrap": [
+    -1.247,
+    -0.177
+   ]
+  }
+ },
+ "control_NLED0_BWC0_shelf_life": [
+  28,
+  28,
+  28
+ ],
+ "app_comparison_note": "App tomato base RSL = 96 h at 12 C; B03 storage temperature not in files, so no Q10 calibration is possible."
+}
