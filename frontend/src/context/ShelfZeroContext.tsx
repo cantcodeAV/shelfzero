@@ -88,7 +88,7 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [role, setRole] = useState<UserRole>('command_operator');
+  const [role, setRole] = useState<UserRole>('farmer');
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
   const [assumptionsOpen, setAssumptionsOpen] = useState<boolean>(false);
 

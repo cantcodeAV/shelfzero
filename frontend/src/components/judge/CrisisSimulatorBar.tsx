@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
-import { useCrisisRescue, useShelfZeroState } from '../../hooks';
+import { useCrisisRescue, useFarmerActions, useShelfZeroState } from '../../hooks';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
+import { FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import type { FarmerLanguage } from '../../types/shelfzero';
 
-const NAV_ITEMS = [
+const OPERATOR_NAV_ITEMS = [
   { to: '/farmer', label: 'Log Harvest' },
   { to: '/decisions', label: 'Prices & Sharing' },
   { to: '/storage', label: 'Storage' },
@@ -16,51 +17,79 @@ const NAV_ITEMS = [
 
 const LANGUAGES: { code: FarmerLanguage; label: string; short: string }[] = [
   { code: 'en', label: 'English', short: 'English' },
-  { code: 'mr', label: 'मराठी (Marathi)', short: 'मराठी' },
-  { code: 'hi', label: 'हिंदी (Hindi)', short: 'हिंदी' },
+  { code: 'mr', label: 'मराठी', short: 'मराठी' },
+  { code: 'hi', label: 'हिंदी', short: 'हिंदी' },
 ];
 
-export const CrisisSimulatorBar: React.FC = () => {
+interface CrisisSimulatorBarProps {
+  onToggleMobileMenu?: () => void;
+}
+
+export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
+  onToggleMobileMenu,
+}) => {
   const {
     lots,
     virtualMode,
     alerts,
+    role,
+    setRole,
     toggleSensorMode,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
   const { language, setLanguage } = useSiteLanguage();
+  const { speakText } = useFarmerActions();
   const { busy, triggerCrisis, reset } = useCrisisRescue();
 
   const [bellOpen, setBellOpen] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
+  const isFarmerMode = role === 'farmer';
+  const t = FARMER_T[language];
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
-  const redCount = lots.filter((l) => l.risk_status === 'RED').length;
+  const redLots = lots.filter((l) => l.risk_status === 'RED');
+  const redCount = redLots.length;
   const currentLangShort = LANGUAGES.find((l) => l.code === language)?.short ?? 'English';
 
   const closeAllMenus = () => {
     setBellOpen(false);
     setSimMenuOpen(false);
     setLangMenuOpen(false);
+    setProfileMenuOpen(false);
   };
 
-  const renderNavLinks = () => (
+  const handleHeaderReadAloud = () => {
+    if (redLots.length > 0) {
+      const top = redLots[0];
+      const msg =
+        language === 'mr'
+          ? `${t.greetingTitle} ${top.quantity_q} क्विंटल ${top.crop} बाबत तातडीची सूचना आहे.`
+          : language === 'hi'
+            ? `${t.greetingTitle} ${top.quantity_q} क्विंटल ${top.crop} के लिए तत्काल सूचना है।`
+            : `${t.greetingTitle} Urgent alert on ${top.quantity_q} quintals of ${top.crop}.`;
+      speakText(msg);
+      return;
+    }
+    speakText(`${t.greetingTitle} ${t.greetingSub}`);
+  };
+
+  const renderOperatorNavLinks = () => (
     <nav
       aria-label="Main navigation"
       className="flex items-center gap-1 overflow-x-auto rounded-[9999px] border border-border bg-surface p-1.5"
     >
-      {NAV_ITEMS.map((item) => (
+      {OPERATOR_NAV_ITEMS.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           end={item.to === '/'}
           className={({ isActive }) =>
-            `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${
-              isActive
-                ? 'bg-moss-tint font-semibold text-ink'
-                : 'text-ink-muted hover:bg-bg hover:text-ink'
+            `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${isActive
+              ? 'bg-moss-tint font-semibold text-ink'
+              : 'text-ink-muted hover:bg-bg hover:text-ink'
             }`
           }
         >
@@ -77,6 +106,207 @@ export const CrisisSimulatorBar: React.FC = () => {
     </nav>
   );
 
+  // Farmer Mode Top Bar (matching mockup header)
+  if (isFarmerMode) {
+    return (
+      <header
+        data-no-translate="true"
+        className="sticky top-0 z-40 border-b border-border bg-surface text-ink"
+      >
+        <div className="flex min-h-[72px] items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+          {/* Left: Mobile Menu + Brand */}
+          <div className="flex items-center gap-3">
+            {onToggleMobileMenu && (
+              <button
+                type="button"
+                onClick={onToggleMobileMenu}
+                aria-label="Open menu"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-bg text-ink lg:hidden"
+              >
+                <Icon name="menu" className="h-5 w-5" />
+              </button>
+            )}
+
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-[#2D6A3E] text-surface">
+              <Icon name="sprout" className="h-5 w-5" />
+            </div>
+            <div className="min-w-0">
+              <span className="font-heading text-xl font-bold tracking-tight text-[#1E4D2B] sm:text-2xl">
+                ShelfZero
+              </span>
+              <p className="hidden truncate text-xs text-ink-muted sm:block">
+                {t.brandSub}
+              </p>
+            </div>
+          </div>
+
+          {/* Right: Language + Read Aloud + Bell + Farmer Profile */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            {/* Language Switcher */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !langMenuOpen;
+                  closeAllMenus();
+                  setLangMenuOpen(next);
+                }}
+                aria-label="Select language"
+                className="inline-flex h-10 items-center gap-1.5 rounded-[9999px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink hover:border-soil sm:px-4"
+              >
+                <Icon name="globe" className="h-4 w-4 text-moss" />
+                <span>{currentLangShort}</span>
+                <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
+              </button>
+
+              {langMenuOpen && (
+                <div className="absolute right-0 mt-2 w-44 rounded-sm border border-border bg-surface p-1.5 shadow-md">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm font-semibold ${
+                        language === l.code
+                          ? 'bg-moss text-surface'
+                          : 'text-ink hover:bg-soil-tint'
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Read Aloud Button */}
+            <button
+              type="button"
+              onClick={handleHeaderReadAloud}
+              className="hidden h-10 items-center gap-2 rounded-[9999px] border border-border bg-bg px-4 text-sm font-semibold text-ink hover:border-moss hover:bg-moss-tint sm:inline-flex"
+            >
+              <Icon name="speaker" className="h-4 w-4 text-moss" />
+              <span>{t.readAloud}</span>
+            </button>
+
+            {/* Bell */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !bellOpen;
+                  closeAllMenus();
+                  setBellOpen(next);
+                }}
+                aria-label={t.alertsTitle}
+                className="relative inline-flex h-10 w-10 items-center justify-center rounded-[9999px] border border-border bg-bg text-ink hover:border-soil"
+              >
+                <Icon name="bell" className="h-4 w-4" />
+                {(unresolvedAlerts.length > 0 || redCount > 0) && (
+                  <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-full bg-brick px-1 text-xs font-bold text-surface">
+                    {fmtDigits(Math.max(unresolvedAlerts.length, redCount), language)}
+                  </span>
+                )}
+              </button>
+
+              {bellOpen && (
+                <div className="absolute right-0 mt-2 w-80 rounded-sm border border-border bg-surface p-4 shadow-md">
+                  <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
+                    <span className="text-base font-bold text-soil">{t.alertsTitle}</span>
+                    <button
+                      type="button"
+                      onClick={() => setBellOpen(false)}
+                      className="text-sm font-semibold text-moss hover:underline"
+                    >
+                      {t.close}
+                    </button>
+                  </div>
+                  {alerts.length === 0 && redLots.length === 0 ? (
+                    <p className="py-4 text-center text-sm text-ink-muted">{t.noAlerts}</p>
+                  ) : (
+                    <div className="max-h-72 space-y-2 overflow-y-auto">
+                      {redLots.slice(0, 4).map((l) => (
+                        <div
+                          key={l.lot_id}
+                          className="rounded-sm border border-brick bg-brick-tint p-3 text-sm"
+                        >
+                          <div className="font-bold text-brick">
+                            {l.farmer_name} • {fmtDigits(l.quantity_q, language)} {t.quintalsUnit}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void openRescueModalForLot(l.lot_id);
+                              setBellOpen(false);
+                            }}
+                            className="mt-2 rounded-full bg-brick px-3.5 py-1 text-xs font-bold text-surface"
+                          >
+                            {t.sellNowBtn}
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Farmer Profile Pill (with Operator View & Reset inside) */}
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !profileMenuOpen;
+                  closeAllMenus();
+                  setProfileMenuOpen(next);
+                }}
+                className="inline-flex h-10 items-center gap-2 rounded-[9999px] border border-border bg-bg pl-1.5 pr-3 text-sm font-semibold text-ink hover:border-moss"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2D6A3E] text-surface">
+                  <Icon name="user" className="h-4 w-4" />
+                </span>
+                <span className="hidden md:inline">{t.farmerProfileName}</span>
+                <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
+              </button>
+
+              {profileMenuOpen && (
+                <div className="absolute right-0 mt-2 w-56 rounded-sm border border-border bg-surface p-2 shadow-md">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRole('command_operator');
+                      setProfileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-soil-tint"
+                  >
+                    <Icon name="sliders" className="h-4 w-4 text-soil" />
+                    <span>{t.switchOperator}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      void reset();
+                      setProfileMenuOpen(false);
+                    }}
+                    className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink"
+                  >
+                    <Icon name="refresh" className="h-4 w-4" />
+                    <span>{t.resetDemo}</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </header>
+    );
+  }
+
+  // Operator / Demo Mode Header (Full existing controls + switch back to Farmer View)
   return (
     <header className="sticky top-0 z-40 bg-bg text-ink">
       <div className="flex min-h-[80px] items-center justify-between gap-4 px-5 py-3 sm:px-7">
@@ -97,12 +327,11 @@ export const CrisisSimulatorBar: React.FC = () => {
 
         {/* Center: Horizontal Navigation Bar (Desktop) */}
         <div className="hidden min-w-0 flex-1 justify-center xl:flex">
-          {renderNavLinks()}
+          {renderOperatorNavLinks()}
         </div>
 
-        {/* Right: Test Alerts + Language + Bell */}
-        <div className="flex shrink-0 items-center gap-2.5">
-          {/* Compact Simulator & Sensor Controls Dropdown */}
+        {/* Right: Test Alerts + Language + Bell + Farmer View */}
+        <div className="flex shrink-0 items-center gap-2">
           <div className="relative">
             <button
               type="button"
@@ -119,7 +348,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             </button>
 
             {simMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2">
+              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2 shadow-sm">
                 <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
                   Simulate Corridor Faults
                 </div>
@@ -199,7 +428,6 @@ export const CrisisSimulatorBar: React.FC = () => {
             )}
           </div>
 
-          {/* Language Switcher Dropdown (English default/first) */}
           <div data-no-translate="true" className="relative">
             <button
               type="button"
@@ -217,7 +445,7 @@ export const CrisisSimulatorBar: React.FC = () => {
             </button>
 
             {langMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2">
+              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2 shadow-sm">
                 <div className="space-y-1">
                   {LANGUAGES.map((l) => (
                     <button
@@ -227,11 +455,10 @@ export const CrisisSimulatorBar: React.FC = () => {
                         setLanguage(l.code);
                         setLangMenuOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
-                        language === l.code
-                          ? 'bg-moss font-semibold text-surface'
-                          : 'text-ink hover:bg-soil-tint'
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${language === l.code
+                        ? 'bg-moss font-semibold text-surface'
+                        : 'text-ink hover:bg-soil-tint'
+                        }`}
                     >
                       <span>{l.label}</span>
                     </button>
@@ -241,7 +468,6 @@ export const CrisisSimulatorBar: React.FC = () => {
             )}
           </div>
 
-          {/* Live Alerts Bell (after Language switcher) */}
           <div className="relative">
             <button
               type="button"
@@ -251,11 +477,10 @@ export const CrisisSimulatorBar: React.FC = () => {
                 setBellOpen(next);
               }}
               aria-label="Open alerts feed"
-              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-[9999px] border ${
-                unresolvedAlerts.length > 0
-                  ? 'border-brick bg-brick-tint text-brick'
-                  : 'border-border bg-surface text-ink hover:border-soil hover:bg-soil-tint'
-              }`}
+              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-[9999px] border ${unresolvedAlerts.length > 0
+                ? 'border-brick bg-brick-tint text-brick'
+                : 'border-border bg-surface text-ink hover:border-soil hover:bg-soil-tint'
+                }`}
               title="Live alerts"
             >
               <Icon name="bell" className="h-4 w-4" />
@@ -287,11 +512,10 @@ export const CrisisSimulatorBar: React.FC = () => {
                     {alerts.slice(0, 6).map((a) => (
                       <div
                         key={a.alert_id}
-                        className={`rounded-sm border p-3 text-sm ${
-                          a.resolved
-                            ? 'border-border bg-bg text-ink-muted'
-                            : 'border-brick bg-brick-tint text-ink'
-                        }`}
+                        className={`rounded-sm border p-3 text-sm ${a.resolved
+                          ? 'border-border bg-bg text-ink-muted'
+                          : 'border-brick bg-brick-tint text-ink'
+                          }`}
                       >
                         <div className="flex items-center justify-between font-semibold">
                           <span className="flex items-center gap-1.5">
@@ -336,13 +560,22 @@ export const CrisisSimulatorBar: React.FC = () => {
               </div>
             )}
           </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              closeAllMenus();
+              setRole('farmer');
+            }}
+            className="inline-flex h-11 items-center gap-1.5 rounded-[9999px] border border-moss bg-moss-tint px-4 text-sm font-semibold text-moss hover:bg-moss hover:text-surface"
+          >
+            <Icon name="user" className="h-4 w-4" />
+            <span>Farmer View</span>
+          </button>
         </div>
       </div>
 
-      {/* Responsive Horizontal Navigation Row (< xl screens) */}
-      <div className="px-4 pb-3 xl:hidden">
-        {renderNavLinks()}
-      </div>
+      <div className="px-4 pb-3 xl:hidden">{renderOperatorNavLinks()}</div>
     </header>
   );
 };

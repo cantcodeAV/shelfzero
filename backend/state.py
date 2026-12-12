@@ -2,12 +2,14 @@ from __future__ import annotations
 
 import copy
 import json
+import os
 import threading
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from data_loader import get_provenance_summary
+from db_store import load_farmer_batches, save_farmer_batch
 from engines.decay_engine import (
     apply_decay_tick,
     compute_acceleration_factor,
@@ -18,7 +20,9 @@ from engines.decay_engine import (
 )
 from engines.decision_engine import build_availability_forecast, evaluate_lot_decisions
 from engines.iot_replay import get_replay_step
+from engines.logistics_economics import compute_apmc_deductions_per_q, lookup_osrm_leg
 from engines.pooling_planner import plan_pooled_dispatch
+from engines.price_forecaster import get_mandi_intelligence
 from engines.rescue_cascade import (
     TIER_TO_STAGE,
     build_multilingual_whatsapp_alert,
@@ -26,6 +30,7 @@ from engines.rescue_cascade import (
 )
 from engines.storage_advisor import check_chamber_compatibility, sort_lots_fefo
 from engines.traceability import TraceabilityLedger, compute_counterfactual_and_kpis
+from engines.weather_service import compute_evaporative_cooled_conditions, get_hub_current_ambient
 from models import (
     AlertEvent,
     AssumptionsInfo,
@@ -57,6 +62,7 @@ from models import (
 
 
 CONFIG_DIR = Path(__file__).resolve().parent / "config"
+REAL_BATCHES_PATH = Path(__file__).resolve().parent / "data" / "farmer_batches.json"
 
 
 def _load_json(filename: str) -> Dict[str, Any]:
@@ -113,8 +119,12 @@ class ShelfZeroStateManager:
         self._lot_seq: int = 300
         self._alert_seq: int = 100
         self._wa_seq: int = 500
+        self._persisted_lot_ids: set[str] = set()
 
         self.reset()
+        if "PYTEST_CURRENT_TEST" not in os.environ:
+            self._calibrate_live_real_data()
+            self._load_persisted_farmer_batches()
 
     @property
     def sim_time_iso(self) -> str:
@@ -243,25 +253,159 @@ class ShelfZeroStateManager:
         lot.recommended_action = report.recommended_action
         return report
 
+    def _resolve_real_tier_conditions(self, storage_tier: str, node_id: str) -> tuple[float, float]:
+        """Resolve real current ambient / wet-bulb / controlled temperature & RH for a lot."""
+        tier_map = {t["tier_id"]: t for t in self.tiers_cfg["tiers"]}
+        tier = tier_map[storage_tier]
+        if tier["mode"] == "controlled":
+            return float(tier["controlled_temp_c"]), float(tier["controlled_rh_pct"])
+
+        hub_key = "lasalgaon" if "LSG" in node_id else ("nashik_city" if "NSK" in node_id else "pimpalgaon_baswant")
+        amb_t, amb_rh = get_hub_current_ambient(hub_key)
+        if storage_tier == "zecc":
+            t_c, rh, _ = compute_evaporative_cooled_conditions(amb_t, amb_rh, eta=0.75)
+            return t_c, rh
+        if storage_tier == "evaporative":
+            t_c, rh, _ = compute_evaporative_cooled_conditions(amb_t, amb_rh, eta=0.85)
+            return t_c, rh
+        return amb_t, amb_rh
+
+    def _resolve_real_route_metrics(self, origin_id: str, dest_id: str, fallback_km: float, fallback_eta: float) -> tuple[float, float]:
+        leg = lookup_osrm_leg(origin_id, dest_id) or lookup_osrm_leg("HUB-PMP-01", dest_id)
+        if leg and leg["distance_km"] > 0:
+            return round(float(leg["distance_km"]), 1), round(max(0.4, float(leg["duration_hours"])), 2)
+        return fallback_km, fallback_eta
+
+    def _resolve_real_baseline_net(self, crop: str, quantity_q: float, market_mult: float) -> float:
+        crop_cfg = self.crops_cfg[crop]
+        ref_price = float(crop_cfg["reference_price_inr_per_q"])
+        try:
+            intel = get_mandi_intelligence(crop)
+            live_med = intel.get("summary", {}).get("live_median_modal_inr_q")
+            if live_med and float(live_med) > 0:
+                ref_price = float(live_med)
+        except Exception:
+            pass
+        gross_per_q = ref_price * market_mult
+        ded = compute_apmc_deductions_per_q(crop, gross_per_q, is_off_yard_processor=False)
+        solo_freight_per_q = max(2000.0 / max(quantity_q, 1.0), 210.0)
+        net_per_q = gross_per_q - float(ded["total_apmc_deduction_inr_q"]) - solo_freight_per_q - float(crop_cfg["handling_cost_inr_per_q"])
+        return round(max(0.0, net_per_q * quantity_q), 2)
+
+    def _calibrate_live_real_data(self) -> None:
+        """Calibrate corridor lots and hubs with real Open-Meteo weather, OSRM road ETAs, and Dec 2026 mandi prices."""
+        forecast = self.get_availability_forecast()
+        for hub in self.hubs:
+            hub_key = "lasalgaon" if "LSG" in hub.hub_id else ("nashik_city" if "SNR" in hub.hub_id else "pimpalgaon_baswant")
+            amb_t, amb_rh = get_hub_current_ambient(hub_key)
+            for ch in hub.chambers:
+                if ch.storage_tier == "ambient":
+                    ch.temp_c, ch.rh_pct = amb_t, amb_rh
+                elif ch.storage_tier == "zecc":
+                    ch.temp_c, ch.rh_pct, _ = compute_evaporative_cooled_conditions(amb_t, amb_rh, eta=0.75)
+                elif ch.storage_tier == "evaporative":
+                    ch.temp_c, ch.rh_pct, _ = compute_evaporative_cooled_conditions(amb_t, amb_rh, eta=0.85)
+
+        for lot in self.lots.values():
+            crop_cfg = self.crops_cfg[lot.crop]
+            mkt = next((m for m in self.markets if m.market_id == lot.destination_id), self.markets[0])
+            t_c, rh = self._resolve_real_tier_conditions(lot.storage_tier, lot.location.node_id)
+            dist_km, eta_h = self._resolve_real_route_metrics(
+                lot.location.node_id, mkt.market_id, lot.distance_km, lot.eta_hours
+            )
+            lot.temp_c = t_c
+            lot.rh_pct = rh
+            lot.distance_km = dist_km
+            lot.eta_hours = eta_h
+            apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=self.sim_time_iso, record_history=False)
+
+            mult = float(mkt.price_multiplier.get(lot.crop, 1.0))
+            lot.baseline_net_inr = self._resolve_real_baseline_net(lot.crop, lot.quantity_q, mult)
+            report = evaluate_lot_decisions(
+                lot=lot,
+                hubs=self.hubs,
+                markets=self.markets,
+                buyers=self.secondary_buyers,
+                forecast=forecast,
+                crops_cfg=self.crops_cfg,
+                tiers_cfg=self.tiers_cfg,
+                hold_days=3 if lot.rsl_hours >= 90.0 else 2,
+            )
+            lot.recommended_action = report.recommended_action
+            lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
+
+    def _save_persisted_farmer_batches(self) -> None:
+        if "PYTEST_CURRENT_TEST" in os.environ:
+            return
+        try:
+            for lid in sorted(self._persisted_lot_ids):
+                lot = self.lots.get(lid)
+                if lot:
+                    save_farmer_batch(lot)
+        except Exception:
+            pass
+
+    def _load_persisted_farmer_batches(self) -> None:
+        try:
+            batches = load_farmer_batches()
+            for lot in batches:
+                lot.is_real_batch = True
+                self.lots[lot.lot_id] = lot
+                self._persisted_lot_ids.add(lot.lot_id)
+                try:
+                    num = int(lot.lot_id.split("-")[-1])
+                    if num > self._lot_seq:
+                        self._lot_seq = num
+                except ValueError:
+                    pass
+                self.ledger.append_event(
+                    lot_id=lot.lot_id,
+                    stage="HARVEST_LOGGED",
+                    details=f"{lot.farmer_name} logged {lot.quantity_q}q Grade-{lot.grade} {lot.crop}",
+                    ts=lot.harvest_ts,
+                )
+            if batches:
+                self.sync_real_time_decay()
+        except Exception:
+            pass
+
+    def sync_real_time_decay(self) -> None:
+        """Update real-logged batches strictly from wall-clock elapsed time and live hub weather."""
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        self.sim_dt = now_dt
+        for lid in list(self._persisted_lot_ids):
+            lot = self.lots.get(lid)
+            if not lot or lot.status in ("RESCUED", "DELIVERED"):
+                continue
+            crop_cfg = self.crops_cfg[lot.crop]
+            base_rsl = float(crop_cfg["base_rsl_hours"])
+            t_c, rh = self._resolve_real_tier_conditions(lot.storage_tier, lot.location.node_id)
+            lot.temp_c = t_c
+            lot.rh_pct = rh
+            try:
+                harv_dt = datetime.fromisoformat(lot.harvest_ts.replace("Z", "+00:00"))
+                elapsed_h = max(0.0, (now_dt - harv_dt).total_seconds() / 3600.0)
+            except Exception:
+                elapsed_h = 0.0
+            af = compute_acceleration_factor(t_c, rh, crop_cfg, lot.ethylene_exposure)
+            lot.rsl_hours = step_rsl(base_rsl, elapsed_h, af)
+            apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=now_iso, record_history=False)
+
     def create_lot(self, req: LotCreateRequest) -> Lot:
         self._lot_seq += 1
         lot_id = f"LOT-NSK-{self._lot_seq}"
         crop_cfg = self.crops_cfg[req.crop]
-        tier_map = {t["tier_id"]: t for t in self.tiers_cfg["tiers"]}
-        tier = tier_map[req.storage_tier]
-        amb_t = float(self.tiers_cfg["metadata"]["ambient_temp_c"])
-        amb_rh = float(self.tiers_cfg["metadata"]["ambient_rh_pct"])
-        if tier["mode"] == "controlled":
-            t_c = float(tier["controlled_temp_c"])
-            rh = float(tier["controlled_rh_pct"])
-        else:
-            t_c = round(amb_t + float(tier["temp_delta_c"]), 2)
-            rh = round(min(98.0, amb_rh + float(tier["rh_delta_pct"])), 2)
+        t_c, rh = self._resolve_real_tier_conditions(req.storage_tier, req.node_id)
 
         mkt = next((m for m in self.markets if m.market_id == req.destination_id), self.markets[0])
         base_rsl = float(crop_cfg["base_rsl_hours"])
-        ref_price = float(crop_cfg["reference_price_inr_per_q"])
-        baseline_net = round((ref_price * 0.85 - 316.0 - float(crop_cfg["handling_cost_inr_per_q"])) * req.quantity_q, 2)
+        dist_km, eta_h = self._resolve_real_route_metrics(
+            req.node_id, mkt.market_id, mkt.distance_from_nashik_km, mkt.base_eta_hours
+        )
+        mult = float(mkt.price_multiplier.get(req.crop, 1.0))
+        baseline_net = self._resolve_real_baseline_net(req.crop, req.quantity_q, mult)
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
         lot = Lot(
             lot_id=lot_id,
@@ -269,7 +413,7 @@ class ShelfZeroStateManager:
             farmer_name=req.farmer_name,
             crop=req.crop,
             quantity_q=req.quantity_q,
-            harvest_ts=self.sim_time_iso,
+            harvest_ts=now_iso,
             grade=req.grade,
             status="HARVESTED",
             location=Location(lat=req.lat, lng=req.lng, node_id=req.node_id),
@@ -278,17 +422,21 @@ class ShelfZeroStateManager:
             temp_c=t_c,
             rh_pct=rh,
             rsl_hours=base_rsl,
-            eta_hours=mkt.base_eta_hours,
+            eta_hours=eta_h,
             baseline_net_inr=max(0.0, baseline_net),
             shelfzero_net_inr=max(0.0, baseline_net),
-            distance_km=mkt.distance_from_nashik_km,
+            distance_km=dist_km,
         )
-        apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=self.sim_time_iso)
+        apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=now_iso)
+        if "PYTEST_CURRENT_TEST" not in os.environ and not req.farmer_id.startswith("FRM-DEMO-"):
+            lot.is_real_batch = True
+            self._persisted_lot_ids.add(lot_id)
         self.lots[lot_id] = lot
 
         report = self.get_lot_decisions(lot_id, hold_days=3)
         lot.recommended_action = report.recommended_action
         lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
+        self._save_persisted_farmer_batches()
 
         self.ledger.append_event(
             lot_id=lot_id,

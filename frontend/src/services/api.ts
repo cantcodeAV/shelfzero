@@ -19,6 +19,8 @@ import type {
   StateSnapshot,
   StorageBookRequest,
   StorageChamber,
+  VoiceParseResponse,
+  VoiceTranscribeResponse,
 } from '../types/shelfzero';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
@@ -174,4 +176,27 @@ export const shelfZeroApi = {
 
   refreshRealData: (): Promise<{ refreshed: boolean; count: number; fetched_at?: string; reason?: string }> =>
     request('/api/real-data/refresh', { method: 'POST' }),
+
+  parseVoiceUtterance: (text: string): Promise<VoiceParseResponse> =>
+    request<VoiceParseResponse>('/api/ml/voice/parse', {
+      method: 'POST',
+      body: JSON.stringify({ text }),
+    }),
+
+  transcribeVoiceAudio: async (
+    audioBlob: Blob,
+    language?: string,
+  ): Promise<VoiceTranscribeResponse> => {
+    const fd = new FormData();
+    fd.append('file', audioBlob, 'voice.wav');
+    if (language) fd.append('language', language);
+    const res = await fetch(`${API_BASE}/api/ml/voice/transcribe`, {
+      method: 'POST',
+      body: fd,
+    });
+    if (!res.ok) {
+      throw new Error(`${res.status} ${res.statusText}`);
+    }
+    return (await res.json()) as VoiceTranscribeResponse;
+  },
 };

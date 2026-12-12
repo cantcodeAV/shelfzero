@@ -60,6 +60,7 @@ export interface Lot {
   rescue_tier_applied: number | null;
   pooled?: boolean;
   crisis_af_floor?: number;
+  is_real_batch?: boolean;
   telemetry_history: TelemetryPoint[];
 }
 
@@ -520,20 +521,60 @@ export interface StorageBookRequest {
   chamber_id: string;
 }
 
+export interface VoiceParseResponse {
+  model: string;
+  text: string;
+  slots: {
+    crop: CropType | null;
+    raw_qty: number | null;
+    unit: string | null;
+    qty_quintals: number | null;
+    mandi: string | null;
+    intent: string | null;
+  };
+}
+
+export interface VoiceTranscribeResponse {
+  model: string;
+  transcript: string;
+  detected_language: string;
+  slots: VoiceParseResponse['slots'];
+}
+
+export interface VoiceParseResponse {
+  model: string;
+  text: string;
+  slots: {
+    crop: CropType | null;
+    raw_qty: number | null;
+    unit: string | null;
+    qty_quintals: number | null;
+    mandi: string | null;
+    intent: string | null;
+  };
+}
+
+export interface VoiceTranscribeResponse {
+  model: string;
+  transcript: string;
+  detected_language: string;
+  slots: VoiceParseResponse['slots'];
+}
+
 export interface WsFrame {
   type:
-    | 'state'
-    | 'tick'
-    | 'pong'
-    | 'lot_created'
-    | 'preset_lots_created'
-    | 'storage_booked'
-    | 'dispatch_pooled'
-    | 'crisis_injected'
-    | 'rescue_approved'
-    | 'crisis_reset'
-    | 'iot_telemetry'
-    | 'sensor_mode_changed';
+  | 'state'
+  | 'tick'
+  | 'pong'
+  | 'lot_created'
+  | 'preset_lots_created'
+  | 'storage_booked'
+  | 'dispatch_pooled'
+  | 'crisis_injected'
+  | 'rescue_approved'
+  | 'crisis_reset'
+  | 'iot_telemetry'
+  | 'sensor_mode_changed';
   data?: StateSnapshot;
   event?: Record<string, unknown>;
   sim_time?: string;
