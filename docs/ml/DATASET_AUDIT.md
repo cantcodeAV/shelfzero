@@ -137,3 +137,20 @@ These files were downloaded through Mendeley's official public API, which publis
 
 - **B03 (Dryad):** still blocked. The Dryad API reports the version as `submitted`, meaning not publicly released, and the download returns HTTP 401. It needs a manual browser download, or it is not yet public.
 - **S01 (IndicVoices):** gated on Hugging Face. It needs the owner's accepted terms and an `HF_TOKEN`.
+
+### B03 — acquired 2026-12-12 (manual browser download by the owner from Dryad)
+- **Files:** 8 xlsx files in `raw/B03`, with `SHA256SUMS`: AA, Decay, Marketability, pH, Shelflife, TA, TSS, WL.
+- **Licence:** CC0 (Dryad).
+- **Design:** 48 rows = 16 treatments (neem-leaf-extract dip NLED × beeswax coating BWC) × 3 replicates. Quality traits are measured every 4 days. `Shelflife` gives an end-of-life day for each unit.
+- **Importance for R4:** this is the first dataset with **observed end-of-life per unit**, which B01 and B02 lacked.
+- **Caveats:**
+  - Values of `0.0` after a unit's end are **"discarded" sentinels, not measurements**. They must be set to missing.
+  - There is a single storage condition and no T/RH series, so the data cannot calibrate Q10 temperature dependence.
+  - Treatments are coatings, which the app does not model.
+  - Not yet audited.
+
+### S01 — IndicVoices (gated), acquiring 2026-12-12
+- **Access:** the owner accepted the terms and supplied `HF_TOKEN` in the git-ignored `.env`.
+- **Subset:** `ml_research/scripts/acquire_indicvoices.py` downloads, for Marathi and Hindi, the full `valid` split plus the first 6 train shards, about 7 GB, verified against LFS sha256.
+- **Full size:** Marathi 72 shards (~37 GB), Hindi 82 shards (~52 GB). Increase the shard count with the script's first argument.
+- **Licence:** check the dataset card before any redistribution.
