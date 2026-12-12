@@ -4,6 +4,7 @@ import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslat
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
 import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
+import { DemoFooterBar } from './components/judge/DemoFooterBar';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
 import { CommandCenter } from './pages/CommandCenter';
@@ -50,6 +51,9 @@ const ShelfZeroShell: React.FC = () => {
           </Routes>
         </main>
       </div>
+
+      {/* Subtle Footer with Demo Simulator */}
+      <DemoFooterBar />
 
       {/* Global Interactive Overlays (No Page Reload) */}
       <LotDigitalTwinDrawer />

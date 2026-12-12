@@ -79,17 +79,17 @@ export const VerifyPage: React.FC = () => {
           <div className="mt-4 h-72 w-full rounded-sm border border-border bg-bg p-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={horizonData.timeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                <XAxis dataKey="label" stroke="#6B5B4B" fontSize={13} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#E4E2D5" />
+                <XAxis dataKey="label" stroke="#5E6656" fontSize={13} />
                 <YAxis
-                  stroke="#6B5B4B"
+                  stroke="#5E6656"
                   fontSize={12}
                   tickFormatter={(v: number) => `₹${(v / 1000).toFixed(0)}k`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FFFDF8',
-                    borderColor: '#E1D8C5',
+                    backgroundColor: '#FCFBF7',
+                    borderColor: '#E4E2D5',
                     fontSize: '13px',
                   }}
                 />
@@ -97,13 +97,13 @@ export const VerifyPage: React.FC = () => {
                 <Bar
                   dataKey="naive_net_inr"
                   name="Usual Baseline (₹)"
-                  fill="#6B4A2F"
+                  fill="#7E9A68"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="shelfzero_net_inr"
                   name="With ShelfZero (₹)"
-                  fill="#3F5D3A"
+                  fill="#3F5531"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>
