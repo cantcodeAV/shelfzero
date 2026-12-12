@@ -27,7 +27,12 @@ All numbers come directly from scripts in `ml_research/`; raw outputs live in `C
 | `+30m` | `0.3323` | `0.5598` | **`0.3231`** (`RMSE 0.5528`) | `0.4248` | `0.3104 → 0.5680` (`cov80 0.7327`) |
 | `+60m` | `0.5197` | `1.0360` | **`0.4947`** (`RMSE 0.7737`) | `0.6742` | `0.4181 → 1.0297` (`cov80 0.6680`) |
 
-- **Decision:** **Promote 1st-Order RC Physics Model** (`C:/shelfzero_ml/artifacts/thermal/thermal-r5-v1/linear_and_rc_models.json`). LightGBM overfit the 5.4-day training block and degraded on test days 7–9, whereas the RC model achieved the lowest test MAE and RMSE on every horizon.
+- **Correction (2026-12-12 verification, DL-027): the original decision below selected on TEST and is withdrawn.**
+  - VAL MAE: persistence 0.2222 / 0.3202 / 0.4670 vs RC 0.2259 / 0.3337 / 0.4956. RC loses to persistence on validation at every horizon.
+  - The VAL winner at every horizon is LightGBM (0.2206 / 0.3104 / 0.4181), but it fails on TEST.
+  - The fitted RC door coefficient is about −0.002 °C per step: door-open *cools* the room, which is physically wrong.
+  - **Deployed model: persistence** (`selection` block in `linear_and_rc_models.json`, written by `r5_train.py`). Door-open is not modelled.
+- ~~Original decision:~~ Promote 1st-Order RC Physics Model (`C:/shelfzero_ml/artifacts/thermal/thermal-r5-v1/linear_and_rc_models.json`). LightGBM overfit the 5.4-day training block and degraded on test days 7–9, whereas the RC model achieved the lowest test MAE and RMSE on every horizon. *(Choosing by test MAE is test-set selection; superseded above.)*
 
 ---
 

@@ -67,7 +67,8 @@ def get_ml_status() -> Dict[str, Any]:
             "available": r3_meta is not None,
             "backbone": r3_meta.get("backbone") if r3_meta else None,
             "classes": r3_meta.get("classes") if r3_meta else None,
-            "domain_caveat": "Validated in-domain (0.8866 macro-F1); out-of-source phone photos remain unproven (0.5246 srt).",
+            "domain_caveat": "Validated in-domain (0.8866 macro-F1). Out-of-source (srt) 3-class macro-F1 0.5246 and rotten F1 0.018: 210/212 rotten tomatoes predicted ripe. Do NOT use for spoilage/rotten triage on real photos.",
+            "rotten_detection_usable": False,
         },
         "biology_r4": {
             "learned_model_promoted": False,
@@ -76,7 +77,8 @@ def get_ml_status() -> Dict[str, Any]:
         },
         "thermal_r5_rc": {
             "available": r5_models is not None,
-            "promoted_model": "1st_order_rc_physics",
+            "promoted_model": "persistence",
+            "note": "RC/Ridge/LightGBM not promoted: none beat persistence on validation (DL-027).",
         },
         "market_r6_chronos2": {
             "promoted": False,
@@ -91,26 +93,22 @@ def get_ml_status() -> Dict[str, Any]:
 
 
 def predict_thermal_rc(temp_c: float, door_open: bool = False) -> Dict[str, Any]:
-    """Forecast +15m, +30m, +60m cold-room temperature using the promoted R5 1st-order RC model."""
-    root = get_ml_root()
-    models = _read_json_if_exists(root / "artifacts" / "thermal" / "thermal-r5-v1" / "linear_and_rc_models.json")
-    # Default to verified R5 RC parameters if artifact directory is absent
-    rc_by_h = (models or {})
-    steps_map = {"15m": 3, "30m": 6, "60m": 12}
-    d_val = 1.0 if door_open else 0.0
-    forecasts = {}
-    for label, steps in steps_map.items():
-        rc = (rc_by_h.get(label) or {}).get("rc_params") or {"alpha": 0.02, "t_eq": 5.0, "beta": 0.15}
-        t = float(temp_c)
-        alpha, t_eq, beta = float(rc["alpha"]), float(rc["t_eq"]), float(rc["beta"])
-        for _ in range(steps):
-            t = t + alpha * (t_eq - t) + beta * d_val
-        forecasts[label] = round(t, 2)
+    """Forecast +15m/+30m/+60m cold-room temperature.
+
+    Deployed model is PERSISTENCE (DL-027): on R5 validation no learned model (RC, Ridge, LightGBM) beat persistence
+    and was then confirmed on test, and the fitted RC door coefficient had the physically wrong sign (cooling on
+    door-open). door_open is therefore NOT modelled; it is echoed back and flagged.
+    The function name is kept for API compatibility.
+    """
+    t = round(float(temp_c), 2)
     return {
-        "input_temp_c": round(float(temp_c), 2),
+        "input_temp_c": t,
         "door_open": bool(door_open),
-        "model": "thermal-r5-v1-rc",
-        "forecasts_c": forecasts,
+        "model": "thermal-r5-v1-persistence",
+        "forecasts_c": {"15m": t, "30m": t, "60m": t},
+        "door_effect_modelled": False,
+        "note": "Persistence baseline: no learned thermal model beat it on validation (T01: 1 room, 9 days). "
+                "Door-open warming is not modelled; use the decay engine's excursion rules for alerts.",
     }
 
 
@@ -143,7 +141,9 @@ def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
         "predicted_class": classes[top_idx],
         "confidence": round(float(probs[top_idx]), 4),
         "probabilities": {c: round(float(p), 4) for c, p in zip(classes, probs)},
-        "domain_warning": "In-domain greenhouse/lab model; smartphone field generalization is unproven.",
+        "domain_warning": "In-domain greenhouse/lab model; smartphone field generalization is unproven. "
+                          "Out-of-domain it labelled 210/212 rotten tomatoes as ripe: never use 'ripe' as proof a tomato is not rotten.",
+        "rotten_detection_usable": False,
     }
 
 

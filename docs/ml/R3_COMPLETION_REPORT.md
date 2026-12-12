@@ -49,5 +49,9 @@ Selection metric on `val`: **macro-F1**. Group-bootstrap 95% CIs (`1,000` group 
 - **Crop-level only:** `V01` crops are pre-cropped single-tomato patches; full-scene tomato detection was not trained in R3 (deferred unless a permissive-licence detector is needed in R8).
 
 ## 5. Next Phase Readiness
+- **Verification addendum (2026-12-12, DL-028):** an independent ONNX re-score reproduced test-in-domain macro-F1 **0.8868**. The `srt` 3-class confusion (rows = true raw/ripe/rotten) is `[[181,7,11],[0,165,0],[0,210,2]]`.
+  - **210 of 212 rotten tomatoes are predicted `ripe`; out-of-source rotten F1 is 0.018.**
+  - The model must **not** be used for rotten/spoilage triage on real photos. A `ripe` prediction is not evidence that a tomato is sound.
+  - The API now returns `rotten_detection_usable: false`.
 - R3 is **complete** with `efficientnet_b0` (`tomato-r3-v1`) promoted for **in-domain tomato ripeness classification** with an explicit **out-of-domain caveat** for farmer phone photos.
 - **Next:** Await owner instruction for **R4 (Biology & shelf-life validation)** or **R5 (Thermal cold-room)** or **V03/V02** follow-ups.
