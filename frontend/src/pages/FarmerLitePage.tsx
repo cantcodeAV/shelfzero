@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
 import { useFarmerActions } from '../hooks';
+import { friendlyMessage } from '../utils/friendlyNames';
 import type { CropType, FarmerLanguage, GradeType, StorageTierType } from '../types/shelfzero';
 
 const UI_COPY: Record<
@@ -72,8 +73,6 @@ export const FarmerLitePage: React.FC = () => {
   const [grade, setGrade] = useState<GradeType>('A');
   const [storageTier, setStorageTier] = useState<StorageTierType>('evaporative');
   const [destinationId, setDestinationId] = useState<string>('APMC-PUNE');
-  const [chatReply, setChatReply] = useState('');
-  const [chatNotice, setChatNotice] = useState<string | null>(null);
   const [lastCreatedLotId, setLastCreatedLotId] = useState<string | null>(null);
 
   const copy = UI_COPY[language];
@@ -97,27 +96,10 @@ export const FarmerLitePage: React.FC = () => {
     }
   };
 
-  const handleChatSend = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = chatReply.trim();
-    if (!trimmed) return;
-    setChatNotice(null);
-    if (trimmed === '1') {
-      const pending = whatsappMessages.find((m) => m.direction === 'OUTBOUND' && !m.approved);
-      const targetLot = pending?.lot_id ?? 'LOT-NSK-104';
-      const targetTier = pending?.recommended_tier ?? 1;
-      const res = await approveWhatsAppRescue(targetLot, targetTier);
-      if (!res) {
-        setChatNotice(`Could not approve Option ${targetTier} for ${targetLot}. Open Save My Crop for other options.`);
-      }
-    } else {
-      setChatNotice("Reply '1' to approve the active alert, or use the harvest form on the left.");
-    }
-    setChatReply('');
-  };
-
   const getMsgBody = (m: (typeof whatsappMessages)[number]) =>
-    language === 'mr' ? m.message_mr : language === 'hi' ? m.message_hi : m.message_en;
+    friendlyMessage(
+      language === 'mr' ? m.message_mr : language === 'hi' ? m.message_hi : m.message_en,
+    );
 
   const handleSpeakLatest = () => {
     if (whatsappMessages.length > 0) {
@@ -304,9 +286,7 @@ export const FarmerLitePage: React.FC = () => {
                         onClick={() => void approveWhatsAppRescue(msg.lot_id, msg.recommended_tier ?? 1)}
                         className="mt-3 flex min-h-[48px] w-full items-center justify-center rounded-full bg-moss px-4 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
                       >
-                        <span>
-                          Tap &apos;1&apos;: Confirm Option {msg.recommended_tier ?? 1}
-                        </span>
+                        <span>Confirm Advice</span>
                       </button>
                     )}
                   </div>
@@ -315,34 +295,6 @@ export const FarmerLitePage: React.FC = () => {
             })
           )}
         </div>
-
-        {/* Reply Input Box */}
-        {chatNotice && (
-          <div className="border-t border-border bg-ochre-tint px-4 py-2.5 text-sm font-medium text-ink">
-            {chatNotice}
-          </div>
-        )}
-        <form
-          onSubmit={(e) => void handleChatSend(e)}
-          className="flex items-center gap-2 border-t border-border bg-surface p-3.5"
-        >
-          <input
-            type="text"
-            aria-label="Reply to message"
-            value={chatReply}
-            onChange={(e) => setChatReply(e.target.value)}
-            placeholder="Type '1' to confirm active advice..."
-            className="min-h-[48px] flex-1 rounded-sm border border-border bg-bg px-3.5 text-base text-ink placeholder-ink-muted"
-          />
-          <button
-            type="submit"
-            aria-label="Send reply"
-            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-moss text-surface hover:bg-moss-dark"
-            title="Send reply"
-          >
-            <Icon name="send" className="h-5 w-5" />
-          </button>
-        </form>
       </div>
     </div>
   );

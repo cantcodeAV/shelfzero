@@ -1,21 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Area,
-  AreaChart,
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { Icon } from '../ui/Icon';
 import { shelfZeroApi } from '../../services/api';
 import { ProvenanceBadge } from '../common/ProvenanceBadge';
 
 type CropKey = 'tomato' | 'onion' | 'potato';
 type TabKey = 'mandi' | 'logistics' | 'weather' | 'iot_geo';
+
+function formatShortDate(iso: string, index: number): string {
+  if (index === 0) return 'Today';
+  if (index === 1) return 'Tomorrow';
+  const d = new Date(`${iso}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'storage' }> = ({
@@ -107,7 +104,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
     mode === 'market'
       ? allTabs.filter((t) => t.id === 'mandi' || t.id === 'logistics')
       : mode === 'storage'
-      ? allTabs.filter((t) => t.id === 'weather' || t.id === 'iot_geo')
+      ? []
       : allTabs;
 
   return (
@@ -117,7 +114,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-heading text-lg font-semibold text-soil">
               {mode === 'storage'
-                ? 'Corridor Weather, Solar & Sensor Archives'
+                ? 'Local Weather & Cooling Guide'
                 : mode === 'market'
                 ? 'Market Prices & Route Economics'
                 : 'Market Prices, Routes & Weather'}
@@ -160,85 +157,97 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
       {/* TAB 1: MANDI INTELLIGENCE & PRICE FORECAST */}
       {tab === 'mandi' && mandiData && (
         <div className="space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2">
-              {(['tomato', 'onion', 'potato'] as CropKey[]).map((c) => (
-                <button
-                  key={c}
-                  type="button"
-                  onClick={() => setCrop(c)}
-                  className={`min-h-[44px] rounded-full border px-4 py-2 text-base font-semibold capitalize ${
-                    crop === c
-                      ? 'border-moss bg-moss text-surface'
-                      : 'border-border bg-surface text-soil hover:bg-soil-tint'
-                  }`}
-                >
-                  {c}
-                </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <ProvenanceBadge kind="HISTORICAL" text={`${mandiData.summary?.ceda_observations ?? 0} past days`} />
-              <ProvenanceBadge kind="LIVE_OBSERVED" text={`${mandiData.summary?.live_markets_count ?? 0} markets`} />
-              <ProvenanceBadge kind="FORECAST" text={`±₹${mandiData.forecast_7d?.mean_calibration_mae_inr_q ?? 0}/q`} />
-            </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(['tomato', 'onion', 'potato'] as CropKey[]).map((c) => (
+              <button
+                key={c}
+                type="button"
+                onClick={() => setCrop(c)}
+                className={`min-h-[44px] rounded-full border px-4 py-2 text-base font-semibold capitalize ${
+                  crop === c
+                    ? 'border-moss bg-moss text-surface'
+                    : 'border-border bg-surface text-soil hover:bg-soil-tint'
+                }`}
+              >
+                {c}
+              </button>
+            ))}
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-            {/* 7-Day Forecast */}
-            <div className="rounded-sm border border-border bg-bg p-4">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-base font-semibold text-soil">
-                  Next 7 Days Price Outlook (₹/quintal)
-                </span>
-                <ProvenanceBadge kind="FORECAST" />
-              </div>
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={mandiData.forecast_7d?.days ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                    <XAxis dataKey="date" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
-                    />
-                    <Area type="monotone" dataKey="price_p90" stroke="#C9A97A" fill="#E4EBDC" fillOpacity={0.5} name="High (₹/q)" />
-                    <Area type="monotone" dataKey="price_p50" stroke="#3F5D3A" fill="#E4EBDC" fillOpacity={0.55} name="Likely (₹/q)" />
-                    <Area type="monotone" dataKey="price_p10" stroke="#6B4A2F" fill="#F6E8CF" fillOpacity={0.4} name="Low (₹/q)" />
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="mt-2 text-sm text-ink-muted">
-                Current Maharashtra median: ₹{mandiData.forecast_7d?.anchor_median_price_inr_q}/q (based on {mandiData.forecast_7d?.training_date_range?.[0]} to {mandiData.forecast_7d?.training_date_range?.[1]} data).
-              </p>
-            </div>
+          {/* Simple 7-Day Price Outlook */}
+          {(() => {
+            const days: any[] = mandiData.forecast_7d?.days ?? [];
+            const firstPrice = Math.round(days[0]?.price_p50 ?? mandiData.forecast_7d?.anchor_median_price_inr_q ?? 0);
+            const lastPrice = Math.round(days[days.length - 1]?.price_p50 ?? firstPrice);
+            const diff = lastPrice - firstPrice;
+            const bestIdx = days.reduce(
+              (best, d, i) => ((d.price_p50 ?? 0) > (days[best]?.price_p50 ?? 0) ? i : best),
+              0
+            );
+            const trendLabel =
+              diff > 30
+                ? 'Rising'
+                : diff < -30
+                ? 'Falling'
+                : 'Steady';
+            const trendClass =
+              diff > 30
+                ? 'bg-moss-tint text-moss'
+                : diff < -30
+                ? 'bg-ochre-tint text-ochre'
+                : 'bg-soil-tint text-soil';
+            const headline =
+              diff > 30
+                ? `Prices expected to rise: ₹${firstPrice.toLocaleString('en-IN')}/q today to ₹${lastPrice.toLocaleString('en-IN')}/q in 7 days`
+                : diff < -30
+                ? `Prices expected to dip: ₹${firstPrice.toLocaleString('en-IN')}/q today to ₹${lastPrice.toLocaleString('en-IN')}/q in 7 days`
+                : `Prices expected to stay steady around ₹${firstPrice.toLocaleString('en-IN')}/q this week`;
 
-            {/* Historical Monthly Trend */}
-            <div className="rounded-sm border border-border bg-bg p-4">
-              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-base font-semibold text-soil">
-                  Past Monthly Price Trend
-                </span>
-                <ProvenanceBadge kind="HISTORICAL" />
+            return (
+              <div className="rounded-sm border border-border bg-bg p-4">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-base font-semibold text-soil">
+                      Next 7 Days Price Outlook (₹ per quintal)
+                    </h3>
+                    <p className="mt-0.5 text-sm font-medium text-ink">{headline}</p>
+                  </div>
+                  <span className={`rounded-full px-3 py-1 text-sm font-semibold ${trendClass}`}>
+                    {trendLabel}
+                  </span>
+                </div>
+
+                {days.length > 0 && (
+                  <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-sm border border-border bg-surface sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
+                    {days.slice(0, 7).map((d: any, idx: number) => {
+                      const isBest = idx === bestIdx && days.length > 1;
+                      const likely = Math.round(d.price_p50 ?? 0);
+                      return (
+                        <div
+                          key={d.date ?? idx}
+                          className={`flex flex-col justify-between p-3 ${isBest ? 'bg-moss-tint' : ''}`}
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-sm font-semibold text-soil">
+                              {formatShortDate(String(d.date ?? ''), idx)}
+                            </span>
+                            {isBest && (
+                              <span className="rounded-full bg-moss px-2 py-0.5 text-xs font-semibold text-surface">
+                                Best
+                              </span>
+                            )}
+                          </div>
+                          <div className={`mt-2 tabular-nums text-xl font-bold ${isBest ? 'text-moss' : 'text-ink'}`}>
+                            ₹{likely.toLocaleString('en-IN')}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
-              <div className="h-52">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={mandiData.historical_monthly_trend ?? []}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                    <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <YAxis tick={{ fontSize: 12, fill: '#6B5B4B' }} />
-                    <Tooltip
-                      contentStyle={{ backgroundColor: '#FFFDF8', borderColor: '#E1D8C5', fontSize: 13 }}
-                    />
-                    <Line type="monotone" dataKey="avg_modal_price_inr_q" stroke="#3F5D3A" strokeWidth={2.5} dot={false} name="Avg Price ₹/q" />
-                  </LineChart>
-                </ResponsiveContainer>
-              </div>
-              <p className="mt-2 text-sm text-ink-muted">
-                Support scheme: {mandiData.msp_or_mis_benchmark?.mechanism ?? 'Open wholesale market price'}
-              </p>
-            </div>
-          </div>
+            );
+          })()}
 
           {/* Market Comparisons Table */}
           <div className="rounded-sm border border-border bg-surface p-4">
@@ -389,36 +398,37 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
         </div>
       )}
 
-      {/* TAB 3: CORRIDOR WEATHER & SOLAR */}
+      {/* TAB 3: LOCAL WEATHER & COOLING GUIDE */}
       {tab === 'weather' && weatherData && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center gap-2">
-            <ProvenanceBadge kind="LIVE_OBSERVED" text="7-day weather forecast" />
-            <ProvenanceBadge kind="HISTORICAL" text="Solar & climate archive" />
-          </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {(weatherData.hubs ?? []).map((h: any) => (
-              <div key={h.hub_id} className="rounded-sm border border-border bg-bg p-4">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-base font-bold text-soil">{h.name}</span>
-                  <span className="tabular-nums text-base font-semibold text-moss">
-                    {h.current.temp_c}°C · {h.current.rh_pct}% RH
-                  </span>
+        <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-3">
+          {(weatherData.hubs ?? []).map((h: any) => (
+            <div key={h.hub_id} className="rounded-sm border border-border bg-bg p-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-base font-bold text-soil">{h.name}</span>
+                <span className="tabular-nums text-base font-semibold text-moss">
+                  {h.current.temp_c}°C
+                </span>
+              </div>
+              <div className="mt-2.5 space-y-1.5 text-sm text-ink-muted">
+                <div className="flex justify-between">
+                  <span>Humidity:</span>
+                  <strong className="tabular-nums text-ink">{h.current.rh_pct}%</strong>
                 </div>
-                <div className="mt-3 grid grid-cols-2 gap-2 text-sm text-ink-muted">
-                  <div>Wet-bulb: <strong className="tabular-nums text-ink">{h.current.wet_bulb_c}°C</strong></div>
-                  <div>Dew point: <strong className="tabular-nums text-ink">{h.current.dew_point_c}°C</strong></div>
-                  <div>Cool chamber: <strong className="tabular-nums text-moss">{h.current.zecc_projected_temp_c}°C</strong></div>
-                  <div>Dryness: <strong className="tabular-nums text-ink">{h.current.vpd_kpa} kPa</strong></div>
+                <div className="flex justify-between">
+                  <span>Cool room temp:</span>
+                  <strong className="tabular-nums text-moss">{h.current.zecc_projected_temp_c}°C</strong>
                 </div>
-                <div className="mt-3 rounded-sm border border-border bg-surface px-3 py-2 text-sm">
-                  <span className="font-semibold text-soil">Solar cooling charge:</span>{' '}
-                  <span className="tabular-nums font-bold text-moss">{h.solar_intelligence.solar_cold_room_charge_pct}%</span>{' '}
-                  <span className="text-ink-muted">({h.solar_intelligence.recent_30d_kwh_m2_day} kWh/m²/d)</span>
+                <div className="flex justify-between">
+                  <span>Solar cooling:</span>
+                  <strong className="tabular-nums text-moss">
+                    {h.solar_intelligence.solar_cold_room_charge_pct >= 80
+                      ? `Ready (${h.solar_intelligence.solar_cold_room_charge_pct}%)`
+                      : `Low (${h.solar_intelligence.solar_cold_room_charge_pct}%)`}
+                  </strong>
                 </div>
               </div>
-            ))}
-          </div>
+            </div>
+          ))}
         </div>
       )}
 

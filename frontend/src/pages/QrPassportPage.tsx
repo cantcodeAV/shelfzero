@@ -4,7 +4,13 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Icon } from '../components/ui/Icon';
 import { usePassport, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
-import { friendlyCrop, friendlyPlace, friendlyStage } from '../utils/friendlyNames';
+import {
+  friendlyCrop,
+  friendlyDateTime,
+  friendlyMessage,
+  friendlyPlace,
+  friendlyStage,
+} from '../utils/friendlyNames';
 import type { PassportAuditResponse } from '../types/shelfzero';
 
 export const QrPassportPage: React.FC = () => {
@@ -200,10 +206,12 @@ export const QrPassportPage: React.FC = () => {
                         {friendlyStage(blk.stage)}
                       </span>
                     </div>
-                    <span className="tabular-nums text-sm text-ink-muted">{blk.ts}</span>
+                    <span className="tabular-nums text-sm text-ink-muted">
+                      {friendlyDateTime(blk.ts)}
+                    </span>
                   </div>
 
-                  <p className="mt-2 text-base text-ink">{blk.details}</p>
+                  <p className="mt-2 text-base text-ink">{friendlyMessage(blk.details)}</p>
                 </div>
               );
             })}

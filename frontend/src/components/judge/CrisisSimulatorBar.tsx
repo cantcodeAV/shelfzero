@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { NavLink } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
-import { useCrisisRescue, useShelfZeroState } from '../../hooks';
+import { useShelfZeroState } from '../../hooks';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import type { FarmerLanguage } from '../../types/shelfzero';
 
@@ -23,17 +23,13 @@ const LANGUAGES: { code: FarmerLanguage; label: string; short: string }[] = [
 export const CrisisSimulatorBar: React.FC = () => {
   const {
     lots,
-    virtualMode,
     alerts,
-    toggleSensorMode,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
   const { language, setLanguage } = useSiteLanguage();
-  const { busy, triggerCrisis, reset } = useCrisisRescue();
 
   const [bellOpen, setBellOpen] = useState(false);
-  const [simMenuOpen, setSimMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
@@ -42,7 +38,6 @@ export const CrisisSimulatorBar: React.FC = () => {
 
   const closeAllMenus = () => {
     setBellOpen(false);
-    setSimMenuOpen(false);
     setLangMenuOpen(false);
   };
 
@@ -59,8 +54,8 @@ export const CrisisSimulatorBar: React.FC = () => {
           className={({ isActive }) =>
             `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${
               isActive
-                ? 'bg-moss-tint font-semibold text-ink'
-                : 'text-ink-muted hover:bg-bg hover:text-ink'
+                ? 'bg-moss font-semibold text-surface'
+                : 'text-ink-muted hover:bg-soil-tint hover:text-ink'
             }`
           }
         >
@@ -81,13 +76,25 @@ export const CrisisSimulatorBar: React.FC = () => {
     <header className="sticky top-0 z-40 bg-bg text-ink">
       <div className="flex min-h-[80px] items-center justify-between gap-4 px-5 py-3 sm:px-7">
         {/* Left: Brand */}
-        <div className="flex shrink-0 items-center gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-moss text-surface">
-            <Icon name="sprout" className="h-5 w-5" />
-          </div>
+        <div className="flex shrink-0 items-center gap-2.5">
+          <svg
+            viewBox="0 0 32 32"
+            className="h-8 w-8 shrink-0"
+            aria-hidden="true"
+          >
+            <path
+              d="M6 25C6 15.5 11.5 8 20 5C19 14.5 14 21.5 6 25Z"
+              fill="#2F4A24"
+            />
+            <path
+              d="M14.5 10.5C21.5 13.5 25.5 20 26 27.5C19 24.5 14.5 18.5 14.5 10.5Z"
+              fill="#7B5329"
+            />
+          </svg>
           <div className="min-w-0">
-            <span className="font-heading text-2xl font-bold tracking-tight text-ink">
-              ShelfZero
+            <span className="font-heading text-2xl font-bold tracking-tight">
+              <span className="text-[#243B1B]">Shelf</span>
+              <span className="text-[#7B5329]">Zero</span>
             </span>
             <p className="hidden truncate text-sm text-ink-muted 2xl:block">
               Harvest freshness, market prices &amp; shared transport
@@ -100,105 +107,8 @@ export const CrisisSimulatorBar: React.FC = () => {
           {renderNavLinks()}
         </div>
 
-        {/* Right: Test Alerts + Language + Bell */}
+        {/* Right: Language + Bell */}
         <div className="flex shrink-0 items-center gap-2.5">
-          {/* Compact Simulator & Sensor Controls Dropdown */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !simMenuOpen;
-                closeAllMenus();
-                setSimMenuOpen(next);
-              }}
-              className="inline-flex h-11 items-center gap-2 rounded-[9999px] border border-border bg-surface px-4 text-sm font-medium text-ink hover:border-soil hover:bg-soil-tint"
-            >
-              <Icon name="sliders" className="h-4 w-4 text-soil" />
-              <span className="hidden lg:inline">Test Alerts</span>
-              <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
-            </button>
-
-            {simMenuOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-sm border border-border bg-surface p-2">
-                <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
-                  Simulate Corridor Faults
-                </div>
-                <div className="mt-1 space-y-1">
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void triggerCrisis('compressor_fail', 'TRK-01');
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
-                  >
-                    <span>Heat spike (TRK-01)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void triggerCrisis('door_open', 'CHM-PMP-EVAP1');
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
-                  >
-                    <span>Door open (Storage)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void triggerCrisis('highway_jam', 'TRK-01');
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
-                  >
-                    <span>6h Road jam (NH-160)</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void triggerCrisis('ethylene_alert', 'CHM-PMP-EVAP1');
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint hover:text-moss disabled:opacity-50"
-                  >
-                    <span>Gas alert (Mixed room)</span>
-                  </button>
-                </div>
-
-                <div className="my-2 border-t border-border" />
-
-                <div className="space-y-1">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void toggleSensorMode();
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink hover:bg-moss-tint"
-                  >
-                    <span>{virtualMode ? 'Mode: Virtual Sim' : 'Mode: ESP32 Live'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void reset();
-                      setSimMenuOpen(false);
-                    }}
-                    className="flex w-full items-center rounded-sm px-2.5 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink disabled:opacity-50"
-                  >
-                    <span>Reset demo state</span>
-                  </button>
-                </div>
-              </div>
-            )}
-          </div>
-
           {/* Language Switcher Dropdown (English default/first) */}
           <div data-no-translate="true" className="relative">
             <button
