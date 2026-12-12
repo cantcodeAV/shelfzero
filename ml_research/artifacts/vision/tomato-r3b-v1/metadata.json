@@ -1,0 +1,134 @@
+{
+ "artifact_tag": "tomato-r3b-v1",
+ "backbone": "efficientnet_b0",
+ "classes": [
+  "unripe",
+  "ripe",
+  "reject"
+ ],
+ "input_size": [
+  3,
+  224,
+  224
+ ],
+ "preprocessing": "RGB, resize to 224x224 (bilinear), /255, ImageNet mean/std",
+ "normalization": {
+  "mean": [
+   0.485,
+   0.456,
+   0.406
+  ],
+  "std": [
+   0.229,
+   0.224,
+   0.225
+  ]
+ },
+ "label_mapping": {
+  "V01": {
+   "raw": "unripe",
+   "half_ripe": "unripe",
+   "ripe": "ripe",
+   "rotten": "reject"
+  },
+  "V02": {
+   "Unripe": "unripe",
+   "Ripe": "ripe",
+   "Reject": "reject"
+  }
+ },
+ "training_data": "V01 crops (V01_grouped_v2) + V02 Three Classes photos (V02_grouped_v1, dHash-grouped)",
+ "selection": "best V02 VAL macro-F1 (epoch 2 of 7 run; stopped early by time limit)",
+ "test_metrics": {
+  "V02_test": {
+   "n": 455,
+   "macro_F1": 0.9156798857278089,
+   "per_class_F1": {
+    "unripe": 0.9712460063897763,
+    "ripe": 0.8888888888888888,
+    "reject": 0.8869047619047619
+   },
+   "reject_PR_AUC": 0.9536042370546758,
+   "confusion_rows_true": [
+    [
+     152,
+     0,
+     7
+    ],
+    [
+     0,
+     116,
+     25
+    ],
+    [
+     2,
+     4,
+     149
+    ]
+   ]
+  },
+  "V01_test_in_domain_3cls": {
+   "n": 6449,
+   "macro_F1": 0.7955325375636516,
+   "per_class_F1": {
+    "unripe": 0.9559050262102992,
+    "ripe": 0.8458972648432288,
+    "reject": 0.5847953216374269
+   },
+   "reject_PR_AUC": 0.7447328091755037,
+   "confusion_rows_true": [
+    [
+     4650,
+     229,
+     18
+    ],
+    [
+     181,
+     1268,
+     49
+    ],
+    [
+     1,
+     3,
+     50
+    ]
+   ]
+  },
+  "V01_srt_out_of_source_3cls": {
+   "n": 576,
+   "macro_F1": 0.5659514210228509,
+   "per_class_F1": {
+    "unripe": 0.9521531100478469,
+    "ripe": 0.631163708086785,
+    "reject": 0.1145374449339207
+   },
+   "reject_PR_AUC": 0.6793866070620602,
+   "confusion_rows_true": [
+    [
+     199,
+     0,
+     0
+    ],
+    [
+     3,
+     160,
+     2
+    ],
+    [
+     17,
+     182,
+     13
+    ]
+   ]
+  }
+ },
+ "reject_detection_usable": false,
+ "reject_caveat": "Reject recall is 0.96 on V02 photos but 0.06 (13/212) on an independent out-of-source set; do not use 'ripe' as proof a tomato is not rotten until validated on ShelfZero farmer photos.",
+ "safetensors_sha256": "db2554aa292e9a36ddb689b77c5675527fcf9562195f6d02f9ecde2077d40c42",
+ "onnx_sha256": "4987241a0f66127ad9cd7e3ca47e3fc8748f8efd6582e978bfabe9724d240d23",
+ "onnx_parity": {
+  "images": "64 V02 test photos",
+  "max_abs_logit_diff": 1.17e-05,
+  "argmax_agreement": 1.0
+ }
+}

@@ -602,3 +602,45 @@ export interface WsFrame {
   event?: Record<string, unknown>;
   sim_time?: string;
 }
+
+/* ML wiring (R2 v2 market outlook, R3b tomato photo check) */
+export interface MarketOutlookDay {
+  h: number;
+  date: string;
+  p10: number;
+  p50: number;
+  p90: number;
+}
+
+export interface MarketOutlookSeries {
+  series: string;
+  crop: CropType;
+  market: string;
+  district: string | null;
+  as_of: string;
+  price_today_inr_q: number;
+  days: MarketOutlookDay[];
+  p_crash_7d: number | null;
+  p_glut_7d: number | null;
+}
+
+export interface MarketOutlookResponse {
+  available: boolean;
+  reason?: string;
+  model_version?: string;
+  point_forecast_promoted?: boolean;
+  point_forecast_note?: string;
+  interval_coverage_test?: number;
+  series?: MarketOutlookSeries[];
+}
+
+export interface TomatoPhotoAssessResponse {
+  available: boolean;
+  reason?: string;
+  model?: string;
+  predicted_class?: 'unripe' | 'ripe' | 'reject' | 'raw' | 'half_ripe' | 'rotten';
+  confidence?: number;
+  probabilities?: Record<string, number>;
+  domain_warning?: string;
+  rotten_detection_usable?: boolean;
+}

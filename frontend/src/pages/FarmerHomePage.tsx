@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
@@ -702,6 +703,9 @@ export const FarmerHomePage: React.FC = () => {
               )}
             </div>
           </section>
+
+          {/* Tomato photo check (tomato-r3b-v1) */}
+          <TomatoPhotoCheck language={language} />
 
           {/* My Harvest Batches Table (Only real logged farmer batches from SQLite) */}
           <section className="rounded-[16px] border border-border bg-surface p-5 shadow-sm">

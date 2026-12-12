@@ -42,6 +42,7 @@ from engines.logistics_economics import (
 )
 from engines.ml_inference import (
     assess_tomato_image_base64,
+    get_market_outlook,
     get_ml_status,
     parse_farmer_voice,
     predict_thermal_rc,
@@ -862,6 +863,14 @@ async def ml_voice_transcribe(
         return transcribe_and_parse_voice(audio_bytes, language=language)
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Whisper transcription failed: {exc}") from exc
+
+
+@app.get("/api/ml/market/outlook")
+def ml_market_outlook(
+    crop: Optional[str] = Query(default=None),
+    market: Optional[str] = Query(default=None),
+) -> Dict[str, Any]:
+    return get_market_outlook(crop=crop, market=market)
 
 
 @app.post("/api/ml/vision/assess")

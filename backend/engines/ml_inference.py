@@ -35,39 +35,95 @@ def _read_json_if_exists(path: Path) -> Optional[Dict[str, Any]]:
     return None
 
 
+VISION_TAGS = ("tomato-r3b-v1", "tomato-r3-v1")  # field-photo model first, lab-only model as fallback
+MARKET_TAG = "market-r2-v2"
+ASR_TAG = "asr-r7-v1"
+
+
+def _artifact_dirs(kind: str, tag: str) -> list[Path]:
+    """Candidate locations: configured ML root, then the repo's ml_research/artifacts."""
+    repo = Path(__file__).resolve().parents[2] / "ml_research"
+    out = [get_ml_root() / "artifacts" / kind / tag, repo / "artifacts" / kind / tag]
+    return list(dict.fromkeys(out))
+
+
 @lru_cache(maxsize=1)
 def _load_onnx_vision_session():
-    art = get_ml_root() / "artifacts" / "vision" / "tomato-r3-v1"
-    onnx_path = art / "model.onnx"
-    meta_path = art / "metadata.json"
-    if not onnx_path.exists() or not meta_path.exists():
-        return None, None
-    try:
-        import onnxruntime as ort
-        sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
-        meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        return sess, meta
-    except Exception:
-        return None, None
+    for tag in VISION_TAGS:
+        for art in _artifact_dirs("vision", tag):
+            onnx_path = art / "model.onnx"
+            meta_path = art / "metadata.json"
+            if not onnx_path.exists() or not meta_path.exists():
+                continue
+            try:
+                import onnxruntime as ort
+                sess = ort.InferenceSession(str(onnx_path), providers=["CPUExecutionProvider"])
+                meta = json.loads(meta_path.read_text(encoding="utf-8"))
+                meta.setdefault("artifact_tag", tag)
+                return sess, meta
+            except Exception:
+                continue
+    return None, None
+
+
+@lru_cache(maxsize=1)
+def _load_market_outlook() -> Optional[Dict[str, Any]]:
+    for art in _artifact_dirs("market", MARKET_TAG):
+        data = _read_json_if_exists(art / "outlook_latest.json")
+        if data is not None:
+            return data
+    return None
+
+
+def get_market_outlook(crop: Optional[str] = None, market: Optional[str] = None) -> Dict[str, Any]:
+    """Batch-scored market-r2-v2 outlook: calibrated 80% price ranges (+1..+7 d) and crash/glut risk per mandi.
+
+    Ranges use static split-CQR (81% coverage on TEST). The P50 is reference only (not promoted: +2.2% < 5% bar).
+    Glut = arrivals far above normal (supply pressure, not demand)."""
+    data = _load_market_outlook()
+    if data is None:
+        return {"available": False, "reason": f"{MARKET_TAG} outlook_latest.json not found."}
+    rows = []
+    for sid, s in data["series"].items():
+        if crop and s["crop"] != crop.lower():
+            continue
+        if market and market.lower() not in (s["market"].lower(), sid.lower()):
+            continue
+        rows.append({"series": sid, **s})
+    rows.sort(key=lambda r: (r["crop"], r["market"] != "MH_STATE", r["market"]))
+    return {
+        "available": True,
+        "model_version": data["model_version"],
+        "point_forecast_promoted": data["point_forecast_promoted"],
+        "point_forecast_note": data["point_forecast_note"],
+        "interval_coverage_test": data["interval_coverage_test"],
+        "event_thresholds": data["event_thresholds"],
+        "series": rows,
+    }
 
 
 def get_ml_status() -> Dict[str, Any]:
     root = get_ml_root()
-    r2_meta = _read_json_if_exists(root / "artifacts" / "market" / "market-r2-v1" / "metadata.json")
-    r3_meta = _read_json_if_exists(root / "artifacts" / "vision" / "tomato-r3-v1" / "metadata.json")
+    r2_meta = next((m for d in _artifact_dirs("market", MARKET_TAG) if (m := _read_json_if_exists(d / "metadata.json"))), None)
+    _, r3_meta = _load_onnx_vision_session()
     r5_models = _read_json_if_exists(root / "artifacts" / "thermal" / "thermal-r5-v1" / "linear_and_rc_models.json")
+    asr_dir = _find_asr_dir()
     return {
         "ml_root": str(root),
         "market_r2_advisory": {
-            "available": r2_meta is not None,
+            "available": r2_meta is not None and _load_market_outlook() is not None,
+            "model_version": MARKET_TAG,
             "mode": "advisory_intervals_and_classifiers",
             "point_forecast_promoted": False,
+            "interval_method": "static split-CQR (TEST coverage 0.81)",
         },
         "vision_r3_tomato": {
             "available": r3_meta is not None,
+            "artifact_tag": r3_meta.get("artifact_tag") if r3_meta else None,
             "backbone": r3_meta.get("backbone") if r3_meta else None,
             "classes": r3_meta.get("classes") if r3_meta else None,
-            "domain_caveat": "Validated in-domain (0.8866 macro-F1). Out-of-source (srt) 3-class macro-F1 0.5246 and rotten F1 0.018: 210/212 rotten tomatoes predicted ripe. Do NOT use for spoilage/rotten triage on real photos.",
+            "domain_caveat": (r3_meta or {}).get("reject_caveat")
+            or "Lab-only model: out-of-source 210/212 rotten tomatoes predicted ripe. Do NOT use for rotten triage on real photos.",
             "rotten_detection_usable": False,
         },
         "biology_r4": {
@@ -87,7 +143,13 @@ def get_ml_status() -> Dict[str, Any]:
         "speech_r7_parser": {
             "available": True,
             "mode": "deterministic_marathi_hindi_english_parser",
-            "gated_asr_status": "BLOCKED_GATED_NO_HF_TOKEN",
+        },
+        "speech_r7_asr": {
+            "available": asr_dir is not None,
+            "artifact_tag": ASR_TAG,
+            "languages": ["mr", "hi"],
+            "test_WER": {"hindi": 0.170, "marathi": 0.187, "zero_shot_whisper_small_mean": 1.091},
+            "fallback": "openai-whisper for English, unknown language, or when the fine-tuned weights are absent",
         },
     }
 
@@ -118,13 +180,16 @@ def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
     if sess is None or meta is None:
         return {
             "available": False,
-            "reason": "tomato-r3-v1 ONNX artifact not found or onnxruntime unavailable.",
+            "reason": "No tomato vision ONNX artifact found or onnxruntime unavailable.",
         }
-    from PIL import Image
+    from PIL import Image, ImageOps
 
+    if "," in image_base64[:100] and image_base64.lstrip().startswith("data:"):
+        image_base64 = image_base64.split(",", 1)[1]  # accept data URLs from the browser
     raw_bytes = base64.b64decode(image_base64)
     with Image.open(io.BytesIO(raw_bytes)) as im:
-        rgb = im.convert("RGB").resize((224, 224))
+        im = ImageOps.exif_transpose(im)  # phone photos carry rotation in EXIF
+        rgb = im.convert("RGB").resize((224, 224), Image.BILINEAR)  # matches torchvision Resize used in training
         arr = np.asarray(rgb, dtype=np.float32) / 255.0
     mean = np.array(meta["normalization"]["mean"], dtype=np.float32)
     std = np.array(meta["normalization"]["std"], dtype=np.float32)
@@ -135,14 +200,17 @@ def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
     probs = (exp_l / exp_l.sum()).tolist()
     classes = meta["classes"]
     top_idx = int(np.argmax(probs))
+    field_model = meta.get("artifact_tag") == "tomato-r3b-v1"
     return {
         "available": True,
+        "model": meta.get("artifact_tag"),
         "backbone": meta["backbone"],
         "predicted_class": classes[top_idx],
         "confidence": round(float(probs[top_idx]), 4),
         "probabilities": {c: round(float(p), 4) for c, p in zip(classes, probs)},
-        "domain_warning": "In-domain greenhouse/lab model; smartphone field generalization is unproven. "
-                          "Out-of-domain it labelled 210/212 rotten tomatoes as ripe: never use 'ripe' as proof a tomato is not rotten.",
+        "domain_warning": meta.get("reject_caveat") if field_model else
+        "In-domain greenhouse/lab model; smartphone field generalization is unproven. "
+        "Out-of-domain it labelled 210/212 rotten tomatoes as ripe: never use 'ripe' as proof a tomato is not rotten.",
         "rotten_detection_usable": False,
     }
 
@@ -163,6 +231,55 @@ def _load_whisper_model():
     default_model = "small" if torch.cuda.is_available() else "base"
     model_name = os.environ.get("SHELFZERO_WHISPER_MODEL", default_model)
     return whisper.load_model(model_name), model_name
+
+
+def _find_asr_dir() -> Optional[Path]:
+    env_dir = os.environ.get("SHELFZERO_ASR_DIR")
+    cands = ([Path(env_dir)] if env_dir else []) + _artifact_dirs("speech", ASR_TAG)
+    for d in cands:
+        if (d / "model.safetensors").exists() and (d / "config.json").exists():
+            return d
+    return None
+
+
+@lru_cache(maxsize=1)
+def _load_finetuned_asr():
+    """R7 Whisper-small fine-tuned on IndicVoices Marathi+Hindi (test WER 17.0% hi / 18.7% mr vs ~109% zero-shot)."""
+    d = _find_asr_dir()
+    if d is None:
+        return None
+    try:
+        import torch
+        from transformers import WhisperForConditionalGeneration, WhisperProcessor
+
+        dev = "cuda" if torch.cuda.is_available() else "cpu"
+        dtype = torch.float16 if dev == "cuda" else torch.float32
+        proc = WhisperProcessor.from_pretrained(str(d))
+        model = WhisperForConditionalGeneration.from_pretrained(str(d), torch_dtype=dtype).to(dev).eval()
+        model.generation_config.forced_decoder_ids = None
+        return model, proc, dev, dtype
+    except Exception:
+        return None
+
+
+_ASR_LANG = {"mr": "marathi", "hi": "hindi"}
+
+
+def _transcribe_finetuned(audio_np: np.ndarray, lang_code: str) -> Optional[str]:
+    loaded = _load_finetuned_asr()
+    if loaded is None:
+        return None
+    import torch
+
+    model, proc, dev, dtype = loaded
+    chunks = [audio_np[i:i + 16000 * 30] for i in range(0, len(audio_np), 16000 * 30)] or [audio_np]
+    texts = []
+    with torch.no_grad():
+        for ch in chunks:
+            feats = proc.feature_extractor(ch, sampling_rate=16000, return_tensors="pt").input_features.to(dev, dtype)
+            out = model.generate(feats, language=_ASR_LANG[lang_code], task="transcribe", max_new_tokens=225)
+            texts.append(proc.tokenizer.batch_decode(out, skip_special_tokens=True)[0].strip())
+    return " ".join(t for t in texts if t).strip()
 
 
 def _decode_audio_to_float32_16k(raw_bytes: bytes) -> np.ndarray:
@@ -235,8 +352,18 @@ def transcribe_and_parse_voice(audio_bytes: bytes, language: Optional[str] = Non
     if 0.0 < peak < 0.6:
         audio_np = (audio_np / peak) * 0.6
 
-    model, model_name = _load_whisper_model()
     lang_code = language if language in ("mr", "hi", "en") else None
+    if lang_code in _ASR_LANG:
+        text = _transcribe_finetuned(audio_np, lang_code)
+        if text is not None:
+            return {
+                "model": f"shelfzero-{ASR_TAG}-whisper-small-ft",
+                "transcript": text,
+                "detected_language": lang_code,
+                "slots": parse_voice_utterance(text),
+            }
+
+    model, model_name = _load_whisper_model()
     prompt = _WHISPER_PROMPTS.get(lang_code or "mr", _WHISPER_PROMPTS["en"])
 
     result = model.transcribe(
