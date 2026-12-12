@@ -130,5 +130,22 @@
         "hour_cos"
       ]
     }
+  },
+  "selection": {
+    "15m": {
+      "val_winner": "lightgbm_p50",
+      "confirmed_on_test": false,
+      "deployed": "persistence"
+    },
+    "30m": {
+      "val_winner": "lightgbm_p50",
+      "confirmed_on_test": false,
+      "deployed": "persistence"
+    },
+    "60m": {
+      "val_winner": "lightgbm_p50",
+      "confirmed_on_test": false,
+      "deployed": "persistence"
+    }
   }
 }

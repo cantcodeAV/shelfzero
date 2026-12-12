@@ -1,0 +1,3 @@
+
+# exported model artifacts: byte-exact (sha256 in metadata.json)
+ml_research/artifacts/** -text

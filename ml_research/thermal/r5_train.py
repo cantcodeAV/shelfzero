@@ -222,6 +222,17 @@ def main() -> None:
             },
         }
 
+    # Selection on VAL only (DL-027). A learned model is deployed only if it is the VAL winner, beats persistence on
+    # VAL, and is confirmed (not chosen) on TEST; otherwise persistence is deployed.
+    selection = {}
+    for label, hm in metrics["horizons"].items():
+        v = hm["val_mae"]; val_best = min(v, key=v.get)
+        t = hm["test"]
+        confirmed = val_best != "persistence" and v[val_best] < v["persistence"] and t[val_best]["mae"] < t["persistence"]["mae"]
+        selection[label] = {"val_winner": val_best, "confirmed_on_test": bool(confirmed),
+                            "deployed": val_best if confirmed else "persistence"}
+    metrics["selection"] = selection
+    exported_models["selection"] = selection
     (art_dir / "linear_and_rc_models.json").write_text(json.dumps(exported_models, indent=2), encoding="utf-8")
     (out_dir / "r5_thermal_metrics.json").write_text(json.dumps(metrics, indent=2), encoding="utf-8")
     print(json.dumps(metrics, indent=2))
