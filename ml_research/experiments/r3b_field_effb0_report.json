@@ -1,0 +1,120 @@
+{
+ "backbone": "efficientnet_b0",
+ "note": "training stopped early by time limit; checkpoint = best V02 VAL macro-F1 epoch so far",
+ "V02_val": {
+  "n": 437,
+  "macro_F1": 0.8240436224698121,
+  "balanced_acc": 0.8164553947308025,
+  "per_class_F1": {
+   "unripe": 0.833976833976834,
+   "ripe": 0.8560311284046692,
+   "reject": 0.7821229050279329
+  },
+  "confusion_rows_true": [
+   [
+    108,
+    0,
+    34
+   ],
+   [
+    1,
+    110,
+    28
+   ],
+   [
+    8,
+    8,
+    140
+   ]
+  ],
+  "reject_PR_AUC": 0.8047480853609947,
+  "reject_prevalence": 0.35697940503432496
+ },
+ "V02_test": {
+  "n": 455,
+  "macro_F1": 0.9156798857278089,
+  "balanced_acc": 0.9133200669363113,
+  "per_class_F1": {
+   "unripe": 0.9712460063897763,
+   "ripe": 0.8888888888888888,
+   "reject": 0.8869047619047619
+  },
+  "confusion_rows_true": [
+   [
+    152,
+    0,
+    7
+   ],
+   [
+    0,
+    116,
+    25
+   ],
+   [
+    2,
+    4,
+    149
+   ]
+  ],
+  "reject_PR_AUC": 0.9536042370546758,
+  "reject_prevalence": 0.34065934065934067
+ },
+ "V01_test_in_domain_3cls": {
+  "n": 6449,
+  "macro_F1": 0.7955325375636516,
+  "balanced_acc": 0.9073162769595897,
+  "per_class_F1": {
+   "unripe": 0.9559050262102992,
+   "ripe": 0.8458972648432288,
+   "reject": 0.5847953216374269
+  },
+  "confusion_rows_true": [
+   [
+    4650,
+    229,
+    18
+   ],
+   [
+    181,
+    1268,
+    49
+   ],
+   [
+    1,
+    3,
+    50
+   ]
+  ],
+  "reject_PR_AUC": 0.7447328091755037,
+  "reject_prevalence": 0.008373391223445496
+ },
+ "V01_srt_out_of_source_3cls": {
+  "n": 576,
+  "macro_F1": 0.5659514210228509,
+  "balanced_acc": 0.6770059081379837,
+  "per_class_F1": {
+   "unripe": 0.9521531100478469,
+   "ripe": 0.631163708086785,
+   "reject": 0.1145374449339207
+  },
+  "confusion_rows_true": [
+   [
+    199,
+    0,
+    0
+   ],
+   [
+    3,
+    160,
+    2
+   ],
+   [
+    17,
+    182,
+    13
+   ]
+  ],
+  "reject_PR_AUC": 0.6793866070620602,
+  "reject_prevalence": 0.3680555555555556
+ }
+}

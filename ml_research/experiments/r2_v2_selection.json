@@ -1,0 +1,108 @@
+{
+ "val_mae_by_family": {
+  "lgb": 189.10618352688417,
+  "xgb": 189.10679317813484,
+  "cb": 191.454619925988
+ },
+ "selected_family": "lgb",
+ "promotion_rows": [
+  {
+   "scope": "ALL",
+   "n": 122345,
+   "model": "lgb",
+   "model_MAE": 229.78468767135715,
+   "strongest_baseline": "b_ridge_causal",
+   "baseline_MAE": 234.9271208826993,
+   "rel_gain_pct": 2.188948296825133,
+   "diff_MAE": -5.142433211342166,
+   "diff_CI95": [
+    -9.970108533709364,
+    -1.0891945279603918
+   ]
+  },
+  {
+   "scope": "MANDI_onion",
+   "n": 46919,
+   "model": "lgb",
+   "model_MAE": 221.35741575021348,
+   "strongest_baseline": "b_ridge_causal",
+   "baseline_MAE": 233.20833421040678,
+   "rel_gain_pct": 5.081687367785525,
+   "diff_MAE": -11.850918460193299,
+   "diff_CI95": [
+    -22.95252995651972,
+    -3.04400648136597
+   ]
+  },
+  {
+   "scope": "MANDI_potato",
+   "n": 24668,
+   "model": "lgb",
+   "model_MAE": 117.98628501524166,
+   "strongest_baseline": "b_rollmed7",
+   "baseline_MAE": 113.84428958728476,
+   "rel_gain_pct": -3.6382988053003995,
+   "diff_MAE": 4.1419954279569,
+   "diff_CI95": [
+    -0.4106188712136742,
+    9.62898557236248
+   ]
+  },
+  {
+   "scope": "MANDI_tomato",
+   "n": 41365,
+   "model": "lgb",
+   "model_MAE": 328.7603711206897,
+   "strongest_baseline": "b_ridge_causal",
+   "baseline_MAE": 321.8228875588394,
+   "rel_gain_pct": -2.1556837099045323,
+   "diff_MAE": 6.937483561850286,
+   "diff_CI95": [
+    1.8632493138799135,
+    12.823801581313374
+   ]
+  },
+  {
+   "scope": "STATE_onion",
+   "n": 3139,
+   "model": "lgb",
+   "model_MAE": 122.59556305675562,
+   "strongest_baseline": "b_persist",
+   "baseline_MAE": 121.37285592008371,
+   "rel_gain_pct": -1.0073975168525262,
+   "diff_MAE": 1.2227071366719144,
+   "diff_CI95": [
+    -4.903114939164203,
+    6.908252622130631
+   ]
+  },
+  {
+   "scope": "STATE_potato",
+   "n": 3126,
+   "model": "lgb",
+   "model_MAE": 63.12337039052901,
+   "strongest_baseline": "b_legacy_ridge",
+   "baseline_MAE": 60.10728385893559,
+   "rel_gain_pct": -5.017838667725871,
+   "diff_MAE": 3.016086531593423,
+   "diff_CI95": [
+    -0.8555938977051637,
+    6.592214754082936
+   ]
+  },
+  {
+   "scope": "STATE_tomato",
+   "n": 3128,
+   "model": "lgb",
+   "model_MAE": 203.11044281606965,
+   "strongest_baseline": "b_ridge_causal",
+   "baseline_MAE": 202.211256812844,
+   "rel_gain_pct": -0.44467653156317066,
+   "diff_MAE": 0.8991860032256511,
+   "diff_CI95": [
+    -7.224740082675049,
+    7.159646406448409
+   ]
+  }
+ ]
+}
