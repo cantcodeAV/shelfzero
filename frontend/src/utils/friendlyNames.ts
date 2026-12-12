@@ -36,8 +36,11 @@ export function friendlyStage(stage: string): string {
   const MAP: Record<string, string> = {
     HARVEST_LOGGED: 'Harvest Logged',
     STORAGE_BOOKED: 'Storage Reserved',
+    STORAGE_ASSIGNED: 'Storage Reserved',
     IN_STORAGE: 'In Storage',
     POOLED_DISPATCH: 'Shared Truck Planned',
+    POOL_DISPATCHED: 'Shared Truck Planned',
+    PLAN_CONFIRMED: 'Farmer Plan Confirmed',
     IN_TRANSIT: 'On the Way',
     CRISIS_DETECTED: 'Freshness Alert',
     RESCUE_TIER_1: 'Moved to Nearby Market',
@@ -48,3 +51,65 @@ export function friendlyStage(stage: string): string {
   return MAP[stage] ?? stage.replace(/_/g, ' ');
 }
 
+export function friendlyWarning(raw: string): string {
+  const lower = raw.toLowerCase();
+  if (lower.includes('ethylene') && lower.includes('tomato') && lower.includes('potato')) {
+    return 'Keep tomatoes and potatoes in separate rooms.';
+  }
+  if (lower.includes('ethylene')) {
+    return 'Keep ripening crops separated from sensitive crops.';
+  }
+  if (lower.includes('wet-bulb') || lower.includes('stull')) {
+    return 'High humidity today: water cooling is less effective.';
+  }
+  if (lower.includes('nasa power') || lower.includes('solar caas')) {
+    return 'Good sunlight today: solar cooling is fully charged.';
+  }
+  if (lower.includes('chilling injury')) {
+    return 'Too cold for tomatoes (below 10°C causes cold damage).';
+  }
+  if (lower.includes('odor') || lower.includes('onion')) {
+    return 'Keep onions in a separate room so smell does not spread.';
+  }
+  return raw.replace(/—/g, ':');
+}
+
+export function friendlyDateTime(iso?: string | null): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+}
+
+export function friendlyMessage(raw: string): string {
+  return raw
+    .replace(/ALERT\s*\[[^\]]+\]:\s*/gi, 'Urgent notice: ')
+    .replace(/\[LOT-[A-Z0-9-]+\]/gi, '')
+    .replace(/LOT-NSK-\d+/gi, 'your crop batch')
+    .replace(/Compressor Fault/gi, 'Truck cooling stopped')
+    .replace(/Recommended:\s*Tier\s*\d+\s*[—-]\s*[^->]+->\s*/gi, 'Suggested action: send to ')
+    .replace(/Reply\s*'1'\s*to\s*APPROVE\.?/gi, 'Tap Confirm below to approve.')
+    .replace(/APMC-PUNE/g, 'Pune Gultekdi Mandi')
+    .replace(/APMC-MUM/g, 'Mumbai Vashi Mandi')
+    .replace(/APMC-NSK/g, 'Nashik Mandi')
+    .replace(/APMC-LSG/g, 'Lasalgaon Mandi')
+    .replace(/CHM-PMP-EVAP1/g, 'Pimpalgaon Evaporative Store')
+    .replace(/CHM-PMP-ZECC1/g, 'Pimpalgaon Brick Cooler')
+    .replace(/CHM-LSG-SOL1/g, 'Lasalgaon Solar Store')
+    .replace(/CHM-LSG-AMB1/g, 'Lasalgaon Onion Chawl')
+    .replace(/CHM-SNR-COLD1/g, 'Sinnar Cold Store')
+    .replace(/HUB-PMP-01/g, 'Pimpalgaon Hub')
+    .replace(/HUB-LSG-02/g, 'Lasalgaon Hub')
+    .replace(/HUB-SNR-03/g, 'Sinnar Cold Store')
+    .replace(/TRK-POOL-(\d+)/g, 'Shared Truck $1')
+    .replace(/TRK-(\d+)/g, 'Truck $1')
+    .replace(/—/g, ':')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}

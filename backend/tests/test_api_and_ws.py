@@ -201,3 +201,182 @@ def test_blueprint_endpoints_horizon_ledger_presets_and_tamper_audit():
     # Confirm real chain remains untampered
     assert client.get("/api/passport/LOT-NSK-104").json()["chain_valid"] is True
     client.post("/api/crisis/reset")
+
+
+def test_farmer_id_isolation_and_ws():
+    import sqlite3
+    from db_store import DB_PATH
+
+    cfg = client.get("/api/auth/config")
+    assert cfg.status_code == 200
+    assert cfg.json()["provider"] in ("local_sqlite", "supabase")
+
+    # Wrong password rejected
+    bad_login = client.post(
+        "/api/auth/login",
+        json={"email": "ramesh@shelfzero.in", "password": "wrong-password"},
+    )
+    assert bad_login.status_code == 401
+
+    # Tampered Bearer token rejected
+    assert (
+        client.get("/api/auth/me", headers={"Authorization": "Bearer tampered.jwt.token"}).status_code
+        == 401
+    )
+
+    # Register a temporary farmer with password -> verify salted scrypt hash in DB -> login & clean up
+    test_email = "test.farmer.auth@example.com"
+    test_pw = "Harvest@2026"
+    try:
+        reg = client.post(
+            "/api/auth/register",
+            json={
+                "farmer_name": "Kisan Tester",
+                "email": test_email,
+                "password": test_pw,
+                "village": "Niphad",
+            },
+        )
+        assert reg.status_code == 201
+        reg_body = reg.json()
+        assert reg_body["farmer_id"].startswith("FRM-")
+        assert reg_body["access_token"]
+
+        with sqlite3.connect(str(DB_PATH)) as conn:
+            row = conn.execute(
+                "SELECT password_hash FROM farmers WHERE lower(email) = ?", (test_email,)
+            ).fetchone()
+        assert row is not None
+        assert row[0].startswith("scrypt$")
+        assert test_pw not in row[0]
+
+        # Login seeded accounts FRM-1001 & FRM-1002
+        login_1001 = client.post(
+            "/api/auth/login",
+            json={"email": "ramesh@shelfzero.in", "password": "farmer123"},
+        )
+        login_1002 = client.post(
+            "/api/auth/login",
+            json={"email": "sunita@shelfzero.in", "password": "farmer123"},
+        )
+        assert login_1001.status_code == 200
+        assert login_1002.status_code == 200
+        tok_1001 = login_1001.json()["access_token"]
+        tok_1002 = login_1002.json()["access_token"]
+        h_1001 = {"Authorization": f"Bearer {tok_1001}"}
+        h_1002 = {"Authorization": f"Bearer {tok_1002}"}
+
+        me_res = client.get("/api/auth/me", headers=h_1001)
+        assert me_res.status_code == 200
+        assert me_res.json()["farmer_id"] == "FRM-1001"
+
+        # Farmer 1001 logs a batch (server forces farmer_id from verified JWT, ignoring body spoofing)
+        create_res = client.post(
+            "/api/lots",
+            headers=h_1001,
+            json={
+                "farmer_id": "FRM-1002",
+                "farmer_name": "Ignored Spoof",
+                "crop": "tomato",
+                "grade": "A",
+                "quantity_q": 4.0,
+                "storage_tier": "evaporative",
+                "origin_name": "Pimpalgaon Farm",
+                "origin_lat": 20.16,
+                "origin_lng": 73.98,
+            },
+        )
+        assert create_res.status_code == 201
+        lot_1001 = create_res.json()
+        lot_id = lot_1001["lot_id"]
+        assert lot_1001["farmer_id"] == "FRM-1001"
+        assert lot_1001["farmer_name"] == "Ramesh Patil"
+
+        # Farmer 1001 sees their lot in /api/lots; 1002 cannot see it or demo lots
+        lots_1001 = {l["lot_id"] for l in client.get("/api/lots", headers=h_1001).json()}
+        lots_1002 = {l["lot_id"] for l in client.get("/api/lots", headers=h_1002).json()}
+        assert lot_id in lots_1001
+        assert "LOT-NSK-104" not in lots_1001
+        assert lot_id not in lots_1002
+        assert "LOT-NSK-104" not in lots_1002
+
+        # Farmer 1002 gets 403 Forbidden on every single-lot endpoint for 1001's lot or seed lots
+        assert client.get(f"/api/decisions/{lot_id}", headers=h_1002).status_code == 403
+        assert client.get(f"/api/lots/{lot_id}/options", headers=h_1002).status_code == 403
+        assert client.get(f"/api/passport/{lot_id}", headers=h_1002).status_code == 403
+        assert client.get(f"/api/passport/{lot_id}/audit", headers=h_1002).status_code == 403
+        assert client.get(f"/api/rescue/{lot_id}/plan", headers=h_1002).status_code == 403
+        assert (
+            client.post(
+                "/api/storage/book",
+                headers=h_1002,
+                json={"lot_id": lot_id, "chamber_id": "CHM-PMP-EVAP1"},
+            ).status_code
+            == 403
+        )
+        assert (
+            client.post(
+                "/api/rescue/approve",
+                headers=h_1002,
+                json={"lot_id": lot_id, "tier": 1},
+            ).status_code
+            == 403
+        )
+        assert client.get("/api/passport/LOT-NSK-104", headers=h_1001).status_code == 403
+
+        # Farmer 1001 can save their own sell/storage/transport plan; 1002 gets 403
+        plan_403 = client.post(
+            f"/api/lots/{lot_id}/plan",
+            headers=h_1002,
+            json={
+                "buyer_id": "APMC-PUNE",
+                "buyer_name": "Pune Gultekdi",
+                "buyer_type": "mandi",
+                "offer_inr_per_q": 2200.0,
+                "storage_chamber_id": "CHM-PMP-EVAP1",
+                "transport_mode": "shared",
+            },
+        )
+        assert plan_403.status_code == 403
+
+        plan_200 = client.post(
+            f"/api/lots/{lot_id}/plan",
+            headers=h_1001,
+            json={
+                "buyer_id": "APMC-PUNE",
+                "buyer_name": "Pune Gultekdi",
+                "buyer_type": "mandi",
+                "offer_inr_per_q": 2200.0,
+                "storage_chamber_id": "CHM-PMP-EVAP1",
+                "transport_mode": "shared",
+            },
+        )
+        assert plan_200.status_code == 200
+        assert plan_200.json()["chamber_id"] == "CHM-PMP-EVAP1"
+        assert plan_200.json()["destination_id"] == "APMC-PUNE"
+
+        # Farmer 1001 can read their own passport (including PLAN_CONFIRMED block); 1002's ledger excludes 1001's lot
+        pp = client.get(f"/api/passport/{lot_id}", headers=h_1001)
+        assert pp.status_code == 200
+        assert any(b["stage"] == "PLAN_CONFIRMED" for b in pp.json()["blocks"])
+        ledger_1002 = client.get("/api/analytics/ledger", headers=h_1002).json()
+        assert all(r["lot_id"] != lot_id for r in ledger_1002["rows"])
+
+        # Scoped WebSocket stream only delivers lots belonging to verified Bearer token
+        with client.websocket_connect(f"/ws/live?token={tok_1002}") as ws:
+            frame = ws.receive_json()
+            assert frame["type"] == "state"
+            ws_ids = {l["lot_id"] for l in frame["data"]["lots"]}
+            assert lot_id not in ws_ids
+            assert "LOT-NSK-104" not in ws_ids
+
+        with client.websocket_connect(f"/ws/live?token={tok_1001}") as ws:
+            frame = ws.receive_json()
+            assert frame["type"] == "state"
+            ws_ids = {l["lot_id"] for l in frame["data"]["lots"]}
+            assert lot_id in ws_ids
+    finally:
+        with sqlite3.connect(str(DB_PATH)) as conn:
+            conn.execute("DELETE FROM farmers WHERE lower(email) = ?", (test_email,))
+            conn.commit()
+        client.post("/api/crisis/reset")

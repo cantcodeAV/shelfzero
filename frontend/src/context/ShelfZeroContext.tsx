@@ -7,12 +7,15 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { getLiveWebSocketUrl, shelfZeroApi } from '../services/api';
+import { getLiveWebSocketUrl, setApiAuthToken, setOnUnauthorized, shelfZeroApi } from '../services/api';
 import type {
   AlertEvent,
   AssumptionsInfo,
+  AuthConfigResponse,
   CounterfactualRow,
   CrisisType,
+  FarmerAuthResponse,
+  FarmerProfile,
   GapHeatmapBlock,
   IotTelemetryRequest,
   IotTelemetryResponse,
@@ -59,6 +62,24 @@ export interface ShelfZeroContextValue {
   // UI-agnostic shared coordination state (consumed by upcoming UI/UX components)
   role: UserRole;
   setRole: (role: UserRole) => void;
+  farmers: FarmerProfile[];
+  activeFarmerId: string;
+  activeFarmer: FarmerProfile | null;
+  authSession: FarmerProfile | null;
+  authConfig: AuthConfigResponse | null;
+  authChecking: boolean;
+  isGuestSession: boolean;
+  loginModalOpen: boolean;
+  setLoginModalOpen: (open: boolean) => void;
+  startGuestSession: () => Promise<void>;
+  loginFarmer: (email: string, password: string) => Promise<FarmerAuthResponse>;
+  registerFarmerAccount: (
+    farmerName: string,
+    email: string,
+    password: string,
+    village?: string,
+  ) => Promise<FarmerAuthResponse>;
+  logoutFarmer: () => void;
   selectedLotId: string | null;
   setSelectedLotId: (lotId: string | null) => void;
   assumptionsOpen: boolean;
@@ -88,9 +109,137 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [role, setRole] = useState<UserRole>('command_operator');
+  const [role, setRole] = useState<UserRole>('farmer');
+  const [authConfig, setAuthConfig] = useState<AuthConfigResponse | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem('shelfzero_auth_token');
+    }
+    return null;
+  });
+  const [authSession, setAuthSession] = useState<FarmerProfile | null>(() => {
+    if (typeof window !== 'undefined') {
+      const raw = window.localStorage.getItem('shelfzero_auth_profile');
+      if (raw) {
+        try {
+          return JSON.parse(raw) as FarmerProfile;
+        } catch {
+          return null;
+        }
+      }
+    }
+    return null;
+  });
+  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(authToken));
+  const [loginModalOpen, setLoginModalOpen] = useState<boolean>(false);
+  const [isGuestSession, setIsGuestSession] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem('shelfzero_is_guest') === '1' || !authToken;
+    }
+    return true;
+  });
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
   const [assumptionsOpen, setAssumptionsOpen] = useState<boolean>(false);
+
+  const scopedToken = role === 'farmer' ? authToken : null;
+  setApiAuthToken(scopedToken);
+
+  const activeFarmer = role === 'farmer' ? authSession : null;
+  const activeFarmerId = activeFarmer?.farmer_id ?? '';
+  const farmers = useMemo<FarmerProfile[]>(
+    () => (authSession ? [authSession] : []),
+    [authSession],
+  );
+
+  const persistSession = useCallback((token: string | null, profile: FarmerProfile | null, guest = false) => {
+    setApiAuthToken(role === 'farmer' ? token : null);
+    if (typeof window !== 'undefined') {
+      if (token && profile) {
+        window.localStorage.setItem('shelfzero_auth_token', token);
+        window.localStorage.setItem('shelfzero_auth_profile', JSON.stringify(profile));
+        window.localStorage.setItem('shelfzero_is_guest', guest ? '1' : '0');
+      } else {
+        window.localStorage.removeItem('shelfzero_auth_token');
+        window.localStorage.removeItem('shelfzero_auth_profile');
+        window.localStorage.removeItem('shelfzero_is_guest');
+      }
+    }
+    setIsGuestSession(guest || !token);
+    setAuthToken(token);
+    setAuthSession(profile);
+  }, [role]);
+
+  const startGuestSession = useCallback(async () => {
+    try {
+      const res = await shelfZeroApi.guestSession();
+      if (res.access_token && res.farmer_id) {
+        persistSession(
+          res.access_token,
+          {
+            farmer_id: res.farmer_id,
+            farmer_name: res.farmer_name,
+            village: res.village,
+            email: res.email,
+          },
+          true,
+        );
+      }
+    } catch {
+      // ignore if backend temporarily booting
+    } finally {
+      setLoginModalOpen(false);
+    }
+  }, [persistSession]);
+
+  const logoutFarmer = useCallback(() => {
+    persistSession(null, null, false);
+    setSnapshot(null);
+    setSelectedLotId(null);
+    setManualCrisis(null);
+    setDismissedCrisisKey(null);
+    setError(null);
+    setLoginModalOpen(true);
+  }, [persistSession]);
+
+  const loginFarmer = useCallback(
+    async (email: string, password: string) => {
+      const res = await shelfZeroApi.loginFarmer(email, password);
+      if (res.access_token && res.farmer_id) {
+        persistSession(res.access_token, {
+          farmer_id: res.farmer_id,
+          farmer_name: res.farmer_name,
+          village: res.village,
+          email: res.email,
+        }, false);
+        setSelectedLotId(null);
+        setManualCrisis(null);
+        setDismissedCrisisKey(null);
+        setLoginModalOpen(false);
+      }
+      return res;
+    },
+    [persistSession],
+  );
+
+  const registerFarmerAccount = useCallback(
+    async (farmerName: string, email: string, password: string, village = '') => {
+      const res = await shelfZeroApi.registerFarmerAccount(farmerName, email, password, village);
+      if (res.access_token && res.farmer_id && !res.requires_email_confirmation) {
+        persistSession(res.access_token, {
+          farmer_id: res.farmer_id,
+          farmer_name: res.farmer_name,
+          village: res.village,
+          email: res.email,
+        }, false);
+        setSelectedLotId(null);
+        setManualCrisis(null);
+        setDismissedCrisisKey(null);
+        setLoginModalOpen(false);
+      }
+      return res;
+    },
+    [persistSession],
+  );
 
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimerRef = useRef<number | null>(null);
@@ -123,9 +272,56 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     return next;
   }, [applySnapshot]);
 
+  useEffect(() => {
+    setOnUnauthorized(() => {
+      if (role === 'farmer') {
+        logoutFarmer();
+      }
+    });
+    return () => setOnUnauthorized(null);
+  }, [logoutFarmer, role]);
+
+  useEffect(() => {
+    void shelfZeroApi
+      .getAuthConfig()
+      .then((cfg) => setAuthConfig(cfg))
+      .catch(() => {
+        // ignore if backend starting up
+      });
+  }, []);
+
+  useEffect(() => {
+    if (!authToken) {
+      setAuthChecking(true);
+      void startGuestSession().finally(() => setAuthChecking(false));
+      return;
+    }
+    setAuthChecking(true);
+    setApiAuthToken(authToken);
+    void shelfZeroApi
+      .getAuthMe()
+      .then((profile) => {
+        const storedGuest =
+          typeof window !== 'undefined' && window.localStorage.getItem('shelfzero_is_guest') === '1';
+        persistSession(authToken, profile, storedGuest && !profile.email);
+      })
+      .catch(() => {
+        void startGuestSession();
+      })
+      .finally(() => {
+        setAuthChecking(false);
+      });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // Initial HTTP hydration + auto-reconnecting WebSocket /ws/live with HTTP polling fallback
   useEffect(() => {
     unmountedRef.current = false;
+    setApiAuthToken(scopedToken);
+
+    if (role === 'farmer' && !authToken) {
+      setLoading(false);
+      return;
+    }
 
     void refreshState().catch((err: unknown) => {
       if (!unmountedRef.current) {
@@ -155,7 +351,7 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       if (unmountedRef.current) return;
       try {
         setWsStatus(attempt === 0 ? 'connecting' : 'reconnecting');
-        const ws = new WebSocket(getLiveWebSocketUrl());
+        const ws = new WebSocket(getLiveWebSocketUrl(scopedToken));
         wsRef.current = ws;
 
         ws.onopen = () => {
@@ -203,7 +399,7 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       wsRef.current?.close();
     };
-  }, [applySnapshot, refreshState]);
+  }, [applySnapshot, refreshState, scopedToken, role, authToken]);
 
   const createLot = useCallback(
     async (payload: LotCreateRequest) => {
@@ -332,6 +528,19 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       error,
       role,
       setRole,
+      farmers,
+      activeFarmerId,
+      activeFarmer,
+      authSession,
+      authConfig,
+      authChecking,
+      isGuestSession,
+      loginModalOpen,
+      setLoginModalOpen,
+      startGuestSession,
+      loginFarmer,
+      registerFarmerAccount,
+      logoutFarmer,
       selectedLotId,
       setSelectedLotId,
       assumptionsOpen,
@@ -355,6 +564,18 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       role,
+      farmers,
+      activeFarmerId,
+      activeFarmer,
+      authSession,
+      authConfig,
+      authChecking,
+      isGuestSession,
+      loginModalOpen,
+      startGuestSession,
+      loginFarmer,
+      registerFarmerAccount,
+      logoutFarmer,
       selectedLotId,
       assumptionsOpen,
       refreshState,

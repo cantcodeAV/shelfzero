@@ -1,10 +1,47 @@
 from __future__ import annotations
 
+import json
 import math
+import time
+import urllib.request
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
 from data_loader import load_weather_json
+
+
+_LIVE_WEATHER_CACHE: Dict[str, Tuple[float, float, float]] = {}
+_LIVE_WEATHER_TTL_SEC = 900.0
+
+
+def fetch_live_open_meteo_current(hub_key: str) -> Optional[Tuple[float, float]]:
+    """Fetch real current temperature (°C) and RH (%) from Open-Meteo for the corridor hub."""
+    now = time.time()
+    cached = _LIVE_WEATHER_CACHE.get(hub_key)
+    if cached and (now - cached[2]) < _LIVE_WEATHER_TTL_SEC:
+        return cached[0], cached[1]
+
+    meta = CORRIDOR_HUBS.get(hub_key)
+    if not meta:
+        return None
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={meta['lat']}&longitude={meta['lon']}"
+        "&current=temperature_2m,relative_humidity_2m&timezone=Asia%2FKolkata"
+    )
+    req = urllib.request.Request(url, headers={"User-Agent": "ShelfZero/2.0"})
+    try:
+        with urllib.request.urlopen(req, timeout=2.5) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        cur = payload.get("current", {})
+        t_c = cur.get("temperature_2m")
+        rh = cur.get("relative_humidity_2m")
+        if t_c is not None and rh is not None:
+            res = (round(float(t_c), 1), round(float(rh), 1))
+            _LIVE_WEATHER_CACHE[hub_key] = (res[0], res[1], now)
+            return res
+    except Exception:
+        return None
+    return None
 
 
 CORRIDOR_HUBS: Dict[str, Dict[str, Any]] = {
@@ -195,6 +232,9 @@ def get_hub_weather_detail(hub_key: str) -> Dict[str, Any]:
 
 
 def get_hub_current_ambient(hub_key: str = "nashik_city") -> Tuple[float, float]:
+    live = fetch_live_open_meteo_current(hub_key)
+    if live is not None:
+        return live
     detail = get_hub_weather_detail(hub_key)
     cur = detail["current"]
     return float(cur["temp_c"]), float(cur["rh_pct"])

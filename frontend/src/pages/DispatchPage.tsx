@@ -5,20 +5,25 @@ import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
 
 export const DispatchPage: React.FC = () => {
   const { lots } = useShelfZeroState();
-  const [selectedLotId, setSelectedLotId] = useState<string>('LOT-NSK-101');
+  const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.lot_id ?? '');
   const [holdDays, setHoldDays] = useState<number>(3);
-  const [lambdaRisk, setLambdaRisk] = useState<number>(0.35);
+  const [showUnsafeOptions, setShowUnsafeOptions] = useState<boolean>(false);
+  const lambdaRisk = 0.35;
+
+  useEffect(() => {
+    if (!lots.some((l) => l.lot_id === selectedLotId)) {
+      setSelectedLotId(lots[0]?.lot_id ?? '');
+    }
+  }, [lots, selectedLotId]);
 
   const { report, loading: decisionLoading } = useLotDecisions(
-    selectedLotId,
+    selectedLotId || null,
     holdDays,
     lambdaRisk,
   );
 
   const {
     comparison,
-    pooledView,
-    setPooledView,
     loading: poolLoading,
     previewPooling,
     commitPooling,
@@ -27,8 +32,9 @@ export const DispatchPage: React.FC = () => {
   const candidateLots = lots.filter(
     (l) => l.status === 'READY_FOR_DISPATCH' || l.status === 'HARVESTED' || l.lot_id.startsWith('LOT-NSK-20'),
   );
-  const [checkedIds, setCheckedIds] = useState<string[]>(['LOT-NSK-201', 'LOT-NSK-202', 'LOT-NSK-203']);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState<number>(0);
+  const [showLoadingPlan, setShowLoadingPlan] = useState<boolean>(false);
 
   // Sync checkedIds only when the set of READY_FOR_DISPATCH lot IDs actually changes (not on 2s ticks)
   const readyIdsSignature = lots
@@ -38,9 +44,7 @@ export const DispatchPage: React.FC = () => {
     .join(',');
 
   useEffect(() => {
-    if (readyIdsSignature) {
-      setCheckedIds(readyIdsSignature.split(','));
-    }
+    setCheckedIds(readyIdsSignature ? readyIdsSignature.split(',') : []);
   }, [readyIdsSignature]);
 
   useEffect(() => {
@@ -98,206 +102,158 @@ export const DispatchPage: React.FC = () => {
                 ))}
               </select>
             </label>
-
-            <label className="flex items-center gap-2 text-sm font-medium text-ink-muted">
-              <span>Safety ({lambdaRisk.toFixed(2)}):</span>
-              <input
-                type="range"
-                min={0}
-                max={1}
-                step={0.05}
-                value={lambdaRisk}
-                onChange={(e) => setLambdaRisk(Number(e.target.value))}
-                className="w-24 accent-moss"
-              />
-            </label>
           </div>
         </div>
 
-        {/* 2-Column Split: 6-Tier Comparison Table (Left) + Ranked Actions (Right) */}
-        <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-          <div className="flex flex-col xl:col-span-7">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="text-base font-semibold text-soil">
-                Storage Options &amp; Savings vs Open Shade
-              </span>
-              {decisionLoading && <span className="text-sm text-moss">Checking freshness...</span>}
-            </div>
+        {/* Ranked Sell / Keep / Process Actions (Ultra-Simple Farmer View) */}
+        {(() => {
+          const allOptions = report?.options ?? [];
+          const safeOptions = allOptions.filter((o) => !o.blocked);
+          const unsafeOptions = allOptions.filter((o) => o.blocked);
+          const topOption = safeOptions.find((o) => o.recommended) ?? safeOptions[0];
+          const otherSafeOptions = safeOptions.filter((o) => o.option_id !== topOption?.option_id);
 
-            <div className="overflow-x-auto rounded-sm border border-border bg-surface">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
-                  <tr>
-                    <th className="px-3 py-2.5">Storage Type</th>
-                    <th className="px-2.5 py-2.5">Cost</th>
-                    <th className="px-2.5 py-2.5">Temp / RH</th>
-                    <th className="px-2.5 py-2.5">Rate</th>
-                    <th className="px-2.5 py-2.5">Fresh Left</th>
-                    <th className="px-2.5 py-2.5">Extra Earned</th>
-                    <th className="px-3 py-2.5">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {(report?.storage_tiers ?? []).map((t) => (
-                    <tr
-                      key={t.tier_id}
-                      className={
-                        t.recommended
-                          ? 'bg-moss-tint font-medium text-ink'
-                          : 'text-ink'
-                      }
-                    >
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap items-center gap-2 font-semibold">
-                          <span>{t.name}</span>
-                          {t.recommended && (
-                            <span className="rounded-sm bg-moss px-2 py-0.5 text-sm font-semibold text-surface">
-                              Best value
-                            </span>
-                          )}
-                        </div>
-                        {t.warnings.length > 0 && (
-                          <div className="mt-1 text-sm text-ochre">
-                            Note: {t.warnings[0]}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        {t.billing_mode === 'per_km'
-                          ? `₹${t.cost_inr_per_km}/km`
-                          : `₹${t.cost_inr_per_q_day}/q/d`}
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        {t.projected_temp_c}°C / {t.projected_rh_pct}%
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">{t.acceleration_factor.toFixed(2)}×</td>
-                      <td className="px-2.5 py-3 tabular-nums font-bold">
-                        {t.rsl_end_hours.toFixed(1)}h
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        <span
-                          className={
-                            t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
-                          }
-                        >
-                          {t.savings_vs_ambient_inr_per_q >= 0 ? '+' : ''}₹
-                          {t.savings_vs_ambient_inr_per_q.toFixed(0)}/q
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        {t.recommended ? (
-                          <span className="font-semibold text-moss">
-                            Best
-                          </span>
-                        ) : t.feasible ? (
-                          <span className="text-ink">Works</span>
-                        ) : (
-                          <span className="text-brick">Not safe</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          const cleanLabel = (s: string) =>
+            s
+              .replace(/\s*->\s*/g, ', then sell at ')
+              .replace(/Hold (\d+)d in /gi, 'Keep $1 days in ')
+              .replace(/Zero-Energy Cool Chamber \(ZECC\)/gi, 'Farm Brick Cooler')
+              .replace(/Solar Community Cooling Hub/gi, 'Solar Cool Room')
+              .replace(/Evaporative \/ Clay-Pot Store/gi, 'Water Cool Store')
+              .replace(/APMC Mandi/g, 'Mandi')
+              .replace(/ APMC\b/g, ' Mandi');
 
-          <div className="flex flex-col xl:col-span-5">
-            <div className="mb-2.5 text-base font-semibold text-soil">
-              Recommended Actions (Expected Rupees)
-            </div>
-            <div className="max-h-[600px] flex-1 space-y-2.5 overflow-y-auto pr-1">
-              {(report?.options ?? []).map((opt) => (
-                <div
-                  key={opt.option_id}
-                  className={`rounded-sm border p-4 ${
-                    opt.blocked
-                      ? 'border-border bg-bg'
-                      : opt.recommended
-                      ? 'border-moss bg-moss-tint'
-                      : 'border-border bg-surface'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-base font-bold text-ink">{opt.label}</span>
-                    {opt.recommended ? (
-                      <span className="rounded-sm bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
-                        Recommended
+          const cleanNote = (s: string) => {
+            const cleaned = s
+              .replace(/Hard-blocked:\s*/gi, '')
+              .replace(/depletes RSL to 0h before delivery\.?/gi, 'Crop will spoil before reaching market.')
+              .replace(/^Hold \d+d in [^(]+\(([^)]+)\)$/i, '$1')
+              .replace(/^Immediate dispatch to [^(]+\(([^)]+)\)$/i, '$1')
+              .replace(/,\s*median\s*₹[\d,]+/gi, '')
+              .replace(/low variance,\s*/gi, '')
+              .replace(/ETA\s*/gi, 'Travel ')
+              .replace(/\+(\₹[\d,]+)\s*vs today/gi, 'Earn $1 more than today');
+            return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+          };
+
+          return (
+            <div className="mt-4 space-y-4">
+              {topOption && (
+                <div className="rounded-sm border border-moss bg-moss-tint p-4 sm:p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="space-y-1">
+                      <span className="inline-block rounded-full bg-moss px-3 py-0.5 text-sm font-semibold text-surface">
+                        Best Choice
                       </span>
-                    ) : opt.blocked ? (
-                      <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
-                        Spoils before arrival
-                      </span>
-                    ) : (
-                      <span className="tabular-nums text-sm text-ink-muted">
-                        Score ₹{opt.option_score_inr_q.toFixed(0)}/q
-                      </span>
-                    )}
+                      <div className="text-lg font-bold text-ink">{cleanLabel(topOption.label)}</div>
+                      <div className="text-sm text-ink-muted">{cleanNote(topOption.reason_code)}</div>
+                    </div>
+                    <div className="text-left sm:text-right">
+                      <div className="text-sm text-ink-muted">Expected Earnings</div>
+                      <div className="tabular-nums text-2xl font-bold text-moss">
+                        ₹{topOption.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </div>
+                      <div className="tabular-nums text-sm text-ink-muted">
+                        ₹{topOption.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} to ₹
+                        {topOption.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                      </div>
+                    </div>
                   </div>
-                  <p className="mt-1.5 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
+                </div>
+              )}
 
-                  {!opt.blocked && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2 tabular-nums text-sm">
-                      <span className="text-ink-muted">
-                        Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
-                        {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </span>
-                      <span className="text-base font-bold text-moss">
-                        ₹{opt.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </span>
+              {otherSafeOptions.length > 0 && (
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-base font-semibold text-soil">Other Safe Options</span>
+                    {decisionLoading && <span className="text-sm text-moss">Checking freshness...</span>}
+                  </div>
+                  <div className="overflow-x-auto rounded-sm border border-border bg-surface">
+                    <table className="w-full text-left text-sm">
+                      <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
+                        <tr>
+                          <th className="px-3 py-2.5">Option</th>
+                          <th className="px-3 py-2.5">Expected</th>
+                          <th className="px-3 py-2.5">Range</th>
+                          <th className="px-3 py-2.5">Details</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border text-ink">
+                        {otherSafeOptions.map((opt) => (
+                          <tr key={opt.option_id} className="hover:bg-bg">
+                            <td className="px-3 py-3 font-semibold text-ink">
+                              {cleanLabel(opt.label)}
+                            </td>
+                            <td className="px-3 py-3 tabular-nums font-bold text-moss">
+                              ₹{opt.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            </td>
+                            <td className="px-3 py-3 tabular-nums text-ink-muted">
+                              ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} to ₹
+                              {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                            </td>
+                            <td className="px-3 py-3 text-ink-muted">
+                              {cleanNote(opt.reason_code)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {unsafeOptions.length > 0 && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setShowUnsafeOptions((prev) => !prev)}
+                    className="text-sm font-semibold text-soil hover:underline"
+                  >
+                    {showUnsafeOptions
+                      ? 'Hide unsafe options'
+                      : `Show ${unsafeOptions.length} unsafe ${unsafeOptions.length === 1 ? 'option' : 'options'} (spoils before arrival)`}
+                  </button>
+
+                  {showUnsafeOptions && (
+                    <div className="mt-2.5 space-y-2">
+                      {unsafeOptions.map((opt) => (
+                        <div
+                          key={opt.option_id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-bg px-4 py-3 text-sm"
+                        >
+                          <div>
+                            <span className="font-semibold text-ink">{cleanLabel(opt.label)}</span>
+                            <span className="ml-2 text-ink-muted">
+                              {cleanNote(opt.block_reason ?? opt.reason_code)}
+                            </span>
+                          </div>
+                          <span className="rounded-full bg-brick-tint px-3 py-0.5 text-sm font-semibold text-brick">
+                            Spoils before arrival
+                          </span>
+                        </div>
+                      ))}
                     </div>
                   )}
                 </div>
-              ))}
+              )}
             </div>
-          </div>
-        </div>
+          );
+        })()}
       </section>
 
       {/* SECTION 2: SHARE A TRUCK WITH NEARBY FARMERS */}
       <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-heading text-lg font-semibold text-soil">
-                Share a Truck with Nearby Farmers
-              </h2>
-              {comparison && (
-                <span className="rounded-sm border border-border bg-soil-tint px-2.5 py-0.5 tabular-nums text-sm text-soil">
-                  Planner: {comparison.solver_used}
-                </span>
-              )}
-            </div>
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <h2 className="font-heading text-lg font-semibold text-soil">
+            Share a Truck with Nearby Farmers
+          </h2>
 
           <div className="flex flex-wrap items-center gap-2">
-            {/* Solo vs Shared Toggle */}
-            <div className="flex rounded-full border border-border bg-bg p-1 text-sm font-semibold">
-              <button
-                type="button"
-                onClick={() => setPooledView(false)}
-                className={`min-h-[44px] rounded-full px-4 py-1.5 ${
-                  !pooledView ? 'bg-soil text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
-                }`}
-              >
-                Solo Truck (₹{comparison?.unpooled_cost_per_q.toFixed(0) ?? 316}/q)
-              </button>
-              <button
-                type="button"
-                onClick={() => setPooledView(true)}
-                className={`min-h-[44px] rounded-full px-4 py-1.5 ${
-                  pooledView ? 'bg-moss text-surface' : 'bg-surface text-soil hover:bg-soil-tint'
-                }`}
-              >
-                Shared Truck (₹{comparison?.pooled_cost_per_q.toFixed(0) ?? 200}/q)
-              </button>
-            </div>
-
             <button
               type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void previewPooling(checkedIds)}
-              className="min-h-[48px] rounded-full border border-soil bg-surface px-5 py-2 text-base font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
+              className="min-h-[44px] rounded-full border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint disabled:opacity-50"
             >
               Recalculate
             </button>
@@ -306,16 +262,16 @@ export const DispatchPage: React.FC = () => {
               type="button"
               disabled={poolLoading || checkedIds.length === 0}
               onClick={() => void commitPooling(checkedIds)}
-              className="inline-flex min-h-[48px] items-center rounded-full bg-moss px-5 py-2 text-base font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+              className="inline-flex min-h-[44px] items-center rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
             >
               <span>Confirm Shared Truck</span>
             </button>
           </div>
         </div>
 
-        {/* Selectable Candidate Batches */}
+        {/* Step 1: Selectable Candidate Batches */}
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <span className="text-base font-semibold text-soil">Select batches to share:</span>
+          <span className="text-sm font-semibold text-soil">Choose farmers sharing this truck:</span>
           {candidateLots.map((l) => {
             const active = checkedIds.includes(l.lot_id);
             return (
@@ -323,7 +279,7 @@ export const DispatchPage: React.FC = () => {
                 key={l.lot_id}
                 type="button"
                 onClick={() => toggleLotCheck(l.lot_id)}
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 tabular-nums text-sm ${
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-full border px-3.5 py-1.5 tabular-nums text-sm ${
                   active
                     ? 'border-moss bg-moss-tint font-semibold text-moss'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -342,47 +298,43 @@ export const DispatchPage: React.FC = () => {
           })}
         </div>
 
-        {/* Comparison Summary Cards */}
+        {/* Step 2: Single Unified Savings Strip */}
         {comparison && (
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="rounded-sm border border-border bg-bg p-4">
-              <div className="text-sm font-medium text-ink-muted">Trucks Needed</div>
+          <div className="mt-4 grid grid-cols-2 divide-y divide-border rounded-sm border border-border bg-bg sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+            <div className="p-4">
+              <div className="text-sm text-ink-muted">Trucks Needed</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-ink">
-                {pooledView
-                  ? `${comparison.pooled_trip_count} Shared Truck`
-                  : `${comparison.unpooled_trip_count} Solo Trucks`}
+                {comparison.pooled_trip_count} Shared Truck
               </div>
-              <div className="text-sm text-ink-muted">Total load: {comparison.total_quantity_q} q</div>
+              <div className="text-sm text-ink-muted">{comparison.total_quantity_q}q total load</div>
             </div>
 
-            <div className="rounded-sm border border-border bg-bg p-4">
-              <div className="text-sm font-medium text-ink-muted">Cost per Quintal</div>
+            <div className="p-4">
+              <div className="text-sm text-ink-muted">Shared Cost</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-moss">
-                ₹{pooledView ? comparison.pooled_cost_per_q.toFixed(0) : comparison.unpooled_cost_per_q.toFixed(0)}/q
+                ₹{comparison.pooled_cost_per_q.toFixed(0)}/q
               </div>
               <div className="text-sm text-ink-muted">
-                Solo ₹{comparison.unpooled_cost_per_q.toFixed(0)}/q → Shared ₹{comparison.pooled_cost_per_q.toFixed(0)}/q
+                Solo was ₹{comparison.unpooled_cost_per_q.toFixed(0)}/q
               </div>
             </div>
 
-            <div className="rounded-sm border border-moss/30 bg-moss-tint p-4">
-              <div className="text-sm font-semibold text-moss">You Save</div>
+            <div className="bg-moss-tint p-4">
+              <div className="text-sm font-semibold text-moss">Total Saved</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-moss">
-                {comparison.freight_savings_pct.toFixed(1)}% Saved
+                ₹{comparison.total_savings_inr.toLocaleString('en-IN')}
               </div>
               <div className="text-sm text-ink">
-                ₹{comparison.total_savings_inr.toLocaleString('en-IN')} total saved
+                {comparison.freight_savings_pct.toFixed(0)}% cheaper transport
               </div>
             </div>
 
-            <div className="rounded-sm border border-border bg-bg p-4">
-              <div className="text-sm font-medium text-ink-muted">Truck Space Used</div>
+            <div className="p-4">
+              <div className="text-sm text-ink-muted">Truck Space Used</div>
               <div className="mt-1 tabular-nums text-xl font-bold text-ink">
-                {pooledView
-                  ? `${comparison.pooled_avg_fill_rate_pct.toFixed(0)}%`
-                  : `${comparison.unpooled_avg_fill_rate_pct.toFixed(0)}%`}
+                {comparison.pooled_avg_fill_rate_pct.toFixed(0)}%
               </div>
-              <div className="text-sm text-ink-muted">20 quintal truck capacity</div>
+              <div className="text-sm text-ink-muted">20q truck capacity</div>
             </div>
           </div>
         )}
@@ -396,7 +348,7 @@ export const DispatchPage: React.FC = () => {
                 key={rt.route_id}
                 type="button"
                 onClick={() => setSelectedRouteIdx(idx)}
-                className={`min-h-[44px] rounded-full border px-4 py-1.5 tabular-nums text-sm font-semibold ${
+                className={`min-h-[42px] rounded-full border px-4 py-1.5 tabular-nums text-sm font-semibold ${
                   idx === selectedRouteIdx
                     ? 'border-moss bg-moss text-surface'
                     : 'border-border bg-surface text-soil hover:bg-soil-tint'
@@ -408,110 +360,115 @@ export const DispatchPage: React.FC = () => {
           </div>
         )}
 
-        {/* Cargo Loading Plan & Cost Split Table */}
+        {/* Step 3: Full-Width Farmer Cost Split Table */}
         {primaryRoute && (
-          <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-            <div className="flex flex-col rounded-sm border border-border bg-bg p-4 xl:col-span-5">
-              <div className="text-base font-bold text-soil">
-                Safe Truck Loading Plan
-              </div>
-
-              <div className="mt-3 space-y-2.5 rounded-sm border border-border bg-surface p-3">
-                <div className="rounded-sm border border-border bg-bg p-3">
-                  <div className="flex items-center justify-between text-sm font-semibold text-soil">
-                    <span>Front Separate Section</span>
-                    <span className="text-ink-muted">Strong odor</span>
-                  </div>
-                  <div className="mt-1 tabular-nums text-sm text-ink">
-                    {primaryRoute.fefo_manifest
-                      .filter((s) => s.deck_zone === 'ISOLATED_PARTITION')
-                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q)`)
-                      .join(', ') || 'Empty'}
-                  </div>
-                </div>
-
-                <div className="rounded-sm border border-moss bg-surface p-3">
-                  <div className="flex items-center justify-between text-sm font-semibold text-moss">
-                    <span>Top Crate Shelf</span>
-                    <span>Crush-safe</span>
-                  </div>
-                  <div className="mt-1 tabular-nums text-sm text-ink">
-                    {primaryRoute.fefo_manifest
-                      .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
-                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
-                      .join(', ') || 'Empty'}
-                  </div>
-                </div>
-
-                <div className="rounded-sm border border-ochre bg-surface p-3">
-                  <div className="flex items-center justify-between text-sm font-semibold text-ochre">
-                    <span>Bottom Heavy Deck</span>
-                    <span>Heavy sacks</span>
-                  </div>
-                  <div className="mt-1 tabular-nums text-sm text-ink">
-                    {primaryRoute.fefo_manifest
-                      .filter((s) => s.deck_zone === 'BOTTOM_DECK')
-                      .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
-                      .join(', ') || 'Empty'}
-                  </div>
-                </div>
-              </div>
+          <div className="mt-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-base font-semibold text-soil">
+                Each Farmer&apos;s Share &amp; Unloading Order
+              </span>
+              {comparison?.applied && (
+                <span className="rounded-full bg-moss-tint px-3 py-0.5 text-sm font-semibold text-moss">
+                  Confirmed &amp; saved
+                </span>
+              )}
             </div>
 
-            <div className="rounded-sm border border-border bg-surface p-4 xl:col-span-7">
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <div className="text-base font-bold text-soil">
-                  Unloading Order &amp; Fair Cost Split
-                </div>
-                {comparison?.applied && (
-                  <span className="rounded-sm bg-moss-tint px-2.5 py-0.5 text-sm font-semibold text-moss">
-                    Confirmed &amp; saved
-                  </span>
-                )}
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-sm">
-                  <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
-                    <tr>
-                      <th className="px-2 py-2">Order</th>
-                      <th className="px-2 py-2">Farmer</th>
-                      <th className="px-2 py-2">Crop</th>
-                      <th className="px-2 py-2">Freshness</th>
-                      <th className="px-2 py-2">Solo ₹/q</th>
-                      <th className="px-2 py-2">Shared ₹/q</th>
-                      <th className="px-2 py-2">Saved</th>
+            <div className="overflow-x-auto rounded-sm border border-border bg-surface">
+              <table className="w-full text-left text-sm">
+                <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
+                  <tr>
+                    <th className="px-3 py-2.5">Unload Order</th>
+                    <th className="px-3 py-2.5">Farmer</th>
+                    <th className="px-3 py-2.5">Crop</th>
+                    <th className="px-3 py-2.5">Freshness</th>
+                    <th className="px-3 py-2.5">Solo ₹/q</th>
+                    <th className="px-3 py-2.5">Shared ₹/q</th>
+                    <th className="px-3 py-2.5">Saved</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border tabular-nums text-ink">
+                  {primaryRoute.fefo_manifest.map((slot) => (
+                    <tr key={slot.lot_id} className="hover:bg-bg">
+                      <td className="px-3 py-3">
+                        <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-bold text-moss">
+                          #{slot.fefo_unload_order}
+                        </span>
+                      </td>
+                      <td className="px-3 py-3 font-sans font-bold text-ink">
+                        {slot.farmer_name}
+                      </td>
+                      <td className="px-3 py-3 font-sans capitalize">
+                        {slot.crop} ({slot.quantity_q}q)
+                      </td>
+                      <td className="px-3 py-3 text-ochre">{slot.rsl_hours.toFixed(1)}h</td>
+                      <td className="px-3 py-3 text-ink-muted line-through">
+                        ₹{slot.unpooled_cost_per_q.toFixed(0)}
+                      </td>
+                      <td className="px-3 py-3 font-bold text-moss">
+                        ₹{slot.pooled_cost_per_q.toFixed(0)}
+                      </td>
+                      <td className="px-3 py-3 font-bold text-moss">
+                        −{slot.savings_pct.toFixed(0)}% (₹{slot.savings_inr.toFixed(0)})
+                      </td>
                     </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border tabular-nums text-ink">
-                    {primaryRoute.fefo_manifest.map((slot) => (
-                      <tr key={slot.lot_id}>
-                        <td className="px-2 py-3">
-                          <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-bold text-moss">
-                            #{slot.fefo_unload_order}
-                          </span>
-                        </td>
-                        <td className="px-2 py-3 font-sans">
-                          <div className="font-bold text-ink">{slot.farmer_name}</div>
-                        </td>
-                        <td className="px-2 py-3 font-sans capitalize">
-                          {slot.crop} ({slot.quantity_q}q)
-                        </td>
-                        <td className="px-2 py-3 text-ochre">{slot.rsl_hours.toFixed(1)}h</td>
-                        <td className="px-2 py-3 text-ink-muted line-through">
-                          ₹{slot.unpooled_cost_per_q.toFixed(0)}
-                        </td>
-                        <td className="px-2 py-3 font-bold text-moss">
-                          ₹{slot.pooled_cost_per_q.toFixed(0)}
-                        </td>
-                        <td className="px-2 py-3 font-bold text-moss">
-                          −{slot.savings_pct.toFixed(0)}% (₹{slot.savings_inr.toFixed(0)})
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Optional Collapsible Truck Loading Plan */}
+            <div>
+              <button
+                type="button"
+                onClick={() => setShowLoadingPlan((prev) => !prev)}
+                className="text-sm font-semibold text-soil hover:underline"
+              >
+                {showLoadingPlan ? 'Hide truck loading plan' : 'View safe truck loading plan (for driver)'}
+              </button>
+
+              {showLoadingPlan && (
+                <div className="mt-2.5 grid grid-cols-1 gap-3 md:grid-cols-3">
+                  <div className="rounded-sm border border-border bg-bg p-3.5">
+                    <div className="flex items-center justify-between text-sm font-semibold text-soil">
+                      <span>Front Separate Section</span>
+                      <span className="text-ink-muted">Strong odor</span>
+                    </div>
+                    <div className="mt-1 tabular-nums text-sm text-ink">
+                      {primaryRoute.fefo_manifest
+                        .filter((s) => s.deck_zone === 'ISOLATED_PARTITION')
+                        .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q)`)
+                        .join(', ') || 'Empty'}
+                    </div>
+                  </div>
+
+                  <div className="rounded-sm border border-moss bg-bg p-3.5">
+                    <div className="flex items-center justify-between text-sm font-semibold text-moss">
+                      <span>Top Crate Shelf</span>
+                      <span>Crush-safe</span>
+                    </div>
+                    <div className="mt-1 tabular-nums text-sm text-ink">
+                      {primaryRoute.fefo_manifest
+                        .filter((s) => s.deck_zone === 'TOP_DECK_CRATED')
+                        .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
+                        .join(', ') || 'Empty'}
+                    </div>
+                  </div>
+
+                  <div className="rounded-sm border border-ochre bg-bg p-3.5">
+                    <div className="flex items-center justify-between text-sm font-semibold text-ochre">
+                      <span>Bottom Heavy Deck</span>
+                      <span>Heavy sacks</span>
+                    </div>
+                    <div className="mt-1 tabular-nums text-sm text-ink">
+                      {primaryRoute.fefo_manifest
+                        .filter((s) => s.deck_zone === 'BOTTOM_DECK')
+                        .map((s) => `${s.farmer_name} (${friendlyCrop(s.crop)} ${s.quantity_q}q, Unload #${s.fefo_unload_order})`)
+                        .join(', ') || 'Empty'}
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

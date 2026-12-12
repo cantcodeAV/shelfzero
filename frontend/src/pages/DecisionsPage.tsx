@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
+import { FarmerSellBuyView } from '../components/farmer/FarmerSellBuyView';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useShelfZeroState } from '../hooks';
 import { DispatchPage } from './DispatchPage';
 
 export const DecisionsPage: React.FC = () => {
-  const { secondaryBuyers } = useShelfZeroState();
+  const { secondaryBuyers, role } = useShelfZeroState();
   const [buyerTierFilter, setBuyerTierFilter] = useState<number | 'all'>('all');
+
+  if (role === 'farmer') {
+    return <FarmerSellBuyView />;
+  }
 
   const filteredBuyers =
     buyerTierFilter === 'all'
@@ -46,11 +51,10 @@ export const DecisionsPage: React.FC = () => {
                 key={String(t)}
                 type="button"
                 onClick={() => setBuyerTierFilter(t)}
-                className={`min-h-[38px] rounded-full px-3.5 py-1 ${
-                  buyerTierFilter === t
-                    ? 'bg-moss text-surface'
-                    : 'bg-surface text-soil hover:bg-soil-tint'
-                }`}
+                className={`min-h-[38px] rounded-full px-3.5 py-1 ${buyerTierFilter === t
+                  ? 'bg-moss text-surface'
+                  : 'bg-surface text-soil hover:bg-soil-tint'
+                  }`}
               >
                 {lbl}
               </button>
@@ -58,39 +62,52 @@ export const DecisionsPage: React.FC = () => {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-          {filteredBuyers.map((b, idx) => (
-            <div
-              key={b.buyer_id}
-              className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-bg p-4 text-sm ${
-                filteredBuyers.length % 2 === 1 && idx === filteredBuyers.length - 1
-                  ? 'md:col-span-2'
-                  : ''
-              }`}
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-soil-tint px-2.5 py-0.5 tabular-nums text-sm font-semibold text-soil">
-                    Option {b.tier}
-                  </span>
-                  <span className="text-base font-bold text-ink">{b.name}</span>
-                </div>
-                <div className="mt-1 text-sm text-ink-muted">
-                  <span className="capitalize text-ink">{b.category.replace('_', ' ')}</span> • Capacity:{' '}
-                  <strong className="text-ink">{b.intake_capacity_q}q</strong> • Contact:{' '}
-                  <span className="tabular-nums">{b.contact}</span>
-                </div>
-              </div>
-
-              <div className="text-right tabular-nums text-sm">
-                {Object.entries(b.offer_inr_per_q).map(([crop, price]) => (
-                  <div key={crop} className="font-semibold text-moss">
-                    <span className="capitalize font-normal text-ink-muted">{crop}:</span> ₹{price}/q
-                  </div>
-                ))}
-              </div>
-            </div>
-          ))}
+        <div className="overflow-x-auto rounded-sm border border-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
+              <tr>
+                <th className="px-3 py-2.5">Buyer / Plant Name</th>
+                <th className="px-3 py-2.5">Type</th>
+                <th className="px-3 py-2.5">Capacity</th>
+                <th className="px-3 py-2.5">Tomato (₹/q)</th>
+                <th className="px-3 py-2.5">Onion (₹/q)</th>
+                <th className="px-3 py-2.5">Potato (₹/q)</th>
+                <th className="px-3 py-2.5">Contact</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border tabular-nums text-ink">
+              {filteredBuyers.map((b) => (
+                <tr key={b.buyer_id} className="hover:bg-bg">
+                  <td className="px-3 py-3 font-sans font-semibold text-ink">
+                    {b.name}
+                  </td>
+                  <td className="px-3 py-3 font-sans capitalize text-ink-muted">
+                    {b.category.replace('_', ' ')}
+                  </td>
+                  <td className="px-3 py-3 font-medium text-ink">
+                    {b.intake_capacity_q}q
+                  </td>
+                  <td className="px-3 py-3 font-semibold text-moss">
+                    {b.offer_inr_per_q.tomato !== undefined ? `₹${b.offer_inr_per_q.tomato}` : '-'}
+                  </td>
+                  <td className="px-3 py-3 font-semibold text-moss">
+                    {b.offer_inr_per_q.onion !== undefined ? `₹${b.offer_inr_per_q.onion}` : '-'}
+                  </td>
+                  <td className="px-3 py-3 font-semibold text-moss">
+                    {b.offer_inr_per_q.potato !== undefined ? `₹${b.offer_inr_per_q.potato}` : '-'}
+                  </td>
+                  <td className="px-3 py-3">
+                    <a
+                      href={`tel:${b.contact.replace(/[^+\d]/g, '')}`}
+                      className="font-semibold text-soil hover:underline"
+                    >
+                      {b.contact}
+                    </a>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
     </div>

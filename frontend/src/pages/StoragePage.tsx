@@ -1,16 +1,8 @@
-import React, { useState } from 'react';
-import {
-  CartesianGrid,
-  Line,
-  LineChart,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
+import React, { useEffect, useState } from 'react';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
-import { useShelfZeroState } from '../hooks';
+import { useLotDecisions, useShelfZeroState } from '../hooks';
+import { friendlyCrop, friendlyWarning } from '../utils/friendlyNames';
 
 export const StoragePage: React.FC = () => {
   const {
@@ -18,8 +10,6 @@ export const StoragePage: React.FC = () => {
     lots,
     gapHeatmap,
     secondaryBuyers,
-    virtualMode,
-    toggleSensorMode,
     bookStorageSlot,
     setSelectedLotId,
   } = useShelfZeroState();
@@ -42,8 +32,29 @@ export const StoragePage: React.FC = () => {
   const bookableLots = lots.filter(
     (l) => l.status === 'HARVESTED' || l.status === 'READY_FOR_DISPATCH' || l.status === 'IN_STORAGE',
   );
-  const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? 'LOT-NSK-101');
+  const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? '');
   const [bookStatus, setBookStatus] = useState<string | null>(null);
+
+  // 6-tier storage comparison state
+  const [compareLotId, setCompareLotId] = useState<string>(lots[0]?.lot_id ?? '');
+  const [holdDays, setHoldDays] = useState<number>(3);
+  const { report: storageReport, loading: storageLoading } = useLotDecisions(
+    compareLotId || null,
+    holdDays,
+    0.35,
+  );
+
+  useEffect(() => {
+    if (!bookableLots.some((l) => l.lot_id === bookLotId)) {
+      setBookLotId(bookableLots[0]?.lot_id ?? '');
+    }
+  }, [bookableLots, bookLotId]);
+
+  useEffect(() => {
+    if (!lots.some((l) => l.lot_id === compareLotId)) {
+      setCompareLotId(lots[0]?.lot_id ?? '');
+    }
+  }, [lots, compareLotId]);
 
   const handleBookSlot = async () => {
     if (!activeChamber || !bookLotId) return;
@@ -55,25 +66,18 @@ export const StoragePage: React.FC = () => {
     }
   };
 
-  // Build telemetry history from lots inside the selected chamber
-  const chamberLots = lots
-    .filter((l) => activeChamber?.lot_ids.includes(l.lot_id))
-    .sort((a, b) => a.effective_rsl_hours - b.effective_rsl_hours);
-
-  const primaryChamberLot = chamberLots[0];
-  const telemetryData =
-    primaryChamberLot && primaryChamberLot.telemetry_history.length > 1
-      ? primaryChamberLot.telemetry_history.map((pt, idx) => ({
-          t: `T-${primaryChamberLot.telemetry_history.length - idx}`,
-          temp_c: pt.temp_c,
-          rh_pct: pt.rh_pct,
-        }))
-      : [
-          { t: 'T-4', temp_c: (activeChamber?.temp_c ?? 14) - 0.3, rh_pct: (activeChamber?.rh_pct ?? 88) + 0.5 },
-          { t: 'T-3', temp_c: (activeChamber?.temp_c ?? 14) - 0.1, rh_pct: (activeChamber?.rh_pct ?? 88) + 0.2 },
-          { t: 'T-2', temp_c: activeChamber?.temp_c ?? 14, rh_pct: activeChamber?.rh_pct ?? 88 },
-          { t: 'Now', temp_c: activeChamber?.temp_c ?? 14, rh_pct: activeChamber?.rh_pct ?? 88 },
-        ];
+  const activeFreeQ = activeChamber
+    ? Math.max(0, activeChamber.capacity_q - activeChamber.occupied_q)
+    : 0;
+  const activeUtilPct = activeChamber
+    ? Math.min(100, Math.round((activeChamber.occupied_q / activeChamber.capacity_q) * 100))
+    : 0;
+  const activeStatus =
+    activeChamber && activeChamber.door_open_sec > 120
+      ? { label: `Door open ${activeChamber.door_open_sec}s: close door soon`, tone: 'border-brick bg-brick-tint text-brick' }
+      : activeChamber && activeChamber.temp_c > 22
+      ? { label: `Warm (${activeChamber.temp_c}°C): best for onions & potatoes`, tone: 'border-ochre bg-ochre-tint text-ochre' }
+      : { label: `Cool (${activeChamber?.temp_c ?? 14}°C): Safe for storage`, tone: 'border-moss bg-moss-tint text-moss' };
 
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
@@ -107,18 +111,6 @@ export const StoragePage: React.FC = () => {
               </select>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => void toggleSensorMode()}
-            className={`inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-sm font-semibold ${
-              virtualMode
-                ? 'border-soil bg-surface text-soil hover:bg-soil-tint'
-                : 'border-moss bg-moss-tint text-moss'
-            }`}
-          >
-            <span>{virtualMode ? 'Virtual Sim' : 'ESP32 Live'}</span>
-          </button>
         </div>
 
         <div className="mt-4 grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
@@ -177,7 +169,7 @@ export const StoragePage: React.FC = () => {
                               key={i}
                               className="rounded-sm border border-ochre bg-ochre-tint px-3 py-2 text-sm text-ink"
                             >
-                              Warning: {w}
+                              {friendlyWarning(w)}
                             </div>
                           ))}
                         </div>
@@ -267,74 +259,185 @@ export const StoragePage: React.FC = () => {
             </div>
           </div>
 
-          {/* RIGHT: Live Room Conditions & Trend Chart */}
-          <div className="flex flex-col space-y-3 border-t border-border pt-4 xl:col-span-5 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
+          {/* RIGHT: Simple Room Status & Free Space */}
+          <div className="flex flex-col justify-between space-y-4 border-t border-border pt-4 xl:col-span-5 xl:border-l xl:border-t-0 xl:pl-5 xl:pt-0">
+            <div className="space-y-3">
               <h2 className="font-heading text-lg font-semibold text-soil">
-                Room Conditions: {activeChamber?.name}
+                {activeChamber?.name}
               </h2>
-              <span className="text-sm text-ink-muted">
-                {virtualMode ? 'Virtual Simulator' : 'Live ESP32 Sensor'}
-              </span>
+
+              <div className={`rounded-sm border px-4 py-3 text-base font-semibold ${activeStatus.tone}`}>
+                {activeStatus.label}
+              </div>
+
+              {activeChamber && (
+                <>
+                  <div className="rounded-sm border border-border bg-bg p-4">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-sm font-medium text-ink-muted">Free Space Available</span>
+                      <span className="tabular-nums text-2xl font-bold text-moss">
+                        {activeFreeQ}q free
+                      </span>
+                    </div>
+                    <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-soil-tint">
+                      <div
+                        className="h-full rounded-full bg-moss"
+                        style={{ width: `${activeUtilPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-1.5 flex justify-between tabular-nums text-sm text-ink-muted">
+                      <span>Used: {activeChamber.occupied_q}q ({activeUtilPct}%)</span>
+                      <span>Total capacity: {activeChamber.capacity_q}q</span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-3 divide-x divide-border rounded-sm border border-border bg-bg">
+                    <div className="p-3">
+                      <div className="text-sm text-ink-muted">Temp</div>
+                      <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
+                        {activeChamber.temp_c}°C
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <div className="text-sm text-ink-muted">Humidity</div>
+                      <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
+                        {activeChamber.rh_pct}%
+                      </div>
+                    </div>
+                    <div className="p-3">
+                      <div className="text-sm text-ink-muted">Door Open</div>
+                      <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
+                        {activeChamber.door_open_sec}s
+                      </div>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
 
-            {activeChamber && (
-              <div className="grid grid-cols-3 divide-x divide-border rounded-sm border border-border bg-bg">
-                <div className="p-3">
-                  <div className="text-sm text-ink-muted">Temp</div>
-                  <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
-                    {activeChamber.temp_c}°C
-                  </div>
-                </div>
-                <div className="p-3">
-                  <div className="text-sm text-ink-muted">Humidity</div>
-                  <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
-                    {activeChamber.rh_pct}%
-                  </div>
-                </div>
-                <div className="p-3">
-                  <div className="text-sm text-ink-muted">Door Open</div>
-                  <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
-                    {activeChamber.door_open_sec}s
-                  </div>
-                </div>
+            {activeChamber && activeChamber.compatibility_warnings.length > 0 ? (
+              <div className="rounded-sm border border-ochre bg-ochre-tint p-3.5 text-sm font-medium text-ink">
+                {friendlyWarning(activeChamber.compatibility_warnings[0])}
+              </div>
+            ) : (
+              <div className="rounded-sm border border-border bg-bg p-3.5 text-sm text-ink-muted">
+                Select any room on the left to check its temperature and free space before reserving.
               </div>
             )}
-
-            <div className="min-h-[260px] flex-1 w-full rounded-sm border border-border bg-bg p-3">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={telemetryData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-                  <XAxis dataKey="t" stroke="#6B5B4B" fontSize={12} />
-                  <YAxis yAxisId="left" stroke="#6B5B4B" fontSize={12} />
-                  <YAxis yAxisId="right" orientation="right" stroke="#3F5D3A" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: '#FFFDF8',
-                      borderColor: '#E1D8C5',
-                      fontSize: '13px',
-                    }}
-                  />
-                  <Line
-                    yAxisId="left"
-                    type="monotone"
-                    dataKey="temp_c"
-                    name="Temp (°C)"
-                    stroke="#6B4A2F"
-                    strokeWidth={2.2}
-                  />
-                  <Line
-                    yAxisId="right"
-                    type="monotone"
-                    dataKey="rh_pct"
-                    name="RH (%)"
-                    stroke="#3F5D3A"
-                    strokeWidth={2.2}
-                  />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
           </div>
+        </div>
+      </section>
+
+      {/* Storage Options & Savings vs Open Shade (sorted into Storage) */}
+      <section className="rounded-sm border border-border bg-surface p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Storage Options &amp; Savings vs Open Shade
+            </h2>
+            {storageLoading && <span className="text-sm text-moss">Checking freshness...</span>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span className="text-ink-muted">Crop batch:</span>
+              <select
+                value={compareLotId}
+                onChange={(e) => setCompareLotId(e.target.value)}
+                className="min-h-[44px] rounded-full border border-border bg-bg px-4 py-1.5 tabular-nums text-sm text-ink"
+              >
+                {lots.map((l) => (
+                  <option key={l.lot_id} value={l.lot_id}>
+                    {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q, {l.rsl_hours.toFixed(0)}h fresh)
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span className="text-ink-muted">Keep for:</span>
+              <select
+                value={holdDays}
+                onChange={(e) => setHoldDays(Number(e.target.value))}
+                className="min-h-[44px] rounded-full border border-border bg-bg px-4 py-1.5 text-sm text-ink"
+              >
+                {[1, 2, 3, 4, 5].map((d) => (
+                  <option key={d} value={d}>
+                    {d} {d === 1 ? 'Day' : 'Days'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="mt-4 overflow-x-auto rounded-sm border border-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
+              <tr>
+                <th className="px-3 py-2.5">Storage Type</th>
+                <th className="px-2.5 py-2.5">Cost</th>
+                <th className="px-2.5 py-2.5">Temp / RH</th>
+                <th className="px-2.5 py-2.5">Fresh Left</th>
+                <th className="px-2.5 py-2.5">Extra Earned</th>
+                <th className="px-3 py-2.5">Result</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(storageReport?.storage_tiers ?? []).map((t) => (
+                <tr
+                  key={t.tier_id}
+                  className={t.recommended ? 'bg-moss-tint font-medium text-ink' : 'text-ink'}
+                >
+                  <td className="px-3 py-3">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span>{t.name}</span>
+                      {t.recommended && (
+                        <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
+                          Best value
+                        </span>
+                      )}
+                    </div>
+                    {t.warnings.length > 0 && (
+                      <div className="mt-1 text-sm text-ochre">
+                        {friendlyWarning(t.warnings[0])}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    {t.billing_mode === 'per_km'
+                      ? `₹${t.cost_inr_per_km}/km`
+                      : `₹${t.cost_inr_per_q_day}/q/d`}
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    {t.projected_temp_c}°C / {t.projected_rh_pct}%
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums font-bold">
+                    {t.rsl_end_hours.toFixed(1)}h
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    <span
+                      className={
+                        t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
+                      }
+                    >
+                      {t.savings_vs_ambient_inr_per_q >= 0 ? '+' : ''}₹
+                      {t.savings_vs_ambient_inr_per_q.toFixed(0)}/q
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    {t.recommended ? (
+                      <span className="font-semibold text-moss">Best</span>
+                    ) : t.feasible ? (
+                      <span className="text-ink">Works</span>
+                    ) : (
+                      <span className="text-brick">Not safe</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 

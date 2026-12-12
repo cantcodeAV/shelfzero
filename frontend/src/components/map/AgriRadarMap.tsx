@@ -38,7 +38,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const hubIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:4px;background:#FFFDF8;border:2px solid #6B4A2F;color:#6B4A2F;font-weight:700;font-size:11px;">HUB</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:32px;height:32px;border-radius:4px;background:#FCFBF7;border:2px solid #3F5531;color:#3F5531;font-weight:700;font-size:11px;">HUB</div>`,
         [32, 32],
       ),
     [],
@@ -47,7 +47,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const marketIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:4px;background:#6B4A2F;border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:10px;">APMC</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:4px;background:#3B4D2E;border:2px solid #FCFBF7;color:#FCFBF7;font-weight:700;font-size:10px;">APMC</div>`,
         [38, 38],
       ),
     [],
@@ -56,7 +56,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   const buyerIcon = useMemo(
     () =>
       makeDivIcon(
-        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:#E4EBDC;border:2px solid #3F5D3A;color:#2B2118;font-weight:700;font-size:10px;">B</div>`,
+        `<div style="display:flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:4px;background:#E3F2DE;border:2px solid #3F5531;color:#232B1E;font-weight:700;font-size:10px;">B</div>`,
         [22, 22],
       ),
     [],
@@ -74,10 +74,10 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
     const existing = truckIconCacheRef.current.get(key);
     if (existing) return existing;
     const bg =
-      worstRisk === 'RED' ? '#A3402E' : worstRisk === 'AMBER' ? '#A56A1B' : '#3F5D3A';
+      worstRisk === 'RED' ? '#B84A32' : worstRisk === 'AMBER' ? '#9A6B16' : '#3F5531';
     const pulseClass = worstRisk === 'RED' ? 'sz-pulse-red' : '';
     const icon = makeDivIcon(
-      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:4px;background:${bg};border:2px solid #FFFDF8;color:#FFFDF8;font-weight:700;font-size:11px;white-space:nowrap;">
+      `<div class="${pulseClass}" style="display:flex;flex-direction:column;align-items:center;justify-content:center;padding:4px 8px;border-radius:4px;background:${bg};border:2px solid #FCFBF7;color:#FCFBF7;font-weight:700;font-size:11px;white-space:nowrap;">
         <span>${truckId}</span>
         <span style="font-size:10px;font-variant-numeric:tabular-nums;">${tempC.toFixed(1)}°C · ${etaH.toFixed(1)}h</span>
       </div>`,
