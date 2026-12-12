@@ -39,6 +39,11 @@ def test_r8_ml_endpoints():
         assert th.status_code == 200
         fc = th.json()["forecasts_c"]
         assert set(fc.keys()) == {"15m", "30m", "60m"}
+        # DL-027: persistence deployed; door effect not modelled (no wrong-sign cooling)
+        assert all(v == 7.5 for v in fc.values())
+        assert th.json()["door_effect_modelled"] is False
+        assert body["thermal_r5_rc"]["promoted_model"] == "persistence"
+        assert body["vision_r3_tomato"]["rotten_detection_usable"] is False
 
         vp = client.post("/api/ml/voice/parse", json={"text": "दहा गोणी कांदा लासलगावला विकायचा आहे"})
         assert vp.status_code == 200

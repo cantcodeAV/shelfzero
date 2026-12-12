@@ -82,3 +82,13 @@
 - **R7 (`ml_research/speech/`):** Deterministic Marathi/Hindi/English parser `1.000` (`12/12` exact match). Gated `IndicVoices` ASR `BLOCKED_GATED_NO_HF_TOKEN`.
 - **R8 (`backend/engines/ml_inference.py`, `backend/main.py`):** Wired `/api/ml/{status,thermal/predict,voice/parse,vision/assess}` and fixed **D03** (hub OSRM IDs), **D04** (`day_of_year`), and **D07** (`ABSTAIN` when all options blocked).
 - **R9 (`ml_research/scripts/r9_fair_replay.py`):** Fair replay verified (`d06_fake_kpis_used: false`), R3 ONNX smoke passed, backend `37/37` tests pass, frontend `tsc -b && vite build` passes, ML leakage `6/6` tests pass. See `docs/ml/R4_R7_COMPLETION_REPORT.md` and `docs/ml/R8_R9_COMPLETION_REPORT.md`.
+
+## Update 2026-12-12 — verification of R3–R9 (branch fix/r3-r5-verification)
+- **Reproduced:** backend 37/37 and ML 6/6 tests pass (with `SHELFZERO_ML_ROOT` set), R2 artifacts identical, R3 in-domain 0.8868, R5 numbers, and the R6 protocol is causal.
+- **Fixed:**
+  - R5 test-set selection: persistence is now deployed (DL-027).
+  - The `/api/ml/thermal/predict` wrong-sign door effect and invented fallback were removed.
+  - Out-of-domain rotten failure is flagged in the API and the R3 report (DL-028).
+  - R7 evidence caveat added (DL-029).
+  - Artifact line endings fixed (DL-030).
+- **Still open:** R7 needs an independent test set. Scripts default to `C:/shelfzero_ml`, so set `SHELFZERO_ML_ROOT`.
