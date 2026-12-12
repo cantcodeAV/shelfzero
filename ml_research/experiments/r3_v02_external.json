@@ -1,0 +1,61 @@
+{
+ "Three Classes": {
+  "n": 2400,
+  "counts": {
+   "Unripe": 800,
+   "Ripe": 800,
+   "Reject": 800
+  },
+  "macro_F1": 0.21655885976702507,
+  "balanced_acc": 0.34958333333333336,
+  "per_class_F1": {
+   "Unripe": 0.1309,
+   "Ripe": 0.5188,
+   "Reject": 0.0
+  },
+  "confusion_rows_true": [
+   [
+    67,
+    733,
+    0
+   ],
+   [
+    28,
+    772,
+    0
+   ],
+   [
+    129,
+    671,
+    0
+   ]
+  ],
+  "reject_PR_AUC": 0.24436787672371124,
+  "reject_prevalence": 0.3333333333333333
+ },
+ "Two Classes": {
+  "n": 2400,
+  "counts": {
+   "Healthy": 1600,
+   "Reject": 800
+  },
+  "macro_F1": 0.4,
+  "balanced_acc": 0.5,
+  "per_class_F1": {
+   "Healthy": 0.8,
+   "Reject": 0.0
+  },
+  "confusion_rows_true": [
+   [
+    1600,
+    0
+   ],
+   [
+    800,
+    0
+   ]
+  ],
+  "reject_PR_AUC": 0.24436787672371124,
+  "reject_prevalence": 0.3333333333333333
+ }
+}

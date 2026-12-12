@@ -1,0 +1,77 @@
+{
+ "dataset": "T02 TTH_ColdRoom (apples)",
+ "sensors_series": 50,
+ "results": {
+  "15m": {
+   "n_train": 189318,
+   "n_val": 64669,
+   "n_test": 54382,
+   "val_MAE": {
+    "persistence": 0.11551789094803716,
+    "linear_slope": 0.23508024794961543,
+    "ridge_delta": 0.0991767354515213,
+    "lightgbm_delta": 0.08214233572295523
+   },
+   "test_MAE": {
+    "persistence": 0.13402096119997264,
+    "linear_slope": 0.2414302833828017,
+    "ridge_delta": 0.1359964787684391,
+    "lightgbm_delta": 0.1064074947604682
+   }
+  },
+  "30m": {
+   "n_train": 189087,
+   "n_val": 64524,
+   "n_test": 54239,
+   "val_MAE": {
+    "persistence": 0.13486345891531754,
+    "linear_slope": 0.4378290355404743,
+    "ridge_delta": 0.1047043982962497,
+    "lightgbm_delta": 0.0911441792487959
+   },
+   "test_MAE": {
+    "persistence": 0.17843721943393764,
+    "linear_slope": 0.45934083816996474,
+    "ridge_delta": 0.15417550412444447,
+    "lightgbm_delta": 0.11919966758474429
+   }
+  },
+  "60m": {
+   "n_train": 188684,
+   "n_val": 64234,
+   "n_test": 53952,
+   "val_MAE": {
+    "persistence": 0.13223737921035106,
+    "linear_slope": 0.7857837712102723,
+    "ridge_delta": 0.10788682615759893,
+    "lightgbm_delta": 0.08941745449077301
+   },
+   "test_MAE": {
+    "persistence": 0.18182622437811216,
+    "linear_slope": 0.8244544906907256,
+    "ridge_delta": 0.1513363966384098,
+    "lightgbm_delta": 0.11929837443865086
+   }
+  }
+ },
+ "selection": {
+  "15m": {
+   "val_winner": "lightgbm_delta",
+   "confirmed_on_test": true,
+   "deployed": "lightgbm_delta",
+   "test_gain_vs_persistence_pct": 20.6
+  },
+  "30m": {
+   "val_winner": "lightgbm_delta",
+   "confirmed_on_test": true,
+   "deployed": "lightgbm_delta",
+   "test_gain_vs_persistence_pct": 33.2
+  },
+  "60m": {
+   "val_winner": "lightgbm_delta",
+   "confirmed_on_test": true,
+   "deployed": "lightgbm_delta",
+   "test_gain_vs_persistence_pct": 34.39
+  }
+ }
+}

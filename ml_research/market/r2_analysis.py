@@ -13,7 +13,7 @@ FE = pl.feature_columns(P)
 log = json.load(open(os.path.join(OUT, "r2_train_log.json")))
 lp = log["families"]["lgb"]; bp = lp["best_params"]; NIT = lp["final_iters"]
 PARAMS = dict(objective="quantile", alpha=.5, learning_rate=bp["lr"], num_leaves=bp["leaves"], min_data_in_leaf=bp["mdl"], feature_fraction=bp["ff"],
-              bagging_fraction=bp["bf"], bagging_freq=1, lambda_l2=bp["l2"], num_threads=24, verbose=-1, seed=0, deterministic=True, force_row_wise=True)
+              bagging_fraction=bp["bf"], bagging_freq=1, lambda_l2=bp["l2"], num_threads=14, verbose=-1, seed=0, deterministic=True, force_row_wise=True)
 y_price = P.p0 * np.exp(P.y_p)
 
 

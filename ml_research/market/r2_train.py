@@ -11,7 +11,7 @@ warnings.filterwarnings("ignore"); optuna.logging.set_verbosity(optuna.logging.W
 TARGET = sys.argv[1] if len(sys.argv) > 1 else "price"
 NT = dict(lgb=int(sys.argv[2]) if len(sys.argv) > 2 else 40, xgb=int(sys.argv[3]) if len(sys.argv) > 3 else 25, cb=int(sys.argv[4]) if len(sys.argv) > 4 else 15)
 OUT = os.path.join(pl.ROOT, "r2", TARGET); os.makedirs(OUT, exist_ok=True)
-THREADS = 24
+THREADS = 14
 YCOL = "y_p" if TARGET == "price" else "y_a"
 P = pd.read_parquet(os.path.join(pl.ROOT, "r2", "panel.parquet"))
 P["segment"] = pl.assign_segment(P.origin, P.target_date)
