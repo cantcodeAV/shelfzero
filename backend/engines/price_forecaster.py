@@ -24,7 +24,7 @@ def _build_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
 
     p = work["modal_price_inr_q"]
     a = work["arrival_quantity_tonnes"]
-    doy = work["date"].dt.dayofyear.astype(float)
+    doy = work["date"].dt.day_of_year.astype(float)
 
     feats = pd.DataFrame(index=work.index)
     feats["bias"] = 1.0

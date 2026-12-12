@@ -1,0 +1,21 @@
+{
+ "family": "lgb",
+ "load_seconds": 0.03877959999954328,
+ "single_origin_7h_ms_p50": 7.87549999949988,
+ "single_origin_7h_ms_p95": 8.565015000567655,
+ "batch_1000_rows_ms": 14.312499999505235,
+ "python_peak_alloc_mb": 1.0418825149536133,
+ "rss_delta_mb": 4.7421875,
+ "artifact_bytes": {
+  "price_q10": 101747,
+  "price_q50": 101761,
+  "price_q90": 100996,
+  "crash": 217726,
+  "glut": 541232,
+  "arrival_q50": 1260512
+ },
+ "threads": 1,
+ "device": "CPU",
+ "cpu": "Intel64 Family 6 Model 183 Stepping 1, GenuineIntel",
+ "python": "3.12.14"
+}

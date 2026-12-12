@@ -22,10 +22,8 @@ dist/
 .DS_Store
 Thumbs.db
 
-# ML research (raw data, weights, caches stay outside Git)
-ml_research/artifacts/
+# ML research (raw data, checkpoints, caches stay outside Git; exported lightweight artifacts are tracked)
 ml_research/data/
 *.pt
 *.ckpt
-*.onnx
 *.part

@@ -20,7 +20,14 @@ from engines.logistics_economics import (
     compare_corridor_routes,
     get_geo_infrastructure_summary,
 )
+from engines.ml_inference import (
+    assess_tomato_image_base64,
+    get_ml_status,
+    parse_farmer_voice,
+    predict_thermal_rc,
+)
 from engines.price_forecaster import get_mandi_intelligence
+from pydantic import BaseModel
 from engines.weather_service import get_corridor_weather_summary
 from models import (
     CrisisInjectRequest,
@@ -459,6 +466,37 @@ async def refresh_real_data_prices() -> Dict[str, Any]:
     if res.get("refreshed"):
         train_and_forecast_crop.cache_clear()
     return res
+
+
+class VoiceParseRequest(BaseModel):
+    text: str
+
+
+class VisionAssessRequest(BaseModel):
+    image_base64: str
+
+
+@app.get("/api/ml/status")
+def ml_status() -> Dict[str, Any]:
+    return get_ml_status()
+
+
+@app.get("/api/ml/thermal/predict")
+def ml_thermal_predict(
+    temp_c: float = Query(default=6.0, ge=-10.0, le=50.0),
+    door_open: bool = Query(default=False),
+) -> Dict[str, Any]:
+    return predict_thermal_rc(temp_c=temp_c, door_open=door_open)
+
+
+@app.post("/api/ml/voice/parse")
+def ml_voice_parse(req: VoiceParseRequest) -> Dict[str, Any]:
+    return parse_farmer_voice(req.text)
+
+
+@app.post("/api/ml/vision/assess")
+def ml_vision_assess(req: VisionAssessRequest) -> Dict[str, Any]:
+    return assess_tomato_image_base64(req.image_base64)
 
 
 # ---------------------------------------------------------------------------

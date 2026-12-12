@@ -64,3 +64,21 @@
   - CEDA mandi acquisition at 6 of ~42 files.
   - B01 Zenodo image download at ~100 MB of 1.39 GB.
 - Next phase: R3 tomato vision. It awaits the owner's instruction block. Not started.
+
+## Update 2026-12-11 (evening, RTX 4050 laptop) — R3 complete
+- New machine setup: `SHELFZERO_ML_ROOT=C:/shelfzero_ml`, `C:/shelfzero_ml/envs/train` (Python 3.12.16, `torch 2.11.0+cu128`, RTX 4050 6 GB VRAM, 16 GB RAM).
+- `V01` downloaded via `acquire.py V01` and `V01_grouped_v2.jsonl` reproduced bit-for-bit (`sha256: 6feaf2de96c08c8d343cb5ed395e1177079f27d720a65f820a291310f9919f47`). `test_market_leakage.py` (4/4) and `test_vision_leakage.py` (2/2) pass.
+- R3 complete (`docs/ml/R3_COMPLETION_REPORT.md`):
+  - Baselines (`r3_baselines.py`): `majority_class` VAL `0.1798`, `hsv_logistic` VAL `0.6732` (test-ID `0.6694`), `frozen_mobilenetv3_probe` VAL `0.7752` (test-ID `0.7854`, `srt` `0.5411`).
+  - Fine-tuned AMP (`r3_train.py`): `efficientnet_b0` selected on VAL macro-F1 (**`0.8793`**), `test_in_domain` macro-F1 **`0.8866`** (95% CI `[0.8647, 0.9055]`), `rotten` F1 **`0.8739`**, ECE `0.0133`.
+  - Out-of-source `srt` (3-class): **`0.5246`** (`efficientnet_b0`) / `0.5610` (`mobilenetv3_large_100`) — domain shift persists; farmer smartphone validity remains unproven.
+  - Exported to `C:/shelfzero_ml/artifacts/vision/tomato-r3-v1/` (`model.safetensors`, `model.onnx` `15.28 MB`, ONNX CPU p50 `6.93 ms`, p95 `10.74 ms`).
+- Next phase: awaits owner instruction (R4 biology or R5 thermal). Not started.
+
+## Update 2026-12-11 (night) — R4–R9 complete
+- **R4 (`ml_research/biology/r4_validate.py`):** `B01s` + `B02` Fig 6 validated; decision **`LEARNED_SURVIVAL_BLOCKED`** (9 continuous units, no T/RH series, zero failure events). Physics Q10 retained.
+- **R5 (`ml_research/thermal/r5_train.py`):** `T01` chronological day-block evaluation; **1st-order RC physics model promoted** (`0.2213 / 0.3231 / 0.4947 °C` test MAE at `15m / 30m / 60m`, beating persistence, slope, Ridge, and LightGBM). Exported `C:/shelfzero_ml/artifacts/thermal/thermal-r5-v1/linear_and_rc_models.json`.
+- **R6 (`ml_research/market/r6_chronos.py`):** `amazon/chronos-2` zero-shot on RTX 4050 (`3.0s`, `0.25 GB` VRAM): TEST MAE `240.80` (`cov80 0.7744`) vs persistence `238.32` and R2 LightGBM+ACI `230.09` (`cov80 0.797`). **`NOT_PROMOTED`**.
+- **R7 (`ml_research/speech/`):** Deterministic Marathi/Hindi/English parser `1.000` (`12/12` exact match). Gated `IndicVoices` ASR `BLOCKED_GATED_NO_HF_TOKEN`.
+- **R8 (`backend/engines/ml_inference.py`, `backend/main.py`):** Wired `/api/ml/{status,thermal/predict,voice/parse,vision/assess}` and fixed **D03** (hub OSRM IDs), **D04** (`day_of_year`), and **D07** (`ABSTAIN` when all options blocked).
+- **R9 (`ml_research/scripts/r9_fair_replay.py`):** Fair replay verified (`d06_fake_kpis_used: false`), R3 ONNX smoke passed, backend `37/37` tests pass, frontend `tsc -b && vite build` passes, ML leakage `6/6` tests pass. See `docs/ml/R4_R7_COMPLETION_REPORT.md` and `docs/ml/R8_R9_COMPLETION_REPORT.md`.
