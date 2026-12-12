@@ -534,3 +534,52 @@ class SensorModeRequest(BaseModel):
 class StorageBookRequest(BaseModel):
     lot_id: str
     chamber_id: str
+
+
+class FarmerProfile(BaseModel):
+    farmer_id: str
+    farmer_name: str
+    village: str = ""
+    email: str = ""
+
+
+class FarmerCreateRequest(BaseModel):
+    farmer_name: str = Field(..., min_length=1, max_length=120)
+    village: str = Field(default="", max_length=120)
+
+
+class FarmerRegisterRequest(BaseModel):
+    farmer_name: str = Field(..., min_length=1, max_length=120)
+    email: str = Field(..., min_length=3, max_length=180)
+    password: str = Field(..., min_length=6, max_length=128)
+    village: str = Field(default="", max_length=120)
+
+
+class FarmerLoginRequest(BaseModel):
+    email: str = Field(..., min_length=3, max_length=180)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class FarmerAuthResponse(BaseModel):
+    farmer_id: str = ""
+    farmer_name: str = ""
+    email: str
+    village: str = ""
+    access_token: Optional[str] = None
+    provider: str = "local_sqlite"
+    requires_email_confirmation: bool = False
+
+
+class AuthConfigResponse(BaseModel):
+    provider: str
+    supabase_configured: bool
+    demo_accounts_enabled: bool
+
+
+class FarmerPlanRequest(BaseModel):
+    buyer_id: Optional[str] = None
+    buyer_name: str = Field(..., min_length=1, max_length=120)
+    buyer_type: Literal["mandi", "buyer"] = "mandi"
+    offer_inr_per_q: Optional[float] = Field(default=None, ge=0.0)
+    storage_chamber_id: Optional[str] = None
+    transport_mode: Literal["shared", "solo", "self"] = "shared"

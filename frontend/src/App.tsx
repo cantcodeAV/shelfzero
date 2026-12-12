@@ -12,14 +12,29 @@ import { DecisionsPage } from './pages/DecisionsPage';
 import { DispatchPage } from './pages/DispatchPage';
 import { FarmerHomePage } from './pages/FarmerHomePage';
 import { FarmerLitePage } from './pages/FarmerLitePage';
+import { FarmerLoginPage } from './pages/FarmerLoginPage';
 import { QrPassportPage } from './pages/QrPassportPage';
 import { StoragePage } from './pages/StoragePage';
 import { VerifyPage } from './pages/VerifyPage';
 
 const ShelfZeroShell: React.FC = () => {
-  const { error, role } = useShelfZeroContext();
+  const { error, role, loginModalOpen, authChecking } = useShelfZeroContext();
   const isFarmerMode = role === 'farmer';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (isFarmerMode && authChecking) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-bg text-ink">
+        <div className="rounded-lg border border-border bg-surface px-6 py-4 text-sm font-semibold text-[#1E4D2B] shadow-sm">
+          ShelfZero...
+        </div>
+      </div>
+    );
+  }
+
+  if (isFarmerMode && loginModalOpen) {
+    return <FarmerLoginPage />;
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
@@ -56,7 +71,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/storage" element={<StoragePage />} />
             <Route path="/impact" element={<VerifyPage />} />
             <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/passport" element={<Navigate to="/passport/LOT-NSK-104" replace />} />
+            <Route path="/passport" element={<QrPassportPage />} />
             <Route path="/passport/:lotId" element={<QrPassportPage />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>

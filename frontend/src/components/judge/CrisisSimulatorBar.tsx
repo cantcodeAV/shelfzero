@@ -34,6 +34,11 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
     alerts,
     role,
     setRole,
+    activeFarmerId,
+    activeFarmer,
+    isGuestSession,
+    setLoginModalOpen,
+    logoutFarmer,
     toggleSensorMode,
     setSelectedLotId,
     openRescueModalForLot,
@@ -49,6 +54,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
 
   const isFarmerMode = role === 'farmer';
   const t = FARMER_T[language];
+  const displayFarmerName = activeFarmer?.farmer_name ?? t.farmerProfileName;
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
   const redLots = lots.filter((l) => l.risk_status === 'RED');
   const redCount = redLots.length;
@@ -62,18 +68,19 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
   };
 
   const handleHeaderReadAloud = () => {
+    const hello = `${t.greetingPrefix}, ${displayFarmerName}!`;
     if (redLots.length > 0) {
       const top = redLots[0];
       const msg =
         language === 'mr'
-          ? `${t.greetingTitle} ${top.quantity_q} क्विंटल ${top.crop} बाबत तातडीची सूचना आहे.`
+          ? `${hello} ${top.quantity_q} क्विंटल ${top.crop} बाबत तातडीची सूचना आहे.`
           : language === 'hi'
-            ? `${t.greetingTitle} ${top.quantity_q} क्विंटल ${top.crop} के लिए तत्काल सूचना है।`
-            : `${t.greetingTitle} Urgent alert on ${top.quantity_q} quintals of ${top.crop}.`;
+            ? `${hello} ${top.quantity_q} क्विंटल ${top.crop} के लिए तत्काल सूचना है।`
+            : `${hello} Urgent alert on ${top.quantity_q} quintals of ${top.crop}.`;
       speakText(msg);
       return;
     }
-    speakText(`${t.greetingTitle} ${t.greetingSub}`);
+    speakText(`${hello} ${t.greetingSub}`);
   };
 
   const renderOperatorNavLinks = () => (
@@ -169,11 +176,10 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                         setLanguage(l.code);
                         setLangMenuOpen(false);
                       }}
-                      className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm font-semibold ${
-                        language === l.code
-                          ? 'bg-moss text-surface'
-                          : 'text-ink hover:bg-soil-tint'
-                      }`}
+                      className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm font-semibold ${language === l.code
+                        ? 'bg-moss text-surface'
+                        : 'text-ink hover:bg-soil-tint'
+                        }`}
                     >
                       <span>{l.label}</span>
                     </button>
@@ -254,7 +260,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
               )}
             </div>
 
-            {/* Farmer Profile Pill (with Operator View & Reset inside) */}
+            {/* Farmer Profile Pill (Farmer ID switcher, New ID registration & Operator View) */}
             <div className="relative">
               <button
                 type="button"
@@ -268,35 +274,79 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                 <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#2D6A3E] text-surface">
                   <Icon name="user" className="h-4 w-4" />
                 </span>
-                <span className="hidden md:inline">{t.farmerProfileName}</span>
+                <span className="hidden md:inline">{displayFarmerName}</span>
+                <span className="rounded-full bg-moss-tint px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E4D2B]">
+                  {activeFarmerId}
+                </span>
                 <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
               </button>
 
               {profileMenuOpen && (
-                <div className="absolute right-0 mt-2 w-56 rounded-sm border border-border bg-surface p-2 shadow-md">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setRole('command_operator');
-                      setProfileMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-semibold text-ink hover:bg-soil-tint"
-                  >
-                    <Icon name="sliders" className="h-4 w-4 text-soil" />
-                    <span>{t.switchOperator}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      void reset();
-                      setProfileMenuOpen(false);
-                    }}
-                    className="flex w-full items-center gap-2 rounded-sm px-3 py-2.5 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink"
-                  >
-                    <Icon name="refresh" className="h-4 w-4" />
-                    <span>{t.resetDemo}</span>
-                  </button>
+                <div className="absolute right-0 mt-2 w-72 rounded-sm border border-border bg-surface p-2.5 shadow-md">
+                  <div className="mb-2 border-b border-border px-2 pb-2">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                      {t.farmerIdLabel}: {activeFarmerId}
+                    </div>
+                    <div className="mt-0.5 text-sm font-bold text-[#1E4D2B]">
+                      {displayFarmerName}
+                      {activeFarmer?.village ? ` • ${activeFarmer.village}` : ''}
+                    </div>
+                    {activeFarmer?.email && (
+                      <div className="truncate text-xs text-ink-muted">{activeFarmer.email}</div>
+                    )}
+                  </div>
+
+                  {isGuestSession ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setLoginModalOpen(true);
+                        setProfileMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-sm bg-[#2D6A3E] px-3 py-2 text-left text-sm font-bold text-surface hover:bg-[#1E4D2B]"
+                    >
+                      <Icon name="shield" className="h-4 w-4" />
+                      <span>{t.signInAccountBtn}</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        logoutFarmer();
+                        setProfileMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-sm border border-brick/40 bg-brick-tint/60 px-3 py-2 text-left text-sm font-bold text-brick hover:bg-brick-tint"
+                    >
+                      <Icon name="user" className="h-4 w-4" />
+                      <span>{t.logoutBtn}</span>
+                    </button>
+                  )}
+
+                  <div className="mt-2 border-t border-border pt-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRole('command_operator');
+                        setProfileMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-soil-tint"
+                    >
+                      <Icon name="sliders" className="h-4 w-4 text-soil" />
+                      <span>{t.switchOperator}</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        void reset();
+                        setProfileMenuOpen(false);
+                      }}
+                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink"
+                    >
+                      <Icon name="refresh" className="h-4 w-4" />
+                      <span>{t.resetDemo}</span>
+                    </button>
+                  </div>
                 </div>
               )}
             </div>

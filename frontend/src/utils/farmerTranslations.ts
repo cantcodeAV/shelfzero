@@ -109,6 +109,111 @@ export interface FarmerDict {
   voiceFallbackPlaceholder: string;
   voiceApplyBtn: string;
   voiceMicUnsupported: string;
+
+  // Farmer ID Isolation & Switcher
+  farmerIdLabel: string;
+  switchFarmerLabel: string;
+  newFarmerBtn: string;
+  newFarmerTitle: string;
+  newFarmerNamePlaceholder: string;
+  newFarmerVillagePlaceholder: string;
+  createIdBtn: string;
+  creatingIdBtn: string;
+  greetingPrefix: string;
+  noPassportTitle: string;
+  noPassportSub: string;
+  goLogHarvestBtn: string;
+
+  // Login & Register Page
+  loginSubtitle: string;
+  loginTab: string;
+  registerTab: string;
+  emailLabel: string;
+  emailPlaceholder: string;
+  passwordLabel: string;
+  passwordPlaceholder: string;
+  passwordHint: string;
+  showPassword: string;
+  hidePassword: string;
+  signInBtn: string;
+  signingInBtn: string;
+  createAccountBtn: string;
+  creatingAccountBtn: string;
+  logoutBtn: string;
+  securityBadgeLocal: string;
+  securityBadgeSupabase: string;
+  quickDemoLabel: string;
+  confirmEmailNotice: string;
+  signInAccountBtn: string;
+  continueDirectBtn: string;
+
+  // Farmer Sell & Buy Page
+  sellBuyTitle: string;
+  sellBuySubtitle: string;
+  chooseCropPrompt: string;
+  todaysMandiTitle: string;
+  loadingRates: string;
+  bestRateBadge: string;
+  perQuintal: string;
+  perKg: string;
+  priceRangeLabel: string;
+  sellOrWaitTitle: string;
+  selectBatchLabel: string;
+  waitDaysLabel: string;
+  dayUnit: string;
+  daysUnit: string;
+  bestAdviceLabel: string;
+  actionSellNow: string;
+  actionStoreSell: string;
+  actionProcess: string;
+  expectedProfitLabel: string;
+  safeRangeLabel: string;
+  reserveStorageBtn: string;
+  shareTruckBtn: string;
+  noBatchAdviceTitle: string;
+  noBatchAdviceSub: string;
+  otherOptionsLabel: string;
+  spoilsWarningLabel: string;
+  directBuyersTitle: string;
+  filterAllBuyers: string;
+  filterLocalBuyers: string;
+  filterFactories: string;
+  filterFoodBanks: string;
+  acceptsUpTo: string;
+  callBuyerBtn: string;
+  noBuyersForCrop: string;
+
+  // Interactive Selection Plan
+  step1ChooseCropTitle: string;
+  step2ChooseBuyerTitle: string;
+  step3ChooseStorageTitle: string;
+  step4ChooseTransportTitle: string;
+  step5PlanSummaryTitle: string;
+  selectBtn: string;
+  selectedBtn: string;
+  noStorageSellToday: string;
+  noStorageDesc: string;
+  freeSpaceLabel: string;
+  chamberFullLabel: string;
+  costPerDayLabel: string;
+  transportSharedTitle: string;
+  transportSharedDesc: string;
+  transportSoloTitle: string;
+  transportSoloDesc: string;
+  transportSelfTitle: string;
+  transportSelfDesc: string;
+  selectedBuyerLabel: string;
+  selectedStorageLabel: string;
+  selectedTransportLabel: string;
+  confirmPlanBtn: string;
+  savingPlanBtn: string;
+  planSavedTitle: string;
+  planSavedSub: string;
+  viewPassportBtn: string;
+  quantityPreviewLabel: string;
+  perDayShort: string;
+  mandiTabLabel: string;
+  directBuyerTabLabel: string;
 }
 
 export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
@@ -206,6 +311,107 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     voiceFallbackPlaceholder: 'Type or tap example: 6 quintal tomato Pune',
     voiceApplyBtn: 'Fill',
     voiceMicUnsupported: 'Mic access unavailable. Tap the example or type below.',
+
+    farmerIdLabel: 'Farmer ID',
+    switchFarmerLabel: 'Switch Farmer Account',
+    newFarmerBtn: '+ New Farmer ID',
+    newFarmerTitle: 'Create Your Farmer ID',
+    newFarmerNamePlaceholder: 'Farmer Full Name',
+    newFarmerVillagePlaceholder: 'Village (optional)',
+    createIdBtn: 'Create ID',
+    creatingIdBtn: 'Creating...',
+    greetingPrefix: 'Namaskar',
+    noPassportTitle: 'No Crop Record Yet',
+    noPassportSub: 'Log your harvest on the Home page to get your own QR crop passport.',
+    goLogHarvestBtn: 'Go to Log Harvest',
+
+    loginSubtitle: 'Sign in with your Farmer Account to protect your harvest & market records.',
+    loginTab: 'Sign In',
+    registerTab: 'Create Account',
+    emailLabel: 'Email Address',
+    emailPlaceholder: 'farmer@example.com',
+    passwordLabel: 'Password',
+    passwordPlaceholder: 'Enter password',
+    passwordHint: 'Minimum 6 characters (encrypted in database)',
+    showPassword: 'Show',
+    hidePassword: 'Hide',
+    signInBtn: 'Sign In',
+    signingInBtn: 'Signing in...',
+    createAccountBtn: 'Create Farmer Account',
+    creatingAccountBtn: 'Creating account...',
+    logoutBtn: 'Log Out / Switch Farmer',
+    securityBadgeLocal: 'Encrypted Password (scrypt) • Local SQLite Fallback',
+    securityBadgeSupabase: 'Protected by Supabase Auth & Row-Level Security',
+    quickDemoLabel: 'Quick Test Accounts (Local Dev):',
+    confirmEmailNotice: 'Account created! Please check your email inbox to confirm your address, then sign in.',
+    signInAccountBtn: 'Sign In / Register Account',
+    continueDirectBtn: 'Continue Directly Without Login ->',
+
+    sellBuyTitle: 'Today’s Rates & Where to Sell',
+    sellBuySubtitle: 'Pick your crop to see today’s best mandi prices, whether to sell or store, and direct buyers.',
+    chooseCropPrompt: 'Choose your crop:',
+    todaysMandiTitle: 'Today’s Mandi Rates',
+    loadingRates: 'Loading live market rates...',
+    bestRateBadge: 'Best Rate',
+    perQuintal: '/ quintal',
+    perKg: '/ kg',
+    priceRangeLabel: 'Day range',
+    sellOrWaitTitle: 'Should I Sell Today or Store?',
+    selectBatchLabel: 'Your batch',
+    waitDaysLabel: 'Wait days',
+    dayUnit: 'Day',
+    daysUnit: 'Days',
+    bestAdviceLabel: 'Best Advice for Your Crop',
+    actionSellNow: 'Sell Today',
+    actionStoreSell: 'Store & Sell Later',
+    actionProcess: 'Sell to Factory',
+    expectedProfitLabel: 'Expected Money in Hand',
+    safeRangeLabel: 'Safe range',
+    reserveStorageBtn: 'Book Storage Room',
+    shareTruckBtn: 'Book Shared Truck',
+    noBatchAdviceTitle: 'Log a harvest batch first to check Sell vs Store profit',
+    noBatchAdviceSub: 'Go to Home, enter your crop & quintals, and come back here for exact profit advice.',
+    otherOptionsLabel: 'Other safe options',
+    spoilsWarningLabel: 'Unsafe — crop may spoil before arrival',
+    directBuyersTitle: 'Direct Buyers & Factories',
+    filterAllBuyers: 'All',
+    filterLocalBuyers: 'Local Buyers',
+    filterFactories: 'Factories',
+    filterFoodBanks: 'Food Banks',
+    acceptsUpTo: 'Takes up to',
+    callBuyerBtn: 'Call',
+    noBuyersForCrop: 'No buyers listed for this crop right now.',
+
+    step1ChooseCropTitle: '1. Select Crop & Batch',
+    step2ChooseBuyerTitle: '2. Select Buyer or Mandi (Where to Sell)',
+    step3ChooseStorageTitle: '3. Select Storage Room (Keep Safe or Sell Today)',
+    step4ChooseTransportTitle: '4. Select Transport (How to Send)',
+    step5PlanSummaryTitle: '5. Your Selected Plan — What To Do Next',
+    selectBtn: 'Select',
+    selectedBtn: 'Selected',
+    noStorageSellToday: 'No Storage — Sell Today',
+    noStorageDesc: 'Dispatch straight from farm today (₹0 storage cost)',
+    freeSpaceLabel: 'free',
+    chamberFullLabel: 'Full',
+    costPerDayLabel: '/q/day',
+    transportSharedTitle: 'Shared Truck Pooling',
+    transportSharedDesc: 'Share truck with nearby farmers & save ~₹116/q (~₹200/q)',
+    transportSoloTitle: 'Solo Vehicle',
+    transportSoloDesc: 'Dedicated vehicle straight to buyer (~₹316/q)',
+    transportSelfTitle: 'Buyer Pickup / Own Transport',
+    transportSelfDesc: 'Direct farm pickup or own tractor (₹0 transport deduction)',
+    selectedBuyerLabel: 'Buyer / Mandi',
+    selectedStorageLabel: 'Storage',
+    selectedTransportLabel: 'Transport',
+    confirmPlanBtn: 'Confirm & Save My Plan',
+    savingPlanBtn: 'Saving Plan...',
+    planSavedTitle: 'Your Plan Is Saved!',
+    planSavedSub: 'Your buyer, storage reservation, and transport have been saved to your crop record.',
+    viewPassportBtn: 'Open QR Crop Record',
+    quantityPreviewLabel: 'Quantity to plan',
+    perDayShort: '/q/day',
+    mandiTabLabel: 'APMC Mandis',
+    directBuyerTabLabel: 'Direct Buyers & Factories',
   },
 
   mr: {
@@ -302,6 +508,107 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     voiceFallbackPlaceholder: 'उदा. ६ क्विंटल टोमॅटो पुणे...',
     voiceApplyBtn: 'भरा',
     voiceMicUnsupported: 'माइक उपलब्ध नाही. वरील नमुना क्लिक करा किंवा टाइप करा.',
+
+    farmerIdLabel: 'शेतकरी ओळखपत्र (ID)',
+    switchFarmerLabel: 'शेतकरी खाते बदला',
+    newFarmerBtn: '+ नवीन शेतकरी ID',
+    newFarmerTitle: 'नवीन शेतकरी ID तयार करा',
+    newFarmerNamePlaceholder: 'शेतकऱ्याचे पूर्ण नाव',
+    newFarmerVillagePlaceholder: 'गाव (ऐच्छिक)',
+    createIdBtn: 'ID तयार करा',
+    creatingIdBtn: 'तयार होत आहे...',
+    greetingPrefix: 'नमस्कार',
+    noPassportTitle: 'अद्याप कोणतेही पीक रेकॉर्ड नाही',
+    noPassportSub: 'तुमचा QR पीक पासपोर्ट मिळवण्यासाठी मुख्य पानावर पीक नोंदवा.',
+    goLogHarvestBtn: 'पीक नोंदणीकडे जा',
+
+    loginSubtitle: 'तुमची पिके आणि बाजारभाव सुरक्षित ठेवण्यासाठी शेतकरी खात्यात लॉगिन करा.',
+    loginTab: 'लॉगिन करा',
+    registerTab: 'नवीन खाते तयार करा',
+    emailLabel: 'ईमेल पत्ता',
+    emailPlaceholder: 'farmer@example.com',
+    passwordLabel: 'पासवर्ड',
+    passwordPlaceholder: 'पासवर्ड टाका',
+    passwordHint: 'किमान ६ अक्षरे (डेटाबेसमध्ये सुरक्षित एन्क्रिप्टेड)',
+    showPassword: 'दाखवा',
+    hidePassword: 'लपवा',
+    signInBtn: 'लॉगिन करा',
+    signingInBtn: 'लॉगिन होत आहे...',
+    createAccountBtn: 'नवीन शेतकरी खाते तयार करा',
+    creatingAccountBtn: 'खाते तयार होत आहे...',
+    logoutBtn: 'लॉग आउट / दुसरा शेतकरी',
+    securityBadgeLocal: 'एन्क्रिप्टेड पासवर्ड (scrypt) • स्थानिक डेटाबेस',
+    securityBadgeSupabase: 'Supabase Auth आणि RLS द्वारे सुरक्षित',
+    quickDemoLabel: 'चाचणी खाती (जलद लॉगिन):',
+    confirmEmailNotice: 'खाते तयार झाले! कृपया तुमचा ईमेल तपासून पुष्टी करा आणि नंतर लॉगिन करा.',
+    signInAccountBtn: 'लॉगिन / नवीन खाते (Supabase)',
+    continueDirectBtn: 'लॉगिन शिवाय थेट पुढे जा ->',
+
+    sellBuyTitle: 'आजचे बाजारभाव आणि कोठे विकावे',
+    sellBuySubtitle: 'तुमचे पीक निवडा आणि आजचे बाजारभाव, आज विकावे की साठवावे, व थेट खरेदीदार पहा.',
+    chooseCropPrompt: 'तुमचे पीक निवडा:',
+    todaysMandiTitle: 'आजचे बाजारभाव',
+    loadingRates: 'ताजे बाजारभाव लोड होत आहेत...',
+    bestRateBadge: 'सर्वोत्तम भाव',
+    perQuintal: '/ क्विंटल',
+    perKg: '/ किलो',
+    priceRangeLabel: 'आजची पातळी',
+    sellOrWaitTitle: 'आज विकायचे की थांबायचे?',
+    selectBatchLabel: 'तुमची बॅच',
+    waitDaysLabel: 'साठवणुकीचे दिवस',
+    dayUnit: 'दिवस',
+    daysUnit: 'दिवस',
+    bestAdviceLabel: 'तुमच्या पिकासाठी सर्वोत्तम सल्ला',
+    actionSellNow: 'आजच विक्री करा',
+    actionStoreSell: 'साठवा आणि नंतर विका',
+    actionProcess: 'कारखान्याला विका',
+    expectedProfitLabel: 'हातात येणारे अंदाजे पैसे',
+    safeRangeLabel: 'अंदाजे श्रेणी',
+    reserveStorageBtn: 'गोदाम बुक करा',
+    shareTruckBtn: 'शेअर्ड ट्रक बुक करा',
+    noBatchAdviceTitle: 'नफा पाहण्यासाठी आधी मुख्य पानावर पीक नोंदवा',
+    noBatchAdviceSub: 'मुख्य पानावर तुमचे पीक आणि क्विंटल भरा, मग येथे अचूक सल्ला दिसेल.',
+    otherOptionsLabel: 'इतर सुरक्षित पर्याय',
+    spoilsWarningLabel: 'धोकादायक — पोहोचण्यापूर्वी पीक खराब होऊ शकते',
+    directBuyersTitle: 'थेट खरेदीदार आणि कारखाने',
+    filterAllBuyers: 'सर्व',
+    filterLocalBuyers: 'स्थानिक खरेदीदार',
+    filterFactories: 'कारखाने',
+    filterFoodBanks: 'अन्न बँक',
+    acceptsUpTo: 'क्षमता',
+    callBuyerBtn: 'फोन करा',
+    noBuyersForCrop: 'सध्या या पिकासाठी खरेदीदार उपलब्ध नाहीत.',
+
+    step1ChooseCropTitle: '१. पीक आणि बॅच निवडा',
+    step2ChooseBuyerTitle: '२. खरेदीदार किंवा बाजार निवडा (कोठे विकावे)',
+    step3ChooseStorageTitle: '३. साठवणूक जागा निवडा (आज विकावे की गोदाम)',
+    step4ChooseTransportTitle: '४. वाहतूक निवडा (माल कसा पाठवायचा)',
+    step5PlanSummaryTitle: '५. तुमची निवडलेली योजना — पुढे काय करायचे',
+    selectBtn: 'निवडा',
+    selectedBtn: 'निवडले',
+    noStorageSellToday: 'गोदाम नको — आजच विका',
+    noStorageDesc: 'आजच शेतातून थेट पाठवा (₹० साठवणूक खर्च)',
+    freeSpaceLabel: 'जागा उपलब्ध',
+    chamberFullLabel: 'भरलेले',
+    costPerDayLabel: '/क्विंटल/दिवस',
+    transportSharedTitle: 'शेअर्ड ट्रक (सामायिक वाहतूक)',
+    transportSharedDesc: 'जवळच्या शेतकऱ्यांसोबत ट्रक शेअर करा व ₹११६/क्विंटल वाचवा (~₹२००/क्विंटल)',
+    transportSoloTitle: 'स्वतंत्र गाडी',
+    transportSoloDesc: 'थेट बाजारात स्वतंत्र वाहन (~₹३१६/क्विंटल)',
+    transportSelfTitle: 'खरेदीदार पिकअप / स्वतःचा ट्रॅक्टर',
+    transportSelfDesc: 'खरेदीदार शेतातून नेईल किंवा स्वतःची सोय (₹० खर्च)',
+    selectedBuyerLabel: 'खरेदीदार / बाजार',
+    selectedStorageLabel: 'साठवणूक',
+    selectedTransportLabel: 'वाहतूक',
+    confirmPlanBtn: 'माझी योजना पक्की करा व जतन करा',
+    savingPlanBtn: 'जतन होत आहे...',
+    planSavedTitle: 'तुमची योजना जतन झाली आहे!',
+    planSavedSub: 'तुमचा खरेदीदार, गोदाम बुकिंग आणि वाहतूक रेकॉर्डमध्ये जतन केले आहे.',
+    viewPassportBtn: 'QR पीक पासपोर्ट पहा',
+    quantityPreviewLabel: 'नियोजनाचे प्रमाण',
+    perDayShort: '/क्विंटल/दिवस',
+    mandiTabLabel: 'बाजार समित्या (APMC)',
+    directBuyerTabLabel: 'थेट खरेदीदार व कारखाने',
   },
 
   hi: {
@@ -398,6 +705,107 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     voiceFallbackPlaceholder: 'उदा. ६ क्विंटल टमाटर पुणे...',
     voiceApplyBtn: 'भरें',
     voiceMicUnsupported: 'माइक उपलब्ध नहीं है। ऊपर दिए गए उदाहरण पर टैप करें या लिखें।',
+
+    farmerIdLabel: 'किसान पहचान (ID)',
+    switchFarmerLabel: 'किसान खाता बदलें',
+    newFarmerBtn: '+ नया किसान ID',
+    newFarmerTitle: 'अपना किसान ID बनाएं',
+    newFarmerNamePlaceholder: 'किसान का पूरा नाम',
+    newFarmerVillagePlaceholder: 'गाँव (वैकल्पिक)',
+    createIdBtn: 'ID बनाएं',
+    creatingIdBtn: 'बन रहा है...',
+    greetingPrefix: 'नमस्कार',
+    noPassportTitle: 'अभी तक कोई फसल रिकॉर्ड नहीं है',
+    noPassportSub: 'अपना QR फसल पासपोर्ट पाने के लिए होम पेज पर फसल दर्ज करें।',
+    goLogHarvestBtn: 'फसल दर्ज करें',
+
+    loginSubtitle: 'अपनी फसल और मंडी जानकारी सुरक्षित रखने के लिए किसान खाते में लॉगिन करें।',
+    loginTab: 'लॉगिन करें',
+    registerTab: 'नया खाता बनाएं',
+    emailLabel: 'ईमेल पता',
+    emailPlaceholder: 'farmer@example.com',
+    passwordLabel: 'पासवर्ड',
+    passwordPlaceholder: 'पासवर्ड दर्ज करें',
+    passwordHint: 'कम से कम 6 अक्षर (डेटाबेस में एन्क्रिप्टेड)',
+    showPassword: 'दिखाएं',
+    hidePassword: 'छुपाएं',
+    signInBtn: 'लॉगिन करें',
+    signingInBtn: 'लॉगिन हो रहा है...',
+    createAccountBtn: 'नया किसान खाता बनाएं',
+    creatingAccountBtn: 'खाता बन रहा है...',
+    logoutBtn: 'लॉग आउट / दूसरा किसान',
+    securityBadgeLocal: 'एन्क्रिप्टेड पासवर्ड (scrypt) • लोकल डेटाबेस',
+    securityBadgeSupabase: 'Supabase Auth व RLS से सुरक्षित',
+    quickDemoLabel: 'परीक्षण खाते (त्वरित लॉगिन):',
+    confirmEmailNotice: 'खाता बन गया! कृपया ईमेल इनबॉक्स में पुष्टि करें और फिर लॉगिन करें।',
+    signInAccountBtn: 'लॉगिन / नया खाता (Supabase)',
+    continueDirectBtn: 'बिना लॉगिन सीधे आगे बढ़ें ->',
+
+    sellBuyTitle: 'आज के मंडी भाव और कहाँ बेचें',
+    sellBuySubtitle: 'अपनी फसल चुनें और आज के मंडी भाव, आज बेचें या रोकें, व सीधे खरीदार देखें।',
+    chooseCropPrompt: 'अपनी फसल चुनें:',
+    todaysMandiTitle: 'आज के मंडी भाव',
+    loadingRates: 'ताज़ा मंडी भाव लोड हो रहे हैं...',
+    bestRateBadge: 'सबसे अच्छा भाव',
+    perQuintal: '/ क्विंटल',
+    perKg: '/ किलो',
+    priceRangeLabel: 'आज का दायरा',
+    sellOrWaitTitle: 'आज बेचें या कुछ दिन रुकें?',
+    selectBatchLabel: 'आपका बैच',
+    waitDaysLabel: 'रुकने के दिन',
+    dayUnit: 'दिन',
+    daysUnit: 'दिन',
+    bestAdviceLabel: 'आपकी फसल के लिए सही सलाह',
+    actionSellNow: 'आज ही बेचें',
+    actionStoreSell: 'रखें और बाद में बेचें',
+    actionProcess: 'प्रोसेसिंग फैक्ट्री को बेचें',
+    expectedProfitLabel: 'हाथ में आने वाली अनुमानित रकम',
+    safeRangeLabel: 'अनुमानित दायरा',
+    reserveStorageBtn: 'कोल्ड स्टोरेज बुक करें',
+    shareTruckBtn: 'साझा ट्रक बुक करें',
+    noBatchAdviceTitle: 'सही मुनाफा जानने के लिए पहले होम पेज पर फसल दर्ज करें',
+    noBatchAdviceSub: 'होम पेज पर अपनी फसल और क्विंटल जोड़ें, फिर यहाँ पक्की सलाह दिखेगी।',
+    otherOptionsLabel: 'अन्य सुरक्षित विकल्प',
+    spoilsWarningLabel: 'असुरक्षित — मंडी पहुँचने से पहले फसल खराब हो सकती है',
+    directBuyersTitle: 'सीधे खरीदार और फैक्ट्रियाँ',
+    filterAllBuyers: 'सभी',
+    filterLocalBuyers: 'स्थानीय खरीदार',
+    filterFactories: 'फैक्ट्री',
+    filterFoodBanks: 'फूड बैंक',
+    acceptsUpTo: 'क्षमता',
+    callBuyerBtn: 'कॉल करें',
+    noBuyersForCrop: 'अभी इस फसल के लिए खरीदार सूचीबद्ध नहीं हैं।',
+
+    step1ChooseCropTitle: '१. फसल और बैच चुनें',
+    step2ChooseBuyerTitle: '२. खरीदार या मंडी चुनें (कहाँ बेचें)',
+    step3ChooseStorageTitle: '३. स्टोरेज चुनें (आज बेचें या कोल्ड स्टोर)',
+    step4ChooseTransportTitle: '४. परिवहन चुनें (फसल कैसे भेजें)',
+    step5PlanSummaryTitle: '५. आपकी चुनी हुई योजना — आगे क्या करें',
+    selectBtn: 'चुनें',
+    selectedBtn: 'चुना गया',
+    noStorageSellToday: 'स्टोरेज नहीं — आज ही बेचें',
+    noStorageDesc: 'आज सीधे खेत से भेजें (₹० स्टोरेज खर्च)',
+    freeSpaceLabel: 'जगह खाली',
+    chamberFullLabel: 'भरा हुआ',
+    costPerDayLabel: '/क्विंटल/दिन',
+    transportSharedTitle: 'साझा ट्रक पूलिंग',
+    transportSharedDesc: 'आसपास के किसानों के साथ ट्रक साझा करें (~₹२००/क्विंटल)',
+    transportSoloTitle: 'अकेली गाड़ी',
+    transportSoloDesc: 'सीधे मंडी जाने वाला अलग वाहन (~₹३१६/क्विंटल)',
+    transportSelfTitle: 'खरीदार पिकअप / अपना वाहन',
+    transportSelfDesc: 'खरीदार खेत से ले जाएगा या अपना ट्रैक्टर (₹० भाड़ा)',
+    selectedBuyerLabel: 'खरीदार / मंडी',
+    selectedStorageLabel: 'स्टोरेज',
+    selectedTransportLabel: 'परिवहन',
+    confirmPlanBtn: 'मेरी योजना पक्की करें व सहेजें',
+    savingPlanBtn: 'सहेजा जा रहा है...',
+    planSavedTitle: 'आपकी योजना सहेजी गई!',
+    planSavedSub: 'आपका खरीदार, स्टोरेज और परिवहन फसल रिकॉर्ड में सुरक्षित हो गया है।',
+    viewPassportBtn: 'QR फसल रिकॉर्ड देखें',
+    quantityPreviewLabel: 'योजना की मात्रा',
+    perDayShort: '/क्विंटल/दिन',
+    mandiTabLabel: 'APMC मंडियाँ',
+    directBuyerTabLabel: 'सीधे खरीदार व फैक्ट्रियाँ',
   },
 };
 

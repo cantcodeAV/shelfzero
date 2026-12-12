@@ -5,12 +5,18 @@ import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
 
 export const DispatchPage: React.FC = () => {
   const { lots } = useShelfZeroState();
-  const [selectedLotId, setSelectedLotId] = useState<string>('LOT-NSK-101');
+  const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.lot_id ?? '');
   const [holdDays, setHoldDays] = useState<number>(3);
   const [lambdaRisk, setLambdaRisk] = useState<number>(0.35);
 
+  useEffect(() => {
+    if (!lots.some((l) => l.lot_id === selectedLotId)) {
+      setSelectedLotId(lots[0]?.lot_id ?? '');
+    }
+  }, [lots, selectedLotId]);
+
   const { report, loading: decisionLoading } = useLotDecisions(
-    selectedLotId,
+    selectedLotId || null,
     holdDays,
     lambdaRisk,
   );
@@ -27,7 +33,7 @@ export const DispatchPage: React.FC = () => {
   const candidateLots = lots.filter(
     (l) => l.status === 'READY_FOR_DISPATCH' || l.status === 'HARVESTED' || l.lot_id.startsWith('LOT-NSK-20'),
   );
-  const [checkedIds, setCheckedIds] = useState<string[]>(['LOT-NSK-201', 'LOT-NSK-202', 'LOT-NSK-203']);
+  const [checkedIds, setCheckedIds] = useState<string[]>([]);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState<number>(0);
 
   // Sync checkedIds only when the set of READY_FOR_DISPATCH lot IDs actually changes (not on 2s ticks)
@@ -38,9 +44,7 @@ export const DispatchPage: React.FC = () => {
     .join(',');
 
   useEffect(() => {
-    if (readyIdsSignature) {
-      setCheckedIds(readyIdsSignature.split(','));
-    }
+    setCheckedIds(readyIdsSignature ? readyIdsSignature.split(',') : []);
   }, [readyIdsSignature]);
 
   useEffect(() => {

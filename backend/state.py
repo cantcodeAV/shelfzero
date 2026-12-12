@@ -38,6 +38,7 @@ from models import (
     CrisisType,
     DecisionReport,
     DispatchComparison,
+    FarmerPlanRequest,
     ForecastResponse,
     GapHeatmapBlock,
     HorizonComparisonPoint,
@@ -49,6 +50,7 @@ from models import (
     MarketNode,
     PassportAuditResponse,
     PassportResponse,
+    RecommendedAction,
     RescueApproveResponse,
     RescueCascadeResult,
     RescueOption,
@@ -345,27 +347,34 @@ class ShelfZeroStateManager:
         except Exception:
             pass
 
+    def hydrate_farmer_lots(self, batches: List[Lot]) -> None:
+        added = False
+        for lot in batches:
+            if lot.lot_id in self.lots:
+                continue
+            lot.is_real_batch = True
+            self.lots[lot.lot_id] = lot
+            self._persisted_lot_ids.add(lot.lot_id)
+            try:
+                num = int(lot.lot_id.split("-")[-1])
+                if num > self._lot_seq:
+                    self._lot_seq = num
+            except ValueError:
+                pass
+            self.ledger.append_event(
+                lot_id=lot.lot_id,
+                stage="HARVEST_LOGGED",
+                details=f"{lot.farmer_name} logged {lot.quantity_q}q Grade-{lot.grade} {lot.crop}",
+                ts=lot.harvest_ts,
+            )
+            added = True
+        if added:
+            self.sync_real_time_decay()
+
     def _load_persisted_farmer_batches(self) -> None:
         try:
             batches = load_farmer_batches()
-            for lot in batches:
-                lot.is_real_batch = True
-                self.lots[lot.lot_id] = lot
-                self._persisted_lot_ids.add(lot.lot_id)
-                try:
-                    num = int(lot.lot_id.split("-")[-1])
-                    if num > self._lot_seq:
-                        self._lot_seq = num
-                except ValueError:
-                    pass
-                self.ledger.append_event(
-                    lot_id=lot.lot_id,
-                    stage="HARVEST_LOGGED",
-                    details=f"{lot.farmer_name} logged {lot.quantity_q}q Grade-{lot.grade} {lot.crop}",
-                    ts=lot.harvest_ts,
-                )
-            if batches:
-                self.sync_real_time_decay()
+            self.hydrate_farmer_lots(batches)
         except Exception:
             pass
 
@@ -428,15 +437,17 @@ class ShelfZeroStateManager:
             distance_km=dist_km,
         )
         apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=now_iso)
-        if "PYTEST_CURRENT_TEST" not in os.environ and not req.farmer_id.startswith("FRM-DEMO-"):
+        if not req.farmer_id.startswith("FRM-DEMO-"):
             lot.is_real_batch = True
-            self._persisted_lot_ids.add(lot_id)
+            if "PYTEST_CURRENT_TEST" not in os.environ:
+                self._persisted_lot_ids.add(lot_id)
         self.lots[lot_id] = lot
 
         report = self.get_lot_decisions(lot_id, hold_days=3)
         lot.recommended_action = report.recommended_action
         lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
-        self._save_persisted_farmer_batches()
+        if "PYTEST_CURRENT_TEST" not in os.environ:
+            self._save_persisted_farmer_batches()
 
         self.ledger.append_event(
             lot_id=lot_id,
@@ -519,11 +530,34 @@ class ShelfZeroStateManager:
             created.append(lot)
         return created
 
+    def _is_owned_by_farmer(self, lot: Lot, farmer_id: Optional[str]) -> bool:
+        if not farmer_id:
+            return True
+        return lot.is_real_batch and lot.farmer_id == farmer_id
+
+    def assert_lot_owner(self, lot_id: str, farmer_id: Optional[str]) -> None:
+        if lot_id not in self.lots:
+            raise KeyError(f"Lot '{lot_id}' not found")
+        if farmer_id and not self._is_owned_by_farmer(self.lots[lot_id], farmer_id):
+            raise PermissionError(f"Access denied for lot '{lot_id}'")
+
     def pool_dispatch(
-        self, lot_ids: Optional[List[str]] = None, apply: bool = True
+        self,
+        lot_ids: Optional[List[str]] = None,
+        apply: bool = True,
+        farmer_id: Optional[str] = None,
     ) -> DispatchComparison:
         if lot_ids:
+            if farmer_id:
+                for lid in lot_ids:
+                    self.assert_lot_owner(lid, farmer_id)
             selected = [self.lots[lid] for lid in lot_ids if lid in self.lots]
+        elif farmer_id:
+            selected = [
+                l
+                for l in self.lots.values()
+                if l.status == "READY_FOR_DISPATCH" and self._is_owned_by_farmer(l, farmer_id)
+            ]
         else:
             selected = [
                 l for l in self.lots.values() if l.status == "READY_FOR_DISPATCH"
@@ -593,6 +627,8 @@ class ShelfZeroStateManager:
                             ),
                             ts=self.sim_time_iso,
                         )
+                    if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+                        save_farmer_batch(lot)
 
         return comparison
 
@@ -640,7 +676,59 @@ class ShelfZeroStateManager:
             ),
             ts=self.sim_time_iso,
         )
+        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+            save_farmer_batch(lot)
         return chamber
+
+    def apply_farmer_plan(
+        self,
+        lot_id: str,
+        req: FarmerPlanRequest,
+        farmer_id: Optional[str] = None,
+    ) -> Lot:
+        self.assert_lot_owner(lot_id, farmer_id)
+        lot = self.lots[lot_id]
+        storage_label = "No storage (Sell directly)"
+        if req.storage_chamber_id:
+            if lot.chamber_id != req.storage_chamber_id:
+                chamber = self.book_storage_slot(lot_id, req.storage_chamber_id)
+            else:
+                chamber = self._find_chamber(req.storage_chamber_id)
+            if chamber:
+                storage_label = f"{chamber.name} ({chamber.temp_c}°C)"
+
+        if req.buyer_type == "mandi" and req.buyer_id and any(
+            m.market_id == req.buyer_id for m in self.markets
+        ):
+            lot.destination_id = req.buyer_id
+
+        if req.offer_inr_per_q is not None and req.offer_inr_per_q > 0:
+            t_cost_q = (
+                200.0 if req.transport_mode == "shared" else (0.0 if req.transport_mode == "self" else 316.0)
+            )
+            lot.shelfzero_net_inr = round(max(0.0, (req.offer_inr_per_q - t_cost_q) * lot.quantity_q), 2)
+
+        lot.recommended_action = RecommendedAction(
+            action=f"{req.transport_mode.upper()} -> {req.buyer_name}",
+            target_market=req.buyer_name,
+            net_value_median_inr=lot.shelfzero_net_inr,
+            net_value_low_inr=round(lot.shelfzero_net_inr * 0.92, 2),
+            net_value_high_inr=round(lot.shelfzero_net_inr * 1.08, 2),
+            reason_code=f"Buyer: {req.buyer_name} | Storage: {storage_label} | Transport: {req.transport_mode}",
+        )
+
+        if req.transport_mode == "shared":
+            self.pool_dispatch(lot_ids=[lot_id], apply=True, farmer_id=farmer_id)
+
+        self.ledger.append_event(
+            lot_id=lot.lot_id,
+            stage="PLAN_CONFIRMED",
+            details=f"Buyer: {req.buyer_name} | Storage: {storage_label} | Transport: {req.transport_mode}",
+            ts=self.sim_time_iso,
+        )
+        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+            save_farmer_batch(lot)
+        return lot
 
     def inject_crisis(
         self, crisis_type: CrisisType, target_id: Optional[str] = None
@@ -967,6 +1055,8 @@ class ShelfZeroStateManager:
         self.active_waveform_replays = {}
 
         self._refresh_chamber_diagnostics()
+        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+            save_farmer_batch(lot)
         kpis, _ = compute_counterfactual_and_kpis(
             list(self.lots.values()),
             list(self.trucks.values()),
@@ -1141,7 +1231,9 @@ class ShelfZeroStateManager:
             raise KeyError(f"Lot '{lot_id}' not found")
         return self.ledger.audit_chain(lot_id, simulate_tamper=simulate_tamper)
 
-    def get_horizon_ledger(self, horizon_hours: int = 24) -> HorizonLedgerResponse:
+    def get_horizon_ledger(
+        self, horizon_hours: int = 24, farmer_id: Optional[str] = None
+    ) -> HorizonLedgerResponse:
         """
         Corridor-wide What-If Time Scrubber (Now=0h, +12h, +24h, +48h):
         Projects Shadow Naive Baseline (ambient storage + solo unpooled ₹316/q freight + unmanaged faults)
@@ -1150,7 +1242,10 @@ class ShelfZeroStateManager:
         amb_temp = float(self.tiers_cfg["metadata"]["ambient_temp_c"])
         amb_rh = float(self.tiers_cfg["metadata"]["ambient_rh_pct"])
         forecast = self.get_availability_forecast()
-        sorted_lots = sort_lots_fefo(list(self.lots.values()))
+        lots_scope = [
+            l for l in self.lots.values() if self._is_owned_by_farmer(l, farmer_id)
+        ]
+        sorted_lots = sort_lots_fefo(lots_scope)
 
         def _project_at(hrs: int) -> tuple[List[CounterfactualRow], float, float, float, float, float]:
             rows_h: List[CounterfactualRow] = []
@@ -1283,11 +1378,17 @@ class ShelfZeroStateManager:
         if not selected_rows:
             selected_rows, _, sel_sz_spoil, sel_naive_inr, sel_sz_inr, sel_kg_saved = _project_at(horizon_hours)
 
+        visible_lot_ids = {l.lot_id for l in sorted_lots}
+        trucks_scope = (
+            [t for t in self.trucks.values() if any(lid in visible_lot_ids for lid in t.lot_ids)]
+            if farmer_id
+            else list(self.trucks.values())
+        )
         base_kpis, _ = compute_counterfactual_and_kpis(
             sorted_lots,
-            list(self.trucks.values()),
-            self.latest_pooling,
-            self.alert_to_action_samples,
+            trucks_scope,
+            None if farmer_id else self.latest_pooling,
+            [] if farmer_id else self.alert_to_action_samples,
         )
         tot_qty = sum(l.quantity_q for l in sorted_lots) or 1.0
         projected_kpis = KPIs(
@@ -1389,28 +1490,67 @@ class ShelfZeroStateManager:
         self._refresh_chamber_diagnostics()
         return self.get_state_snapshot()
 
-    def get_state_snapshot(self) -> StateSnapshot:
-        sorted_lots = sort_lots_fefo(list(self.lots.values()))
-        kpis, ledger_rows = compute_counterfactual_and_kpis(
-            sorted_lots,
-            list(self.trucks.values()),
-            self.latest_pooling,
-            self.alert_to_action_samples,
-        )
+    def get_state_snapshot(self, farmer_id: Optional[str] = None) -> StateSnapshot:
+        lots_scope = [
+            l for l in self.lots.values() if self._is_owned_by_farmer(l, farmer_id)
+        ]
+        sorted_lots = sort_lots_fefo(lots_scope)
+        visible_lot_ids = {l.lot_id for l in sorted_lots}
+
+        if farmer_id:
+            scoped_hubs = copy.deepcopy(self.hubs)
+            for h in scoped_hubs:
+                for ch in h.chambers:
+                    ch.lot_ids = [lid for lid in ch.lot_ids if lid in visible_lot_ids]
+
+            scoped_trucks: List[Truck] = []
+            for t in self.trucks.values():
+                owned_ids = [lid for lid in t.lot_ids if lid in visible_lot_ids]
+                if owned_ids:
+                    t_copy = t.model_copy(deep=True)
+                    t_copy.lot_ids = owned_ids
+                    scoped_trucks.append(t_copy)
+
+            scoped_alerts = [a for a in self.alerts if a.lot_id in visible_lot_ids][:25]
+            scoped_wa = [w for w in self.whatsapp_messages if w.lot_id in visible_lot_ids][:25]
+            scoped_crisis = (
+                self.active_crisis
+                if (self.active_crisis and self.active_crisis.primary_lot_id in visible_lot_ids)
+                else None
+            )
+            kpis, ledger_rows = compute_counterfactual_and_kpis(
+                sorted_lots,
+                scoped_trucks,
+                None,
+                [],
+            )
+        else:
+            scoped_hubs = self.hubs
+            scoped_trucks = list(self.trucks.values())
+            scoped_alerts = self.alerts[:25]
+            scoped_wa = self.whatsapp_messages[:25]
+            scoped_crisis = self.active_crisis
+            kpis, ledger_rows = compute_counterfactual_and_kpis(
+                sorted_lots,
+                scoped_trucks,
+                self.latest_pooling,
+                self.alert_to_action_samples,
+            )
+
         return StateSnapshot(
             sim_time=self.sim_time_iso,
             tick_count=self.tick_count,
             virtual_mode=self.virtual_mode,
             lots=sorted_lots,
-            hubs=self.hubs,
+            hubs=scoped_hubs,
             markets=self.markets,
-            trucks=list(self.trucks.values()),
+            trucks=scoped_trucks,
             kpis=kpis,
-            alerts=self.alerts[:25],
+            alerts=scoped_alerts,
             secondary_buyers=self.secondary_buyers,
-            whatsapp_messages=self.whatsapp_messages[:25],
+            whatsapp_messages=scoped_wa,
             gap_heatmap=self.gap_heatmap,
             counterfactual_ledger=ledger_rows,
             assumptions=self.assumptions,
-            active_crisis=self.active_crisis,
+            active_crisis=scoped_crisis,
         )

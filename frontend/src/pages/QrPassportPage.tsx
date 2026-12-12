@@ -3,6 +3,8 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Icon } from '../components/ui/Icon';
 import { usePassport, useShelfZeroState } from '../hooks';
+import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
+import { FARMER_T } from '../utils/farmerTranslations';
 import { shelfZeroApi } from '../services/api';
 import { friendlyCrop, friendlyPlace, friendlyStage } from '../utils/friendlyNames';
 import type { PassportAuditResponse } from '../types/shelfzero';
@@ -10,10 +12,12 @@ import type { PassportAuditResponse } from '../types/shelfzero';
 export const QrPassportPage: React.FC = () => {
   const { lotId: routeLotId } = useParams<{ lotId?: string }>();
   const navigate = useNavigate();
-  const { lots, trucks } = useShelfZeroState();
+  const { lots, trucks, role } = useShelfZeroState();
+  const { language } = useSiteLanguage();
+  const t = FARMER_T[language];
 
-  const activeLotId = routeLotId ?? 'LOT-NSK-104';
-  const { passport, loading, refetch } = usePassport(activeLotId);
+  const activeLotId = routeLotId ?? lots[0]?.lot_id ?? '';
+  const { passport, loading, error, refetch } = usePassport(activeLotId || null);
   const [auditResult, setAuditResult] = useState<PassportAuditResponse | null>(null);
   const [auditing, setAuditing] = useState<boolean>(false);
 
@@ -41,6 +45,32 @@ export const QrPassportPage: React.FC = () => {
   };
 
   const chainValid = auditResult ? auditResult.chain_valid : (passport?.chain_valid ?? true);
+
+  if (!activeLotId || (role === 'farmer' && !loading && !passport && error)) {
+    return (
+      <div className="mx-auto max-w-2xl p-6">
+        <section className="rounded-sm border border-border bg-surface p-8 text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-moss-tint text-moss">
+            <Icon name="shield" className="h-6 w-6" />
+          </div>
+          <h1 className="mt-3 font-heading text-xl font-semibold text-soil">
+            {t.noPassportTitle}
+          </h1>
+          <p className="mt-1.5 text-sm text-ink-muted">
+            {error ? error : t.noPassportSub}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/')}
+            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
+          >
+            <Icon name="sprout" className="h-4 w-4" />
+            <span>{t.goLogHarvestBtn}</span>
+          </button>
+        </section>
+      </div>
+    );
+  }
 
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
@@ -161,26 +191,24 @@ export const QrPassportPage: React.FC = () => {
               return (
                 <div
                   key={blk.event_id}
-                  className={`relative rounded-sm border p-4 ${
-                    isCompromised
-                      ? 'border-brick bg-brick-tint'
-                      : isRescue
+                  className={`relative rounded-sm border p-4 ${isCompromised
+                    ? 'border-brick bg-brick-tint'
+                    : isRescue
                       ? 'border-moss bg-moss-tint'
                       : isCrisis
-                      ? 'border-ochre bg-ochre-tint'
-                      : 'border-border bg-bg'
-                  }`}
+                        ? 'border-ochre bg-ochre-tint'
+                        : 'border-border bg-bg'
+                    }`}
                 >
                   <span
-                    className={`absolute -left-[25px] top-5 h-3.5 w-3.5 rounded-sm border-2 border-surface ${
-                      isCompromised
-                        ? 'bg-brick'
-                        : isRescue
+                    className={`absolute -left-[25px] top-5 h-3.5 w-3.5 rounded-sm border-2 border-surface ${isCompromised
+                      ? 'bg-brick'
+                      : isRescue
                         ? 'bg-moss'
                         : isCrisis
-                        ? 'bg-ochre'
-                        : 'bg-soil'
-                    }`}
+                          ? 'bg-ochre'
+                          : 'bg-soil'
+                      }`}
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -189,13 +217,12 @@ export const QrPassportPage: React.FC = () => {
                         Step {idx + 1}
                       </span>
                       <span
-                        className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                          isRescue
-                            ? 'bg-moss text-surface'
-                            : isCrisis
+                        className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${isRescue
+                          ? 'bg-moss text-surface'
+                          : isCrisis
                             ? 'bg-brick text-surface'
                             : 'border border-border bg-surface text-ink'
-                        }`}
+                          }`}
                       >
                         {friendlyStage(blk.stage)}
                       </span>
@@ -218,38 +245,38 @@ export const QrPassportPage: React.FC = () => {
                 Transport &amp; Handover
               </div>
 
-            {assignedTruck ? (
-              <div className="mt-3 space-y-2 rounded-sm border border-border bg-bg p-4 text-base">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-ink">{friendlyPlace(assignedTruck.truck_id)}</span>
-                  {assignedTruck.rerouted && (
-                    <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
-                      Rerouted
-                    </span>
-                  )}
+              {assignedTruck ? (
+                <div className="mt-3 space-y-2 rounded-sm border border-border bg-bg p-4 text-base">
+                  <div className="flex items-center justify-between">
+                    <span className="font-bold text-ink">{friendlyPlace(assignedTruck.truck_id)}</span>
+                    {assignedTruck.rerouted && (
+                      <span className="rounded-full bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
+                        Rerouted
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-sm text-ink-muted">
+                    Driver: <strong className="text-ink">{assignedTruck.driver_name}</strong>
+                    <br />
+                    Vehicle: {assignedTruck.vehicle_type}
+                    <br />
+                    Destination: <strong className="text-moss">{friendlyPlace(assignedTruck.destination_id)}</strong>
+                    <br />
+                    Travel time: <strong className="tabular-nums text-ink">{assignedTruck.eta_hours}h</strong>
+                    <br />
+                    Conditions:{' '}
+                    <strong className="tabular-nums text-ink">
+                      {assignedTruck.temp_c}°C / {assignedTruck.rh_pct}% RH
+                    </strong>
+                  </div>
                 </div>
-                <div className="text-sm text-ink-muted">
-                  Driver: <strong className="text-ink">{assignedTruck.driver_name}</strong>
-                  <br />
-                  Vehicle: {assignedTruck.vehicle_type}
-                  <br />
-                  Destination: <strong className="text-moss">{friendlyPlace(assignedTruck.destination_id)}</strong>
-                  <br />
-                  Travel time: <strong className="tabular-nums text-ink">{assignedTruck.eta_hours}h</strong>
-                  <br />
-                  Conditions:{' '}
-                  <strong className="tabular-nums text-ink">
-                    {assignedTruck.temp_c}°C / {assignedTruck.rh_pct}% RH
-                  </strong>
+              ) : (
+                <div className="mt-3 rounded-sm border border-border bg-bg p-4 text-base text-ink-muted">
+                  Currently at{' '}
+                  <strong className="text-moss">{friendlyPlace(lot?.location.node_id)}</strong> ({lot?.storage_tier})
+                  waiting for dispatch to <strong className="text-ink">{friendlyPlace(lot?.destination_id)}</strong>.
                 </div>
-              </div>
-            ) : (
-              <div className="mt-3 rounded-sm border border-border bg-bg p-4 text-base text-ink-muted">
-                Currently at{' '}
-                <strong className="text-moss">{friendlyPlace(lot?.location.node_id)}</strong> ({lot?.storage_tier})
-                waiting for dispatch to <strong className="text-ink">{friendlyPlace(lot?.destination_id)}</strong>.
-              </div>
-            )}
+              )}
             </div>
 
             {lot && (

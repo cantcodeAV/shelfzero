@@ -6,6 +6,29 @@ export type CrisisType = 'compressor_fail' | 'door_open' | 'highway_jam' | 'ethy
 export type UserRole = 'command_operator' | 'hub_manager' | 'dispatcher' | 'auditor' | 'farmer';
 export type FarmerLanguage = 'mr' | 'hi' | 'en';
 
+export interface FarmerProfile {
+  farmer_id: string;
+  farmer_name: string;
+  village: string;
+  email?: string;
+}
+
+export interface FarmerAuthResponse {
+  farmer_id: string;
+  farmer_name: string;
+  email: string;
+  village: string;
+  access_token: string | null;
+  provider: 'supabase' | 'local_sqlite' | string;
+  requires_email_confirmation: boolean;
+}
+
+export interface AuthConfigResponse {
+  provider: string;
+  supabase_configured: boolean;
+  demo_accounts_enabled: boolean;
+}
+
 export interface Location {
   lat: number;
   lng: number;
