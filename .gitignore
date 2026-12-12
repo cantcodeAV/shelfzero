@@ -29,3 +29,6 @@ ml_research/data/
 *.pt
 *.ckpt
 *.part
+
+# Speech ASR weights (~0.9 GB) stay out of Git; metadata.json is tracked
+ml_research/artifacts/speech/**/model.safetensors

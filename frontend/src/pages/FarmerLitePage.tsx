@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
+import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
 import { useFarmerActions } from '../hooks';
 import { friendlyMessage } from '../utils/friendlyNames';
 import type { CropType, FarmerLanguage, GradeType, StorageTierType } from '../types/shelfzero';
@@ -225,6 +226,9 @@ export const FarmerLitePage: React.FC = () => {
             <span>{copy.submitBtn}</span>
           </button>
         </form>
+
+        {/* Tomato photo check (tomato-r3b-v1) */}
+        <TomatoPhotoCheck language={language} />
       </div>
 
       {/* RIGHT: Vernacular Advisory Messages */}

@@ -12,3 +12,7 @@ python-multipart>=0.0.9
 imageio-ffmpeg>=0.5.1
 torch>=2.5.0
 openai-whisper @ git+https://github.com/openai/whisper.git
+transformers>=4.46.0
+safetensors>=0.4.0
+onnxruntime>=1.19.0
+pillow>=10.0.0

@@ -1,0 +1,740 @@
+{
+ "model_id": "shelfzero-market",
+ "model_version": "market-r2-v2",
+ "created_utc": "2026-12-12T10:33:18.718210+00:00",
+ "code_version": "83543797df460a6643f29afe0a84dd0c87ea7448",
+ "spec": "ml_research/market/R2_SPEC.json",
+ "spec_sha256": "b2c04397db94c5ef3c850c702c8e1935f75f2c5656bb415a61edd9859b282b4c",
+ "panel_sha256": "9fe359a220c957b233f2ebc981273a22cf3255bacc7361810013b1c1e64fec1d",
+ "selected_family": "lgb",
+ "selection": {
+  "val_mae_by_family": {
+   "lgb": 189.10618352688417,
+   "xgb": 189.10679317813484,
+   "cb": 191.454619925988
+  },
+  "selected_family": "lgb",
+  "promotion_rows": [
+   {
+    "scope": "ALL",
+    "n": 122345,
+    "model": "lgb",
+    "model_MAE": 229.78468767135715,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 234.9271208826993,
+    "rel_gain_pct": 2.188948296825133,
+    "diff_MAE": -5.142433211342166,
+    "diff_CI95": [
+     -9.970108533709364,
+     -1.0891945279603918
+    ]
+   },
+   {
+    "scope": "MANDI_onion",
+    "n": 46919,
+    "model": "lgb",
+    "model_MAE": 221.35741575021348,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 233.20833421040678,
+    "rel_gain_pct": 5.081687367785525,
+    "diff_MAE": -11.850918460193299,
+    "diff_CI95": [
+     -22.95252995651972,
+     -3.04400648136597
+    ]
+   },
+   {
+    "scope": "MANDI_potato",
+    "n": 24668,
+    "model": "lgb",
+    "model_MAE": 117.98628501524166,
+    "strongest_baseline": "b_rollmed7",
+    "baseline_MAE": 113.84428958728476,
+    "rel_gain_pct": -3.6382988053003995,
+    "diff_MAE": 4.1419954279569,
+    "diff_CI95": [
+     -0.4106188712136742,
+     9.62898557236248
+    ]
+   },
+   {
+    "scope": "MANDI_tomato",
+    "n": 41365,
+    "model": "lgb",
+    "model_MAE": 328.7603711206897,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 321.8228875588394,
+    "rel_gain_pct": -2.1556837099045323,
+    "diff_MAE": 6.937483561850286,
+    "diff_CI95": [
+     1.8632493138799135,
+     12.823801581313374
+    ]
+   },
+   {
+    "scope": "STATE_onion",
+    "n": 3139,
+    "model": "lgb",
+    "model_MAE": 122.59556305675562,
+    "strongest_baseline": "b_persist",
+    "baseline_MAE": 121.37285592008371,
+    "rel_gain_pct": -1.0073975168525262,
+    "diff_MAE": 1.2227071366719144,
+    "diff_CI95": [
+     -4.903114939164203,
+     6.908252622130631
+    ]
+   },
+   {
+    "scope": "STATE_potato",
+    "n": 3126,
+    "model": "lgb",
+    "model_MAE": 63.12337039052901,
+    "strongest_baseline": "b_legacy_ridge",
+    "baseline_MAE": 60.10728385893559,
+    "rel_gain_pct": -5.017838667725871,
+    "diff_MAE": 3.016086531593423,
+    "diff_CI95": [
+     -0.8555938977051637,
+     6.592214754082936
+    ]
+   },
+   {
+    "scope": "STATE_tomato",
+    "n": 3128,
+    "model": "lgb",
+    "model_MAE": 203.11044281606965,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 202.211256812844,
+    "rel_gain_pct": -0.44467653156317066,
+    "diff_MAE": 0.8991860032256511,
+    "diff_CI95": [
+     -7.224740082675049,
+     7.159646406448409
+    ]
+   }
+  ]
+ },
+ "classifier_families": {
+  "crash": "xgb",
+  "glut": "lgb"
+ },
+ "series": {
+  "tomato|MH_STATE": {
+   "crop": "tomato",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5"
+  },
+  "onion|MH_STATE": {
+   "crop": "onion",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94"
+  },
+  "potato|MH_STATE": {
+   "crop": "potato",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502"
+  },
+  "onion|167": {
+   "crop": "onion",
+   "market": "Yeola",
+   "market_id": 167,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1015
+  },
+  "onion|168": {
+   "crop": "onion",
+   "market": "Nasik",
+   "market_id": 168,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1202
+  },
+  "onion|169": {
+   "crop": "onion",
+   "market": "Lasalgaon",
+   "market_id": 169,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1226
+  },
+  "onion|170": {
+   "crop": "onion",
+   "market": "Pimpalgaon",
+   "market_id": 170,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1315
+  },
+  "onion|172": {
+   "crop": "onion",
+   "market": "Pune",
+   "market_id": 172,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1370
+  },
+  "onion|176": {
+   "crop": "onion",
+   "market": "Solapur",
+   "market_id": 176,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 1208
+  },
+  "onion|177": {
+   "crop": "onion",
+   "market": "Kalyan",
+   "market_id": 177,
+   "district": "Thane",
+   "wx": "pune",
+   "train_price_days": 1050
+  },
+  "onion|574": {
+   "crop": "onion",
+   "market": "Chandvad",
+   "market_id": 574,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1122
+  },
+  "onion|575": {
+   "crop": "onion",
+   "market": "Manmad",
+   "market_id": 575,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1228
+  },
+  "onion|577": {
+   "crop": "onion",
+   "market": "Manchar",
+   "market_id": 577,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 758
+  },
+  "onion|848": {
+   "crop": "onion",
+   "market": "Sangamner",
+   "market_id": 848,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 937
+  },
+  "onion|1431": {
+   "crop": "onion",
+   "market": "Kopargaon",
+   "market_id": 1431,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 1032
+  },
+  "onion|1447": {
+   "crop": "onion",
+   "market": "Kalvan",
+   "market_id": 1447,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 926
+  },
+  "onion|1448": {
+   "crop": "onion",
+   "market": "Nandgaon",
+   "market_id": 1448,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 905
+  },
+  "onion|1459": {
+   "crop": "onion",
+   "market": "Karad",
+   "market_id": 1459,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1224
+  },
+  "onion|1462": {
+   "crop": "onion",
+   "market": "Satara",
+   "market_id": 1462,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1046
+  },
+  "onion|1464": {
+   "crop": "onion",
+   "market": "Vai",
+   "market_id": 1464,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1089
+  },
+  "onion|1467": {
+   "crop": "onion",
+   "market": "Mangal Wedha",
+   "market_id": 1467,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 725
+  },
+  "onion|1801": {
+   "crop": "onion",
+   "market": "Satana",
+   "market_id": 1801,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 793
+  },
+  "onion|1815": {
+   "crop": "onion",
+   "market": "Sinner",
+   "market_id": 1815,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 918
+  },
+  "onion|2073": {
+   "crop": "onion",
+   "market": "Devala",
+   "market_id": 2073,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 996
+  },
+  "onion|2382": {
+   "crop": "onion",
+   "market": "Rahata",
+   "market_id": 2382,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 841
+  },
+  "onion|2484": {
+   "crop": "onion",
+   "market": "Lasalgaon(Niphad)",
+   "market_id": 2484,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1186
+  },
+  "onion|2487": {
+   "crop": "onion",
+   "market": "Dindori(Vani)",
+   "market_id": 2487,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 997
+  },
+  "onion|2488": {
+   "crop": "onion",
+   "market": "Pimpalgaon Baswant(Saykheda)",
+   "market_id": 2488,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1088
+  },
+  "onion|2493": {
+   "crop": "onion",
+   "market": "Khed(Chakan)",
+   "market_id": 2493,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 773
+  },
+  "onion|2494": {
+   "crop": "onion",
+   "market": "Pune(Pimpri)",
+   "market_id": 2494,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1404
+  },
+  "onion|2495": {
+   "crop": "onion",
+   "market": "Pune(Khadiki)",
+   "market_id": 2495,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1420
+  },
+  "onion|3108": {
+   "crop": "onion",
+   "market": "Vashi New Mumbai",
+   "market_id": 3108,
+   "district": "Mumbai",
+   "wx": "pune",
+   "train_price_days": 1323
+  },
+  "onion|4750": {
+   "crop": "onion",
+   "market": "Lasalgaon(Vinchur)",
+   "market_id": 4750,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 908
+  },
+  "onion|4751": {
+   "crop": "onion",
+   "market": "Pune(Manjri)",
+   "market_id": 4751,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 940
+  },
+  "onion|4752": {
+   "crop": "onion",
+   "market": "Pune(Moshi)",
+   "market_id": 4752,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 999
+  },
+  "potato|168": {
+   "crop": "potato",
+   "market": "Nasik",
+   "market_id": 168,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1263
+  },
+  "potato|172": {
+   "crop": "potato",
+   "market": "Pune",
+   "market_id": 172,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1390
+  },
+  "potato|176": {
+   "crop": "potato",
+   "market": "Solapur",
+   "market_id": 176,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 1269
+  },
+  "potato|177": {
+   "crop": "potato",
+   "market": "Kalyan",
+   "market_id": 177,
+   "district": "Thane",
+   "wx": "pune",
+   "train_price_days": 932
+  },
+  "potato|1435": {
+   "crop": "potato",
+   "market": "Shrirampur",
+   "market_id": 1435,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 1357
+  },
+  "potato|1462": {
+   "crop": "potato",
+   "market": "Satara",
+   "market_id": 1462,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1014
+  },
+  "potato|1803": {
+   "crop": "potato",
+   "market": "Rahuri",
+   "market_id": 1803,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 819
+  },
+  "potato|1806": {
+   "crop": "potato",
+   "market": "Akluj",
+   "market_id": 1806,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 1110
+  },
+  "potato|2382": {
+   "crop": "potato",
+   "market": "Rahata",
+   "market_id": 2382,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 908
+  },
+  "potato|2493": {
+   "crop": "potato",
+   "market": "Khed(Chakan)",
+   "market_id": 2493,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 834
+  },
+  "potato|2495": {
+   "crop": "potato",
+   "market": "Pune(Khadiki)",
+   "market_id": 2495,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1406
+  },
+  "potato|3108": {
+   "crop": "potato",
+   "market": "Vashi New Mumbai",
+   "market_id": 3108,
+   "district": "Mumbai",
+   "wx": "pune",
+   "train_price_days": 1376
+  },
+  "potato|4751": {
+   "crop": "potato",
+   "market": "Pune(Manjri)",
+   "market_id": 4751,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 818
+  },
+  "potato|4752": {
+   "crop": "potato",
+   "market": "Pune(Moshi)",
+   "market_id": 4752,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1045
+  },
+  "tomato|162": {
+   "crop": "tomato",
+   "market": "Mumbai",
+   "market_id": 162,
+   "district": "Mumbai",
+   "wx": "pune",
+   "train_price_days": 1058
+  },
+  "tomato|168": {
+   "crop": "tomato",
+   "market": "Nasik",
+   "market_id": 168,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1048
+  },
+  "tomato|170": {
+   "crop": "tomato",
+   "market": "Pimpalgaon",
+   "market_id": 170,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1259
+  },
+  "tomato|172": {
+   "crop": "tomato",
+   "market": "Pune",
+   "market_id": 172,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1386
+  },
+  "tomato|176": {
+   "crop": "tomato",
+   "market": "Solapur",
+   "market_id": 176,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 1275
+  },
+  "tomato|177": {
+   "crop": "tomato",
+   "market": "Kalyan",
+   "market_id": 177,
+   "district": "Thane",
+   "wx": "pune",
+   "train_price_days": 1042
+  },
+  "tomato|574": {
+   "crop": "tomato",
+   "market": "Chandvad",
+   "market_id": 574,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1128
+  },
+  "tomato|579": {
+   "crop": "tomato",
+   "market": "Pandharpur",
+   "market_id": 579,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 846
+  },
+  "tomato|848": {
+   "crop": "tomato",
+   "market": "Sangamner",
+   "market_id": 848,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 1171
+  },
+  "tomato|1435": {
+   "crop": "tomato",
+   "market": "Shrirampur",
+   "market_id": 1435,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 1348
+  },
+  "tomato|1459": {
+   "crop": "tomato",
+   "market": "Karad",
+   "market_id": 1459,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1321
+  },
+  "tomato|1461": {
+   "crop": "tomato",
+   "market": "Phaltan",
+   "market_id": 1461,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 952
+  },
+  "tomato|1462": {
+   "crop": "tomato",
+   "market": "Satara",
+   "market_id": 1462,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1367
+  },
+  "tomato|1464": {
+   "crop": "tomato",
+   "market": "Vai",
+   "market_id": 1464,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 1470
+  },
+  "tomato|1467": {
+   "crop": "tomato",
+   "market": "Mangal Wedha",
+   "market_id": 1467,
+   "district": "Solapur",
+   "wx": "solapur",
+   "train_price_days": 1412
+  },
+  "tomato|1803": {
+   "crop": "tomato",
+   "market": "Rahuri",
+   "market_id": 1803,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 778
+  },
+  "tomato|1831": {
+   "crop": "tomato",
+   "market": "Patan",
+   "market_id": 1831,
+   "district": "Satara",
+   "wx": "pune",
+   "train_price_days": 919
+  },
+  "tomato|2382": {
+   "crop": "tomato",
+   "market": "Rahata",
+   "market_id": 2382,
+   "district": "Ahmadnagar",
+   "wx": "nashik",
+   "train_price_days": 912
+  },
+  "tomato|2493": {
+   "crop": "tomato",
+   "market": "Khed(Chakan)",
+   "market_id": 2493,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1133
+  },
+  "tomato|2494": {
+   "crop": "tomato",
+   "market": "Pune(Pimpri)",
+   "market_id": 2494,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1543
+  },
+  "tomato|2495": {
+   "crop": "tomato",
+   "market": "Pune(Khadiki)",
+   "market_id": 2495,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1521
+  },
+  "tomato|3960": {
+   "crop": "tomato",
+   "market": "Junnar(Narayangaon)",
+   "market_id": 3960,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1489
+  },
+  "tomato|4751": {
+   "crop": "tomato",
+   "market": "Pune(Manjri)",
+   "market_id": 4751,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1034
+  },
+  "tomato|4752": {
+   "crop": "tomato",
+   "market": "Pune(Moshi)",
+   "market_id": 4752,
+   "district": "Pune",
+   "wx": "pune",
+   "train_price_days": 1051
+  }
+ },
+ "files": {
+  "price_q10": {
+   "path": "price_lgb_q10.txt",
+   "sha256": "f8767b9486e7c76fd494c731beda3c84428d3a3bc2e3524a40d4aca6ea88ac50"
+  },
+  "price_q50": {
+   "path": "price_lgb_q50.txt",
+   "sha256": "4e82edb0d065ea770bc4f48bd31c2802017fbe4371a0e31a5df38db92c21677f"
+  },
+  "price_q90": {
+   "path": "price_lgb_q90.txt",
+   "sha256": "2222269cfbcbc9be5bf735db9760ba60b412fe7e50286f9bcfaa5ed7da3664cd"
+  },
+  "crash": {
+   "path": "xgb_crash.json",
+   "sha256": "0d72e861cbad48c7bd9121277fe4cc5e401697ec3b8b5d32aba0ca2985a02605"
+  },
+  "glut": {
+   "path": "lgb_glut.txt",
+   "sha256": "16cdd6baeb8e4183e845e292cc5c6f72079b9af50bf986f470d4ad74b0d25476"
+  },
+  "arrival_q50": {
+   "path": "arrival_lgb_q50.txt",
+   "sha256": "7623b690db9e21b3b80655a976852bb7edbcd4942cf10a4e1a780cddf4244d3c"
+  }
+ },
+ "runtime_versions": {
+  "lightgbm": "4.7.0",
+  "xgboost": "3.4.1",
+  "catboost": "1.2.10",
+  "numpy": "2.5.4",
+  "pandas": "3.1.2"
+ },
+ "seed": 0,
+ "status": "see MODEL_CARD promotion decision"
+}

@@ -1,0 +1,53 @@
+{
+ "artifact_tag": "asr-r7-v1",
+ "base_model": "openai/whisper-small",
+ "languages": [
+  "mr",
+  "hi"
+ ],
+ "training_data": "IndicVoices (AI4Bharat) Marathi+Hindi, ~93 h, speaker-disjoint custom split",
+ "selection": "best dev mean WER at step 4270 of 6836 (stopped early by time limit)",
+ "text_normalisation_for_metrics": "NFC, punctuation removed",
+ "test": {
+  "hindi": {
+   "n": 2823,
+   "WER": 0.1696112569928074,
+   "CER": 0.11306551071493987
+  },
+  "marathi": {
+   "n": 2182,
+   "WER": 0.18699872637774947,
+   "CER": 0.1252685750570376
+  },
+  "mean_WER": 0.17830499168527844
+ },
+ "dev": {
+  "hindi": {
+   "n": 1836,
+   "WER": 0.1525489925793186,
+   "CER": 0.10134088464840012
+  },
+  "marathi": {
+   "n": 987,
+   "WER": 0.16421376345435718,
+   "CER": 0.10848012449858463
+  },
+  "mean_WER": 0.15838137801683788
+ },
+ "zero_shot_whisper_small_test": {
+  "hindi": {
+   "n": 2823,
+   "WER": 1.0566131978536362,
+   "CER": 0.8373221808413212
+  },
+  "marathi": {
+   "n": 2182,
+   "WER": 1.1251592027813155,
+   "CER": 0.8620391768866705
+  },
+  "mean_WER": 1.0908862003174757
+ },
+ "weights_in_git": false,
+ "weights_location_note": "Weights (~0.9 GB) are not committed. Put this folder at ml_research/artifacts/speech/asr-r7-v1 or set SHELFZERO_ASR_DIR; otherwise the backend falls back to openai-whisper.",
+ "model_safetensors_sha256": "87e748ab663b059cbc076527117d4534ffe477f3ae9363163cef0c812b284632"
+}

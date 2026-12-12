@@ -13,6 +13,7 @@ import type {
   IotTelemetryResponse,
   Lot,
   LotCreateRequest,
+  MarketOutlookResponse,
   PassportAuditResponse,
   PassportResponse,
   RescueApproveRequest,
@@ -22,6 +23,7 @@ import type {
   StateSnapshot,
   StorageBookRequest,
   StorageChamber,
+  TomatoPhotoAssessResponse,
   VoiceParseResponse,
   VoiceTranscribeResponse,
 } from '../types/shelfzero';
@@ -258,6 +260,19 @@ export const shelfZeroApi = {
     request<VoiceParseResponse>('/api/ml/voice/parse', {
       method: 'POST',
       body: JSON.stringify({ text }),
+    }),
+
+  getMarketOutlook: (crop?: CropType, market?: string): Promise<MarketOutlookResponse> => {
+    const q = new URLSearchParams();
+    if (crop) q.set('crop', crop);
+    if (market) q.set('market', market);
+    return request<MarketOutlookResponse>(`/api/ml/market/outlook?${q.toString()}`);
+  },
+
+  assessTomatoPhoto: (imageBase64: string): Promise<TomatoPhotoAssessResponse> =>
+    request<TomatoPhotoAssessResponse>('/api/ml/vision/assess', {
+      method: 'POST',
+      body: JSON.stringify({ image_base64: imageBase64 }),
     }),
 
   transcribeVoiceAudio: async (

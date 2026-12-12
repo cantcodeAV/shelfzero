@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { MarketRiskCard } from '../ml/MarketRiskCard';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import { Icon } from '../ui/Icon';
@@ -378,6 +379,9 @@ export const FarmerSellBuyView: React.FC = () => {
           )}
         </div>
       </section>
+
+      {/* Price range and risk this week (market-r2-v2) */}
+      <MarketRiskCard crop={crop} />
 
       {/* STEP 2: SELECT BUYER OR MANDI */}
       <section className="rounded-[18px] border border-border bg-surface p-5 shadow-sm">

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Icon } from '../ui/Icon';
 import { shelfZeroApi } from '../../services/api';
 import { ProvenanceBadge } from '../common/ProvenanceBadge';
+import { MarketRiskCard } from '../ml/MarketRiskCard';
 
 type CropKey = 'tomato' | 'onion' | 'potato';
 type TabKey = 'mandi' | 'logistics' | 'weather' | 'iot_geo';
@@ -248,6 +249,9 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
               </div>
             );
           })()}
+
+          {/* ML price range and risk (market-r2-v2) */}
+          <MarketRiskCard crop={crop} />
 
           {/* Market Comparisons Table */}
           <div className="rounded-sm border border-border bg-surface p-4">
