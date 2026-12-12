@@ -10,7 +10,8 @@ import {
 } from 'recharts';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
-import { useShelfZeroState } from '../hooks';
+import { useLotDecisions, useShelfZeroState } from '../hooks';
+import { friendlyCrop } from '../utils/friendlyNames';
 
 export const StoragePage: React.FC = () => {
   const {
@@ -44,6 +45,15 @@ export const StoragePage: React.FC = () => {
   );
   const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? 'LOT-NSK-101');
   const [bookStatus, setBookStatus] = useState<string | null>(null);
+
+  // 6-tier storage comparison state
+  const [compareLotId, setCompareLotId] = useState<string>(lots[0]?.lot_id ?? 'LOT-NSK-101');
+  const [holdDays, setHoldDays] = useState<number>(3);
+  const { report: storageReport, loading: storageEvalLoading } = useLotDecisions(
+    compareLotId,
+    holdDays,
+    0.35,
+  );
 
   const handleBookSlot = async () => {
     if (!activeChamber || !bookLotId) return;
@@ -335,6 +345,119 @@ export const StoragePage: React.FC = () => {
               </ResponsiveContainer>
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* Storage Options & Savings vs Open Shade (moved from Decisions/Dispatch) */}
+      <section className="rounded-sm border border-border bg-surface p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Storage Options &amp; Savings vs Open Shade
+            </h2>
+            {storageEvalLoading && <span className="text-sm text-moss">Checking freshness...</span>}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 text-sm">
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span>Crop batch:</span>
+              <select
+                value={compareLotId}
+                onChange={(e) => setCompareLotId(e.target.value)}
+                className="min-h-[42px] rounded-sm border border-border bg-bg px-3 py-1.5 tabular-nums text-sm text-ink"
+              >
+                {lots.map((l) => (
+                  <option key={l.lot_id} value={l.lot_id}>
+                    {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q, {l.rsl_hours.toFixed(0)}h fresh)
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="flex items-center gap-2 font-medium text-ink">
+              <span>Keep for:</span>
+              <select
+                value={holdDays}
+                onChange={(e) => setHoldDays(Number(e.target.value))}
+                className="min-h-[42px] rounded-sm border border-border bg-bg px-3 py-1.5 text-sm text-ink"
+              >
+                {[1, 2, 3, 4, 5].map((d) => (
+                  <option key={d} value={d}>
+                    {d} {d === 1 ? 'Day' : 'Days'}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        <div className="overflow-x-auto rounded-sm border border-border bg-surface">
+          <table className="w-full text-left text-sm">
+            <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
+              <tr>
+                <th className="px-3 py-2.5">Storage Type</th>
+                <th className="px-2.5 py-2.5">Cost</th>
+                <th className="px-2.5 py-2.5">Temp / RH</th>
+                <th className="px-2.5 py-2.5">Rate</th>
+                <th className="px-2.5 py-2.5">Fresh Left</th>
+                <th className="px-2.5 py-2.5">Extra Earned</th>
+                <th className="px-3 py-2.5">Result</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {(storageReport?.storage_tiers ?? []).map((t) => (
+                <tr
+                  key={t.tier_id}
+                  className={t.recommended ? 'bg-moss-tint font-medium text-ink' : 'text-ink'}
+                >
+                  <td className="px-3 py-3">
+                    <div className="flex flex-wrap items-center gap-2 font-semibold">
+                      <span>{t.name}</span>
+                      {t.recommended && (
+                        <span className="rounded-sm bg-moss px-2 py-0.5 text-sm font-semibold text-surface">
+                          Best value
+                        </span>
+                      )}
+                    </div>
+                    {t.warnings.length > 0 && (
+                      <div className="mt-1 text-sm text-ochre">Note: {t.warnings[0]}</div>
+                    )}
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    {t.billing_mode === 'per_km'
+                      ? `₹${t.cost_inr_per_km}/km`
+                      : `₹${t.cost_inr_per_q_day}/q/d`}
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    {t.projected_temp_c}°C / {t.projected_rh_pct}%
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">{t.acceleration_factor.toFixed(2)}×</td>
+                  <td className="px-2.5 py-3 tabular-nums font-bold">
+                    {t.rsl_end_hours.toFixed(1)}h
+                  </td>
+                  <td className="px-2.5 py-3 tabular-nums">
+                    <span
+                      className={
+                        t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
+                      }
+                    >
+                      {t.savings_vs_ambient_inr_per_q >= 0 ? '+' : ''}₹
+                      {t.savings_vs_ambient_inr_per_q.toFixed(0)}/q
+                    </span>
+                  </td>
+                  <td className="px-3 py-3">
+                    {t.recommended ? (
+                      <span className="font-semibold text-moss">Best</span>
+                    ) : t.feasible ? (
+                      <span className="text-ink">Works</span>
+                    ) : (
+                      <span className="text-brick">Not safe</span>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       </section>
 
