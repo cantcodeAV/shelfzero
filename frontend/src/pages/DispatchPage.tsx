@@ -114,142 +114,57 @@ export const DispatchPage: React.FC = () => {
           </div>
         </div>
 
-        {/* 2-Column Split: 6-Tier Comparison Table (Left) + Ranked Actions (Right) */}
-        <div className="mt-4 grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-          <div className="flex flex-col xl:col-span-7">
-            <div className="mb-2.5 flex items-center justify-between">
-              <span className="text-base font-semibold text-soil">
-                Storage Options &amp; Savings vs Open Shade
-              </span>
-              {decisionLoading && <span className="text-sm text-moss">Checking freshness...</span>}
-            </div>
-
-            <div className="overflow-x-auto rounded-sm border border-border bg-surface">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
-                  <tr>
-                    <th className="px-3 py-2.5">Storage Type</th>
-                    <th className="px-2.5 py-2.5">Cost</th>
-                    <th className="px-2.5 py-2.5">Temp / RH</th>
-                    <th className="px-2.5 py-2.5">Rate</th>
-                    <th className="px-2.5 py-2.5">Fresh Left</th>
-                    <th className="px-2.5 py-2.5">Extra Earned</th>
-                    <th className="px-3 py-2.5">Result</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {(report?.storage_tiers ?? []).map((t) => (
-                    <tr
-                      key={t.tier_id}
-                      className={
-                        t.recommended
-                          ? 'bg-moss-tint font-medium text-ink'
-                          : 'text-ink'
-                      }
-                    >
-                      <td className="px-3 py-3">
-                        <div className="flex flex-wrap items-center gap-2 font-semibold">
-                          <span>{t.name}</span>
-                          {t.recommended && (
-                            <span className="rounded-sm bg-moss px-2 py-0.5 text-sm font-semibold text-surface">
-                              Best value
-                            </span>
-                          )}
-                        </div>
-                        {t.warnings.length > 0 && (
-                          <div className="mt-1 text-sm text-ochre">
-                            Note: {t.warnings[0]}
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        {t.billing_mode === 'per_km'
-                          ? `₹${t.cost_inr_per_km}/km`
-                          : `₹${t.cost_inr_per_q_day}/q/d`}
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        {t.projected_temp_c}°C / {t.projected_rh_pct}%
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">{t.acceleration_factor.toFixed(2)}×</td>
-                      <td className="px-2.5 py-3 tabular-nums font-bold">
-                        {t.rsl_end_hours.toFixed(1)}h
-                      </td>
-                      <td className="px-2.5 py-3 tabular-nums">
-                        <span
-                          className={
-                            t.savings_vs_ambient_inr_per_q > 0 ? 'font-bold text-moss' : 'text-ink-muted'
-                          }
-                        >
-                          {t.savings_vs_ambient_inr_per_q >= 0 ? '+' : ''}₹
-                          {t.savings_vs_ambient_inr_per_q.toFixed(0)}/q
-                        </span>
-                      </td>
-                      <td className="px-3 py-3">
-                        {t.recommended ? (
-                          <span className="font-semibold text-moss">
-                            Best
-                          </span>
-                        ) : t.feasible ? (
-                          <span className="text-ink">Works</span>
-                        ) : (
-                          <span className="text-brick">Not safe</span>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div className="flex flex-col xl:col-span-5">
-            <div className="mb-2.5 text-base font-semibold text-soil">
+        {/* Ranked Actions */}
+        <div className="mt-4">
+          <div className="mb-2.5 flex items-center justify-between">
+            <span className="text-base font-semibold text-soil">
               Recommended Actions (Expected Rupees)
-            </div>
-            <div className="max-h-[600px] flex-1 space-y-2.5 overflow-y-auto pr-1">
-              {(report?.options ?? []).map((opt) => (
-                <div
-                  key={opt.option_id}
-                  className={`rounded-sm border p-4 ${
-                    opt.blocked
-                      ? 'border-border bg-bg'
-                      : opt.recommended
-                      ? 'border-moss bg-moss-tint'
-                      : 'border-border bg-surface'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-base font-bold text-ink">{opt.label}</span>
-                    {opt.recommended ? (
-                      <span className="rounded-sm bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
-                        Recommended
-                      </span>
-                    ) : opt.blocked ? (
-                      <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
-                        Spoils before arrival
-                      </span>
-                    ) : (
-                      <span className="tabular-nums text-sm text-ink-muted">
-                        Score ₹{opt.option_score_inr_q.toFixed(0)}/q
-                      </span>
-                    )}
-                  </div>
-                  <p className="mt-1.5 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
-
-                  {!opt.blocked && (
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2 tabular-nums text-sm">
-                      <span className="text-ink-muted">
-                        Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
-                        {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </span>
-                      <span className="text-base font-bold text-moss">
-                        ₹{opt.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                      </span>
-                    </div>
+            </span>
+            {decisionLoading && <span className="text-sm text-moss">Checking freshness...</span>}
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {(report?.options ?? []).map((opt) => (
+              <div
+                key={opt.option_id}
+                className={`rounded-sm border p-4 ${
+                  opt.blocked
+                    ? 'border-border bg-bg'
+                    : opt.recommended
+                    ? 'border-moss bg-moss-tint'
+                    : 'border-border bg-surface'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-base font-bold text-ink">{opt.label}</span>
+                  {opt.recommended ? (
+                    <span className="rounded-sm bg-moss px-2.5 py-0.5 text-sm font-semibold text-surface">
+                      Recommended
+                    </span>
+                  ) : opt.blocked ? (
+                    <span className="rounded-sm bg-brick-tint px-2.5 py-0.5 text-sm font-semibold text-brick">
+                      Spoils before arrival
+                    </span>
+                  ) : (
+                    <span className="tabular-nums text-sm text-ink-muted">
+                      Score ₹{opt.option_score_inr_q.toFixed(0)}/q
+                    </span>
                   )}
                 </div>
-              ))}
-            </div>
+                <p className="mt-1.5 text-sm text-ink-muted">{opt.block_reason ?? opt.reason_code}</p>
+
+                {!opt.blocked && (
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-surface px-3 py-2 tabular-nums text-sm">
+                    <span className="text-ink-muted">
+                      Range: ₹{opt.net_value_low_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })} – ₹
+                      {opt.net_value_high_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    </span>
+                    <span className="text-base font-bold text-moss">
+                      ₹{opt.net_value_median_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    </span>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
         </div>
       </section>
