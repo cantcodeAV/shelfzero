@@ -1,11 +1,16 @@
 import React, { useState } from 'react';
+import { FarmerSellBuyView } from '../components/farmer/FarmerSellBuyView';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useShelfZeroState } from '../hooks';
 import { DispatchPage } from './DispatchPage';
 
 export const DecisionsPage: React.FC = () => {
-  const { secondaryBuyers } = useShelfZeroState();
+  const { secondaryBuyers, role } = useShelfZeroState();
   const [buyerTierFilter, setBuyerTierFilter] = useState<number | 'all'>('all');
+
+  if (role === 'farmer') {
+    return <FarmerSellBuyView />;
+  }
 
   const filteredBuyers =
     buyerTierFilter === 'all'
@@ -46,11 +51,10 @@ export const DecisionsPage: React.FC = () => {
                 key={String(t)}
                 type="button"
                 onClick={() => setBuyerTierFilter(t)}
-                className={`min-h-[38px] rounded-full px-3.5 py-1 ${
-                  buyerTierFilter === t
-                    ? 'bg-moss text-surface'
-                    : 'bg-surface text-soil hover:bg-soil-tint'
-                }`}
+                className={`min-h-[38px] rounded-full px-3.5 py-1 ${buyerTierFilter === t
+                  ? 'bg-moss text-surface'
+                  : 'bg-surface text-soil hover:bg-soil-tint'
+                  }`}
               >
                 {lbl}
               </button>
