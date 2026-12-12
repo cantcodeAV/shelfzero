@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useLotDecisions, useShelfZeroState } from '../hooks';
@@ -32,11 +32,29 @@ export const StoragePage: React.FC = () => {
   const bookableLots = lots.filter(
     (l) => l.status === 'HARVESTED' || l.status === 'READY_FOR_DISPATCH' || l.status === 'IN_STORAGE',
   );
-  const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? 'LOT-NSK-101');
+  const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? '');
   const [bookStatus, setBookStatus] = useState<string | null>(null);
-  const [compareLotId, setCompareLotId] = useState<string>(lots[0]?.lot_id ?? 'LOT-NSK-101');
+
+  // 6-tier storage comparison state
+  const [compareLotId, setCompareLotId] = useState<string>(lots[0]?.lot_id ?? '');
   const [holdDays, setHoldDays] = useState<number>(3);
-  const { report: storageReport, loading: storageLoading } = useLotDecisions(compareLotId, holdDays, 0.35);
+  const { report: storageReport, loading: storageLoading } = useLotDecisions(
+    compareLotId || null,
+    holdDays,
+    0.35,
+  );
+
+  useEffect(() => {
+    if (!bookableLots.some((l) => l.lot_id === bookLotId)) {
+      setBookLotId(bookableLots[0]?.lot_id ?? '');
+    }
+  }, [bookableLots, bookLotId]);
+
+  useEffect(() => {
+    if (!lots.some((l) => l.lot_id === compareLotId)) {
+      setCompareLotId(lots[0]?.lot_id ?? '');
+    }
+  }, [lots, compareLotId]);
 
   const handleBookSlot = async () => {
     if (!activeChamber || !bookLotId) return;

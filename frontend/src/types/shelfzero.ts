@@ -6,6 +6,29 @@ export type CrisisType = 'compressor_fail' | 'door_open' | 'highway_jam' | 'ethy
 export type UserRole = 'command_operator' | 'hub_manager' | 'dispatcher' | 'auditor' | 'farmer';
 export type FarmerLanguage = 'mr' | 'hi' | 'en';
 
+export interface FarmerProfile {
+  farmer_id: string;
+  farmer_name: string;
+  village: string;
+  email?: string;
+}
+
+export interface FarmerAuthResponse {
+  farmer_id: string;
+  farmer_name: string;
+  email: string;
+  village: string;
+  access_token: string | null;
+  provider: 'supabase' | 'local_sqlite' | string;
+  requires_email_confirmation: boolean;
+}
+
+export interface AuthConfigResponse {
+  provider: string;
+  supabase_configured: boolean;
+  demo_accounts_enabled: boolean;
+}
+
 export interface Location {
   lat: number;
   lng: number;
@@ -60,6 +83,7 @@ export interface Lot {
   rescue_tier_applied: number | null;
   pooled?: boolean;
   crisis_af_floor?: number;
+  is_real_batch?: boolean;
   telemetry_history: TelemetryPoint[];
 }
 
@@ -520,20 +544,60 @@ export interface StorageBookRequest {
   chamber_id: string;
 }
 
+export interface VoiceParseResponse {
+  model: string;
+  text: string;
+  slots: {
+    crop: CropType | null;
+    raw_qty: number | null;
+    unit: string | null;
+    qty_quintals: number | null;
+    mandi: string | null;
+    intent: string | null;
+  };
+}
+
+export interface VoiceTranscribeResponse {
+  model: string;
+  transcript: string;
+  detected_language: string;
+  slots: VoiceParseResponse['slots'];
+}
+
+export interface VoiceParseResponse {
+  model: string;
+  text: string;
+  slots: {
+    crop: CropType | null;
+    raw_qty: number | null;
+    unit: string | null;
+    qty_quintals: number | null;
+    mandi: string | null;
+    intent: string | null;
+  };
+}
+
+export interface VoiceTranscribeResponse {
+  model: string;
+  transcript: string;
+  detected_language: string;
+  slots: VoiceParseResponse['slots'];
+}
+
 export interface WsFrame {
   type:
-    | 'state'
-    | 'tick'
-    | 'pong'
-    | 'lot_created'
-    | 'preset_lots_created'
-    | 'storage_booked'
-    | 'dispatch_pooled'
-    | 'crisis_injected'
-    | 'rescue_approved'
-    | 'crisis_reset'
-    | 'iot_telemetry'
-    | 'sensor_mode_changed';
+  | 'state'
+  | 'tick'
+  | 'pong'
+  | 'lot_created'
+  | 'preset_lots_created'
+  | 'storage_booked'
+  | 'dispatch_pooled'
+  | 'crisis_injected'
+  | 'rescue_approved'
+  | 'crisis_reset'
+  | 'iot_telemetry'
+  | 'sensor_mode_changed';
   data?: StateSnapshot;
   event?: Record<string, unknown>;
   sim_time?: string;
