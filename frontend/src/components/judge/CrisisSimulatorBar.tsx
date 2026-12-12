@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { NavLink } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import type { FarmerLanguage, UserRole } from '../../types/shelfzero';
+import type { FarmerLanguage } from '../../types/shelfzero';
 
-const ROLES: { id: UserRole; label: string; routeHint?: string }[] = [
-  { id: 'command_operator', label: 'Operator View', routeHint: '/' },
-  { id: 'farmer', label: 'Farmer', routeHint: '/farmer' },
-  { id: 'dispatcher', label: 'Truck Coordinator', routeHint: '/decisions' },
-  { id: 'hub_manager', label: 'Storage Operator', routeHint: '/storage' },
-  { id: 'auditor', label: 'Buyer / Record Check', routeHint: '/passport/LOT-NSK-104' },
+const NAV_ITEMS = [
+  { to: '/farmer', label: 'Log Harvest' },
+  { to: '/decisions', label: 'Prices & Sharing' },
+  { to: '/storage', label: 'Storage' },
+  { to: '/', label: 'Live Map' },
+  { to: '/passport/LOT-NSK-104', label: 'Crop Record' },
+  { to: '/impact', label: 'Earnings & Impact' },
 ];
 
 const LANGUAGES: { code: FarmerLanguage; label: string; short: string }[] = [
@@ -21,70 +22,85 @@ const LANGUAGES: { code: FarmerLanguage; label: string; short: string }[] = [
 
 export const CrisisSimulatorBar: React.FC = () => {
   const {
-    wsStatus,
-    simTime,
+    lots,
     virtualMode,
     alerts,
-    role,
-    setRole,
     toggleSensorMode,
-    setAssumptionsOpen,
     setSelectedLotId,
     openRescueModalForLot,
   } = useShelfZeroState();
   const { language, setLanguage } = useSiteLanguage();
   const { busy, triggerCrisis, reset } = useCrisisRescue();
-  const navigate = useNavigate();
 
   const [bellOpen, setBellOpen] = useState(false);
   const [simMenuOpen, setSimMenuOpen] = useState(false);
-  const [roleMenuOpen, setRoleMenuOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
-  const formattedClock = simTime ? simTime.replace('T', ' ').replace('Z', ' UTC') : 'Syncing...';
-  const currentRoleLabel = ROLES.find((r) => r.id === role)?.label ?? 'Operator View';
+  const redCount = lots.filter((l) => l.risk_status === 'RED').length;
   const currentLangShort = LANGUAGES.find((l) => l.code === language)?.short ?? 'English';
 
   const closeAllMenus = () => {
     setBellOpen(false);
     setSimMenuOpen(false);
-    setRoleMenuOpen(false);
     setLangMenuOpen(false);
   };
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-moss-dark bg-moss-dark text-surface">
-      <div className="flex h-20 items-center justify-between gap-4 px-5 sm:px-7">
-        {/* Left: Brand + Live Clock */}
-        <div className="flex min-w-0 items-center gap-5">
-          <div className="flex items-center gap-3.5">
-            <Icon name="sprout" className="h-8 w-8 shrink-0 text-sand" />
-            <div className="min-w-0">
-              <span className="font-heading text-2xl font-bold tracking-tight text-surface">
-                ShelfZero
+  const renderNavLinks = () => (
+    <nav
+      aria-label="Main navigation"
+      className="flex items-center gap-1 overflow-x-auto rounded-[9999px] border border-border bg-surface p-1.5"
+    >
+      {NAV_ITEMS.map((item) => (
+        <NavLink
+          key={item.to}
+          to={item.to}
+          end={item.to === '/'}
+          className={({ isActive }) =>
+            `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${
+              isActive
+                ? 'bg-moss-tint font-semibold text-ink'
+                : 'text-ink-muted hover:bg-bg hover:text-ink'
+            }`
+          }
+        >
+          <>
+            <span>{item.label}</span>
+            {item.to === '/' && redCount > 0 && (
+              <span className="rounded-[9999px] bg-brick px-2 py-0.5 text-sm font-semibold leading-none text-surface">
+                {redCount}
               </span>
-              <p className="hidden truncate text-sm text-moss-tint xl:block">
-                Harvest freshness, market prices &amp; shared transport
-              </p>
-            </div>
-          </div>
+            )}
+          </>
+        </NavLink>
+      ))}
+    </nav>
+  );
 
-          <div className="hidden items-center gap-2 rounded-sm border border-surface/30 bg-transparent px-3.5 py-1.5 text-sm 2xl:flex">
-            <span
-              className={`h-2 w-2 rounded-sm ${
-                wsStatus === 'connected'
-                  ? 'bg-sand'
-                  : wsStatus === 'polling_fallback'
-                  ? 'bg-ochre-tint'
-                  : 'bg-moss-tint/60'
-              }`}
-            />
-            <span className="tabular-nums text-sm text-moss-tint">{formattedClock}</span>
+  return (
+    <header className="sticky top-0 z-40 bg-bg text-ink">
+      <div className="flex min-h-[80px] items-center justify-between gap-4 px-5 py-3 sm:px-7">
+        {/* Left: Brand */}
+        <div className="flex shrink-0 items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-moss text-surface">
+            <Icon name="sprout" className="h-5 w-5" />
+          </div>
+          <div className="min-w-0">
+            <span className="font-heading text-2xl font-bold tracking-tight text-ink">
+              ShelfZero
+            </span>
+            <p className="hidden truncate text-sm text-ink-muted 2xl:block">
+              Harvest freshness, market prices &amp; shared transport
+            </p>
           </div>
         </div>
 
-        {/* Right: Test Alerts + Bell + Data Info + Switch View + Language Dropdown (far right) */}
+        {/* Center: Horizontal Navigation Bar (Desktop) */}
+        <div className="hidden min-w-0 flex-1 justify-center xl:flex">
+          {renderNavLinks()}
+        </div>
+
+        {/* Right: Test Alerts + Language + Bell */}
         <div className="flex shrink-0 items-center gap-2.5">
           {/* Compact Simulator & Sensor Controls Dropdown */}
           <div className="relative">
@@ -95,11 +111,11 @@ export const CrisisSimulatorBar: React.FC = () => {
                 closeAllMenus();
                 setSimMenuOpen(next);
               }}
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
+              className="inline-flex h-11 items-center gap-2 rounded-[9999px] border border-border bg-surface px-4 text-sm font-medium text-ink hover:border-soil hover:bg-soil-tint"
             >
-              <Icon name="sliders" className="h-4 w-4 text-sand" />
+              <Icon name="sliders" className="h-4 w-4 text-soil" />
               <span className="hidden lg:inline">Test Alerts</span>
-              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
+              <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
             </button>
 
             {simMenuOpen && (
@@ -183,7 +199,49 @@ export const CrisisSimulatorBar: React.FC = () => {
             )}
           </div>
 
-          {/* Live Alerts Bell */}
+          {/* Language Switcher Dropdown (English default/first) */}
+          <div data-no-translate="true" className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !langMenuOpen;
+                closeAllMenus();
+                setLangMenuOpen(next);
+              }}
+              aria-label="Select language"
+              className="inline-flex h-11 items-center gap-2 rounded-[9999px] border border-border bg-surface px-4 text-sm font-medium text-ink hover:border-soil hover:bg-soil-tint"
+            >
+              <Icon name="globe" className="h-4 w-4 text-soil" />
+              <span>{currentLangShort}</span>
+              <Icon name="chevron-down" className="h-4 w-4 text-ink-muted" />
+            </button>
+
+            {langMenuOpen && (
+              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2">
+                <div className="space-y-1">
+                  {LANGUAGES.map((l) => (
+                    <button
+                      key={l.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(l.code);
+                        setLangMenuOpen(false);
+                      }}
+                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
+                        language === l.code
+                          ? 'bg-moss font-semibold text-surface'
+                          : 'text-ink hover:bg-soil-tint'
+                      }`}
+                    >
+                      <span>{l.label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Live Alerts Bell (after Language switcher) */}
           <div className="relative">
             <button
               type="button"
@@ -193,16 +251,16 @@ export const CrisisSimulatorBar: React.FC = () => {
                 setBellOpen(next);
               }}
               aria-label="Open alerts feed"
-              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-sm border ${
+              className={`relative inline-flex h-11 w-11 items-center justify-center rounded-[9999px] border ${
                 unresolvedAlerts.length > 0
                   ? 'border-brick bg-brick-tint text-brick'
-                  : 'border-surface/35 bg-transparent text-surface hover:border-surface/70 hover:bg-moss'
+                  : 'border-border bg-surface text-ink hover:border-soil hover:bg-soil-tint'
               }`}
               title="Live alerts"
             >
               <Icon name="bell" className="h-4 w-4" />
               {unresolvedAlerts.length > 0 && (
-                <span className="absolute -right-1.5 -top-1.5 flex h-5 min-w-[20px] items-center justify-center rounded-sm bg-brick px-1 text-sm font-semibold text-surface">
+                <span className="absolute -right-1 -top-1 flex h-5 min-w-[20px] items-center justify-center rounded-[9999px] bg-brick px-1 text-sm font-semibold text-surface">
                   {unresolvedAlerts.length}
                 </span>
               )}
@@ -278,109 +336,12 @@ export const CrisisSimulatorBar: React.FC = () => {
               </div>
             )}
           </div>
-
-          {/* Data Info */}
-          <button
-            type="button"
-            onClick={() => {
-              closeAllMenus();
-              setAssumptionsOpen(true);
-            }}
-            className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
-            title="Data sources and assumptions"
-          >
-            <Icon name="info" className="h-4 w-4 text-sand" />
-            <span className="hidden xl:inline">Data info</span>
-          </button>
-
-          {/* Switch View Dropdown (beside Data Info) */}
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !roleMenuOpen;
-                closeAllMenus();
-                setRoleMenuOpen(next);
-              }}
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
-              title="Switch View"
-            >
-              <Icon name="user" className="h-4 w-4 text-sand" />
-              <span className="hidden max-w-[150px] truncate md:inline">{currentRoleLabel}</span>
-              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
-            </button>
-
-            {roleMenuOpen && (
-              <div className="absolute right-0 mt-2 w-60 rounded-sm border border-border bg-surface p-2">
-                <div className="border-b border-border px-2.5 py-1.5 text-sm font-semibold text-soil">
-                  Switch View
-                </div>
-                <div className="mt-1 space-y-1">
-                  {ROLES.map((r) => (
-                    <button
-                      key={r.id}
-                      type="button"
-                      onClick={() => {
-                        setRole(r.id);
-                        setRoleMenuOpen(false);
-                        if (r.routeHint) navigate(r.routeHint);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
-                        role === r.id
-                          ? 'bg-moss font-semibold text-surface'
-                          : 'text-ink hover:bg-soil-tint'
-                      }`}
-                    >
-                      <span className="truncate">{r.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {/* Language Switcher Dropdown (far top-right corner, English default/first) */}
-          <div data-no-translate="true" className="relative">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !langMenuOpen;
-                closeAllMenus();
-                setLangMenuOpen(next);
-              }}
-              aria-label="Select language"
-              className="inline-flex h-11 items-center gap-2 rounded-sm border border-surface/35 bg-transparent px-3.5 text-sm font-medium text-surface hover:border-surface/70 hover:bg-moss"
-            >
-              <Icon name="globe" className="h-4 w-4 text-sand" />
-              <span>{currentLangShort}</span>
-              <Icon name="chevron-down" className="h-4 w-4 text-moss-tint" />
-            </button>
-
-            {langMenuOpen && (
-              <div className="absolute right-0 mt-2 w-48 rounded-sm border border-border bg-surface p-2">
-                <div className="space-y-1">
-                  {LANGUAGES.map((l) => (
-                    <button
-                      key={l.code}
-                      type="button"
-                      onClick={() => {
-                        setLanguage(l.code);
-                        setLangMenuOpen(false);
-                      }}
-                      className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${
-                        language === l.code
-                          ? 'bg-moss font-semibold text-surface'
-                          : 'text-ink hover:bg-soil-tint'
-                      }`}
-                    >
-                      <span>{l.label}</span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
         </div>
+      </div>
+
+      {/* Responsive Horizontal Navigation Row (< xl screens) */}
+      <div className="px-4 pb-3 xl:hidden">
+        {renderNavLinks()}
       </div>
     </header>
   );

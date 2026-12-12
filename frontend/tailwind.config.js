@@ -23,8 +23,12 @@ export default {
       },
       borderRadius: {
         none: '0px',
-        sm: '4px',
-        DEFAULT: '4px',
+        sm: '14px',
+        DEFAULT: '14px',
+        md: '12px',
+        lg: '18px',
+        xl: '22px',
+        full: '9999px',
       },
       fontFamily: {
         heading: ['Poppins', 'Noto Sans Devanagari', 'sans-serif'],

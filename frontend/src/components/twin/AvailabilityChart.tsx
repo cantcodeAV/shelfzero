@@ -40,18 +40,15 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
           <h2 className="font-heading text-lg font-semibold text-soil">
             7-Day Supply &amp; Price Outlook
           </h2>
-          <p className="text-sm text-ink-muted">
-            Expected market arrivals and likely price range per quintal
-          </p>
         </div>
 
-        <div className="flex rounded-sm border border-border bg-bg p-1 text-sm font-semibold">
+        <div className="flex rounded-full border border-border bg-bg p-1 text-sm font-semibold">
           {(['tomato', 'onion', 'potato'] as CropType[]).map((c) => (
             <button
               key={c}
               type="button"
               onClick={() => setSelectedCrop(c)}
-              className={`min-h-[40px] rounded-sm px-3.5 py-1.5 capitalize ${
+              className={`min-h-[40px] rounded-full px-4 py-1.5 capitalize ${
                 selectedCrop === c
                   ? 'bg-moss text-surface'
                   : 'bg-surface text-soil hover:bg-soil-tint'

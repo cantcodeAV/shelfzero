@@ -25,7 +25,7 @@ export const StatusPill: React.FC<StatusPillProps> = ({ status, label }) => {
   const cfg = STATUS_MAP[status] ?? STATUS_MAP.GREEN;
   return (
     <span
-      className={`inline-flex items-center rounded-sm border px-2.5 py-0.5 text-sm font-semibold ${cfg.classes}`}
+      className={`inline-flex items-center rounded-full border px-3 py-0.5 text-sm font-semibold ${cfg.classes}`}
     >
       {label ?? cfg.text}
     </span>

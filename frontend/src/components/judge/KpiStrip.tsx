@@ -4,12 +4,11 @@ import type { KPIs } from '../../types/shelfzero';
 export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
   if (!kpis) {
     return (
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        {[0, 1, 2, 3, 4, 5, 6].map((idx) => (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((idx) => (
           <div
             key={idx}
-            className={`rounded-sm border border-border bg-surface px-4 py-3 ${idx === 0 ? 'sm:col-span-2 lg:col-span-2' : ''
-              }`}
+            className="rounded-sm border border-border bg-surface px-4 py-3"
           >
             <div className="skeleton-bar h-4 w-28" />
             <div className="skeleton-bar mt-2 h-6 w-20" />
@@ -57,21 +56,16 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
       sub: 'Freshness > travel time',
       valueColor: kpis.on_time_within_rsl_pct >= 95 ? 'text-moss' : 'text-brick',
     },
-    {
-      label: 'Alert Response',
-      value: kpis.alert_to_action_sec > 0 ? `${kpis.alert_to_action_sec.toFixed(1)}s` : 'Ready',
-      sub: 'Time to act on alert',
-      valueColor: 'text-ink',
-    },
   ];
 
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {cards.map((c, idx) => (
         <div
           key={c.label}
-          className={`rounded-sm border border-border bg-surface px-4 py-3 ${idx === 0 ? 'sm:col-span-2 lg:col-span-2 border-moss' : ''
-            }`}
+          className={`rounded-sm border border-border bg-surface px-4 py-3 ${
+            idx === 0 ? 'border-moss' : ''
+          }`}
         >
           <div className="text-sm font-medium text-ink-muted">{c.label}</div>
           <div className={`mt-1.5 tabular-nums text-xl font-semibold ${c.valueColor}`}>{c.value}</div>

@@ -40,6 +40,8 @@ const PHRASE_DICT: Record<string, { mr: string; hi: string }> = {
   // Sidebar Navigation
   'Menu': { mr: 'मेनू', hi: 'मेनू' },
   'Home & Corridor': { mr: 'मुख्यपृष्ठ व कॉरिडॉर', hi: 'होम और कॉरिडोर' },
+  'Live Map': { mr: 'थेट नकाशा', hi: 'लाइव मैप' },
+  'Log Harvest': { mr: 'काढणी नोंदवा', hi: 'फसल दर्ज करें' },
   'Live crops & map': { mr: 'थेट पिके व नकाशा', hi: 'लाइव फसलें और नक्शा' },
   'Farmer Home': { mr: 'शेतकरी मुख्यपृष्ठ', hi: 'किसान होम' },
   'Log harvest (मराठी)': { mr: 'काढणी नोंदवा (मराठी)', hi: 'फसल दर्ज करें (हिंदी)' },
