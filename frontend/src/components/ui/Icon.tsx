@@ -18,7 +18,20 @@ export type IconName =
   | 'sprout'
   | 'send'
   | 'refresh'
-  | 'external';
+  | 'external'
+  | 'mic'
+  | 'truck'
+  | 'shield'
+  | 'plus'
+  | 'minus'
+  | 'home'
+  | 'warehouse'
+  | 'chart'
+  | 'store'
+  | 'bot'
+  | 'eye'
+  | 'check'
+  | 'chevron-right';
 
 interface IconProps {
   name: IconName;
@@ -172,6 +185,105 @@ export const Icon: React.FC<IconProps> = ({ name, className = 'h-4 w-4' }) => {
           <path d="M14 5h5v5" />
           <path d="M10 14L19 5" />
           <path d="M19 14v5H5V5h5" />
+        </svg>
+      );
+    case 'mic':
+      return (
+        <svg {...base}>
+          <rect x="9" y="2" width="6" height="12" rx="3" />
+          <path d="M5 10a7 7 0 0 0 14 0" />
+          <path d="M12 17v5" />
+          <path d="M8 22h8" />
+        </svg>
+      );
+    case 'truck':
+      return (
+        <svg {...base}>
+          <path d="M1 3h15v13H1z" />
+          <path d="M16 8h4l3 3v5h-7z" />
+          <circle cx="5.5" cy="18.5" r="2.5" />
+          <circle cx="18.5" cy="18.5" r="2.5" />
+        </svg>
+      );
+    case 'shield':
+      return (
+        <svg {...base}>
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+          <path d="M9 12l2 2 4-4" />
+        </svg>
+      );
+    case 'plus':
+      return (
+        <svg {...base}>
+          <path d="M12 5v14" />
+          <path d="M5 12h14" />
+        </svg>
+      );
+    case 'minus':
+      return (
+        <svg {...base}>
+          <path d="M5 12h14" />
+        </svg>
+      );
+    case 'home':
+      return (
+        <svg {...base}>
+          <path d="M3 10.5L12 3l9 7.5" />
+          <path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5" />
+        </svg>
+      );
+    case 'warehouse':
+      return (
+        <svg {...base}>
+          <path d="M3 21V9l9-5 9 5v12" />
+          <path d="M7 21v-7h10v7" />
+          <path d="M10 14v7" />
+          <path d="M14 14v7" />
+        </svg>
+      );
+    case 'chart':
+      return (
+        <svg {...base}>
+          <path d="M4 20h16" />
+          <path d="M7 20v-6" />
+          <path d="M12 20V9" />
+          <path d="M17 20v-9" />
+        </svg>
+      );
+    case 'store':
+      return (
+        <svg {...base}>
+          <path d="M3 9l1-5h16l1 5" />
+          <path d="M3 9a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" />
+          <path d="M5 12v8h14v-8" />
+        </svg>
+      );
+    case 'bot':
+      return (
+        <svg {...base}>
+          <rect x="4" y="7" width="16" height="12" rx="3" />
+          <path d="M12 3v4" />
+          <circle cx="9.5" cy="13" r="1" fill="currentColor" />
+          <circle cx="14.5" cy="13" r="1" fill="currentColor" />
+        </svg>
+      );
+    case 'eye':
+      return (
+        <svg {...base}>
+          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z" />
+          <circle cx="12" cy="12" r="2.5" />
+        </svg>
+      );
+    case 'check':
+      return (
+        <svg {...base}>
+          <path d="M5 13l4 4L19 7" />
+        </svg>
+      );
+    case 'chevron-right':
+      return (
+        <svg {...base}>
+          <path d="M9 6l6 6-6 6" />
         </svg>
       );
   }
