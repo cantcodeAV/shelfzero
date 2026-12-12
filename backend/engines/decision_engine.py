@@ -385,8 +385,6 @@ def evaluate_lot_decisions(
         winner = feasible_options[0]
     elif len(feasible_options) == 1:
         winner = feasible_options[0]
-    elif options:
-        winner = options[0]
 
     ordered_options = feasible_options + blocked_options
     if winner is not None:
@@ -398,6 +396,16 @@ def evaluate_lot_decisions(
             net_value_low_inr=winner.net_value_low_inr,
             net_value_high_inr=winner.net_value_high_inr,
             reason_code=winner.reason_code,
+        )
+    elif options:
+        # D07 guard: abstain rather than recommending a hard-blocked/infeasible option
+        rec_action = RecommendedAction(
+            action="ABSTAIN",
+            target_market="NONE",
+            net_value_median_inr=0.0,
+            net_value_low_inr=0.0,
+            net_value_high_inr=0.0,
+            reason_code="Abstaining: all candidate options are hard-blocked (RSL depleted); trigger rescue cascade.",
         )
     else:
         rec_action = RecommendedAction(

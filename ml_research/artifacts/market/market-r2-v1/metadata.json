@@ -1,0 +1,192 @@
+{
+ "model_id": "shelfzero-market",
+ "model_version": "market-r2-v1",
+ "created_utc": "2026-12-11T09:55:58.869069+00:00",
+ "code_version": "b276e58391d66bbf332ffd4262ae709b800839d1",
+ "spec": "ml_research/market/R2_SPEC.json",
+ "spec_sha256": "b2c04397db94c5ef3c850c702c8e1935f75f2c5656bb415a61edd9859b282b4c",
+ "panel_sha256": "5e5b585cd82dc7a2fd369c667bbdc05b96633ff0d26a343032bc071651c26607",
+ "selected_family": "lgb",
+ "selection": {
+  "val_mae_by_family": {
+   "lgb": 172.84103358353084,
+   "xgb": 173.7733483978569,
+   "cb": 174.48058427528173
+  },
+  "selected_family": "lgb",
+  "promotion_rows": [
+   {
+    "scope": "ALL",
+    "n": 16933,
+    "model": "lgb",
+    "model_MAE": 230.08564913317556,
+    "strongest_baseline": "b_persist",
+    "baseline_MAE": 238.31498441535305,
+    "rel_gain_pct": 3.453133802041919,
+    "diff_MAE": -8.229335282177487,
+    "diff_CI95": [
+     -11.198984586448848,
+     -5.603418606780181
+    ]
+   },
+   {
+    "scope": "MANDI_tomato",
+    "n": 7540,
+    "model": "lgb",
+    "model_MAE": 354.13526292207075,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 354.1678038760004,
+    "rel_gain_pct": 0.00918800454855484,
+    "diff_MAE": -0.03254095392964018,
+    "diff_CI95": [
+     -11.222177089084152,
+     10.930388553056098
+    ]
+   },
+   {
+    "scope": "STATE_onion",
+    "n": 3139,
+    "model": "lgb",
+    "model_MAE": 121.78948862056744,
+    "strongest_baseline": "b_persist",
+    "baseline_MAE": 121.37285592008371,
+    "rel_gain_pct": -0.3432667850858273,
+    "diff_MAE": 0.41663270048373136,
+    "diff_CI95": [
+     -2.4239941648686907,
+     3.2496092476143312
+    ]
+   },
+   {
+    "scope": "STATE_potato",
+    "n": 3126,
+    "model": "lgb",
+    "model_MAE": 63.37399025244016,
+    "strongest_baseline": "b_legacy_ridge",
+    "baseline_MAE": 60.10728385893559,
+    "rel_gain_pct": -5.434792896599894,
+    "diff_MAE": 3.2667063935045704,
+    "diff_CI95": [
+     -0.552938027212055,
+     7.098610866367605
+    ]
+   },
+   {
+    "scope": "STATE_tomato",
+    "n": 3128,
+    "model": "lgb",
+    "model_MAE": 206.34786318112506,
+    "strongest_baseline": "b_ridge_causal",
+    "baseline_MAE": 203.5980169379052,
+    "rel_gain_pct": -1.3506252588199485,
+    "diff_MAE": 2.749846243219878,
+    "diff_CI95": [
+     -5.51228457660572,
+     10.664755992560126
+    ]
+   }
+  ]
+ },
+ "classifier_families": {
+  "crash": "xgb",
+  "glut": "cb"
+ },
+ "series": {
+  "tomato|MH_STATE": {
+   "crop": "tomato",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "dd37dc9b722a662d7a4cf5e9971a80d816535bcc6bd340451e89739ef10e16f5"
+  },
+  "onion|MH_STATE": {
+   "crop": "onion",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "f50621e97cffbd81f50a27954fa441390908bfae1b1eabe6bbec3d4cff3d5c94"
+  },
+  "potato|MH_STATE": {
+   "crop": "potato",
+   "market": "MH_STATE",
+   "district": "STATE",
+   "wx": "state",
+   "sha": "0184f0d5c9fe331a8a15ec2434a5091c68366127c6db37e7e8dcca8f196ab502"
+  },
+  "tomato|162": {
+   "crop": "tomato",
+   "market": "Mumbai",
+   "market_id": 162,
+   "district": "Mumbai",
+   "wx": "pune",
+   "train_price_days": 1058
+  },
+  "tomato|168": {
+   "crop": "tomato",
+   "market": "Nasik",
+   "market_id": 168,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1048
+  },
+  "tomato|170": {
+   "crop": "tomato",
+   "market": "Pimpalgaon",
+   "market_id": 170,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1259
+  },
+  "tomato|177": {
+   "crop": "tomato",
+   "market": "Kalyan",
+   "market_id": 177,
+   "district": "Thane",
+   "wx": "pune",
+   "train_price_days": 1042
+  },
+  "tomato|574": {
+   "crop": "tomato",
+   "market": "Chandvad",
+   "market_id": 574,
+   "district": "Nashik",
+   "wx": "nashik",
+   "train_price_days": 1128
+  }
+ },
+ "files": {
+  "price_q10": {
+   "path": "price_lgb_q10.txt",
+   "sha256": "d20555cfcca69fbaa3c5ed1babd55e14412ed5467b3d6539f96942f3d9be3edf"
+  },
+  "price_q50": {
+   "path": "price_lgb_q50.txt",
+   "sha256": "d0665fb9a4186f8acd3b51d8bc5b9212e403f927a079f2111a96f47af3923887"
+  },
+  "price_q90": {
+   "path": "price_lgb_q90.txt",
+   "sha256": "6d5a338a58d79a7f0f73e490d266fd7efc3fc15c777807c602fc9c216bfc9344"
+  },
+  "crash": {
+   "path": "xgb_crash.json",
+   "sha256": "2efd364f00fce95bfa3e5e60162a0613307eba08580e184600f32f9bbe9161cf"
+  },
+  "glut": {
+   "path": "cb_glut.cbm",
+   "sha256": "cf3a1a1f0b918829a2373c0df95c032825b057d2d4e884710a22d50c54a7b8b9"
+  },
+  "arrival_q50": {
+   "path": "arrival_lgb_q50.txt",
+   "sha256": "e02cd53a52a1e8595449b4df0979fffa68edea38a68c2a040fc85e8217593ba0"
+  }
+ },
+ "runtime_versions": {
+  "lightgbm": "4.7.0",
+  "xgboost": "3.4.1",
+  "catboost": "1.2.10",
+  "numpy": "2.5.4",
+  "pandas": "3.1.2"
+ },
+ "seed": 0,
+ "status": "see MODEL_CARD promotion decision"
+}

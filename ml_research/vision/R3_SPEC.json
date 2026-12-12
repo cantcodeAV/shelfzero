@@ -1,0 +1,25 @@
+{
+  "spec_version": "r3-v1",
+  "frozen_date": "2026-12-11",
+  "task": "tomato_maturity_4class",
+  "classes": ["raw", "half_ripe", "ripe", "rotten"],
+  "srt_classes": ["raw", "ripe", "rotten"],
+  "split_file": "data/splits/V01_grouped_v2.jsonl",
+  "expected_split_sha256": "6feaf2de96c08c8d343cb5ed395e1177079f27d720a65f820a291310f9919f47",
+  "primary_selection_metric": "macro_f1",
+  "selection_split": "val",
+  "test_splits": ["test_in_domain", "test_out_of_source"],
+  "bootstrap_resamples": 1000,
+  "seed": 42,
+  "input_size": 224,
+  "backbones": [
+    {"name": "mobilenetv3_large_100", "batch_size": 64, "lr": 3e-4, "epochs": 8},
+    {"name": "efficientnet_b0", "batch_size": 64, "lr": 3e-4, "epochs": 8},
+    {"name": "convnext_nano", "batch_size": 32, "lr": 2e-4, "epochs": 8}
+  ],
+  "promotion_criteria": {
+    "beat_baselines_on_val_and_test_macro_f1": true,
+    "min_in_domain_rotten_f1": 0.40,
+    "max_onnx_cpu_p95_ms": 50.0
+  }
+}
