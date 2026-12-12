@@ -4,7 +4,6 @@ import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslat
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
 import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
-import { RoleSidebar } from './components/layout/RoleSidebar';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
 import { CommandCenter } from './pages/CommandCenter';
@@ -32,11 +31,9 @@ const ShelfZeroShell: React.FC = () => {
         </div>
       )}
 
-      {/* Navigation + Main Viewport */}
-      <div className="flex flex-1 flex-col lg:flex-row">
-        <RoleSidebar />
-
-        <main className="min-w-0 flex-1 overflow-x-hidden pb-20 lg:pb-8">
+      {/* Main Viewport (Full Width, Top Navigation in Header) */}
+      <div className="flex flex-1 flex-col">
+        <main className="min-w-0 flex-1 overflow-x-hidden pb-12">
           <Routes>
             {/* Blueprint + Original Spec Route Parity */}
             <Route path="/" element={<CommandCenter />} />

@@ -127,7 +127,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
                 type="button"
                 disabled={refreshing}
                 onClick={() => void handleRefreshLive()}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border bg-surface px-3 py-1.5 text-sm font-medium text-soil hover:border-moss hover:bg-moss-tint disabled:opacity-50"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-medium text-soil hover:border-moss hover:bg-moss-tint disabled:opacity-50"
                 title="Fetch latest Maharashtra Agmarknet records from data.gov.in"
               >
                 <Icon name="refresh" className="h-4 w-4 text-moss" />
@@ -137,11 +137,6 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
             {loading && <span className="text-sm text-ink-muted">Loading...</span>}
             {refreshMsg && <span className="text-sm font-medium text-moss">{refreshMsg}</span>}
           </div>
-          <p className="mt-1 text-sm text-ink-muted">
-            {mode === 'storage'
-              ? 'Open-Meteo weather, NASA solar cooling charge, real sensor recordings & verified cold stores'
-              : 'Real Maharashtra market prices, 7-day forecast, and road transport costs'}
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -150,7 +145,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`inline-flex min-h-[44px] items-center rounded-sm border px-3.5 py-2 text-sm font-semibold ${
+              className={`inline-flex min-h-[44px] items-center rounded-full border px-4 py-2 text-sm font-semibold ${
                 tab === t.id
                   ? 'border-moss bg-moss text-surface'
                   : 'border-soil bg-surface text-soil hover:bg-soil-tint'
@@ -172,7 +167,7 @@ export const RealDataIntelligencePanel: React.FC<{ mode?: 'all' | 'market' | 'st
                   key={c}
                   type="button"
                   onClick={() => setCrop(c)}
-                  className={`min-h-[44px] rounded-sm border px-4 py-2 text-base font-semibold capitalize ${
+                  className={`min-h-[44px] rounded-full border px-4 py-2 text-base font-semibold capitalize ${
                     crop === c
                       ? 'border-moss bg-moss text-surface'
                       : 'border-border bg-surface text-soil hover:bg-soil-tint'
