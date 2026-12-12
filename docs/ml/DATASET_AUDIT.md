@@ -125,3 +125,15 @@ Counts match the card: 8,497 detection images (74,486 boxes) and 60,123 160×160
 
 ## Privacy
 No personal data was acquired. V03/T01 contain no people. No owner photos or voice were used.
+
+## Addendum 2026-12-12 — previously blocked datasets acquired
+These files were downloaded through Mendeley's official public API, which publishes per-file download links. The sha256 of each file matched the published value. Provenance is in `<file>.provenance.json` next to each file. They are **not audited yet**: run the audit before any use.
+
+| id | file | size | licence | path |
+|---|---|---|---|---|
+| M02 | preprocessed_onion_2014_2024_prices_weather_events.parquet (the CSV twin was skipped) | 113 MB | CC BY 4.0 | raw/M02 |
+| V02 | Dataset.rar (tomato fruits, binary + multiclass) | 164 MB | CC BY 4.0 | raw/V02 |
+| T02 | TTH_ColdRoom_June19.zip (v2) | 16 MB | CC BY 4.0 | raw/T02 |
+
+- **B03 (Dryad):** still blocked. The Dryad API reports the version as `submitted`, meaning not publicly released, and the download returns HTTP 401. It needs a manual browser download, or it is not yet public.
+- **S01 (IndicVoices):** gated on Hugging Face. It needs the owner's accepted terms and an `HF_TOKEN`.
