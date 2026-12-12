@@ -67,6 +67,7 @@ class Lot(BaseModel):
     rescue_tier_applied: Optional[int] = None
     pooled: bool = False
     crisis_af_floor: float = 0.0
+    is_real_batch: bool = False
     telemetry_history: List[TelemetryPoint] = Field(default_factory=list)
 
 

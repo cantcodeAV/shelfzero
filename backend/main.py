@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -11,7 +12,7 @@ _BACKEND_DIR = str(Path(__file__).resolve().parent)
 if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, File, Form, HTTPException, Query, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from data_loader import get_provenance_summary, get_verified_domain_bundle
@@ -25,6 +26,7 @@ from engines.ml_inference import (
     get_ml_status,
     parse_farmer_voice,
     predict_thermal_rc,
+    transcribe_and_parse_voice,
 )
 from engines.price_forecaster import get_mandi_intelligence
 from pydantic import BaseModel
@@ -88,14 +90,18 @@ TICK_INTERVAL_SECONDS = 2.0
 
 
 async def _simulation_loop() -> None:
-    """Broadcast updated lot RSL clocks, truck coordinates, and KPIs every 2 seconds."""
+    """Keep connected clients synced with real wall-clock decay & live weather (no fake fast-forward unless enabled)."""
+    use_sim_tick = os.environ.get("SHELFZERO_SIMULATION_TICK", "0") == "1"
     while True:
-        await asyncio.sleep(TICK_INTERVAL_SECONDS)
+        await asyncio.sleep(TICK_INTERVAL_SECONDS if use_sim_tick else 10.0)
         if ws_manager.active_connections:
-            snapshot = state_manager.simulation_tick(dt_hours=0.05)
-            await ws_manager.broadcast_json(
-                {"type": "tick", "data": snapshot.model_dump()}
-            )
+            if use_sim_tick:
+                snapshot = state_manager.simulation_tick(dt_hours=0.05)
+                await ws_manager.broadcast_json({"type": "tick", "data": snapshot.model_dump()})
+            else:
+                state_manager.sync_real_time_decay()
+                snapshot = state_manager.get_state_snapshot()
+                await ws_manager.broadcast_json({"type": "state", "data": snapshot.model_dump()})
 
 
 @asynccontextmanager
@@ -492,6 +498,20 @@ def ml_thermal_predict(
 @app.post("/api/ml/voice/parse")
 def ml_voice_parse(req: VoiceParseRequest) -> Dict[str, Any]:
     return parse_farmer_voice(req.text)
+
+
+@app.post("/api/ml/voice/transcribe")
+async def ml_voice_transcribe(
+    file: UploadFile = File(...),
+    language: Optional[str] = Form(default=None),
+) -> Dict[str, Any]:
+    audio_bytes = await file.read()
+    if not audio_bytes:
+        raise HTTPException(status_code=400, detail="Empty audio upload")
+    try:
+        return transcribe_and_parse_voice(audio_bytes, language=language)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Whisper transcription failed: {exc}") from exc
 
 
 @app.post("/api/ml/vision/assess")

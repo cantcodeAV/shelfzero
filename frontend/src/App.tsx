@@ -1,26 +1,32 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
 import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
+import { FarmerSidebar } from './components/layout/FarmerSidebar';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
 import { CommandCenter } from './pages/CommandCenter';
 import { DecisionsPage } from './pages/DecisionsPage';
 import { DispatchPage } from './pages/DispatchPage';
+import { FarmerHomePage } from './pages/FarmerHomePage';
 import { FarmerLitePage } from './pages/FarmerLitePage';
 import { QrPassportPage } from './pages/QrPassportPage';
 import { StoragePage } from './pages/StoragePage';
 import { VerifyPage } from './pages/VerifyPage';
 
 const ShelfZeroShell: React.FC = () => {
-  const { error } = useShelfZeroContext();
+  const { error, role } = useShelfZeroContext();
+  const isFarmerMode = role === 'farmer';
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   return (
     <div className="flex min-h-screen flex-col bg-bg text-ink">
       {/* Persistent Top Bar */}
-      <CrisisSimulatorBar />
+      <CrisisSimulatorBar
+        onToggleMobileMenu={isFarmerMode ? () => setMobileMenuOpen((v) => !v) : undefined}
+      />
 
       {error && (
         <div
@@ -31,14 +37,20 @@ const ShelfZeroShell: React.FC = () => {
         </div>
       )}
 
-      {/* Main Viewport (Full Width, Top Navigation in Header) */}
-      <div className="flex flex-1 flex-col">
+      {/* Main Viewport */}
+      <div className="flex flex-1">
+        {isFarmerMode && (
+          <FarmerSidebar
+            mobileOpen={mobileMenuOpen}
+            onCloseMobile={() => setMobileMenuOpen(false)}
+          />
+        )}
         <main className="min-w-0 flex-1 overflow-x-hidden pb-12">
           <Routes>
-            {/* Blueprint + Original Spec Route Parity */}
-            <Route path="/" element={<CommandCenter />} />
+            {/* Farmer Mode has a single unified Home page on '/'; Operator Mode keeps CommandCenter & FarmerLitePage */}
+            <Route path="/" element={isFarmerMode ? <FarmerHomePage /> : <CommandCenter />} />
             <Route path="/command" element={<CommandCenter />} />
-            <Route path="/farmer" element={<FarmerLitePage />} />
+            <Route path="/farmer" element={isFarmerMode ? <Navigate to="/" replace /> : <FarmerLitePage />} />
             <Route path="/dispatch" element={<DispatchPage />} />
             <Route path="/decisions" element={<DecisionsPage />} />
             <Route path="/storage" element={<StoragePage />} />
