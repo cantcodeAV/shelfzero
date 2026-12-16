@@ -1,9 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
+import { MyActivity } from '../components/farmer/MyActivity';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
-import { useFarmerActions, useShelfZeroState } from '../hooks';
+import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { CropType, GradeType, StorageTierType, VoiceParseResponse } from '../types/shelfzero';
 import { startWavRecording, type WavRecordingSession } from '../utils/audioWavRecorder';
@@ -102,8 +102,13 @@ export const FarmerHomePage: React.FC = () => {
   const [grade, setGrade] = useState<GradeType>('A');
   const [storageTier, setStorageTier] = useState<StorageTierType>('evaporative');
   const [destinationId, setDestinationId] = useState<string>('APMC-PUNE');
+  const [expectedPrice, setExpectedPrice] = useState<string>('');
+  const [village, setVillage] = useState<string>(() => activeFarmer?.village ?? '');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
   const [showAllBatches, setShowAllBatches] = useState<boolean>(false);
+  const [activityRefreshKey, setActivityRefreshKey] = useState<number>(0);
+  const [selectedAdviceLotId, setSelectedAdviceLotId] = useState<string>('');
+  const [pricesRising, setPricesRising] = useState<boolean>(false);
 
   // Voice State
   const [listening, setListening] = useState<boolean>(false);
@@ -125,6 +130,60 @@ export const FarmerHomePage: React.FC = () => {
   const redLots = realBatches.filter((l) => l.risk_status === 'RED');
   const amberLots = realBatches.filter((l) => l.risk_status === 'AMBER');
   const urgentLot = redLots[0] ?? amberLots[0] ?? null;
+  const adviceLot =
+    realBatches.find((l) => l.lot_id === selectedAdviceLotId) ?? urgentLot ?? realBatches[0] ?? null;
+  const { report: adviceReport } = useLotDecisions(adviceLot?.lot_id ?? null, 3, 0.35);
+
+  useEffect(() => {
+    if (activeFarmer?.village && !village) {
+      setVillage(activeFarmer.village);
+    }
+  }, [activeFarmer?.village, village]);
+
+  useEffect(() => {
+    let cancelled = false;
+    shelfZeroApi
+      .getMandiIntelligence(crop)
+      .then((res) => {
+        if (cancelled) return;
+        const marketsList = (res as { corridor_markets?: { modal_price_inr_q?: number }[] })?.corridor_markets;
+        const firstModal = marketsList?.[0]?.modal_price_inr_q;
+        if (typeof firstModal === 'number' && firstModal > 0) {
+          setExpectedPrice(String(Math.round(firstModal)));
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [crop]);
+
+  useEffect(() => {
+    if (!adviceLot) {
+      setPricesRising(false);
+      return;
+    }
+    let cancelled = false;
+    shelfZeroApi
+      .getMarketOutlook(adviceLot.crop)
+      .then((res) => {
+        if (cancelled) return;
+        const days = res?.series?.[0]?.days ?? [];
+        if (days.length >= 2) {
+          const first = days[0].p50;
+          const last = days[days.length - 1].p50;
+          setPricesRising(last > first + 30);
+        } else {
+          setPricesRising(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setPricesRising(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [adviceLot?.lot_id, adviceLot?.crop]);
 
   const freeChambersCount = hubs.reduce(
     (acc, h) => acc + h.chambers.filter((c) => c.capacity_q - c.occupied_q >= 2).length,
@@ -142,6 +201,7 @@ export const FarmerHomePage: React.FC = () => {
 
   const handleSaveHarvest = async () => {
     setSavedNotice(false);
+    const parsedPrice = Number(expectedPrice);
     const created = await logHarvest({
       farmer_id: activeFarmerId,
       farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
@@ -150,10 +210,13 @@ export const FarmerHomePage: React.FC = () => {
       grade,
       storage_tier: storageTier,
       destination_id: destinationId,
+      expected_price_inr_q: parsedPrice > 0 ? parsedPrice : undefined,
+      village: village.trim() || activeFarmer?.village || '',
     });
     if (created) {
       setSavedNotice(true);
       setStep(1);
+      setActivityRefreshKey((k) => k + 1);
       const spoken =
         language === 'mr'
           ? `${fmtDigits(created.quantity_q, 'mr')} क्विंटल ${cropName(created.crop, 'mr')} जतन केले.`
@@ -621,6 +684,28 @@ export const FarmerHomePage: React.FC = () => {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block text-sm font-semibold text-ink-muted">
+                      <span>{t.expectedPriceLabel}</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={expectedPrice}
+                        onChange={(e) => setExpectedPrice(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-surface px-3 text-base font-semibold text-ink"
+                      />
+                    </label>
+                    <label className="block text-sm font-semibold text-ink-muted">
+                      <span>{t.villageLocationLabel}</span>
+                      <input
+                        type="text"
+                        value={village}
+                        onChange={(e) => setVillage(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-surface px-3 text-base font-semibold text-ink"
+                      />
+                    </label>
+                  </div>
+
                   <div className="flex gap-3">
                     <button
                       type="button"
@@ -703,9 +788,6 @@ export const FarmerHomePage: React.FC = () => {
               )}
             </div>
           </section>
-
-          {/* Tomato photo check (tomato-r3b-v1) */}
-          <TomatoPhotoCheck language={language} />
 
           {/* My Harvest Batches Table (Only real logged farmer batches from SQLite) */}
           <section className="rounded-[16px] border border-border bg-surface p-5 shadow-sm">
@@ -792,7 +874,10 @@ export const FarmerHomePage: React.FC = () => {
                           <td className="py-3 text-right">
                             <button
                               type="button"
-                              onClick={() => setSelectedLotId(lot.lot_id)}
+                              onClick={() => {
+                                setSelectedAdviceLotId(lot.lot_id);
+                                setSelectedLotId(lot.lot_id);
+                              }}
                               className="inline-flex items-center gap-1.5 rounded-[8px] bg-[#2D6A3E] px-3 py-1.5 text-xs font-bold text-surface hover:bg-[#1E4D2B]"
                             >
                               <Icon name="eye" className="h-3.5 w-3.5" />
@@ -807,6 +892,8 @@ export const FarmerHomePage: React.FC = () => {
               </div>
             )}
           </section>
+
+          <MyActivity refreshKey={activityRefreshKey} />
         </div>
 
         {/* RIGHT COLUMN: AI Farmer Assistant + Voice Bar */}
@@ -827,39 +914,92 @@ export const FarmerHomePage: React.FC = () => {
             </div>
 
             <div className="space-y-4 p-4 sm:p-5">
-              {/* Urgent Alert Box */}
-              {urgentLot ? (
-                <div className="rounded-[12px] border border-brick/40 bg-brick-tint/65 p-4">
-                  <div className="flex items-start gap-2.5">
-                    <Icon name="alert" className="mt-0.5 h-5 w-5 shrink-0 text-brick" />
-                    <div>
-                      <div className="text-base font-bold text-brick">{t.urgentTitle}</div>
-                      <p className="mt-1 text-sm leading-relaxed text-ink">
-                        {getUrgentAlertMessage()}
-                      </p>
-                    </div>
-                  </div>
+              {/* Advice Card for selected or most urgent batch */}
+              {adviceLot ? (() => {
+                const isRed = adviceLot.risk_status === 'RED';
+                const isGreen = adviceLot.risk_status === 'GREEN';
+                const recAct = adviceReport?.recommended_action?.action ?? adviceLot.recommended_action?.action ?? 'SELL_NOW';
+                const recBadge =
+                  isGreen && pricesRising
+                    ? t.recWait
+                    : recAct === 'STORE_THEN_SELL'
+                      ? t.recStore
+                      : t.recSellNow;
+                const recReason =
+                  isGreen && pricesRising
+                    ? t.adviceReasonWait
+                    : adviceReport?.recommended_action?.reason_code ??
+                      adviceLot.recommended_action?.reason_code ??
+                      getUrgentAlertMessage();
 
-                  <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => void openRescueModalForLot(urgentLot.lot_id)}
-                      className="flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#2D6A3E] px-4 text-sm font-bold text-surface hover:bg-[#1E4D2B]"
-                    >
-                      <Icon name="truck" className="h-4 w-4" />
-                      <span>{t.sellNowBtn}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/storage')}
-                      className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-bold text-ink hover:border-soil"
-                    >
-                      <Icon name="warehouse" className="h-4 w-4 text-soil" />
-                      <span>{t.findOtherStorageBtn}</span>
-                    </button>
+                return (
+                  <div
+                    className={`rounded-[12px] border p-4 ${
+                      isRed
+                        ? 'border-brick/40 bg-brick-tint/65'
+                        : 'border-[#2D6A3E]/30 bg-moss-tint/60'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="text-base font-bold text-ink">{t.adviceTitle}</div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-extrabold ${
+                          recBadge === t.recSellNow
+                            ? 'bg-brick text-surface'
+                            : 'bg-[#2D6A3E] text-surface'
+                        }`}
+                      >
+                        {recBadge}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 grid grid-cols-3 gap-2 rounded-[10px] border border-border bg-surface p-2.5 text-xs">
+                      <div>
+                        <div className="text-ink-muted">{t.spoilageRiskLabel}</div>
+                        <div className="font-bold text-ink">{riskLabel(adviceLot.risk_status, language)}</div>
+                      </div>
+                      <div>
+                        <div className="text-ink-muted">{t.freshnessLeftLabel}</div>
+                        <div className="font-bold text-ink">
+                          {fmtDigits(Math.round(adviceLot.effective_rsl_hours || adviceLot.rsl_hours), language)}h
+                        </div>
+                      </div>
+                      <div>
+                        <div className="text-ink-muted">{t.spoilagePctLabel}</div>
+                        <div className="font-bold text-ink">
+                          {fmtDigits(adviceLot.spoilage_pct.toFixed(1), language)}%
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="mt-2.5 text-sm leading-relaxed text-ink">
+                      {cropName(adviceLot.crop, language)} ({fmtDigits(adviceLot.quantity_q, language)} {t.quintalsUnit}):{' '}
+                      {recReason}
+                    </p>
+
+                    {isRed && (
+                      <div className="mt-3.5 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <button
+                          type="button"
+                          onClick={() => void openRescueModalForLot(adviceLot.lot_id)}
+                          className="flex min-h-[44px] items-center justify-center gap-2 rounded-full bg-[#2D6A3E] px-4 text-sm font-bold text-surface hover:bg-[#1E4D2B]"
+                        >
+                          <Icon name="truck" className="h-4 w-4" />
+                          <span>{t.sellNowBtn}</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate('/storage')}
+                          className="flex min-h-[44px] items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-bold text-ink hover:border-soil"
+                        >
+                          <Icon name="warehouse" className="h-4 w-4 text-soil" />
+                          <span>{t.findOtherStorageBtn}</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                </div>
-              ) : (
+                );
+              })() : (
                 <div className="rounded-[12px] border border-[#2D6A3E]/30 bg-moss-tint/60 p-4">
                   <div className="text-base font-bold text-[#1E4D2B]">{t.noUrgentTitle}</div>
                   <p className="mt-1 text-sm text-ink-muted">{t.noUrgentSub}</p>

@@ -7,7 +7,13 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import { getLiveWebSocketUrl, setApiAuthToken, setOnUnauthorized, shelfZeroApi } from '../services/api';
+import {
+  getLiveWebSocketUrl,
+  setApiAuthToken,
+  setApiRoleContext,
+  setOnUnauthorized,
+  shelfZeroApi,
+} from '../services/api';
 import type {
   AlertEvent,
   AssumptionsInfo,
@@ -23,6 +29,7 @@ import type {
   Lot,
   LotCreateRequest,
   MarketNode,
+  ProductRole,
   RescueApproveResponse,
   RescueCascadeResult,
   SecondaryBuyer,
@@ -34,6 +41,21 @@ import type {
   WhatsAppMessage,
   WsFrame,
 } from '../types/shelfzero';
+
+export function normalizeProductRole(r: UserRole): ProductRole {
+  if (r === 'farmer' || r === 'aggregator' || r === 'storage' || r === 'transport' || r === 'operator') {
+    return r;
+  }
+  if (r === 'storage_owner' || r === 'hub_manager') return 'storage';
+  if (r === 'transporter' || r === 'dispatcher') return 'transport';
+  return 'operator';
+}
+
+export interface ProviderIdentityState {
+  aggregatorId: string;
+  hubId: string;
+  transporterId: string;
+}
 
 export type WsConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'polling_fallback';
 
@@ -61,7 +83,10 @@ export interface ShelfZeroContextValue {
 
   // UI-agnostic shared coordination state (consumed by upcoming UI/UX components)
   role: UserRole;
+  productRole: ProductRole;
   setRole: (role: UserRole) => void;
+  providerIds: ProviderIdentityState;
+  setProviderId: (key: keyof ProviderIdentityState, id: string) => void;
   farmers: FarmerProfile[];
   activeFarmerId: string;
   activeFarmer: FarmerProfile | null;
@@ -140,12 +165,40 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   });
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
   const [assumptionsOpen, setAssumptionsOpen] = useState<boolean>(false);
+  const [providerIds, setProviderIds] = useState<ProviderIdentityState>(() => {
+    const defaults: ProviderIdentityState = {
+      aggregatorId: 'AGG-PMP-01',
+      hubId: 'HUB-PMP-01',
+      transporterId: 'TRN-01',
+    };
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('shelfzero_provider_ids');
+        if (raw) return { ...defaults, ...(JSON.parse(raw) as Partial<ProviderIdentityState>) };
+      } catch {
+        // ignore parse errors
+      }
+    }
+    return defaults;
+  });
 
-  const scopedToken = role === 'farmer' ? authToken : null;
+  const setProviderId = useCallback((key: keyof ProviderIdentityState, id: string) => {
+    setProviderIds((prev) => {
+      const next = { ...prev, [key]: id };
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem('shelfzero_provider_ids', JSON.stringify(next));
+      }
+      return next;
+    });
+  }, []);
+
+  const productRole = normalizeProductRole(role);
+  const scopedToken = productRole === 'farmer' ? authToken : null;
   setApiAuthToken(scopedToken);
 
-  const activeFarmer = role === 'farmer' ? authSession : null;
+  const activeFarmer = productRole === 'farmer' ? authSession : null;
   const activeFarmerId = activeFarmer?.farmer_id ?? '';
+  setApiRoleContext(productRole, activeFarmerId || `demo-${productRole}`);
   const farmers = useMemo<FarmerProfile[]>(
     () => (authSession ? [authSession] : []),
     [authSession],
@@ -527,7 +580,10 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       role,
+      productRole,
       setRole,
+      providerIds,
+      setProviderId,
       farmers,
       activeFarmerId,
       activeFarmer,
@@ -564,6 +620,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loading,
       error,
       role,
+      providerIds,
+      setProviderId,
       farmers,
       activeFarmerId,
       activeFarmer,

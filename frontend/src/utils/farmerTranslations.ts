@@ -186,34 +186,97 @@ export interface FarmerDict {
   // Interactive Selection Plan
   step1ChooseCropTitle: string;
   step2ChooseBuyerTitle: string;
-  step3ChooseStorageTitle: string;
-  step4ChooseTransportTitle: string;
-  step5PlanSummaryTitle: string;
+  step3CompareTitle: string;
+  whatNextTitle: string;
+  sellNowArrangeTransportBtn: string;
+  storeFirstFindStorageBtn: string;
+  quotedPriceLabel: string;
+  planningForBanner: string;
+  backToSellLink: string;
+  nextPlanTransportLink: string;
+  optionBlockedReason: string;
   selectBtn: string;
   selectedBtn: string;
-  noStorageSellToday: string;
-  noStorageDesc: string;
   freeSpaceLabel: string;
-  chamberFullLabel: string;
   costPerDayLabel: string;
-  transportSharedTitle: string;
-  transportSharedDesc: string;
-  transportSoloTitle: string;
   transportSoloDesc: string;
-  transportSelfTitle: string;
-  transportSelfDesc: string;
   selectedBuyerLabel: string;
-  selectedStorageLabel: string;
-  selectedTransportLabel: string;
-  confirmPlanBtn: string;
-  savingPlanBtn: string;
-  planSavedTitle: string;
-  planSavedSub: string;
-  viewPassportBtn: string;
   quantityPreviewLabel: string;
-  perDayShort: string;
   mandiTabLabel: string;
   directBuyerTabLabel: string;
+  expectedPriceLabel: string;
+  villageLocationLabel: string;
+  adviceTitle: string;
+  spoilageRiskLabel: string;
+  freshnessLeftLabel: string;
+  spoilagePctLabel: string;
+  recSellNow: string;
+  recStore: string;
+  recWait: string;
+  adviceReasonWait: string;
+  myActivityTitle: string;
+  myActivitySub: string;
+  activityGroupPlan: string;
+  activityGroupListing: string;
+  activityGroupStorage: string;
+  activityGroupTransport: string;
+  activityEmpty: string;
+  openPassportLink: string;
+  aggregatorTabLabel: string;
+  mandiModalContext: string;
+  sellToAggregatorBtn: string;
+  listingConfirmedMsg: string;
+  compareTitle: string;
+  sellNowCol: string;
+  storeThenSellCol: string;
+  netLabel: string;
+  spoilageLossLabel: string;
+  storageCostLabel: string;
+  transportCostLabel: string;
+  differenceLabel: string;
+  bestBadge: string;
+  storageViewTitle: string;
+  storageViewSub: string;
+  recommendedStorageLabel: string;
+  otherStorageLabel: string;
+  distanceLabel: string;
+  perWeekLabel: string;
+  perMonthLabel: string;
+  totalForBatchLabel: string;
+  durationDaysLabel: string;
+  bookStorageBtn: string;
+  bookingRequestedMsg: string;
+  noFarmerBatchesMsg: string;
+  transportViewTitle: string;
+  transportViewSub: string;
+  soloTabLabel: string;
+  sharedTabLabel: string;
+  estimatedSoloCostLabel: string;
+  departureLabel: string;
+  arrivalLabel: string;
+  spaceLeftLabel: string;
+  pricePerCrateLabel: string;
+  pricePerQuintalLabel: string;
+  truckCapacityLabel: string;
+  loadedCargoLabel: string;
+  emptyTruckLabel: string;
+  compatCompatible: string;
+  compatSeparateDeck: string;
+  compatNotRecommended: string;
+  bookSharedTruckBtn: string;
+  truckBookedMsg: string;
+  callDriverBtn: string;
+  statusListed: string;
+  statusAccepted: string;
+  statusCollected: string;
+  statusSold: string;
+  statusRejected: string;
+  statusRequested: string;
+  statusStored: string;
+  statusTakenOut: string;
+  statusBooked: string;
+  statusInTransit: string;
+  statusDelivered: string;
 }
 
 export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
@@ -383,35 +446,98 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     noBuyersForCrop: 'No buyers listed for this crop right now.',
 
     step1ChooseCropTitle: '1. Select Crop & Batch',
-    step2ChooseBuyerTitle: '2. Select Buyer or Mandi (Where to Sell)',
-    step3ChooseStorageTitle: '3. Select Storage Room (Keep Safe or Sell Today)',
-    step4ChooseTransportTitle: '4. Select Transport (How to Send)',
-    step5PlanSummaryTitle: '5. Your Selected Plan — What To Do Next',
+    step2ChooseBuyerTitle: '2. Where to Sell (Mandi / Buyers / Aggregators)',
+    step3CompareTitle: '3. Compare & Decide',
+    whatNextTitle: 'What Next?',
+    sellNowArrangeTransportBtn: 'Sell now - arrange transport',
+    storeFirstFindStorageBtn: 'Store first - find storage',
+    quotedPriceLabel: 'Quoted price',
+    planningForBanner: 'Planning for',
+    backToSellLink: 'Back to Sell',
+    nextPlanTransportLink: 'Next: plan transport for after storage',
+    optionBlockedReason: 'Not safe: crop spoils before sale',
     selectBtn: 'Select',
     selectedBtn: 'Selected',
-    noStorageSellToday: 'No Storage — Sell Today',
-    noStorageDesc: 'Dispatch straight from farm today (₹0 storage cost)',
     freeSpaceLabel: 'free',
-    chamberFullLabel: 'Full',
     costPerDayLabel: '/q/day',
-    transportSharedTitle: 'Shared Truck Pooling',
-    transportSharedDesc: 'Share truck with nearby farmers & save ~₹116/q (~₹200/q)',
-    transportSoloTitle: 'Solo Vehicle',
     transportSoloDesc: 'Dedicated vehicle straight to buyer (~₹316/q)',
-    transportSelfTitle: 'Buyer Pickup / Own Transport',
-    transportSelfDesc: 'Direct farm pickup or own tractor (₹0 transport deduction)',
     selectedBuyerLabel: 'Buyer / Mandi',
-    selectedStorageLabel: 'Storage',
-    selectedTransportLabel: 'Transport',
-    confirmPlanBtn: 'Confirm & Save My Plan',
-    savingPlanBtn: 'Saving Plan...',
-    planSavedTitle: 'Your Plan Is Saved!',
-    planSavedSub: 'Your buyer, storage reservation, and transport have been saved to your crop record.',
-    viewPassportBtn: 'Open QR Crop Record',
     quantityPreviewLabel: 'Quantity to plan',
-    perDayShort: '/q/day',
     mandiTabLabel: 'APMC Mandis',
     directBuyerTabLabel: 'Direct Buyers & Factories',
+    expectedPriceLabel: 'Expected Price (₹/q, optional)',
+    villageLocationLabel: 'Village / Farm Location',
+    adviceTitle: 'Today’s Advice for Your Crop',
+    spoilageRiskLabel: 'Spoilage Risk',
+    freshnessLeftLabel: 'Freshness Left',
+    spoilagePctLabel: 'Current Loss',
+    recSellNow: 'SELL NOW',
+    recStore: 'STORE',
+    recWait: 'WAIT',
+    adviceReasonWait: 'Freshness is good and forecast prices are rising over the next few days.',
+    myActivityTitle: 'My Activity',
+    myActivitySub: 'All your plans, aggregator listings, storage and truck bookings',
+    activityGroupPlan: 'Plans',
+    activityGroupListing: 'Aggregator Listings',
+    activityGroupStorage: 'Storage Bookings',
+    activityGroupTransport: 'Transport Bookings',
+    activityEmpty: 'No activity yet. Log a harvest or make a booking to see it here.',
+    openPassportLink: 'View Passport',
+    aggregatorTabLabel: 'Aggregators',
+    mandiModalContext: 'Current mandi modal price',
+    sellToAggregatorBtn: 'Sell to Aggregator',
+    listingConfirmedMsg: 'Listed with aggregator! Track it in My Activity below.',
+    compareTitle: 'Compare: Sell Now vs Store & Sell Later',
+    sellNowCol: 'Sell Now',
+    storeThenSellCol: 'Store & Sell Later',
+    netLabel: 'Estimated Net',
+    spoilageLossLabel: 'Spoilage Loss',
+    storageCostLabel: 'Storage Cost',
+    transportCostLabel: 'Transport Cost',
+    differenceLabel: 'Difference',
+    bestBadge: 'Best',
+    storageViewTitle: 'Find & Book Storage',
+    storageViewSub: 'Nearest safe storage rooms ranked for your batch',
+    recommendedStorageLabel: 'Best Nearest Storage',
+    otherStorageLabel: 'Other Storage Options',
+    distanceLabel: 'Distance',
+    perWeekLabel: 'week',
+    perMonthLabel: 'month',
+    totalForBatchLabel: 'For your batch',
+    durationDaysLabel: 'Duration (days)',
+    bookStorageBtn: 'Book Storage',
+    bookingRequestedMsg: 'Storage requested! Waiting for confirmation in My Activity.',
+    noFarmerBatchesMsg: 'No batches logged yet. Add your harvest on Home first.',
+    transportViewTitle: 'Book Transport',
+    transportViewSub: 'Choose a solo vehicle or share space in a nearby truck',
+    soloTabLabel: 'Solo Vehicle',
+    sharedTabLabel: 'Shared Truck',
+    estimatedSoloCostLabel: 'Estimated Solo Charter Cost',
+    departureLabel: 'Departs',
+    arrivalLabel: 'Arrives',
+    spaceLeftLabel: 'Space Left',
+    pricePerCrateLabel: 'Per Crate (25 kg)',
+    pricePerQuintalLabel: 'Per Quintal',
+    truckCapacityLabel: 'Truck Capacity',
+    loadedCargoLabel: 'Already Loaded',
+    emptyTruckLabel: 'Empty truck',
+    compatCompatible: 'Compatible',
+    compatSeparateDeck: 'Needs separate deck',
+    compatNotRecommended: 'Not recommended',
+    bookSharedTruckBtn: 'Book Space in Shared Truck',
+    truckBookedMsg: 'Request sent for shared truck! Track approval in My Activity.',
+    callDriverBtn: 'Call Driver',
+    statusListed: 'Listed',
+    statusAccepted: 'Accepted',
+    statusCollected: 'Collected',
+    statusSold: 'Sold',
+    statusRejected: 'Rejected',
+    statusRequested: 'Requested',
+    statusStored: 'Stored',
+    statusTakenOut: 'Taken Out',
+    statusBooked: 'Booked',
+    statusInTransit: 'In Transit',
+    statusDelivered: 'Delivered',
   },
 
   mr: {
@@ -580,35 +706,98 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     noBuyersForCrop: 'सध्या या पिकासाठी खरेदीदार उपलब्ध नाहीत.',
 
     step1ChooseCropTitle: '१. पीक आणि बॅच निवडा',
-    step2ChooseBuyerTitle: '२. खरेदीदार किंवा बाजार निवडा (कोठे विकावे)',
-    step3ChooseStorageTitle: '३. साठवणूक जागा निवडा (आज विकावे की गोदाम)',
-    step4ChooseTransportTitle: '४. वाहतूक निवडा (माल कसा पाठवायचा)',
-    step5PlanSummaryTitle: '५. तुमची निवडलेली योजना — पुढे काय करायचे',
+    step2ChooseBuyerTitle: '२. कोठे विकावे (बाजार / खरेदीदार / मध्यस्थ)',
+    step3CompareTitle: '३. तुलना करा आणि ठरवा',
+    whatNextTitle: 'पुढे काय करायचे?',
+    sellNowArrangeTransportBtn: 'आताच विका - वाहतूक ठरवा',
+    storeFirstFindStorageBtn: 'आधी साठवा - गोदाम पहा',
+    quotedPriceLabel: 'मिळणारा दर',
+    planningForBanner: 'नियोजन',
+    backToSellLink: 'विक्रीवर परत जा',
+    nextPlanTransportLink: 'पुढे: साठवणुकीनंतरची वाहतूक ठरवा',
+    optionBlockedReason: 'सुरक्षित नाही: विक्रीपूर्वी माल खराब होऊ शकतो',
     selectBtn: 'निवडा',
     selectedBtn: 'निवडले',
-    noStorageSellToday: 'गोदाम नको — आजच विका',
-    noStorageDesc: 'आजच शेतातून थेट पाठवा (₹० साठवणूक खर्च)',
     freeSpaceLabel: 'जागा उपलब्ध',
-    chamberFullLabel: 'भरलेले',
     costPerDayLabel: '/क्विंटल/दिवस',
-    transportSharedTitle: 'शेअर्ड ट्रक (सामायिक वाहतूक)',
-    transportSharedDesc: 'जवळच्या शेतकऱ्यांसोबत ट्रक शेअर करा व ₹११६/क्विंटल वाचवा (~₹२००/क्विंटल)',
-    transportSoloTitle: 'स्वतंत्र गाडी',
     transportSoloDesc: 'थेट बाजारात स्वतंत्र वाहन (~₹३१६/क्विंटल)',
-    transportSelfTitle: 'खरेदीदार पिकअप / स्वतःचा ट्रॅक्टर',
-    transportSelfDesc: 'खरेदीदार शेतातून नेईल किंवा स्वतःची सोय (₹० खर्च)',
     selectedBuyerLabel: 'खरेदीदार / बाजार',
-    selectedStorageLabel: 'साठवणूक',
-    selectedTransportLabel: 'वाहतूक',
-    confirmPlanBtn: 'माझी योजना पक्की करा व जतन करा',
-    savingPlanBtn: 'जतन होत आहे...',
-    planSavedTitle: 'तुमची योजना जतन झाली आहे!',
-    planSavedSub: 'तुमचा खरेदीदार, गोदाम बुकिंग आणि वाहतूक रेकॉर्डमध्ये जतन केले आहे.',
-    viewPassportBtn: 'QR पीक पासपोर्ट पहा',
     quantityPreviewLabel: 'नियोजनाचे प्रमाण',
-    perDayShort: '/क्विंटल/दिवस',
     mandiTabLabel: 'बाजार समित्या (APMC)',
     directBuyerTabLabel: 'थेट खरेदीदार व कारखाने',
+    expectedPriceLabel: 'अपेक्षित भाव (₹/क्विंटल, ऐच्छिक)',
+    villageLocationLabel: 'गाव / शेताचे ठिकाण',
+    adviceTitle: 'तुमच्या पिकासाठी आजचा सल्ला',
+    spoilageRiskLabel: 'खराब होण्याचा धोका',
+    freshnessLeftLabel: 'ताजेपणा शिल्लक',
+    spoilagePctLabel: 'सध्याचे नुकसान',
+    recSellNow: 'आत्ता विका',
+    recStore: 'साठवा',
+    recWait: 'थांबा',
+    adviceReasonWait: 'पीक ताजे आहे आणि पुढील काही दिवसांत भाव वाढण्याची शक्यता आहे.',
+    myActivityTitle: 'माझी कामे आणि नोंदी',
+    myActivitySub: 'तुमच्या सर्व योजना, विक्री नोंदी, साठवणूक व ट्रक बुकिंग',
+    activityGroupPlan: 'योजना',
+    activityGroupListing: 'एग्रीगेटर नोंदी',
+    activityGroupStorage: 'साठवणूक बुकिंग',
+    activityGroupTransport: 'वाहतूक बुकिंग',
+    activityEmpty: 'अद्याप कोणतीही नोंद नाही. प्रथम पिकाची नोंद करा.',
+    openPassportLink: 'पासपोर्ट पहा',
+    aggregatorTabLabel: 'एग्रीगेटर्स',
+    mandiModalContext: 'सध्याचा बाजार भाव',
+    sellToAggregatorBtn: 'एग्रीगेटरला विका',
+    listingConfirmedMsg: 'एग्रीगेटरकडे नोंद झाली! खाली माझी कामे मध्ये पहा.',
+    compareTitle: 'तुलना: आत्ता विका विरुद्ध साठवून नंतर विका',
+    sellNowCol: 'आत्ता विका',
+    storeThenSellCol: 'साठवून नंतर विका',
+    netLabel: 'अंदाजे निव्वळ उत्पन्न',
+    spoilageLossLabel: 'नुकसान',
+    storageCostLabel: 'साठवणूक खर्च',
+    transportCostLabel: 'वाहतूक खर्च',
+    differenceLabel: 'फरक',
+    bestBadge: 'सर्वोत्तम',
+    storageViewTitle: 'साठवणूक शोधा व बुक करा',
+    storageViewSub: 'तुमच्या पिकासाठी जवळचे सुरक्षित गोदाम',
+    recommendedStorageLabel: 'सर्वोत्तम जवळचे गोदाम',
+    otherStorageLabel: 'इतर साठवणूक पर्याय',
+    distanceLabel: 'अंतर',
+    perWeekLabel: 'आठवडा',
+    perMonthLabel: 'महिना',
+    totalForBatchLabel: 'तुमच्या लॉटसाठी',
+    durationDaysLabel: 'कालावधी (दिवस)',
+    bookStorageBtn: 'साठवणूक बुक करा',
+    bookingRequestedMsg: 'साठवणूक विनंती पाठवली! खाली स्थिती पहा.',
+    noFarmerBatchesMsg: 'अद्याप कोणताही लॉट नाही. होम पेजवर पिकाची नोंद करा.',
+    transportViewTitle: 'वाहतूक बुक करा',
+    transportViewSub: 'स्वतंत्र गाडी निवडा किंवा जवळच्या ट्रकमध्ये जागा बुक करा',
+    soloTabLabel: 'स्वतंत्र गाडी',
+    sharedTabLabel: 'सामायिक ट्रक',
+    estimatedSoloCostLabel: 'अंदाजे स्वतंत्र गाडी खर्च',
+    departureLabel: 'निघण्याची वेळ',
+    arrivalLabel: 'पोहोचण्याची वेळ',
+    spaceLeftLabel: 'शिल्लक जागा',
+    pricePerCrateLabel: 'प्रति क्रेट (२५ किलो)',
+    pricePerQuintalLabel: 'प्रति क्विंटल',
+    truckCapacityLabel: 'ट्रक क्षमता',
+    loadedCargoLabel: 'ट्रकमध्ये भरलेला माल',
+    emptyTruckLabel: 'रिकामा ट्रक',
+    compatCompatible: 'योग्य',
+    compatSeparateDeck: 'वेगळा कप्पा हवा',
+    compatNotRecommended: 'शिफारस नाही',
+    bookSharedTruckBtn: 'सामायिक ट्रकमध्ये जागा बुक करा',
+    truckBookedMsg: 'सामायिक ट्रकसाठी विनंती पाठवली! खाली स्थिती पहा.',
+    callDriverBtn: 'ड्रायव्हरला कॉल करा',
+    statusListed: 'नोंदवले',
+    statusAccepted: 'स्वीकारले',
+    statusCollected: 'संकलित',
+    statusSold: 'विकले',
+    statusRejected: 'नाकारले',
+    statusRequested: 'विनंती पाठवली',
+    statusStored: 'साठवले',
+    statusTakenOut: 'बाहेर काढले',
+    statusBooked: 'बुक केले',
+    statusInTransit: 'प्रवासात',
+    statusDelivered: 'पोहोचवले',
   },
 
   hi: {
@@ -777,35 +966,98 @@ export const FARMER_T: Record<FarmerLanguage, FarmerDict> = {
     noBuyersForCrop: 'अभी इस फसल के लिए खरीदार सूचीबद्ध नहीं हैं।',
 
     step1ChooseCropTitle: '१. फसल और बैच चुनें',
-    step2ChooseBuyerTitle: '२. खरीदार या मंडी चुनें (कहाँ बेचें)',
-    step3ChooseStorageTitle: '३. स्टोरेज चुनें (आज बेचें या कोल्ड स्टोर)',
-    step4ChooseTransportTitle: '४. परिवहन चुनें (फसल कैसे भेजें)',
-    step5PlanSummaryTitle: '५. आपकी चुनी हुई योजना — आगे क्या करें',
+    step2ChooseBuyerTitle: '२. कहाँ बेचें (मंडी / खरीदार / एग्रीगेटर)',
+    step3CompareTitle: '३. तुलना करें और तय करें',
+    whatNextTitle: 'आगे क्या करें?',
+    sellNowArrangeTransportBtn: 'अभी बेचें - परिवहन तय करें',
+    storeFirstFindStorageBtn: 'पहले स्टोर करें - गोदाम खोजें',
+    quotedPriceLabel: 'मिला भाव',
+    planningForBanner: 'योजना',
+    backToSellLink: 'बिक्री पर वापस जाएं',
+    nextPlanTransportLink: 'आगे: स्टोरेज के बाद का परिवहन तय करें',
+    optionBlockedReason: 'सुरक्षित नहीं: बिक्री से पहले फसल खराब हो सकती है',
     selectBtn: 'चुनें',
     selectedBtn: 'चुना गया',
-    noStorageSellToday: 'स्टोरेज नहीं — आज ही बेचें',
-    noStorageDesc: 'आज सीधे खेत से भेजें (₹० स्टोरेज खर्च)',
     freeSpaceLabel: 'जगह खाली',
-    chamberFullLabel: 'भरा हुआ',
     costPerDayLabel: '/क्विंटल/दिन',
-    transportSharedTitle: 'साझा ट्रक पूलिंग',
-    transportSharedDesc: 'आसपास के किसानों के साथ ट्रक साझा करें (~₹२००/क्विंटल)',
-    transportSoloTitle: 'अकेली गाड़ी',
     transportSoloDesc: 'सीधे मंडी जाने वाला अलग वाहन (~₹३१६/क्विंटल)',
-    transportSelfTitle: 'खरीदार पिकअप / अपना वाहन',
-    transportSelfDesc: 'खरीदार खेत से ले जाएगा या अपना ट्रैक्टर (₹० भाड़ा)',
     selectedBuyerLabel: 'खरीदार / मंडी',
-    selectedStorageLabel: 'स्टोरेज',
-    selectedTransportLabel: 'परिवहन',
-    confirmPlanBtn: 'मेरी योजना पक्की करें व सहेजें',
-    savingPlanBtn: 'सहेजा जा रहा है...',
-    planSavedTitle: 'आपकी योजना सहेजी गई!',
-    planSavedSub: 'आपका खरीदार, स्टोरेज और परिवहन फसल रिकॉर्ड में सुरक्षित हो गया है।',
-    viewPassportBtn: 'QR फसल रिकॉर्ड देखें',
     quantityPreviewLabel: 'योजना की मात्रा',
-    perDayShort: '/क्विंटल/दिन',
     mandiTabLabel: 'APMC मंडियाँ',
     directBuyerTabLabel: 'सीधे खरीदार व फैक्ट्रियाँ',
+    expectedPriceLabel: 'अपेक्षित भाव (₹/क्विंटल, वैकल्पिक)',
+    villageLocationLabel: 'गाँव / खेत का स्थान',
+    adviceTitle: 'आपकी फसल के लिए आज की सलाह',
+    spoilageRiskLabel: 'खराब होने का जोखिम',
+    freshnessLeftLabel: 'ताज़गी शेष',
+    spoilagePctLabel: 'वर्तमान नुकसान',
+    recSellNow: 'अभी बेचें',
+    recStore: 'स्टोर करें',
+    recWait: 'रुकें',
+    adviceReasonWait: 'फसल ताज़ा है और अगले कुछ दिनों में भाव बढ़ने की संभावना है।',
+    myActivityTitle: 'मेरी गतिविधियाँ',
+    myActivitySub: 'आपकी सभी योजनाएँ, एग्रीगेटर लिस्टिंग, स्टोरेज और ट्रक बुकिंग',
+    activityGroupPlan: 'योजनाएँ',
+    activityGroupListing: 'एग्रीगेटर लिस्टिंग',
+    activityGroupStorage: 'स्टोरेज बुकिंग',
+    activityGroupTransport: 'परिवहन बुकिंग',
+    activityEmpty: 'अभी तक कोई गतिविधि नहीं है। पहले फसल दर्ज करें।',
+    openPassportLink: 'पासपोर्ट देखें',
+    aggregatorTabLabel: 'एग्रीगेटर्स',
+    mandiModalContext: 'वर्तमान मंडी भाव',
+    sellToAggregatorBtn: 'एग्रीगेटर को बेचें',
+    listingConfirmedMsg: 'एग्रीगेटर के पास दर्ज हो गया! नीचे मेरी गतिविधियाँ में देखें।',
+    compareTitle: 'तुलना: अभी बेचें बनाम स्टोर करके बाद में बेचें',
+    sellNowCol: 'अभी बेचें',
+    storeThenSellCol: 'स्टोर करके बाद में बेचें',
+    netLabel: 'अनुमानित शुद्ध आय',
+    spoilageLossLabel: 'नुकसान',
+    storageCostLabel: 'स्टोरेज खर्च',
+    transportCostLabel: 'परिवहन खर्च',
+    differenceLabel: 'अंतर',
+    bestBadge: 'सर्वोत्तम',
+    storageViewTitle: 'स्टोरेज खोजें व बुक करें',
+    storageViewSub: 'आपकी फसल के लिए सबसे नजदीकी सुरक्षित स्टोरेज',
+    recommendedStorageLabel: 'सर्वोत्तम नजदीकी स्टोरेज',
+    otherStorageLabel: 'अन्य स्टोरेज विकल्प',
+    distanceLabel: 'दूरी',
+    perWeekLabel: 'सप्ताह',
+    perMonthLabel: 'महीना',
+    totalForBatchLabel: 'आपके बैच के लिए',
+    durationDaysLabel: 'अवधि (दिन)',
+    bookStorageBtn: 'स्टोरेज बुक करें',
+    bookingRequestedMsg: 'स्टोरेज अनुरोध भेजा गया! नीचे स्थिति देखें।',
+    noFarmerBatchesMsg: 'अभी कोई बैच दर्ज नहीं है। पहले होम पेज पर फसल दर्ज करें।',
+    transportViewTitle: 'परिवहन बुक करें',
+    transportViewSub: 'अकेली गाड़ी चुनें या नजदीकी साझा ट्रक में जगह बुक करें',
+    soloTabLabel: 'अकेली गाड़ी',
+    sharedTabLabel: 'साझा ट्रक',
+    estimatedSoloCostLabel: 'अनुमानित अकेली गाड़ी का खर्च',
+    departureLabel: 'प्रस्थान समय',
+    arrivalLabel: 'पहुँचने का समय',
+    spaceLeftLabel: 'बची जगह',
+    pricePerCrateLabel: 'प्रति क्रेट (२५ किग्रा)',
+    pricePerQuintalLabel: 'प्रति क्विंटल',
+    truckCapacityLabel: 'ट्रक क्षमता',
+    loadedCargoLabel: 'पहले से लदा माल',
+    emptyTruckLabel: 'खाली ट्रक',
+    compatCompatible: 'अनुकूल',
+    compatSeparateDeck: 'अलग डेक चाहिए',
+    compatNotRecommended: 'अनुशंसित नहीं',
+    bookSharedTruckBtn: 'साझा ट्रक में जगह बुक करें',
+    truckBookedMsg: 'साझा ट्रक के लिए अनुरोध भेजा गया! नीचे स्थिति देखें।',
+    callDriverBtn: 'ड्राइवर को कॉल करें',
+    statusListed: 'सूचीबद्ध',
+    statusAccepted: 'स्वीकृत',
+    statusCollected: 'संग्रहीत',
+    statusSold: 'बिका हुआ',
+    statusRejected: 'अस्वीकृत',
+    statusRequested: 'अनुरोधित',
+    statusStored: 'भंडारित',
+    statusTakenOut: 'निकाला गया',
+    statusBooked: 'बुक किया गया',
+    statusInTransit: 'रास्ते में',
+    statusDelivered: 'पहुँचाया गया',
   },
 };
 

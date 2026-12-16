@@ -52,13 +52,20 @@ from engines.price_forecaster import get_mandi_intelligence
 from pydantic import BaseModel
 from engines.weather_service import get_corridor_weather_summary
 from models import (
+    AggregatorInfo,
     AuthConfigResponse,
+    CropType,
     CrisisInjectRequest,
     CrisisType,
     DecisionReport,
     DispatchComparison,
     DispatchPoolRequest,
+    FarmerActivityItem,
     FarmerAuthResponse,
+    FarmerBookingRecord,
+    FarmerBookingStatusUpdate,
+    FarmerBookingStorageCreate,
+    FarmerBookingTransportCreate,
     FarmerCreateRequest,
     FarmerLoginRequest,
     FarmerPlanRequest,
@@ -68,6 +75,10 @@ from models import (
     ForecastResponse,
     HorizonLedgerResponse,
     IotTelemetryRequest,
+    ListingCollectRequest,
+    ListingCreateRequest,
+    ListingRecord,
+    ListingSaleRequest,
     Lot,
     LotCreateRequest,
     PassportAuditResponse,
@@ -79,11 +90,46 @@ from models import (
     RescueOption,
     RescueTierBody,
     SensorModeRequest,
+    SharedTripCreateRequest,
+    SharedTripUpdateRequest,
+    SharedTripView,
     StateSnapshot,
     StorageBookRequest,
     StorageChamber,
+    StorageCropSetting,
+    StorageHubSettingsUpdate,
+    StorageOptionView,
+    TransporterInfo,
 )
 from state import ShelfZeroStateManager
+import workflow_service as wsvc
+import workflow_store as wf_store
+from workflow_models import (
+    BuyerOrderCreateRequest,
+    BuyerOrderRecord,
+    BuyerOrderUpdateRequest,
+    CollectionRequestAction,
+    CollectionRequestCreate,
+    CollectionRequestRecord,
+    ConsignmentCreateRequest,
+    ConsignmentRecord,
+    FarmerPlanConfirmRequest,
+    IncidentActionRequest,
+    OperatorIncidentRecord,
+    ProductRole,
+    SettlementCreateRequest,
+    SettlementPaymentCreateRequest,
+    SettlementRecord,
+    StorageBookingCreateRequest,
+    StorageBookingRecord,
+    StorageBookingUpdateRequest,
+    TransportTripCreateRequest,
+    TransportTripRecord,
+    TransportTripUpdateRequest,
+    TransportVehicleCreateRequest,
+    TransportVehicleRecord,
+    WorkflowEventRecord,
+)
 
 
 def _clean_farmer_id(x_farmer_id: Optional[str]) -> Optional[str]:
@@ -135,6 +181,24 @@ def _resolve_farmer_context(authorization: Optional[str]) -> Optional[Dict[str, 
     if user is None:
         raise HTTPException(status_code=401, detail="Session expired or invalid token. Please log in again.")
     return user
+
+
+def _resolve_actor_context(
+    authorization: Optional[str],
+    x_shelfzero_role: Optional[str],
+    x_shelfzero_actor: Optional[str],
+) -> tuple[ProductRole, str, Optional[str]]:
+    user = _resolve_farmer_context(authorization)
+    if user and not x_shelfzero_role:
+        return "farmer", str(user["farmer_id"]), str(user["farmer_id"])
+    role = wsvc.normalize_role(x_shelfzero_role)
+    if role == "farmer" and user:
+        return "farmer", str(user["farmer_id"]), str(user["farmer_id"])
+    actor_id = (x_shelfzero_actor or "").strip() or (
+        str(user["farmer_id"]) if user else f"demo-{role}"
+    )
+    farmer_ctx_id = str(user["farmer_id"]) if (user and role == "farmer") else None
+    return role, actor_id, farmer_ctx_id
 
 
 def _sync_lot_if_supabase(lot: Lot, user: Optional[Dict[str, Any]]) -> None:
@@ -600,6 +664,15 @@ async def inject_crisis(payload: CrisisInjectRequest) -> RescueCascadeResult:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
+    wf_store.create_incident(
+        crisis_type=result.crisis_type,
+        severity="HIGH",
+        target_id=payload.target_id or result.primary_lot_id,
+        affected_lot_ids=result.affected_lot_ids,
+        chamber_id=payload.target_id if payload.target_id and payload.target_id.startswith("CHM") else None,
+        title=f"{result.crisis_type.replace('_', ' ').title()} on {payload.target_id or result.primary_lot_id}",
+        summary=result.options[0].reason if result.options else f"Affected lot: {result.primary_lot_id}",
+    )
     await _broadcast_event(
         "crisis_injected",
         {
@@ -676,6 +749,7 @@ async def approve_rescue_by_path(
 @app.post("/api/crisis/reset", response_model=StateSnapshot)
 async def reset_crisis() -> StateSnapshot:
     snapshot = state_manager.reset()
+    wf_store.reset_workflow_tables()
     await _broadcast_event("crisis_reset", {})
     return snapshot
 
@@ -876,6 +950,638 @@ def ml_market_outlook(
 @app.post("/api/ml/vision/assess")
 def ml_vision_assess(req: VisionAssessRequest) -> Dict[str, Any]:
     return assess_tomato_image_base64(req.image_base64)
+
+
+# ---------------------------------------------------------------------------
+# Connected 5-Role Supply-Chain Workflow Endpoints
+# ---------------------------------------------------------------------------
+
+@app.post("/api/lots/{lot_id}/confirm-plan")
+async def confirm_lot_plan(
+    lot_id: str,
+    payload: FarmerPlanConfirmRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> Dict[str, Any]:
+    role, actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("farmer", "operator"), "confirm a harvest plan")
+    res = wsvc.confirm_farmer_plan(state_manager, lot_id, payload, actor_id, role, farmer_ctx_id)
+    await _broadcast_event("plan_confirmed", {"lot_id": lot_id})
+    return res
+
+
+@app.get("/api/lots/{lot_id}/journey")
+def get_lot_journey(
+    lot_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> Dict[str, Any]:
+    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    return wsvc.get_lot_journey(state_manager, lot_id, role, farmer_ctx_id)
+
+
+@app.get("/api/collection-requests", response_model=List[CollectionRequestRecord])
+def list_collection_requests_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[CollectionRequestRecord]:
+    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("farmer", "aggregator", "operator"), "view collection requests")
+    return wf_store.list_collection_requests(farmer_id=farmer_ctx_id if role == "farmer" else None)
+
+
+@app.post("/api/collection-requests", response_model=CollectionRequestRecord, status_code=201)
+async def create_collection_request_api(
+    payload: CollectionRequestCreate,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> CollectionRequestRecord:
+    role, actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("farmer", "aggregator", "operator"), "create a collection request")
+    rec = wsvc.create_collection_req(state_manager, payload, actor_id, role, farmer_ctx_id)
+    await _broadcast_event("collection_requested", {"request_id": rec.request_id, "lot_id": rec.lot_id})
+    return rec
+
+
+@app.patch("/api/collection-requests/{request_id}", response_model=CollectionRequestRecord)
+async def update_collection_request_api(
+    request_id: str,
+    payload: CollectionRequestAction,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> CollectionRequestRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "accept or update collection requests")
+    rec = wsvc.act_on_collection_req(state_manager, request_id, payload, actor_id, role)
+    await _broadcast_event("collection_updated", {"request_id": rec.request_id, "status": rec.status})
+    return rec
+
+
+@app.get("/api/consignments", response_model=List[ConsignmentRecord])
+def list_consignments_api(
+    lot_id: Optional[str] = Query(default=None),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[ConsignmentRecord]:
+    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    cons = wf_store.list_consignments(lot_id=lot_id)
+    if role == "farmer" and farmer_ctx_id:
+        cons = [c for c in cons if any(i.farmer_id == farmer_ctx_id for i in c.items)]
+    return cons
+
+
+@app.post("/api/consignments", response_model=ConsignmentRecord, status_code=201)
+async def create_consignment_api(
+    payload: ConsignmentCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> ConsignmentRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "create a consignment")
+    con = wsvc.create_consignment_from_lots(state_manager, payload, actor_id, role)
+    await _broadcast_event("consignment_created", {"consignment_id": con.consignment_id})
+    return con
+
+
+@app.get("/api/consignments/{consignment_id}", response_model=ConsignmentRecord)
+def get_consignment_api(consignment_id: str) -> ConsignmentRecord:
+    con = wf_store.get_consignment(consignment_id)
+    if not con:
+        raise HTTPException(status_code=404, detail=f"Consignment '{consignment_id}' not found")
+    return con
+
+
+@app.get("/api/buyer-orders", response_model=List[BuyerOrderRecord])
+def list_buyer_orders_api(consignment_id: Optional[str] = Query(default=None)) -> List[BuyerOrderRecord]:
+    return wf_store.list_buyer_orders(consignment_id=consignment_id)
+
+
+@app.post("/api/consignments/{consignment_id}/buyer-orders", response_model=BuyerOrderRecord, status_code=201)
+async def create_buyer_order_api(
+    consignment_id: str,
+    payload: BuyerOrderCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> BuyerOrderRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "create buyer orders")
+    order = wsvc.create_order_for_consignment(state_manager, consignment_id, payload, actor_id, role)
+    await _broadcast_event("buyer_order_created", {"order_id": order.order_id})
+    return order
+
+
+@app.patch("/api/buyer-orders/{order_id}", response_model=BuyerOrderRecord)
+async def update_buyer_order_api(
+    order_id: str,
+    payload: BuyerOrderUpdateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> BuyerOrderRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "update buyer orders")
+    order = wsvc.act_on_buyer_order(state_manager, order_id, payload, actor_id, role)
+    await _broadcast_event("buyer_order_updated", {"order_id": order.order_id, "status": order.status})
+    return order
+
+
+@app.get("/api/settlements", response_model=List[SettlementRecord])
+def list_settlements_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[SettlementRecord]:
+    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    return wf_store.list_settlements(farmer_id=farmer_ctx_id if role == "farmer" else None)
+
+
+@app.post("/api/settlements", response_model=SettlementRecord, status_code=201)
+async def create_settlement_api(
+    payload: SettlementCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> SettlementRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "create settlements")
+    s = wsvc.create_consignment_settlement(state_manager, payload, actor_id, role)
+    await _broadcast_event("settlement_created", {"settlement_id": s.settlement_id})
+    return s
+
+
+@app.get("/api/settlements/{settlement_id}", response_model=SettlementRecord)
+def get_settlement_api(settlement_id: str) -> SettlementRecord:
+    s = wf_store.get_settlement(settlement_id)
+    if not s:
+        raise HTTPException(status_code=404, detail=f"Settlement '{settlement_id}' not found")
+    return s
+
+
+@app.post("/api/settlements/{settlement_id}/payments", response_model=SettlementRecord)
+async def add_settlement_payment_api(
+    settlement_id: str,
+    payload: SettlementPaymentCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> SettlementRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("aggregator", "operator"), "record settlement payments")
+    s = wsvc.add_settlement_payment(state_manager, settlement_id, payload, actor_id, role)
+    await _broadcast_event("settlement_payment_recorded", {"settlement_id": s.settlement_id, "status": s.status})
+    return s
+
+
+@app.get("/api/storage/bookings", response_model=List[StorageBookingRecord])
+def list_storage_bookings_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[StorageBookingRecord]:
+    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    return wf_store.list_storage_bookings(farmer_id=farmer_ctx_id if role == "farmer" else None)
+
+
+@app.post("/api/storage/bookings", response_model=StorageBookingRecord, status_code=201)
+async def create_storage_booking_api(
+    payload: StorageBookingCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> StorageBookingRecord:
+    role, actor_id, farmer_ctx_id = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("farmer", "aggregator", "storage", "operator"), "request storage booking")
+    bkg = wsvc.request_storage_booking(state_manager, payload, actor_id, role, farmer_ctx_id)
+    await _broadcast_event("storage_booking_requested", {"booking_id": bkg.booking_id, "lot_id": bkg.lot_id})
+    return bkg
+
+
+@app.patch("/api/storage/bookings/{booking_id}", response_model=StorageBookingRecord)
+async def update_storage_booking_api(
+    booking_id: str,
+    payload: StorageBookingUpdateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> StorageBookingRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("storage", "operator"), "approve, receive, or release storage bookings")
+    bkg = wsvc.act_on_storage_booking(state_manager, booking_id, payload, actor_id, role)
+    await _broadcast_event("storage_booking_updated", {"booking_id": bkg.booking_id, "status": bkg.status})
+    return bkg
+
+
+@app.get("/api/storage/chambers/{chamber_id}/health")
+def get_chamber_health_api(chamber_id: str) -> Dict[str, Any]:
+    ch = state_manager._find_chamber(chamber_id)
+    if not ch:
+        raise HTTPException(status_code=404, detail=f"Chamber '{chamber_id}' not found")
+    reserved = wf_store.get_reserved_qty_for_chamber(chamber_id)
+    ch_lots = sorted(
+        [state_manager.lots[lid] for lid in ch.lot_ids if lid in state_manager.lots],
+        key=lambda l: l.effective_rsl_hours,
+    )
+    return {
+        "chamber": ch.model_dump(),
+        "reserved_q": reserved,
+        "unreserved_free_q": max(0.0, round(ch.capacity_q - ch.occupied_q - reserved, 2)),
+        "source": "Simulated / Replay IoT Telemetry" if state_manager.virtual_mode else "ESP32 Telemetry Stream",
+        "lots_fefo": [l.model_dump() for l in ch_lots],
+    }
+
+
+@app.get("/api/transport/requests")
+def list_transport_requests_api() -> List[Dict[str, Any]]:
+    active_trips = [t for t in wf_store.list_trips() if t.status not in ("DELIVERED", "CANCELLED", "RETURNED")]
+    assigned_lots = {lid for t in active_trips for lid in t.lot_ids}
+    ready = []
+    for lot in state_manager.lots.values():
+        if lot.lot_id in assigned_lots:
+            continue
+        if lot.status in ("READY_FOR_DISPATCH", "COLLECTED", "RELEASED_FROM_STORAGE", "COLLECTION_ACCEPTED"):
+            ready.append(lot.model_dump())
+    return ready
+
+
+@app.get("/api/transport/vehicles", response_model=List[TransportVehicleRecord])
+def list_transport_vehicles_api() -> List[TransportVehicleRecord]:
+    return wf_store.list_vehicles()
+
+
+@app.post("/api/transport/vehicles", response_model=TransportVehicleRecord, status_code=201)
+def create_transport_vehicle_api(
+    payload: TransportVehicleCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> TransportVehicleRecord:
+    role, _actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("transport", "operator"), "register vehicles")
+    return wf_store.create_vehicle(
+        name=payload.name,
+        vehicle_type=payload.vehicle_type,
+        capacity_q=payload.capacity_q,
+        cooling_type=payload.cooling_type,
+        driver_name=payload.driver_name,
+        driver_phone=payload.driver_phone,
+        condition_note=payload.condition_note,
+    )
+
+
+@app.get("/api/transport/trips", response_model=List[TransportTripRecord])
+def list_transport_trips_api(lot_id: Optional[str] = Query(default=None)) -> List[TransportTripRecord]:
+    return wf_store.list_trips(lot_id=lot_id)
+
+
+@app.post("/api/transport/trips", response_model=TransportTripRecord, status_code=201)
+async def create_transport_trip_api(
+    payload: TransportTripCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> TransportTripRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("transport", "operator"), "assign transport trips")
+    trip = wsvc.assign_transport_trip(state_manager, payload, actor_id, role)
+    await _broadcast_event("trip_assigned", {"trip_id": trip.trip_id})
+    return trip
+
+
+@app.get("/api/transport/trips/{trip_id}", response_model=TransportTripRecord)
+def get_transport_trip_api(trip_id: str) -> TransportTripRecord:
+    t = wf_store.get_trip(trip_id)
+    if not t:
+        raise HTTPException(status_code=404, detail=f"Trip '{trip_id}' not found")
+    return t
+
+
+@app.patch("/api/transport/trips/{trip_id}", response_model=TransportTripRecord)
+async def update_transport_trip_api(
+    trip_id: str,
+    payload: TransportTripUpdateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> TransportTripRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("transport", "operator"), "update trip status or delivery proof")
+    trip = wsvc.update_transport_trip_status(state_manager, trip_id, payload, actor_id, role)
+    await _broadcast_event("trip_updated", {"trip_id": trip.trip_id, "status": trip.status})
+    return trip
+
+
+@app.get("/api/operator/overview")
+def get_operator_overview_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> Dict[str, Any]:
+    role, _actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("operator",), "view operator corridor overview")
+    return wsvc.get_operator_overview(state_manager)
+
+
+@app.get("/api/operator/action-queue")
+def get_operator_queue_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[Dict[str, Any]]:
+    role, _actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("operator",), "view operator action queue")
+    return wsvc.get_operator_action_queue(state_manager)
+
+
+@app.get("/api/operator/incidents", response_model=List[OperatorIncidentRecord])
+def list_operator_incidents_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> List[OperatorIncidentRecord]:
+    role, _actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("operator", "aggregator", "storage", "transport"), "view corridor incidents")
+    incs = wf_store.list_incidents()
+    if role != "operator":
+        incs = [i for i in incs if i.assigned_role == role or i.status == "OPEN"]
+    return incs
+
+
+@app.post("/api/operator/incidents/{incident_id}/actions", response_model=OperatorIncidentRecord)
+async def act_on_incident_api(
+    incident_id: str,
+    payload: IncidentActionRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+    x_shelfzero_actor: Optional[str] = Header(default=None, alias="X-ShelfZero-Actor"),
+) -> OperatorIncidentRecord:
+    role, actor_id, _ = _resolve_actor_context(authorization, x_shelfzero_role, x_shelfzero_actor)
+    wsvc.require_role(role, ("operator", "aggregator", "storage", "transport"), "update incident rescue actions")
+    inc = wsvc.act_on_incident(state_manager, incident_id, payload, actor_id, role)
+    await _broadcast_event("incident_updated", {"incident_id": inc.incident_id, "status": inc.status})
+    return inc
+
+
+@app.get("/api/entities/{entity_type}/{entity_id}/events", response_model=List[WorkflowEventRecord])
+def get_entity_events_api(entity_type: str, entity_id: str) -> List[WorkflowEventRecord]:
+    if entity_type == "lot":
+        return wf_store.list_events(lot_id=entity_id, limit=100)
+    if entity_type == "consignment":
+        return wf_store.list_events(consignment_id=entity_id, limit=100)
+    return wf_store.list_events(entity_type=entity_type, entity_id=entity_id, limit=100)
+
+
+# ---------------------------------------------------------------------------
+# Farmer-View Endpoints (Aggregators, Listings, Bookings, Trips, Activity)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/aggregators", response_model=List[AggregatorInfo])
+def list_aggregators_api() -> List[AggregatorInfo]:
+    return state_manager.get_aggregators()
+
+
+@app.post("/api/listings", response_model=ListingRecord, status_code=201)
+async def create_listing_api(
+    payload: ListingCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> ListingRecord:
+    user = _resolve_farmer_context(authorization)
+    try:
+        rec = state_manager.create_listing(
+            lot_id=payload.lot_id,
+            aggregator_id=payload.aggregator_id,
+            expected_price_inr_q=payload.expected_price_inr_q,
+            farmer_id=user["farmer_id"] if user else None,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("listing_created", {"listing_id": rec.listing_id, "lot_id": rec.lot_id})
+    return rec
+
+
+@app.get("/api/listings", response_model=List[ListingRecord])
+def list_listings_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[ListingRecord]:
+    user = _resolve_farmer_context(authorization)
+    return state_manager.get_listings(farmer_id=user["farmer_id"] if user else None)
+
+
+@app.post("/api/bookings/storage", response_model=FarmerBookingRecord, status_code=201)
+async def create_farmer_storage_booking_api(
+    payload: FarmerBookingStorageCreate,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> FarmerBookingRecord:
+    user = _resolve_farmer_context(authorization)
+    try:
+        rec = state_manager.create_storage_booking_request(
+            lot_id=payload.lot_id,
+            chamber_id=payload.provider_id,
+            duration_days=payload.duration_days,
+            farmer_id=user["farmer_id"] if (user and payload.requester_type == "farmer") else None,
+            requester_type=payload.requester_type,
+            requester_id=payload.requester_id,
+            listing_id=payload.listing_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await _broadcast_event("booking_created", {"booking_id": rec.booking_id, "type": "storage"})
+    return rec
+
+
+@app.post("/api/bookings/transport", response_model=FarmerBookingRecord, status_code=201)
+async def create_farmer_transport_booking_api(
+    payload: FarmerBookingTransportCreate,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> FarmerBookingRecord:
+    user = _resolve_farmer_context(authorization)
+    try:
+        rec = state_manager.create_transport_booking(
+            lot_id=payload.lot_id,
+            trip_id=payload.provider_id,
+            farmer_id=user["farmer_id"] if (user and payload.requester_type == "farmer") else None,
+            requester_type=payload.requester_type,
+            requester_id=payload.requester_id,
+            listing_id=payload.listing_id,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await _broadcast_event("booking_created", {"booking_id": rec.booking_id, "type": "transport"})
+    return rec
+
+
+@app.patch("/api/bookings/{booking_id}/status", response_model=FarmerBookingRecord)
+async def update_farmer_booking_status_api(
+    booking_id: str,
+    payload: FarmerBookingStatusUpdate,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+    x_shelfzero_role: Optional[str] = Header(default=None, alias="X-ShelfZero-Role"),
+) -> FarmerBookingRecord:
+    user = _resolve_farmer_context(authorization)
+    role = wsvc.normalize_role(x_shelfzero_role) if x_shelfzero_role else ("farmer" if user else "operator")
+    try:
+        rec = state_manager.update_booking_status(
+            booking_id=booking_id,
+            status=payload.status,
+            farmer_id=user["farmer_id"] if (user and role == "farmer") else None,
+        )
+    except PermissionError as exc:
+        raise HTTPException(status_code=403, detail=str(exc)) from exc
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    await _broadcast_event("booking_updated", {"booking_id": rec.booking_id, "status": rec.status})
+    return rec
+
+
+@app.get("/api/trips", response_model=List[SharedTripView])
+def list_shared_trips_api(
+    destination_id: Optional[str] = Query(default=None),
+    crop: Optional[CropType] = Query(default=None),
+    owner_id: Optional[str] = Query(default=None),
+) -> List[SharedTripView]:
+    return state_manager.get_shared_trips(destination_id=destination_id, crop=crop, owner_id=owner_id)
+
+
+@app.post("/api/trips", response_model=SharedTripView, status_code=201)
+async def create_shared_trip_api(payload: SharedTripCreateRequest) -> SharedTripView:
+    trip = state_manager.create_shared_trip(payload)
+    await _broadcast_event("trip_created", {"trip_id": trip.trip_id})
+    return trip
+
+
+@app.patch("/api/trips/{trip_id}", response_model=SharedTripView)
+async def update_shared_trip_api(trip_id: str, payload: SharedTripUpdateRequest) -> SharedTripView:
+    try:
+        trip = state_manager.update_shared_trip(trip_id, payload)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("trip_updated", {"trip_id": trip.trip_id})
+    return trip
+
+
+@app.get("/api/storage/options", response_model=List[StorageOptionView])
+def list_storage_options_api(
+    crop: CropType = Query(default="tomato"),
+    quantity_q: float = Query(default=5.0, gt=0.0),
+) -> List[StorageOptionView]:
+    return state_manager.get_storage_options(crop=crop, quantity_q=quantity_q)
+
+
+@app.get("/api/farmer/activity", response_model=List[FarmerActivityItem])
+def get_farmer_activity_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[FarmerActivityItem]:
+    user = _resolve_farmer_context(authorization)
+    return state_manager.get_farmer_activity(farmer_id=user["farmer_id"] if user else None)
+
+
+# ---------------------------------------------------------------------------
+# Provider View Endpoints (Aggregator, Storage Owner, Transporter)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/aggregator/listings", response_model=List[ListingRecord])
+def list_aggregator_listings_api(aggregator_id: Optional[str] = Query(default=None)) -> List[ListingRecord]:
+    return state_manager.get_listings(aggregator_id=aggregator_id)
+
+
+@app.patch("/api/listings/{listing_id}/accept", response_model=ListingRecord)
+async def accept_listing_api(listing_id: str) -> ListingRecord:
+    try:
+        rec = state_manager.accept_listing(listing_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("listing_updated", {"listing_id": rec.listing_id, "status": rec.status})
+    return rec
+
+
+@app.patch("/api/listings/{listing_id}/reject", response_model=ListingRecord)
+async def reject_listing_api(listing_id: str) -> ListingRecord:
+    try:
+        rec = state_manager.reject_listing(listing_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("listing_updated", {"listing_id": rec.listing_id, "status": rec.status})
+    return rec
+
+
+@app.post("/api/listings/{listing_id}/collect", response_model=ListingRecord)
+async def collect_listing_api(listing_id: str, payload: ListingCollectRequest) -> ListingRecord:
+    try:
+        rec = state_manager.collect_listing(listing_id, payload.collected_quantity_q)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("listing_updated", {"listing_id": rec.listing_id, "status": rec.status})
+    return rec
+
+
+@app.post("/api/listings/{listing_id}/sale", response_model=ListingRecord)
+async def sale_listing_api(listing_id: str, payload: ListingSaleRequest) -> ListingRecord:
+    try:
+        rec = state_manager.record_listing_sale(listing_id, payload.sale_price_inr_q, payload.buyer_name)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("listing_updated", {"listing_id": rec.listing_id, "status": rec.status})
+    return rec
+
+
+@app.get("/api/storage/hubs/{hub_id}/settings", response_model=List[StorageCropSetting])
+def get_hub_settings_api(hub_id: str) -> List[StorageCropSetting]:
+    try:
+        return state_manager.get_hub_settings(hub_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.put("/api/storage/hubs/{hub_id}/settings", response_model=List[StorageCropSetting])
+async def update_hub_settings_api(hub_id: str, payload: StorageHubSettingsUpdate) -> List[StorageCropSetting]:
+    try:
+        res = state_manager.update_hub_settings(hub_id, payload.settings)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    await _broadcast_event("storage_settings_updated", {"hub_id": hub_id})
+    return res
+
+
+@app.get("/api/storage/hubs/{hub_id}/bookings", response_model=List[FarmerBookingRecord])
+def get_hub_bookings_api(hub_id: str) -> List[FarmerBookingRecord]:
+    try:
+        return state_manager.get_hub_bookings(hub_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/transporters", response_model=List[TransporterInfo])
+def list_transporters_api() -> List[TransporterInfo]:
+    return state_manager.get_transporters()
+
+
+@app.get("/api/transport/trips", response_model=List[SharedTripView])
+def list_owner_trips_api(owner_id: Optional[str] = Query(default=None)) -> List[SharedTripView]:
+    return state_manager.get_shared_trips(owner_id=owner_id)
+
+
+@app.get("/api/transport/bookings", response_model=List[FarmerBookingRecord])
+def list_owner_transport_bookings_api(owner_id: str = Query(...)) -> List[FarmerBookingRecord]:
+    return state_manager.get_transport_bookings_for_owner(owner_id)
 
 
 # ---------------------------------------------------------------------------

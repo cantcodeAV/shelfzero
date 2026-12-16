@@ -68,6 +68,8 @@ class Lot(BaseModel):
     pooled: bool = False
     crisis_af_floor: float = 0.0
     is_real_batch: bool = False
+    expected_price_inr_q: Optional[float] = None
+    village: str = ""
     telemetry_history: List[TelemetryPoint] = Field(default_factory=list)
 
 
@@ -442,6 +444,8 @@ class LotCreateRequest(BaseModel):
     lat: float = 20.1670
     lng: float = 73.9810
     node_id: str = "FARM-NSK-NEW"
+    expected_price_inr_q: Optional[float] = Field(default=None, ge=0.0)
+    village: str = ""
 
 
 class DispatchPoolRequest(BaseModel):
@@ -582,4 +586,207 @@ class FarmerPlanRequest(BaseModel):
     buyer_type: Literal["mandi", "buyer"] = "mandi"
     offer_inr_per_q: Optional[float] = Field(default=None, ge=0.0)
     storage_chamber_id: Optional[str] = None
-    transport_mode: Literal["shared", "solo", "self"] = "shared"
+    transport_mode: Optional[Literal["shared", "solo", "self"]] = None
+    intent: Optional[Literal["sell_now", "store_then_sell"]] = None
+    hold_days: Optional[int] = Field(default=None, ge=1, le=30)
+
+
+ListingStatus = Literal["LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD", "REJECTED"]
+FarmerBookingType = Literal["storage", "transport"]
+FarmerBookingStatus = Literal[
+    "REQUESTED",
+    "STORED",
+    "TAKEN_OUT",
+    "BOOKED",
+    "IN_TRANSIT",
+    "DELIVERED",
+    "REJECTED",
+]
+RequesterType = Literal["farmer", "aggregator"]
+
+
+class AggregatorInfo(BaseModel):
+    aggregator_id: str
+    name: str
+    village: str
+    distance_km: float
+    offer_inr_per_q: Dict[str, float]
+    phone: str
+
+
+class TransporterInfo(BaseModel):
+    owner_id: str
+    name: str
+    village: str
+    phone: str
+
+
+class ListingCreateRequest(BaseModel):
+    lot_id: str
+    aggregator_id: str
+    expected_price_inr_q: Optional[float] = Field(default=None, ge=0.0)
+
+
+class ListingCollectRequest(BaseModel):
+    collected_quantity_q: float = Field(..., gt=0.0)
+
+
+class ListingSaleRequest(BaseModel):
+    sale_price_inr_q: float = Field(..., gt=0.0)
+    buyer_name: str = Field(..., min_length=1, max_length=120)
+
+
+class ListingRecord(BaseModel):
+    listing_id: str
+    lot_id: str
+    farmer_id: str
+    farmer_name: str = ""
+    farmer_phone: str = ""
+    village: str = ""
+    grade: str = "A"
+    aggregator_id: str
+    aggregator_name: str = ""
+    crop: CropType
+    quantity_q: float
+    collected_quantity_q: Optional[float] = None
+    expected_price_inr_q: float
+    sale_price_inr_q: Optional[float] = None
+    buyer_name: Optional[str] = None
+    sold_ts: Optional[str] = None
+    status: ListingStatus = "LISTED"
+    created_ts: str
+
+
+class FarmerBookingStorageCreate(BaseModel):
+    lot_id: Optional[str] = None
+    listing_id: Optional[str] = None
+    provider_id: str  # chamber_id
+    duration_days: int = Field(default=7, ge=1, le=180)
+    requester_type: RequesterType = "farmer"
+    requester_id: Optional[str] = None
+
+
+class FarmerBookingTransportCreate(BaseModel):
+    lot_id: Optional[str] = None
+    listing_id: Optional[str] = None
+    provider_id: str  # trip_id
+    requester_type: RequesterType = "farmer"
+    requester_id: Optional[str] = None
+
+
+class FarmerBookingStatusUpdate(BaseModel):
+    status: FarmerBookingStatus
+
+
+class FarmerBookingRecord(BaseModel):
+    booking_id: str
+    type: FarmerBookingType
+    lot_id: str
+    farmer_id: str
+    requester_type: RequesterType = "farmer"
+    requester_id: str = ""
+    requester_name: str = ""
+    requester_phone: str = ""
+    pickup_location: str = ""
+    hub_id: str = ""
+    provider_id: str
+    provider_name: str = ""
+    crop: CropType
+    quantity_q: float
+    duration_days: Optional[int] = None
+    status: FarmerBookingStatus
+    created_ts: str
+
+
+class SharedTripCargo(BaseModel):
+    crop: CropType
+    quantity_q: float
+
+
+class SharedTripCreateRequest(BaseModel):
+    owner_id: str
+    origin_village: str
+    destination_id: str
+    departure_ts: str
+    arrival_ts: str
+    capacity_q: float = Field(..., gt=0.0)
+    price_inr_per_q: float = Field(..., ge=0.0)
+    price_inr_per_crate: float = Field(..., ge=0.0)
+    trip_mode: Literal["Solo", "Shared"] = "Shared"
+    driver_name: str
+    driver_phone: str
+    loaded_cargo: List[SharedTripCargo] = Field(default_factory=list)
+
+
+class SharedTripUpdateRequest(BaseModel):
+    origin_village: Optional[str] = None
+    destination_id: Optional[str] = None
+    departure_ts: Optional[str] = None
+    arrival_ts: Optional[str] = None
+    capacity_q: Optional[float] = Field(default=None, gt=0.0)
+    price_inr_per_q: Optional[float] = Field(default=None, ge=0.0)
+    price_inr_per_crate: Optional[float] = Field(default=None, ge=0.0)
+    trip_mode: Optional[Literal["Solo", "Shared"]] = None
+    driver_name: Optional[str] = None
+    driver_phone: Optional[str] = None
+
+
+class SharedTripView(BaseModel):
+    trip_id: str
+    owner_id: str = "TRN-01"
+    truck_id: str
+    driver_name: str
+    driver_phone: str
+    origin_village: str
+    destination_id: str
+    departure_ts: str
+    arrival_ts: str
+    capacity_q: float
+    load_q: float
+    free_q: float
+    price_inr_per_q: float
+    price_inr_per_crate: float
+    trip_mode: Literal["Solo", "Shared"] = "Shared"
+    loaded_cargo: List[SharedTripCargo] = Field(default_factory=list)
+    compatibility: Literal["Compatible", "Needs separate deck", "Not recommended"] = "Compatible"
+    compatibility_reason: str = ""
+
+
+class StorageCropSetting(BaseModel):
+    hub_id: str
+    crop: CropType
+    accepted: bool = True
+    price_inr_per_q: float = Field(..., ge=0.0)
+    price_unit: Literal["week", "month"]
+
+
+class StorageHubSettingsUpdate(BaseModel):
+    settings: List[StorageCropSetting]
+
+
+class StorageOptionView(BaseModel):
+    hub_id: str
+    hub_name: str
+    block: str
+    chamber_id: str
+    chamber_name: str
+    storage_tier: StorageTierType
+    distance_km: float
+    free_q: float
+    capacity_q: float
+    temp_c: float
+    rh_pct: float
+    price: float
+    price_unit: Literal["week", "month"]
+    total_batch_price: float
+    fit_score: float
+    recommended: bool = False
+    reason: str = ""
+
+
+class FarmerActivityItem(BaseModel):
+    kind: Literal["plan", "listing", "storage", "transport"]
+    lot_id: str
+    label: str
+    status: str
+    updated_ts: str

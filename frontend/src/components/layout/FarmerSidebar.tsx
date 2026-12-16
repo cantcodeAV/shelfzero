@@ -21,8 +21,6 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
     { to: '/decisions', label: t.navSellBuy, icon: 'store' },
     { to: '/storage', label: t.navStorage, icon: 'warehouse' },
     { to: '/dispatch', label: t.navTransport, icon: 'truck' },
-    { to: '/impact', label: t.navReports, icon: 'chart' },
-    { to: '/passport', label: t.navPassport, icon: 'shield' },
   ];
 
   const navContent = (

@@ -1,8 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { FarmerStorageView } from '../components/farmer/FarmerStorageView';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useLotDecisions, useShelfZeroState } from '../hooks';
-import { friendlyCrop, friendlyWarning } from '../utils/friendlyNames';
+import { shelfZeroApi } from '../services/api';
+import type { StorageBookingRecord } from '../types/shelfzero';
+import { friendlyCrop, friendlyDateTime, friendlyWarning } from '../utils/friendlyNames';
 
 export const StoragePage: React.FC = () => {
   const {
@@ -10,9 +13,14 @@ export const StoragePage: React.FC = () => {
     lots,
     gapHeatmap,
     secondaryBuyers,
-    bookStorageSlot,
+    productRole,
+    refreshState,
     setSelectedLotId,
   } = useShelfZeroState();
+
+  if (productRole === 'farmer') {
+    return <FarmerStorageView />;
+  }
 
   const [selectedHubId, setSelectedHubId] = useState<string>(
     hubs[0]?.hub_id ?? 'HUB-PMP-01',
@@ -34,6 +42,21 @@ export const StoragePage: React.FC = () => {
   );
   const [bookLotId, setBookLotId] = useState<string>(bookableLots[0]?.lot_id ?? '');
   const [bookStatus, setBookStatus] = useState<string | null>(null);
+  const [bookings, setBookings] = useState<StorageBookingRecord[]>([]);
+  const [bookingRejectReasons, setBookingRejectReasons] = useState<Record<string, string>>({});
+
+  const loadBookings = useCallback(async () => {
+    try {
+      const list = await shelfZeroApi.listStorageBookings();
+      setBookings(list);
+    } catch {
+      // ignore initial load error
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadBookings();
+  }, [loadBookings]);
 
   // 6-tier storage comparison state
   const [compareLotId, setCompareLotId] = useState<string>(lots[0]?.lot_id ?? '');
@@ -58,11 +81,38 @@ export const StoragePage: React.FC = () => {
 
   const handleBookSlot = async () => {
     if (!activeChamber || !bookLotId) return;
+    setBookStatus(null);
     try {
-      await bookStorageSlot(bookLotId, activeChamber.chamber_id);
-      setBookStatus(`Space reserved in ${activeChamber.name} and saved to crop record.`);
+      const bkg = await shelfZeroApi.createStorageBooking({
+        lot_id: bookLotId,
+        chamber_id: activeChamber.chamber_id,
+        duration_days: holdDays,
+      });
+      setBookStatus(
+        `Storage booking ${bkg.booking_id} requested in ${activeChamber.name}. Waiting for storage approval.`,
+      );
+      await Promise.all([loadBookings(), refreshState()]);
     } catch (err: unknown) {
       setBookStatus(err instanceof Error ? err.message : 'Could not reserve space right now');
+    }
+  };
+
+  const handleBookingAction = async (booking: StorageBookingRecord, status: string) => {
+    setBookStatus(null);
+    const reason = (bookingRejectReasons[booking.booking_id] ?? '').trim();
+    if (status === 'REJECTED' && !reason) {
+      setBookStatus('Please enter a reason before rejecting a storage booking.');
+      return;
+    }
+    try {
+      await shelfZeroApi.updateStorageBooking(booking.booking_id, {
+        status,
+        reason,
+      });
+      setBookStatus(`Booking ${booking.booking_id} updated to ${status}.`);
+      await Promise.all([loadBookings(), refreshState()]);
+    } catch (err: unknown) {
+      setBookStatus(err instanceof Error ? err.message : 'Could not update booking');
     }
   };
 
@@ -76,8 +126,8 @@ export const StoragePage: React.FC = () => {
     activeChamber && activeChamber.door_open_sec > 120
       ? { label: `Door open ${activeChamber.door_open_sec}s: close door soon`, tone: 'border-brick bg-brick-tint text-brick' }
       : activeChamber && activeChamber.temp_c > 22
-      ? { label: `Warm (${activeChamber.temp_c}°C): best for onions & potatoes`, tone: 'border-ochre bg-ochre-tint text-ochre' }
-      : { label: `Cool (${activeChamber?.temp_c ?? 14}°C): Safe for storage`, tone: 'border-moss bg-moss-tint text-moss' };
+        ? { label: `Warm (${activeChamber.temp_c}°C): best for onions & potatoes`, tone: 'border-ochre bg-ochre-tint text-ochre' }
+        : { label: `Cool (${activeChamber?.temp_c ?? 14}°C): Safe for storage`, tone: 'border-moss bg-moss-tint text-moss' };
 
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
@@ -129,11 +179,10 @@ export const StoragePage: React.FC = () => {
                     <div
                       key={ch.chamber_id}
                       onClick={() => setActiveChamberId(ch.chamber_id)}
-                      className={`cursor-pointer rounded-sm border p-4 ${
-                        isSelected
+                      className={`cursor-pointer rounded-sm border p-4 ${isSelected
                           ? 'border-moss bg-moss-tint/50'
                           : 'border-border bg-bg hover:border-soil'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -151,11 +200,10 @@ export const StoragePage: React.FC = () => {
 
                       {ch.door_open_sec > 0 && (
                         <div
-                          className={`mt-2.5 rounded-sm border px-3 py-1.5 text-sm font-semibold ${
-                            ch.door_open_sec > 120
+                          className={`mt-2.5 rounded-sm border px-3 py-1.5 text-sm font-semibold ${ch.door_open_sec > 120
                               ? 'border-brick bg-brick-tint text-brick'
                               : 'border-ochre bg-ochre-tint text-ochre'
-                          }`}
+                            }`}
                         >
                           Door open {ch.door_open_sec}s
                           {ch.door_open_sec > 120 ? ' (too long)' : ' (ok)'}
@@ -205,13 +253,12 @@ export const StoragePage: React.FC = () => {
                                 </span>
                               </span>
                               <span
-                                className={`tabular-nums font-bold ${
-                                  l.risk_status === 'RED'
+                                className={`tabular-nums font-bold ${l.risk_status === 'RED'
                                     ? 'text-brick'
                                     : l.risk_status === 'AMBER'
-                                    ? 'text-ochre'
-                                    : 'text-moss'
-                                }`}
+                                      ? 'text-ochre'
+                                      : 'text-moss'
+                                  }`}
                               >
                                 {l.rsl_hours.toFixed(0)}h
                               </span>
@@ -326,6 +373,113 @@ export const StoragePage: React.FC = () => {
             )}
           </div>
         </div>
+      </section>
+
+      {/* Storage Booking Requests & Intake/Release Queue */}
+      <section className="rounded-sm border border-border bg-surface p-5">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <div>
+            <h2 className="font-heading text-lg font-semibold text-soil">
+              Storage Booking Requests, Intake &amp; Release ({bookings.length})
+            </h2>
+            <p className="text-sm text-ink-muted">
+              Approval reserves capacity; physical intake moves the crop into the chamber; release frees space for transport.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadBookings()}
+            className="min-h-[38px] rounded-full border border-border bg-bg px-3.5 text-sm font-semibold text-soil hover:bg-soil-tint"
+          >
+            Refresh
+          </button>
+        </div>
+
+        {bookings.length === 0 ? (
+          <p className="py-3 text-sm text-ink-muted">
+            No storage booking requests yet. Request space above to start a booking.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {bookings.map((b) => (
+              <div
+                key={b.booking_id}
+                className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-bg p-3.5 text-sm"
+              >
+                <div className="space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLotId(b.lot_id)}
+                      className="font-semibold text-moss hover:underline"
+                    >
+                      {b.lot_id}
+                    </button>
+                    <span className="font-bold text-ink">{b.farmer_name}</span>
+                    <span className="rounded-full bg-soil-tint px-2.5 py-0.5 text-xs font-semibold text-soil">
+                      {b.status}
+                    </span>
+                  </div>
+                  <div className="text-ink-muted">
+                    {friendlyCrop(b.crop)} · {b.requested_qty_q}q for {b.duration_days}d · Chamber: {b.chamber_id} · ₹
+                    {b.tariff_inr_q_day}/q/day · {friendlyDateTime(b.created_at)}
+                  </div>
+                  {b.reason && <div className="text-xs text-brick">Note: {b.reason}</div>}
+                </div>
+
+                {(productRole === 'storage' || productRole === 'operator') && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {b.status === 'REQUESTED' && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => void handleBookingAction(b, 'APPROVED')}
+                          className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
+                        >
+                          Approve
+                        </button>
+                        <input
+                          type="text"
+                          placeholder="Reject reason"
+                          value={bookingRejectReasons[b.booking_id] ?? ''}
+                          onChange={(e) =>
+                            setBookingRejectReasons((p) => ({ ...p, [b.booking_id]: e.target.value }))
+                          }
+                          className="min-h-[38px] w-32 rounded-sm border border-border bg-surface px-2.5 text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => void handleBookingAction(b, 'REJECTED')}
+                          className="min-h-[38px] rounded-full border border-brick bg-brick-tint px-3.5 text-xs font-semibold text-brick"
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )}
+                    {b.status === 'APPROVED' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleBookingAction(b, 'RECEIVED_IN_STORAGE')}
+                        className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
+                      >
+                        Record Physical Intake
+                      </button>
+                    )}
+                    {b.status === 'RECEIVED_IN_STORAGE' && (
+                      <button
+                        type="button"
+                        onClick={() => void handleBookingAction(b, 'RELEASED')}
+                        className="min-h-[38px] rounded-full border border-moss bg-surface px-4 text-xs font-semibold text-moss"
+                      >
+                        Record Release for Dispatch
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Storage Options & Savings vs Open Shade (sorted into Storage) */}
@@ -459,13 +613,12 @@ export const StoragePage: React.FC = () => {
                 <div className="flex items-center justify-between gap-2 font-bold text-ink">
                   <span className="truncate">{g.block}</span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${
-                      g.gap_severity === 'CRITICAL'
+                    className={`rounded-full px-2.5 py-0.5 text-sm font-semibold ${g.gap_severity === 'CRITICAL'
                         ? 'bg-brick-tint text-brick'
                         : g.gap_severity === 'HIGH'
-                        ? 'bg-ochre-tint text-ochre'
-                        : 'bg-moss-tint text-moss'
-                    }`}
+                          ? 'bg-ochre-tint text-ochre'
+                          : 'bg-moss-tint text-moss'
+                      }`}
                   >
                     {g.gap_severity}
                   </span>

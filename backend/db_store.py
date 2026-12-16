@@ -11,7 +11,7 @@ from typing import Dict, List, Optional
 import httpx
 
 from auth_service import hash_password, is_supabase_configured, verify_password
-from models import Lot
+from models import FarmerBookingRecord, ListingRecord, Lot, StorageCropSetting
 
 DB_PATH = Path(__file__).resolve().parent / "data" / "shelfzero.db"
 LEGACY_JSON_PATH = Path(__file__).resolve().parent / "data" / "farmer_batches.json"
@@ -22,6 +22,7 @@ DEFAULT_FARMERS = [
         "farmer_name": "Ramesh Patil",
         "village": "Pimpalgaon",
         "email": "ramesh@shelfzero.in",
+        "phone": "+91-90000-20001",
         "default_password": "farmer123",
     },
     {
@@ -29,6 +30,7 @@ DEFAULT_FARMERS = [
         "farmer_name": "Sunita Deshmukh",
         "village": "Lasalgaon",
         "email": "sunita@shelfzero.in",
+        "phone": "+91-90000-20002",
         "default_password": "farmer123",
     },
 ]
@@ -53,6 +55,7 @@ def _connect() -> sqlite3.Connection:
     farmer_cols = {r[1] for r in conn.execute("PRAGMA table_info(farmers)").fetchall()}
     for col_name, col_def in [
         ("email", "TEXT NOT NULL DEFAULT ''"),
+        ("phone", "TEXT NOT NULL DEFAULT ''"),
         ("password_hash", "TEXT NOT NULL DEFAULT ''"),
         ("supabase_uid", "TEXT NOT NULL DEFAULT ''"),
         ("created_at", "TEXT NOT NULL DEFAULT ''"),
@@ -69,13 +72,108 @@ def _connect() -> sqlite3.Connection:
             lot_id TEXT PRIMARY KEY,
             farmer_id TEXT NOT NULL DEFAULT '',
             harvest_ts TEXT NOT NULL,
+            expected_price_inr_q REAL,
+            village TEXT NOT NULL DEFAULT '',
             payload_json TEXT NOT NULL
         )
         """
     )
     batch_cols = [r[1] for r in conn.execute("PRAGMA table_info(farmer_batches)").fetchall()]
-    if "farmer_id" not in batch_cols:
-        conn.execute("ALTER TABLE farmer_batches ADD COLUMN farmer_id TEXT NOT NULL DEFAULT ''")
+    for col_name, col_def in [
+        ("farmer_id", "TEXT NOT NULL DEFAULT ''"),
+        ("expected_price_inr_q", "REAL"),
+        ("village", "TEXT NOT NULL DEFAULT ''"),
+    ]:
+        if col_name not in batch_cols:
+            conn.execute(f"ALTER TABLE farmer_batches ADD COLUMN {col_name} {col_def}")
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS listings (
+            listing_id TEXT PRIMARY KEY,
+            lot_id TEXT NOT NULL,
+            farmer_id TEXT NOT NULL,
+            farmer_name TEXT NOT NULL DEFAULT '',
+            farmer_phone TEXT NOT NULL DEFAULT '',
+            village TEXT NOT NULL DEFAULT '',
+            grade TEXT NOT NULL DEFAULT 'A',
+            aggregator_id TEXT NOT NULL,
+            aggregator_name TEXT NOT NULL DEFAULT '',
+            crop TEXT NOT NULL,
+            quantity_q REAL NOT NULL,
+            collected_quantity_q REAL,
+            expected_price_inr_q REAL NOT NULL,
+            sale_price_inr_q REAL,
+            buyer_name TEXT,
+            sold_ts TEXT,
+            status TEXT NOT NULL DEFAULT 'LISTED',
+            created_ts TEXT NOT NULL
+        )
+        """
+    )
+    listing_cols = {r[1] for r in conn.execute("PRAGMA table_info(listings)").fetchall()}
+    for col_name, col_def in [
+        ("farmer_name", "TEXT NOT NULL DEFAULT ''"),
+        ("farmer_phone", "TEXT NOT NULL DEFAULT ''"),
+        ("village", "TEXT NOT NULL DEFAULT ''"),
+        ("grade", "TEXT NOT NULL DEFAULT 'A'"),
+        ("collected_quantity_q", "REAL"),
+        ("sale_price_inr_q", "REAL"),
+        ("buyer_name", "TEXT"),
+        ("sold_ts", "TEXT"),
+    ]:
+        if col_name not in listing_cols:
+            conn.execute(f"ALTER TABLE listings ADD COLUMN {col_name} {col_def}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_listings_farmer ON listings(farmer_id)")
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS bookings (
+            booking_id TEXT PRIMARY KEY,
+            type TEXT NOT NULL,
+            lot_id TEXT NOT NULL,
+            farmer_id TEXT NOT NULL,
+            requester_type TEXT NOT NULL DEFAULT 'farmer',
+            requester_id TEXT NOT NULL DEFAULT '',
+            requester_name TEXT NOT NULL DEFAULT '',
+            requester_phone TEXT NOT NULL DEFAULT '',
+            pickup_location TEXT NOT NULL DEFAULT '',
+            hub_id TEXT NOT NULL DEFAULT '',
+            provider_id TEXT NOT NULL,
+            provider_name TEXT NOT NULL DEFAULT '',
+            crop TEXT NOT NULL,
+            quantity_q REAL NOT NULL,
+            duration_days INTEGER,
+            status TEXT NOT NULL,
+            created_ts TEXT NOT NULL
+        )
+        """
+    )
+    bkg_cols = {r[1] for r in conn.execute("PRAGMA table_info(bookings)").fetchall()}
+    for col_name, col_def in [
+        ("requester_type", "TEXT NOT NULL DEFAULT 'farmer'"),
+        ("requester_id", "TEXT NOT NULL DEFAULT ''"),
+        ("requester_name", "TEXT NOT NULL DEFAULT ''"),
+        ("requester_phone", "TEXT NOT NULL DEFAULT ''"),
+        ("pickup_location", "TEXT NOT NULL DEFAULT ''"),
+        ("hub_id", "TEXT NOT NULL DEFAULT ''"),
+    ]:
+        if col_name not in bkg_cols:
+            conn.execute(f"ALTER TABLE bookings ADD COLUMN {col_name} {col_def}")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_bookings_farmer ON bookings(farmer_id)")
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS storage_crop_settings (
+            hub_id TEXT NOT NULL,
+            crop TEXT NOT NULL,
+            accepted INTEGER NOT NULL DEFAULT 1,
+            price_inr_per_q REAL NOT NULL,
+            price_unit TEXT NOT NULL,
+            PRIMARY KEY (hub_id, crop)
+        )
+        """
+    )
 
     now_iso = datetime.now(timezone.utc).isoformat()
     for f in DEFAULT_FARMERS:
@@ -86,14 +184,15 @@ def _connect() -> sqlite3.Connection:
         if existing is None:
             conn.execute(
                 """
-                INSERT INTO farmers (farmer_id, farmer_name, village, email, password_hash, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO farmers (farmer_id, farmer_name, village, email, phone, password_hash, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     f["farmer_id"],
                     f["farmer_name"],
                     f["village"],
                     f["email"],
+                    f.get("phone", ""),
                     hash_password(f["default_password"]),
                     now_iso,
                 ),
@@ -103,10 +202,16 @@ def _connect() -> sqlite3.Connection:
                 """
                 UPDATE farmers
                 SET email = COALESCE(NULLIF(email, ''), ?),
+                    phone = COALESCE(NULLIF(phone, ''), ?),
                     password_hash = COALESCE(NULLIF(password_hash, ''), ?)
                 WHERE farmer_id = ?
                 """,
-                (f["email"], hash_password(f["default_password"]), f["farmer_id"]),
+                (f["email"], f.get("phone", ""), hash_password(f["default_password"]), f["farmer_id"]),
+            )
+        else:
+            conn.execute(
+                "UPDATE farmers SET phone = COALESCE(NULLIF(phone, ''), ?) WHERE farmer_id = ?",
+                (f.get("phone", ""), f["farmer_id"]),
             )
     conn.commit()
     return conn
@@ -126,12 +231,18 @@ def list_farmers() -> List[Dict[str, str]]:
 def get_farmer(farmer_id: str) -> Optional[Dict[str, str]]:
     with _connect() as conn:
         row = conn.execute(
-            "SELECT farmer_id, farmer_name, village, email FROM farmers WHERE farmer_id = ?",
+            "SELECT farmer_id, farmer_name, village, email, phone FROM farmers WHERE farmer_id = ?",
             (farmer_id,),
         ).fetchone()
     if not row:
         return None
-    return {"farmer_id": row[0], "farmer_name": row[1], "village": row[2], "email": row[3]}
+    return {
+        "farmer_id": row[0],
+        "farmer_name": row[1],
+        "village": row[2],
+        "email": row[3],
+        "phone": row[4] or "+91-90000-20001",
+    }
 
 
 def register_local_farmer(
@@ -258,14 +369,23 @@ def save_farmer_batch(lot: Lot) -> None:
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO farmer_batches (lot_id, farmer_id, harvest_ts, payload_json)
-            VALUES (?, ?, ?, ?)
+            INSERT INTO farmer_batches (lot_id, farmer_id, harvest_ts, expected_price_inr_q, village, payload_json)
+            VALUES (?, ?, ?, ?, ?, ?)
             ON CONFLICT(lot_id) DO UPDATE SET
                 farmer_id = excluded.farmer_id,
                 harvest_ts = excluded.harvest_ts,
+                expected_price_inr_q = excluded.expected_price_inr_q,
+                village = excluded.village,
                 payload_json = excluded.payload_json
             """,
-            (lot.lot_id, lot.farmer_id, lot.harvest_ts, lot.model_dump_json()),
+            (
+                lot.lot_id,
+                lot.farmer_id,
+                lot.harvest_ts,
+                lot.expected_price_inr_q,
+                lot.village,
+                lot.model_dump_json(),
+            ),
         )
         conn.commit()
 
@@ -359,3 +479,129 @@ def delete_farmer_batch(lot_id: str) -> None:
     with _connect() as conn:
         conn.execute("DELETE FROM farmer_batches WHERE lot_id = ?", (lot_id,))
         conn.commit()
+
+
+def save_listing(rec: ListingRecord) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO listings (
+                listing_id, lot_id, farmer_id, farmer_name, farmer_phone, village, grade,
+                aggregator_id, aggregator_name, crop, quantity_q, collected_quantity_q,
+                expected_price_inr_q, sale_price_inr_q, buyer_name, sold_ts, status, created_ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(listing_id) DO UPDATE SET
+                status = excluded.status,
+                collected_quantity_q = excluded.collected_quantity_q,
+                expected_price_inr_q = excluded.expected_price_inr_q,
+                sale_price_inr_q = excluded.sale_price_inr_q,
+                buyer_name = excluded.buyer_name,
+                sold_ts = excluded.sold_ts
+            """,
+            (
+                rec.listing_id,
+                rec.lot_id,
+                rec.farmer_id,
+                rec.farmer_name,
+                rec.farmer_phone,
+                rec.village,
+                rec.grade,
+                rec.aggregator_id,
+                rec.aggregator_name,
+                rec.crop,
+                rec.quantity_q,
+                rec.collected_quantity_q,
+                rec.expected_price_inr_q,
+                rec.sale_price_inr_q,
+                rec.buyer_name,
+                rec.sold_ts,
+                rec.status,
+                rec.created_ts,
+            ),
+        )
+        conn.commit()
+
+
+def load_listings(farmer_id: Optional[str] = None) -> List[ListingRecord]:
+    with _connect() as conn:
+        conn.row_factory = sqlite3.Row
+        if farmer_id:
+            rows = conn.execute(
+                "SELECT * FROM listings WHERE farmer_id = ? ORDER BY created_ts DESC",
+                (farmer_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM listings ORDER BY created_ts DESC").fetchall()
+    return [ListingRecord(**dict(r)) for r in rows]
+
+
+def save_booking(rec: FarmerBookingRecord) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO bookings (
+                booking_id, type, lot_id, farmer_id, requester_type, requester_id,
+                requester_name, requester_phone, pickup_location, hub_id,
+                provider_id, provider_name, crop, quantity_q, duration_days, status, created_ts
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(booking_id) DO UPDATE SET
+                status = excluded.status
+            """,
+            (
+                rec.booking_id,
+                rec.type,
+                rec.lot_id,
+                rec.farmer_id,
+                rec.requester_type,
+                rec.requester_id,
+                rec.requester_name,
+                rec.requester_phone,
+                rec.pickup_location,
+                rec.hub_id,
+                rec.provider_id,
+                rec.provider_name,
+                rec.crop,
+                rec.quantity_q,
+                rec.duration_days,
+                rec.status,
+                rec.created_ts,
+            ),
+        )
+        conn.commit()
+
+
+def load_bookings(farmer_id: Optional[str] = None) -> List[FarmerBookingRecord]:
+    with _connect() as conn:
+        conn.row_factory = sqlite3.Row
+        if farmer_id:
+            rows = conn.execute(
+                "SELECT * FROM bookings WHERE farmer_id = ? ORDER BY created_ts DESC",
+                (farmer_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM bookings ORDER BY created_ts DESC").fetchall()
+    return [FarmerBookingRecord(**dict(r)) for r in rows]
+
+
+def save_storage_crop_settings(settings: List[StorageCropSetting]) -> None:
+    with _connect() as conn:
+        for s in settings:
+            conn.execute(
+                """
+                INSERT INTO storage_crop_settings (hub_id, crop, accepted, price_inr_per_q, price_unit)
+                VALUES (?, ?, ?, ?, ?)
+                ON CONFLICT(hub_id, crop) DO UPDATE SET
+                    accepted = excluded.accepted,
+                    price_inr_per_q = excluded.price_inr_per_q,
+                    price_unit = excluded.price_unit
+                """,
+                (s.hub_id, s.crop, 1 if s.accepted else 0, s.price_inr_per_q, s.price_unit),
+            )
+        conn.commit()
+
+
+def load_storage_crop_settings() -> List[StorageCropSetting]:
+    with _connect() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute("SELECT * FROM storage_crop_settings").fetchall()
+    return [StorageCropSetting(**{**dict(r), "accepted": bool(r["accepted"])}) for r in rows]

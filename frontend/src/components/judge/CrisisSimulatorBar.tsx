@@ -1,16 +1,24 @@
 import React, { useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { Icon } from '../ui/Icon';
-import { useCrisisRescue, useFarmerActions, useShelfZeroState } from '../../hooks';
+import { useFarmerActions, useShelfZeroState } from '../../hooks';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import { FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
-import type { FarmerLanguage } from '../../types/shelfzero';
+import type { FarmerLanguage, ProductRole, UserRole } from '../../types/shelfzero';
+
+const SWITCH_VIEWS: { id: UserRole; norm: ProductRole; label: string; homeRoute: string }[] = [
+  { id: 'farmer', norm: 'farmer', label: 'Farmer', homeRoute: '/' },
+  { id: 'aggregator', norm: 'aggregator', label: 'Aggregator', homeRoute: '/agg/listings' },
+  { id: 'storage_owner', norm: 'storage', label: 'Storage Owner', homeRoute: '/store/details' },
+  { id: 'transporter', norm: 'transport', label: 'Transporter', homeRoute: '/transport/trips' },
+  { id: 'operator', norm: 'operator', label: 'Operator', homeRoute: '/command' },
+];
 
 const OPERATOR_NAV_ITEMS = [
   { to: '/farmer', label: 'Log Harvest' },
   { to: '/decisions', label: 'Prices & Sharing' },
   { to: '/storage', label: 'Storage' },
-  { to: '/', label: 'Live Map' },
+  { to: '/command', label: 'Control Tower' },
   { to: '/passport/LOT-NSK-104', label: 'Crop Record' },
   { to: '/impact', label: 'Earnings & Impact' },
 ];
@@ -31,7 +39,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
   const {
     lots,
     alerts,
-    role,
+    productRole,
     setRole,
     activeFarmerId,
     activeFarmer,
@@ -43,13 +51,20 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
   } = useShelfZeroState();
   const { language, setLanguage } = useSiteLanguage();
   const { speakText } = useFarmerActions();
-  const { busy, reset } = useCrisisRescue();
+  const navigate = useNavigate();
+
+  const handleSwitchView = (nextNorm: ProductRole) => {
+    const target = SWITCH_VIEWS.find((v) => v.norm === nextNorm) ?? SWITCH_VIEWS[0];
+    closeAllMenus();
+    setRole(target.id);
+    navigate(target.homeRoute);
+  };
 
   const [bellOpen, setBellOpen] = useState(false);
   const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
 
-  const isFarmerMode = role === 'farmer';
+  const isFarmerMode = productRole === 'farmer';
   const t = FARMER_T[language];
   const displayFarmerName = activeFarmer?.farmer_name ?? t.farmerProfileName;
   const unresolvedAlerts = alerts.filter((a) => !a.resolved);
@@ -79,36 +94,38 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
     speakText(`${hello} ${t.greetingSub}`);
   };
 
-  const renderOperatorNavLinks = () => (
-    <nav
-      aria-label="Main navigation"
-      className="flex items-center gap-1 overflow-x-auto rounded-[9999px] border border-border bg-surface p-1.5"
-    >
-      {OPERATOR_NAV_ITEMS.map((item) => (
-        <NavLink
-          key={item.to}
-          to={item.to}
-          end={item.to === '/'}
-          className={({ isActive }) =>
-            `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${
-              isActive
+  const renderOperatorNavLinks = () => {
+    if (productRole !== 'operator') return null;
+    return (
+      <nav
+        aria-label="Main navigation"
+        className="flex items-center gap-1 overflow-x-auto rounded-[9999px] border border-border bg-surface p-1.5"
+      >
+        {OPERATOR_NAV_ITEMS.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            className={({ isActive }) =>
+              `inline-flex h-10 items-center gap-1.5 rounded-[9999px] px-4 text-sm font-medium whitespace-nowrap ${isActive
                 ? 'bg-moss font-semibold text-surface'
                 : 'text-ink-muted hover:bg-soil-tint hover:text-ink'
-            }`
-          }
-        >
-          <>
-            <span>{item.label}</span>
-            {item.to === '/' && redCount > 0 && (
-              <span className="rounded-[9999px] bg-brick px-2 py-0.5 text-sm font-semibold leading-none text-surface">
-                {redCount}
-              </span>
-            )}
-          </>
-        </NavLink>
-      ))}
-    </nav>
-  );
+              }`
+            }
+          >
+            <>
+              <span>{item.label}</span>
+              {item.to === '/' && redCount > 0 && (
+                <span className="rounded-[9999px] bg-brick px-2 py-0.5 text-sm font-semibold leading-none text-surface">
+                  {redCount}
+                </span>
+              )}
+            </>
+          </NavLink>
+        ))}
+      </nav>
+    );
+  };
 
   // Farmer Mode Top Bar (matching mockup header)
   if (isFarmerMode) {
@@ -156,8 +173,23 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
             </div>
           </div>
 
-          {/* Right: Language + Read Aloud + Bell + Farmer Profile */}
+          {/* Right: Language + Read Aloud + Switch view + Bell + Farmer Profile */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+            <label className="hidden h-10 items-center gap-1.5 rounded-[9999px] border border-border bg-bg px-3 text-xs font-semibold text-soil md:inline-flex">
+              <span>Switch view:</span>
+              <select
+                aria-label="Switch view"
+                value={productRole}
+                onChange={(e) => handleSwitchView(e.target.value as ProductRole)}
+                className="bg-transparent text-sm font-semibold text-moss outline-none"
+              >
+                {SWITCH_VIEWS.map((v) => (
+                  <option key={v.id} value={v.norm} className="bg-surface text-ink">
+                    {v.label}
+                  </option>
+                ))}
+              </select>
+            </label>
             {/* Language Switcher */}
             <div className="relative">
               <button
@@ -331,31 +363,6 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                     </button>
                   )}
 
-                  <div className="mt-2 border-t border-border pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setRole('command_operator');
-                        setProfileMenuOpen(false);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-semibold text-ink hover:bg-soil-tint"
-                    >
-                      <Icon name="sliders" className="h-4 w-4 text-soil" />
-                      <span>{t.switchOperator}</span>
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        void reset();
-                        setProfileMenuOpen(false);
-                      }}
-                      className="flex w-full items-center gap-2 rounded-sm px-3 py-2 text-left text-sm font-medium text-ink-muted hover:bg-soil-tint hover:text-ink"
-                    >
-                      <Icon name="refresh" className="h-4 w-4" />
-                      <span>{t.resetDemo}</span>
-                    </button>
-                  </div>
                 </div>
               )}
             </div>
@@ -369,8 +376,18 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
   return (
     <header className="sticky top-0 z-40 bg-bg text-ink">
       <div className="flex min-h-[80px] items-center justify-between gap-4 px-5 py-3 sm:px-7">
-        {/* Left: Brand */}
+        {/* Left: Mobile Menu (for ProviderSidebar) + Brand */}
         <div className="flex shrink-0 items-center gap-2.5">
+          {onToggleMobileMenu && productRole !== 'operator' && (
+            <button
+              type="button"
+              onClick={onToggleMobileMenu}
+              aria-label="Open menu"
+              className="inline-flex h-10 w-10 items-center justify-center rounded-sm border border-border bg-surface text-ink lg:hidden"
+            >
+              <Icon name="menu" className="h-5 w-5" />
+            </button>
+          )}
           <svg
             viewBox="0 0 32 32"
             className="h-8 w-8 shrink-0"
@@ -537,17 +554,21 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={() => {
-              closeAllMenus();
-              setRole('farmer');
-            }}
-            className="inline-flex h-11 items-center gap-1.5 rounded-[9999px] border border-moss bg-moss-tint px-4 text-sm font-semibold text-moss hover:bg-moss hover:text-surface"
-          >
-            <Icon name="user" className="h-4 w-4" />
-            <span>Farmer View</span>
-          </button>
+          <label className="inline-flex h-11 items-center gap-2 rounded-[9999px] border border-moss bg-moss-tint px-3.5 text-sm font-semibold text-moss">
+            <span className="hidden sm:inline text-xs text-soil">Switch view:</span>
+            <select
+              aria-label="Switch view"
+              value={productRole}
+              onChange={(e) => handleSwitchView(e.target.value as ProductRole)}
+              className="bg-transparent text-sm font-semibold text-moss outline-none"
+            >
+              {SWITCH_VIEWS.map((r) => (
+                <option key={r.id} value={r.norm} className="bg-surface text-ink">
+                  {r.label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       </div>
 
