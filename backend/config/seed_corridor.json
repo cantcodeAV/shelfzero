@@ -684,5 +684,131 @@
     { "block": "Dindori", "lat": 20.2030, "lng": 73.8410, "daily_surplus_q": 910.0, "cold_chain_capacity_q": 260.0, "gap_q": 650.0, "gap_severity": "HIGH", "primary_crop": "tomato" },
     { "block": "Satana (Baglan)", "lat": 20.5940, "lng": 74.2050, "daily_surplus_q": 1240.0, "cold_chain_capacity_q": 380.0, "gap_q": 860.0, "gap_severity": "CRITICAL", "primary_crop": "onion" },
     { "block": "Igatpuri", "lat": 19.6960, "lng": 73.5620, "daily_surplus_q": 410.0, "cold_chain_capacity_q": 190.0, "gap_q": 220.0, "gap_severity": "MODERATE", "primary_crop": "tomato" }
+  ],
+  "aggregators": [
+    {
+      "aggregator_id": "AGG-PMP-01",
+      "name": "Pimpalgaon Kisan Samiti",
+      "village": "Pimpalgaon Baswant",
+      "distance_km": 4.2,
+      "offer_inr_per_q": { "tomato": 2920.0, "onion": 2360.0, "potato": 1880.0 },
+      "phone": "+91-90000-11001"
+    },
+    {
+      "aggregator_id": "AGG-LSG-02",
+      "name": "Lasalgaon Krishi Sangh",
+      "village": "Lasalgaon",
+      "distance_km": 11.5,
+      "offer_inr_per_q": { "tomato": 2860.0, "onion": 2440.0, "potato": 1840.0 },
+      "phone": "+91-90000-11002"
+    },
+    {
+      "aggregator_id": "AGG-DND-03",
+      "name": "Dindori Sahakari Mandal",
+      "village": "Dindori",
+      "distance_km": 16.0,
+      "offer_inr_per_q": { "tomato": 2980.0, "onion": 2300.0, "potato": 1910.0 },
+      "phone": "+91-90000-11003"
+    },
+    {
+      "aggregator_id": "AGG-SNR-04",
+      "name": "Sinnar Agri Collective",
+      "village": "Sinnar",
+      "distance_km": 24.8,
+      "offer_inr_per_q": { "tomato": 2840.0, "onion": 2320.0, "potato": 1960.0 },
+      "phone": "+91-90000-11004"
+    }
+  ],
+  "transporters": [
+    {
+      "owner_id": "TRN-01",
+      "name": "Sahyadri Agro Movers",
+      "village": "Pimpalgaon Baswant",
+      "phone": "+91-90000-30001"
+    },
+    {
+      "owner_id": "TRN-02",
+      "name": "Nashik Kisan Carriers",
+      "village": "Lasalgaon",
+      "phone": "+91-90000-30002"
+    }
+  ],
+  "shared_trips": [
+    {
+      "trip_id": "TRIP-DEMO-01",
+      "owner_id": "TRN-01",
+      "truck_id": "TRK-01",
+      "driver_name": "Raju Shinde",
+      "driver_phone": "+91-90000-00001",
+      "origin_village": "Pimpalgaon Baswant",
+      "destination_id": "APMC-PUNE",
+      "departure_ts": "2026-12-16T19:00:00+05:30",
+      "arrival_ts": "2026-12-17T00:30:00+05:30",
+      "capacity_q": 20.0,
+      "load_q": 11.0,
+      "price_inr_per_q": 200.0,
+      "price_inr_per_crate": 50.0,
+      "trip_mode": "Shared",
+      "loaded_cargo": [
+        { "crop": "tomato", "quantity_q": 11.0 }
+      ]
+    },
+    {
+      "trip_id": "TRIP-DEMO-02",
+      "owner_id": "TRN-02",
+      "truck_id": "TRK-02",
+      "driver_name": "Suresh Kale",
+      "driver_phone": "+91-90000-00002",
+      "origin_village": "Lasalgaon",
+      "destination_id": "APMC-MUM",
+      "departure_ts": "2026-12-16T21:00:00+05:30",
+      "arrival_ts": "2026-12-17T03:30:00+05:30",
+      "capacity_q": 25.0,
+      "load_q": 14.0,
+      "price_inr_per_q": 220.0,
+      "price_inr_per_crate": 55.0,
+      "trip_mode": "Shared",
+      "loaded_cargo": [
+        { "crop": "onion", "quantity_q": 14.0 }
+      ]
+    },
+    {
+      "trip_id": "TRIP-DEMO-03",
+      "owner_id": "TRN-01",
+      "truck_id": "TRK-03",
+      "driver_name": "Ganesh Jadhav",
+      "driver_phone": "+91-90000-00003",
+      "origin_village": "Dindori",
+      "destination_id": "APMC-PUNE",
+      "departure_ts": "2026-12-16T22:30:00+05:30",
+      "arrival_ts": "2026-12-17T04:00:00+05:30",
+      "capacity_q": 20.0,
+      "load_q": 8.0,
+      "price_inr_per_q": 195.0,
+      "price_inr_per_crate": 48.75,
+      "trip_mode": "Shared",
+      "loaded_cargo": [
+        { "crop": "potato", "quantity_q": 8.0 }
+      ]
+    },
+    {
+      "trip_id": "TRIP-DEMO-04",
+      "owner_id": "TRN-02",
+      "truck_id": "TRK-04",
+      "driver_name": "Prakash Gaikwad",
+      "driver_phone": "+91-90000-00004",
+      "origin_village": "Sinnar",
+      "destination_id": "APMC-NSK",
+      "departure_ts": "2026-12-17T06:00:00+05:30",
+      "arrival_ts": "2026-12-17T07:30:00+05:30",
+      "capacity_q": 18.0,
+      "load_q": 6.0,
+      "price_inr_per_q": 140.0,
+      "price_inr_per_crate": 35.0,
+      "trip_mode": "Shared",
+      "loaded_cargo": [
+        { "crop": "tomato", "quantity_q": 6.0 }
+      ]
+    }
   ]
 }

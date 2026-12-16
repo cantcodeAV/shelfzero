@@ -1,0 +1,150 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
+import { useShelfZeroState } from '../../hooks';
+import { shelfZeroApi } from '../../services/api';
+import type { FarmerActivityItem } from '../../types/shelfzero';
+import { FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
+import { friendlyDateTime } from '../../utils/friendlyNames';
+
+interface MyActivityProps {
+  refreshKey?: number;
+}
+
+const STATUS_CLASS: Record<string, string> = {
+  LISTED: 'bg-ochre-tint text-ochre',
+  ACCEPTED: 'bg-moss-tint text-moss',
+  COLLECTED: 'bg-moss-tint text-moss',
+  IN_STOCK: 'bg-moss-tint text-moss',
+  SOLD: 'bg-moss-tint text-moss',
+  REQUESTED: 'bg-ochre-tint text-ochre',
+  STORED: 'bg-moss-tint text-moss',
+  TAKEN_OUT: 'bg-soil-tint text-soil',
+  BOOKED: 'bg-moss-tint text-moss',
+  IN_TRANSIT: 'bg-soil-tint text-soil',
+  DELIVERED: 'bg-moss-tint text-moss',
+  REJECTED: 'bg-brick-tint text-brick',
+};
+
+export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
+  const { tickCount } = useShelfZeroState();
+  const { language } = useSiteLanguage();
+  const t = FARMER_T[language];
+  const [items, setItems] = useState<FarmerActivityItem[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  const statusLabel = (raw: string): string => {
+    const map: Record<string, string> = {
+      LISTED: t.statusListed,
+      ACCEPTED: t.statusAccepted,
+      COLLECTED: t.statusCollected,
+      IN_STOCK: t.statusCollected,
+      SOLD: t.statusSold,
+      REJECTED: t.statusRejected,
+      REQUESTED: t.statusRequested,
+      STORED: t.statusStored,
+      TAKEN_OUT: t.statusTakenOut,
+      BOOKED: t.statusBooked,
+      IN_TRANSIT: t.statusInTransit,
+      DELIVERED: t.statusDelivered,
+    };
+    return map[raw] ?? raw;
+  };
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await shelfZeroApi.getFarmerActivity();
+      setItems(data);
+    } catch {
+      setItems([]);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey, tickCount]);
+
+  useEffect(() => {
+    const id = window.setInterval(() => void load(), 5000);
+    return () => window.clearInterval(id);
+  }, [load]);
+
+  const groups: { kind: FarmerActivityItem['kind']; title: string }[] = [
+    { kind: 'listing', title: t.activityGroupListing },
+    { kind: 'storage', title: t.activityGroupStorage },
+    { kind: 'transport', title: t.activityGroupTransport },
+    { kind: 'plan', title: t.activityGroupPlan },
+  ];
+
+  return (
+    <section
+      data-no-translate="true"
+      className="rounded-[14px] border border-border bg-surface p-5"
+    >
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+        <div>
+          <h2 className="font-heading text-lg font-semibold text-soil">
+            {t.myActivityTitle}
+          </h2>
+          <p className="text-sm text-ink-muted">{t.myActivitySub}</p>
+        </div>
+        <button
+          type="button"
+          onClick={() => void load()}
+          className="min-h-[44px] rounded-full border border-border bg-bg px-4 text-sm font-semibold text-soil hover:bg-soil-tint"
+        >
+          {loading ? '...' : fmtDigits(items.length, language)}
+        </button>
+      </div>
+
+      {items.length === 0 ? (
+        <p className="py-3 text-sm text-ink-muted">{t.activityEmpty}</p>
+      ) : (
+        <div className="space-y-4">
+          {groups.map((grp) => {
+            const list = items.filter((i) => i.kind === grp.kind);
+            if (list.length === 0) return null;
+            return (
+              <div key={grp.kind} className="space-y-2">
+                <div className="text-sm font-semibold text-soil">{grp.title}</div>
+                <div className="space-y-2">
+                  {list.map((item, idx) => (
+                    <Link
+                      key={`${item.kind}-${item.lot_id}-${idx}`}
+                      to={`/passport/${encodeURIComponent(item.lot_id)}`}
+                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-bg px-4 py-2.5 text-sm hover:border-moss"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-ink">
+                          {fmtDigits(item.label, language)}
+                        </div>
+                        <div className="text-xs text-ink-muted">
+                          {item.lot_id} · {friendlyDateTime(item.updated_ts)}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
+                            STATUS_CLASS[item.status] ?? 'bg-soil-tint text-soil'
+                          }`}
+                        >
+                          {statusLabel(item.status)}
+                        </span>
+                        <span className="text-xs font-semibold text-moss underline">
+                          {t.openPassportLink}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </section>
+  );
+};

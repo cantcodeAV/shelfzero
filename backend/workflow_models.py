@@ -1,0 +1,417 @@
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional
+from pydantic import BaseModel, Field
+
+ProductRole = Literal["farmer", "aggregator", "storage", "transport", "operator"]
+
+CollectionStatus = Literal[
+    "REQUESTED",
+    "ACCEPTED",
+    "PARTIALLY_ACCEPTED",
+    "REJECTED",
+    "COLLECTED",
+    "CANCELLED",
+]
+
+ConsignmentStatus = Literal[
+    "DRAFT",
+    "READY_FOR_BUYER",
+    "ORDER_PENDING",
+    "ORDER_ACCEPTED",
+    "IN_STORAGE",
+    "READY_FOR_DISPATCH",
+    "IN_TRANSIT",
+    "DELIVERED",
+    "SETTLED",
+    "CANCELLED",
+]
+
+BuyerOrderStatus = Literal[
+    "DRAFT",
+    "OFFER_PENDING",
+    "ACCEPTED",
+    "REJECTED",
+    "PARTIALLY_FULFILLED",
+    "COMPLETED",
+    "CANCELLED",
+]
+
+StorageBookingStatus = Literal[
+    "REQUESTED",
+    "APPROVED",
+    "REJECTED",
+    "RECEIVED_IN_STORAGE",
+    "RELEASE_REQUESTED",
+    "RELEASED",
+    "CANCELLED",
+]
+
+TripStatus = Literal[
+    "ASSIGNED",
+    "DRIVER_ACCEPTED",
+    "PICKUP_STARTED",
+    "PICKED_UP",
+    "IN_TRANSIT",
+    "ARRIVED",
+    "DELIVERED",
+    "DELAYED",
+    "FAILED_DELIVERY",
+    "CANCELLED",
+    "RETURNED",
+]
+
+SettlementStatus = Literal["PENDING", "PARTIALLY_PAID", "PAID"]
+IncidentStatus = Literal["OPEN", "TASK_ASSIGNED", "IN_PROGRESS", "RESOLVED"]
+
+
+class FarmerPlanConfirmRequest(BaseModel):
+    option_id: str
+    action_type: str = "sell_now"
+    label: str
+    buyer_name: str = ""
+    target_market: str = ""
+    storage_tier: str = "ambient"
+    hold_days: int = 0
+    expected_gross_inr: float = 0.0
+    estimated_charges_inr: float = 0.0
+    expected_net_inr: float = 0.0
+    data_source: str = "ShelfZero Decision Engine"
+    data_date: str = "2025-10-30"
+    request_collection: bool = True
+
+
+class FarmerPlanRecord(BaseModel):
+    lot_id: str
+    farmer_id: str
+    option_id: str
+    action_type: str
+    label: str
+    buyer_name: str
+    target_market: str
+    storage_tier: str
+    hold_days: int
+    expected_gross_inr: float
+    estimated_charges_inr: float
+    expected_net_inr: float
+    data_source: str
+    data_date: str
+    confirmed_at: str
+    requires_reapproval: bool = False
+
+
+class CollectionRequestCreate(BaseModel):
+    lot_id: str
+    requested_qty_q: Optional[float] = None
+    proposed_pickup_ts: Optional[str] = None
+    destination_id: Optional[str] = None
+    notes: str = ""
+
+
+class CollectionRequestAction(BaseModel):
+    status: CollectionStatus
+    accepted_qty_q: Optional[float] = None
+    proposed_pickup_ts: Optional[str] = None
+    reason: str = ""
+
+
+class CollectionRequestRecord(BaseModel):
+    request_id: str
+    lot_id: str
+    farmer_id: str
+    farmer_name: str
+    aggregator_id: str
+    crop: str
+    grade: str
+    village: str
+    requested_qty_q: float
+    accepted_qty_q: float
+    proposed_pickup_ts: str
+    destination_id: str
+    status: CollectionStatus
+    reason: str = ""
+    created_at: str
+    updated_at: str
+
+
+class ConsignmentAllocationInput(BaseModel):
+    lot_id: str
+    allocated_qty_q: float
+
+
+class ConsignmentCreateRequest(BaseModel):
+    allocations: List[ConsignmentAllocationInput]
+    destination_id: str
+    buyer_id: Optional[str] = None
+    target_window: str = "Next 24 hours"
+    notes: str = ""
+
+
+class ConsignmentItemRecord(BaseModel):
+    item_id: str
+    consignment_id: str
+    lot_id: str
+    farmer_id: str
+    farmer_name: str
+    allocated_qty_q: float
+    grade: str
+    pickup_status: str
+    created_at: str
+
+
+class ConsignmentRecord(BaseModel):
+    consignment_id: str
+    aggregator_id: str
+    buyer_id: Optional[str] = None
+    destination_id: str
+    crop: str
+    grade: str
+    target_window: str
+    status: ConsignmentStatus
+    total_qty_q: float
+    items: List[ConsignmentItemRecord] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class BuyerOrderCreateRequest(BaseModel):
+    buyer_id: str
+    agreed_rate_inr_q: float
+    agreed_qty_q: Optional[float] = None
+    delivery_deadline: str = "Within 24h"
+    terms: str = "Standard mandi quality check on arrival"
+
+
+class BuyerOrderUpdateRequest(BaseModel):
+    status: BuyerOrderStatus
+    received_qty_q: Optional[float] = None
+    discrepancy_notes: str = ""
+
+
+class BuyerOrderRecord(BaseModel):
+    order_id: str
+    consignment_id: str
+    buyer_id: str
+    buyer_name: str
+    crop: str
+    agreed_qty_q: float
+    received_qty_q: Optional[float] = None
+    agreed_rate_inr_q: float
+    delivery_deadline: str
+    status: BuyerOrderStatus
+    terms: str
+    discrepancy_qty_q: float = 0.0
+    discrepancy_notes: str = ""
+    created_at: str
+    updated_at: str
+
+
+class StorageBookingCreateRequest(BaseModel):
+    lot_id: str
+    chamber_id: str
+    consignment_id: Optional[str] = None
+    requested_qty_q: Optional[float] = None
+    duration_days: int = 3
+    notes: str = ""
+
+
+class StorageBookingUpdateRequest(BaseModel):
+    status: StorageBookingStatus
+    chamber_id: Optional[str] = None
+    received_qty_q: Optional[float] = None
+    released_qty_q: Optional[float] = None
+    reason: str = ""
+
+
+class StorageBookingRecord(BaseModel):
+    booking_id: str
+    lot_id: str
+    consignment_id: Optional[str] = None
+    farmer_id: str
+    farmer_name: str
+    hub_id: str
+    chamber_id: str
+    crop: str
+    requested_qty_q: float
+    received_qty_q: float = 0.0
+    released_qty_q: float = 0.0
+    duration_days: int
+    tariff_inr_q_day: float
+    status: StorageBookingStatus
+    reason: str = ""
+    intake_ts: Optional[str] = None
+    release_ts: Optional[str] = None
+    created_at: str
+    updated_at: str
+
+
+class TransportVehicleCreateRequest(BaseModel):
+    name: str
+    vehicle_type: str = "Insulated Mini-Truck"
+    capacity_q: float = 20.0
+    cooling_type: str = "ambient"
+    driver_name: str
+    driver_phone: str = ""
+    condition_note: str = "Good condition"
+
+
+class TransportVehicleRecord(BaseModel):
+    vehicle_id: str
+    name: str
+    vehicle_type: str
+    capacity_q: float
+    cooling_type: str
+    driver_name: str
+    driver_phone: str
+    available: bool = True
+    condition_note: str = ""
+    created_at: str
+
+
+class TransportTripCreateRequest(BaseModel):
+    vehicle_id: str
+    consignment_id: Optional[str] = None
+    lot_ids: List[str]
+    origin_id: str = "HUB-PMP-01"
+    destination_id: str = "APMC-PUNE"
+    freight_total_inr: float = 0.0
+    eta_ts: Optional[str] = None
+
+
+class TransportTripUpdateRequest(BaseModel):
+    status: TripStatus
+    eta_ts: Optional[str] = None
+    delay_reason: str = ""
+    receiver_name: str = ""
+    received_qty_q: Optional[float] = None
+    discrepancy_notes: str = ""
+    proof_note: str = ""
+
+
+class TransportTripRecord(BaseModel):
+    trip_id: str
+    vehicle_id: str
+    driver_name: str
+    consignment_id: Optional[str] = None
+    lot_ids: List[str]
+    origin_id: str
+    destination_id: str
+    total_qty_q: float
+    freight_total_inr: float
+    freight_per_q_inr: float
+    status: TripStatus
+    eta_ts: Optional[str] = None
+    delay_reason: str = ""
+    receiver_name: str = ""
+    received_qty_q: Optional[float] = None
+    discrepancy_qty_q: float = 0.0
+    discrepancy_notes: str = ""
+    proof_note: str = ""
+    created_at: str
+    updated_at: str
+
+
+class SettlementCreateRequest(BaseModel):
+    consignment_id: str
+    order_id: str
+    transport_fee_inr: float = 0.0
+    storage_fee_inr: float = 0.0
+    handling_fee_inr: float = 0.0
+    aggregator_commission_pct: float = 4.0
+    other_deductions_inr: float = 0.0
+
+
+class SettlementPaymentCreateRequest(BaseModel):
+    amount_inr: float
+    method: str = "Manual / Bank Transfer"
+    reference: str = ""
+
+
+class SettlementFarmerShareRecord(BaseModel):
+    share_id: str
+    settlement_id: str
+    lot_id: str
+    farmer_id: str
+    farmer_name: str
+    qty_q: float
+    gross_share_inr: float
+    deductions_inr: float
+    net_due_inr: float
+    paid_inr: float
+    status: SettlementStatus
+
+
+class SettlementPaymentRecord(BaseModel):
+    payment_id: str
+    settlement_id: str
+    amount_inr: float
+    method: str
+    reference: str
+    recorded_by: str
+    created_at: str
+
+
+class SettlementRecord(BaseModel):
+    settlement_id: str
+    consignment_id: str
+    order_id: str
+    buyer_name: str
+    accepted_qty_q: float
+    agreed_rate_inr_q: float
+    gross_amount_inr: float
+    transport_fee_inr: float
+    storage_fee_inr: float
+    handling_fee_inr: float
+    aggregator_commission_inr: float
+    other_deductions_inr: float
+    net_distributable_inr: float
+    paid_amount_inr: float
+    status: SettlementStatus
+    farmer_shares: List[SettlementFarmerShareRecord] = Field(default_factory=list)
+    payments: List[SettlementPaymentRecord] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class WorkflowEventRecord(BaseModel):
+    event_id: str
+    entity_type: str
+    entity_id: str
+    lot_id: Optional[str] = None
+    consignment_id: Optional[str] = None
+    event_type: str
+    actor_id: str
+    actor_role: str
+    ts: str
+    details: str
+    metadata: Dict[str, Any] = Field(default_factory=dict)
+    source: str = "manual"
+
+
+class OperatorIncidentRecord(BaseModel):
+    incident_id: str
+    crisis_type: str
+    severity: str
+    target_id: str
+    affected_lot_ids: List[str] = Field(default_factory=list)
+    consignment_id: Optional[str] = None
+    trip_id: Optional[str] = None
+    chamber_id: Optional[str] = None
+    title: str
+    summary: str
+    status: IncidentStatus
+    assigned_role: Optional[str] = None
+    assigned_action: Optional[str] = None
+    rescue_tier: Optional[int] = None
+    outcome: str = ""
+    created_at: str
+    updated_at: str
+
+
+class IncidentActionRequest(BaseModel):
+    status: IncidentStatus = "TASK_ASSIGNED"
+    assigned_role: Optional[ProductRole] = None
+    assigned_action: str = ""
+    rescue_tier: Optional[int] = None
+    outcome: str = ""
+

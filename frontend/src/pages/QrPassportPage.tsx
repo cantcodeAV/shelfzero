@@ -13,7 +13,7 @@ import {
   friendlyPlace,
   friendlyStage,
 } from '../utils/friendlyNames';
-import type { PassportAuditResponse } from '../types/shelfzero';
+import type { LotJourneyResponse, PassportAuditResponse } from '../types/shelfzero';
 
 export const QrPassportPage: React.FC = () => {
   const { lotId: routeLotId } = useParams<{ lotId?: string }>();
@@ -24,6 +24,7 @@ export const QrPassportPage: React.FC = () => {
 
   const activeLotId = routeLotId ?? lots[0]?.lot_id ?? '';
   const { passport, loading, error, refetch } = usePassport(activeLotId || null);
+  const [journey, setJourney] = useState<LotJourneyResponse | null>(null);
   const [auditResult, setAuditResult] = useState<PassportAuditResponse | null>(null);
   const [auditing, setAuditing] = useState<boolean>(false);
 
@@ -35,9 +36,15 @@ export const QrPassportPage: React.FC = () => {
     setAuditResult(null);
   }, [activeLotId]);
 
-  // Refetch passport only when the lot's lifecycle/risk/rescue state actually mutates
+  // Refetch passport & live 10-stage journey when lot state mutates
   useEffect(() => {
     void refetch();
+    if (activeLotId) {
+      shelfZeroApi
+        .getLotJourney(activeLotId)
+        .then(setJourney)
+        .catch(() => setJourney(null));
+    }
   }, [activeLotId, lot?.status, lot?.risk_status, lot?.rescue_tier_applied, lot?.pooled, refetch]);
 
   const runCryptographicAudit = async (simulateTamper: boolean) => {
@@ -80,6 +87,62 @@ export const QrPassportPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
+      {/* 10-STAGE CROP JOURNEY & SETTLEMENT STATUS */}
+      {journey && (
+        <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <div>
+              <h2 className="font-heading text-lg font-semibold text-soil">
+                My Crop Journey (Farm to Payment)
+              </h2>
+              <p className="text-sm text-ink-muted">
+                Live progress updated automatically as Aggregator, Storage, Transport, and Operator actions happen.
+              </p>
+            </div>
+            {journey.plan && (
+              <span className="rounded-full bg-moss-tint px-3 py-1 text-xs font-semibold text-moss">
+                Plan: {journey.plan.label} (Est. ₹{journey.plan.expected_net_inr.toLocaleString('en-IN')})
+              </span>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {journey.stages.map((st, idx) => (
+              <div
+                key={st.key}
+                className={`rounded-sm border p-3 text-sm ${st.done
+                    ? 'border-moss bg-moss-tint text-ink'
+                    : 'border-border bg-bg text-ink-muted'
+                  }`}
+              >
+                <div className="flex items-center justify-between text-xs font-semibold">
+                  <span>Step {idx + 1}</span>
+                  <span>{st.done ? 'Done' : st.optional ? 'Optional' : 'Pending'}</span>
+                </div>
+                <div className="mt-1 font-semibold">{st.label}</div>
+              </div>
+            ))}
+          </div>
+
+          {journey.settlements.length > 0 && (
+            <div className="mt-4 rounded-sm border border-border bg-bg p-3.5 text-sm">
+              <div className="font-semibold text-soil">Payment &amp; Deductions</div>
+              {journey.settlements.map((s) => (
+                <div key={s.settlement_id} className="mt-1.5 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    {s.buyer_name} · Gross ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Net Due ₹
+                    {s.net_distributable_inr.toLocaleString('en-IN')}
+                  </span>
+                  <span className="rounded-full bg-moss-tint px-2.5 py-0.5 text-xs font-semibold text-moss">
+                    Paid ₹{s.paid_amount_inr.toLocaleString('en-IN')} ({s.status})
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
+
       {/* HEADER: SAFE RECORD OF YOUR CROP */}
       <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

@@ -3,7 +3,15 @@ export type GradeType = 'A' | 'B' | 'C';
 export type StorageTierType = 'ambient' | 'zecc' | 'evaporative' | 'solar' | 'cold' | 'reefer';
 export type RiskStatusType = 'GREEN' | 'AMBER' | 'RED';
 export type CrisisType = 'compressor_fail' | 'door_open' | 'highway_jam' | 'ethylene_alert';
-export type UserRole = 'command_operator' | 'hub_manager' | 'dispatcher' | 'auditor' | 'farmer';
+export type ProductRole = 'farmer' | 'aggregator' | 'storage' | 'transport' | 'operator';
+export type UserRole =
+  | ProductRole
+  | 'storage_owner'
+  | 'transporter'
+  | 'command_operator'
+  | 'hub_manager'
+  | 'dispatcher'
+  | 'auditor';
 export type FarmerLanguage = 'mr' | 'hi' | 'en';
 
 export interface FarmerProfile {
@@ -84,6 +92,8 @@ export interface Lot {
   pooled?: boolean;
   crisis_af_floor?: number;
   is_real_batch?: boolean;
+  expected_price_inr_q?: number | null;
+  village?: string;
   telemetry_history: TelemetryPoint[];
 }
 
@@ -456,6 +466,8 @@ export interface LotCreateRequest {
   lat?: number;
   lng?: number;
   node_id?: string;
+  expected_price_inr_q?: number;
+  village?: string;
 }
 
 export interface DispatchPoolRequest {
@@ -643,4 +655,399 @@ export interface TomatoPhotoAssessResponse {
   probabilities?: Record<string, number>;
   domain_warning?: string;
   rotten_detection_usable?: boolean;
+}
+
+export interface FarmerPlanRecord {
+  lot_id: string;
+  farmer_id: string;
+  option_id: string;
+  action_type: string;
+  label: string;
+  buyer_name: string;
+  target_market: string;
+  storage_tier: string;
+  hold_days: number;
+  expected_gross_inr: number;
+  estimated_charges_inr: number;
+  expected_net_inr: number;
+  data_source: string;
+  data_date: string;
+  confirmed_at: string;
+  requires_reapproval: boolean;
+}
+
+export interface CollectionRequestRecord {
+  request_id: string;
+  lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  aggregator_id: string;
+  crop: CropType;
+  grade: GradeType;
+  village: string;
+  requested_qty_q: number;
+  accepted_qty_q: number;
+  proposed_pickup_ts: string;
+  destination_id: string;
+  status: 'REQUESTED' | 'ACCEPTED' | 'PARTIALLY_ACCEPTED' | 'REJECTED' | 'COLLECTED' | 'CANCELLED';
+  reason: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ConsignmentItemRecord {
+  item_id: string;
+  consignment_id: string;
+  lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  allocated_qty_q: number;
+  grade: string;
+  pickup_status: string;
+  created_at: string;
+}
+
+export interface ConsignmentRecord {
+  consignment_id: string;
+  aggregator_id: string;
+  buyer_id: string | null;
+  destination_id: string;
+  crop: string;
+  grade: string;
+  target_window: string;
+  status: string;
+  total_qty_q: number;
+  items: ConsignmentItemRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BuyerOrderRecord {
+  order_id: string;
+  consignment_id: string;
+  buyer_id: string;
+  buyer_name: string;
+  crop: string;
+  agreed_qty_q: number;
+  received_qty_q: number | null;
+  agreed_rate_inr_q: number;
+  delivery_deadline: string;
+  status: string;
+  terms: string;
+  discrepancy_qty_q: number;
+  discrepancy_notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StorageBookingRecord {
+  booking_id: string;
+  lot_id: string;
+  consignment_id: string | null;
+  farmer_id: string;
+  farmer_name: string;
+  hub_id: string;
+  chamber_id: string;
+  crop: string;
+  requested_qty_q: number;
+  received_qty_q: number;
+  released_qty_q: number;
+  duration_days: number;
+  tariff_inr_q_day: number;
+  status: 'REQUESTED' | 'APPROVED' | 'REJECTED' | 'RECEIVED_IN_STORAGE' | 'RELEASE_REQUESTED' | 'RELEASED' | 'CANCELLED';
+  reason: string;
+  intake_ts: string | null;
+  release_ts: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TransportVehicleRecord {
+  vehicle_id: string;
+  name: string;
+  vehicle_type: string;
+  capacity_q: number;
+  cooling_type: string;
+  driver_name: string;
+  driver_phone: string;
+  available: boolean;
+  condition_note: string;
+  created_at: string;
+}
+
+export interface TransportTripRecord {
+  trip_id: string;
+  vehicle_id: string;
+  driver_name: string;
+  consignment_id: string | null;
+  lot_ids: string[];
+  origin_id: string;
+  destination_id: string;
+  total_qty_q: number;
+  freight_total_inr: number;
+  freight_per_q_inr: number;
+  status: string;
+  eta_ts: string | null;
+  delay_reason: string;
+  receiver_name: string;
+  received_qty_q: number | null;
+  discrepancy_qty_q: number;
+  discrepancy_notes: string;
+  proof_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SettlementFarmerShareRecord {
+  share_id: string;
+  settlement_id: string;
+  lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  qty_q: number;
+  gross_share_inr: number;
+  deductions_inr: number;
+  net_due_inr: number;
+  paid_inr: number;
+  status: 'PENDING' | 'PARTIALLY_PAID' | 'PAID';
+}
+
+export interface SettlementPaymentRecord {
+  payment_id: string;
+  settlement_id: string;
+  amount_inr: number;
+  method: string;
+  reference: string;
+  recorded_by: string;
+  created_at: string;
+}
+
+export interface SettlementRecord {
+  settlement_id: string;
+  consignment_id: string;
+  order_id: string;
+  buyer_name: string;
+  accepted_qty_q: number;
+  agreed_rate_inr_q: number;
+  gross_amount_inr: number;
+  transport_fee_inr: number;
+  storage_fee_inr: number;
+  handling_fee_inr: number;
+  aggregator_commission_inr: number;
+  other_deductions_inr: number;
+  net_distributable_inr: number;
+  paid_amount_inr: number;
+  status: 'PENDING' | 'PARTIALLY_PAID' | 'PAID';
+  farmer_shares: SettlementFarmerShareRecord[];
+  payments: SettlementPaymentRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WorkflowEventRecord {
+  event_id: string;
+  entity_type: string;
+  entity_id: string;
+  lot_id: string | null;
+  consignment_id: string | null;
+  event_type: string;
+  actor_id: string;
+  actor_role: string;
+  ts: string;
+  details: string;
+  metadata: Record<string, unknown>;
+  source: string;
+}
+
+export interface OperatorIncidentRecord {
+  incident_id: string;
+  crisis_type: string;
+  severity: string;
+  target_id: string;
+  affected_lot_ids: string[];
+  consignment_id: string | null;
+  trip_id: string | null;
+  chamber_id: string | null;
+  title: string;
+  summary: string;
+  status: 'OPEN' | 'TASK_ASSIGNED' | 'IN_PROGRESS' | 'RESOLVED';
+  assigned_role: string | null;
+  assigned_action: string | null;
+  rescue_tier: number | null;
+  outcome: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface LotJourneyStage {
+  key: string;
+  label: string;
+  done: boolean;
+  optional?: boolean;
+}
+
+export interface LotJourneyResponse {
+  lot: Lot;
+  plan: FarmerPlanRecord | null;
+  stages: LotJourneyStage[];
+  collection_requests: CollectionRequestRecord[];
+  consignments: ConsignmentRecord[];
+  buyer_orders: BuyerOrderRecord[];
+  storage_bookings: StorageBookingRecord[];
+  trips: TransportTripRecord[];
+  settlements: SettlementRecord[];
+  events: WorkflowEventRecord[];
+  traceability_chain: TraceabilityBlock[];
+}
+
+export interface OperatorQueueItem {
+  id: string;
+  category: string;
+  severity: string;
+  title: string;
+  target_role: string;
+  lot_id: string | null;
+  created_at: string;
+}
+
+export interface OperatorOverviewResponse {
+  counts: {
+    active_lots: number;
+    pending_collections: number;
+    active_consignments: number;
+    pending_storage_bookings: number;
+    available_vehicles: number;
+    active_trips: number;
+    open_incidents: number;
+    pending_settlements_inr: number;
+    storage_utilization_pct: number;
+  };
+  action_queue: OperatorQueueItem[];
+  collections: CollectionRequestRecord[];
+  consignments: ConsignmentRecord[];
+  buyer_orders: BuyerOrderRecord[];
+  storage_bookings: StorageBookingRecord[];
+  vehicles: TransportVehicleRecord[];
+  trips: TransportTripRecord[];
+  settlements: SettlementRecord[];
+  incidents: OperatorIncidentRecord[];
+}
+
+export interface AggregatorInfo {
+  aggregator_id: string;
+  name: string;
+  village: string;
+  distance_km: number;
+  offer_inr_per_q: Record<string, number>;
+  phone: string;
+}
+
+export interface TransporterInfo {
+  owner_id: string;
+  name: string;
+  village: string;
+  phone: string;
+}
+
+export interface ListingRecord {
+  listing_id: string;
+  lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  farmer_phone: string;
+  village: string;
+  grade: string;
+  aggregator_id: string;
+  aggregator_name: string;
+  crop: CropType;
+  quantity_q: number;
+  collected_quantity_q?: number | null;
+  expected_price_inr_q: number;
+  sale_price_inr_q?: number | null;
+  buyer_name?: string | null;
+  sold_ts?: string | null;
+  status: 'LISTED' | 'ACCEPTED' | 'COLLECTED' | 'IN_STOCK' | 'SOLD' | 'REJECTED';
+  created_ts: string;
+}
+
+export interface FarmerBookingRecord {
+  booking_id: string;
+  type: 'storage' | 'transport';
+  lot_id: string;
+  farmer_id: string;
+  requester_type: 'farmer' | 'aggregator';
+  requester_id: string;
+  requester_name: string;
+  requester_phone: string;
+  pickup_location: string;
+  hub_id: string;
+  provider_id: string;
+  provider_name: string;
+  crop: CropType;
+  quantity_q: number;
+  duration_days?: number | null;
+  status: 'REQUESTED' | 'STORED' | 'TAKEN_OUT' | 'BOOKED' | 'IN_TRANSIT' | 'DELIVERED' | 'REJECTED';
+  created_ts: string;
+}
+
+export interface SharedTripCargo {
+  crop: CropType;
+  quantity_q: number;
+}
+
+export interface SharedTripView {
+  trip_id: string;
+  owner_id: string;
+  truck_id: string;
+  driver_name: string;
+  driver_phone: string;
+  origin_village: string;
+  destination_id: string;
+  departure_ts: string;
+  arrival_ts: string;
+  capacity_q: number;
+  load_q: number;
+  free_q: number;
+  price_inr_per_q: number;
+  price_inr_per_crate: number;
+  trip_mode: 'Solo' | 'Shared';
+  loaded_cargo: SharedTripCargo[];
+  compatibility: 'Compatible' | 'Needs separate deck' | 'Not recommended';
+  compatibility_reason: string;
+}
+
+export interface StorageCropSetting {
+  hub_id: string;
+  crop: CropType;
+  accepted: boolean;
+  price_inr_per_q: number;
+  price_unit: 'week' | 'month';
+}
+
+export interface StorageOptionView {
+  hub_id: string;
+  hub_name: string;
+  block: string;
+  chamber_id: string;
+  chamber_name: string;
+  storage_tier: StorageTierType;
+  distance_km: number;
+  free_q: number;
+  capacity_q: number;
+  temp_c: number;
+  rh_pct: number;
+  price: number;
+  price_unit: 'week' | 'month';
+  total_batch_price: number;
+  fit_score: number;
+  recommended: boolean;
+  reason: string;
+}
+
+export interface FarmerActivityItem {
+  kind: 'plan' | 'listing' | 'storage' | 'transport';
+  lot_id: string;
+  label: string;
+  status: string;
+  updated_ts: string;
 }
