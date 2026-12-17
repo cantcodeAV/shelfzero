@@ -822,3 +822,4 @@ class FarmerActivityItem(BaseModel):
     label: str
     status: str
     updated_ts: str
+    ref_id: Optional[str] = None

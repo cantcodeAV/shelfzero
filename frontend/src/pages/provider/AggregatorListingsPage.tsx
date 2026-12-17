@@ -4,6 +4,7 @@ import { Button, Card, CropVisual, EmptyState, PageHeader, SkeletonCard, StatusP
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { AggregatorInfo, ListingRecord } from '../../types/shelfzero';
+import { friendlyStatus } from '../../utils/friendlyNames';
 
 export const AggregatorListingsPage: React.FC = () => {
   const { authSession, providerIds, setProviderId, tickCount } = useShelfZeroState();
@@ -223,7 +224,7 @@ export const AggregatorListingsPage: React.FC = () => {
                               ? 'AMBER'
                               : 'GREEN'
                         }
-                        label={rec.status}
+                        label={friendlyStatus(rec.status)}
                       />
                     </div>
                     <p className="mt-1 text-xs text-ink-muted">

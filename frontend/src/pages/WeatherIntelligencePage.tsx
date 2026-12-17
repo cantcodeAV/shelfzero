@@ -87,7 +87,7 @@ export const WeatherIntelligencePage: React.FC = () => {
             {warnings.map((w) => (
               <div
                 key={w.warning_id}
-                className="rounded-sm border border-ochre bg-ochre-tint/40 p-3.5"
+                className="rounded-[12px] border border-ochre/70 bg-ochre-tint/40 p-4"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
@@ -123,7 +123,7 @@ export const WeatherIntelligencePage: React.FC = () => {
             const s = h.short_term_summary ?? {};
             const sol = h.solar_intelligence ?? {};
             return (
-              <div key={h.hub_key} className="rounded-sm border border-border bg-bg p-3.5 space-y-2">
+              <div key={h.hub_key} className="space-y-2.5 rounded-[14px] border border-border/80 bg-bg/60 p-4">
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <div className="font-bold text-ink">{h.name}</div>

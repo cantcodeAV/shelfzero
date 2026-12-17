@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, PageHeader, SkeletonCard } from '../components/ui';
+import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type {
@@ -9,22 +9,26 @@ import type {
   ConsignmentRecord,
   SettlementRecord,
 } from '../types/shelfzero';
-import { friendlyCrop, friendlyDateTime, friendlyPlace } from '../utils/friendlyNames';
+import { friendlyCrop, friendlyDateTime, friendlyPlace, friendlyStatus } from '../utils/friendlyNames';
+
+type AggTab = 'all' | 'collections' | 'consolidate' | 'orders' | 'settlements';
 
 export const AggregatorPage: React.FC = () => {
-  const { lots, secondaryBuyers, refreshState, setSelectedLotId } = useShelfZeroState();
+  const { lots, secondaryBuyers, refreshState } = useShelfZeroState();
 
   const [collections, setCollections] = useState<CollectionRequestRecord[]>([]);
   const [consignments, setConsignments] = useState<ConsignmentRecord[]>([]);
   const [orders, setOrders] = useState<BuyerOrderRecord[]>([]);
   const [settlements, setSettlements] = useState<SettlementRecord[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<AggTab>('all');
 
-  // Filters & forms
+  // Collection filters & per-row progressive disclosure
   const [cropFilter, setCropFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [expandedReqId, setExpandedReqId] = useState<string | null>(null);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
   const [partialQtys, setPartialQtys] = useState<Record<string, string>>({});
 
@@ -96,6 +100,21 @@ export const AggregatorPage: React.FC = () => {
     [lots],
   );
 
+  // Check if mixed crops are currently selected so FPO sees clear biological/buyer guidance
+  const selectedLotObjects = useMemo(
+    () => consolidatableLots.filter((l) => selectedAllocations[l.lot_id] !== undefined),
+    [consolidatableLots, selectedAllocations],
+  );
+  const selectedCrops = useMemo(
+    () => Array.from(new Set(selectedLotObjects.map((l) => l.crop))),
+    [selectedLotObjects],
+  );
+  const mixedCropWarning = selectedCrops.length > 1;
+  const totalSelectedQty = useMemo(
+    () => Object.values(selectedAllocations).reduce((acc, q) => acc + (Number(q) || 0), 0),
+    [selectedAllocations],
+  );
+
   const handleCollectionAction = async (
     req: CollectionRequestRecord,
     status: string,
@@ -105,7 +124,11 @@ export const AggregatorPage: React.FC = () => {
     const partialVal = Number(partialQtys[req.request_id] || req.requested_qty_q);
     const reason = (rejectReasons[req.request_id] || '').trim();
     if (status === 'REJECTED' && !reason) {
-      setError('Please enter a reason before rejecting a collection request.');
+      setError('Please enter a short reason before rejecting a collection request.');
+      return;
+    }
+    if (status === 'PARTIALLY_ACCEPTED' && (Number.isNaN(partialVal) || partialVal <= 0 || partialVal > req.requested_qty_q)) {
+      setError(`Partial accepted quantity must be between 0.5 and ${req.requested_qty_q} q.`);
       return;
     }
     try {
@@ -114,7 +137,8 @@ export const AggregatorPage: React.FC = () => {
         accepted_qty_q: status === 'PARTIALLY_ACCEPTED' ? partialVal : req.requested_qty_q,
         reason,
       });
-      setNotice(`Collection ${req.request_id} updated to ${status}.`);
+      setExpandedReqId(null);
+      setNotice(`Collection ${req.request_id} updated to ${friendlyStatus(status)}.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update collection request');
@@ -136,11 +160,15 @@ export const AggregatorPage: React.FC = () => {
   const handleCreateConsignment = async () => {
     setError(null);
     setNotice(null);
+    if (mixedCropWarning) {
+      setError(`Consignments require a single crop type. Unselect mismatched crops (${selectedCrops.map(friendlyCrop).join(', ')}).`);
+      return;
+    }
     const allocations = Object.entries(selectedAllocations)
       .filter(([, q]) => q > 0)
       .map(([lot_id, allocated_qty_q]) => ({ lot_id, allocated_qty_q }));
     if (allocations.length === 0) {
-      setError('Select at least one farmer lot to create a consignment.');
+      setError('Select at least one compatible farmer lot to create a consignment.');
       return;
     }
     try {
@@ -151,7 +179,7 @@ export const AggregatorPage: React.FC = () => {
       });
       setSelectedAllocations({});
       setOrderConId(created.consignment_id);
-      setNotice(`Consignment ${created.consignment_id} created (${created.total_qty_q}q) with original farmer lot IDs preserved.`);
+      setNotice(`Consignment ${created.consignment_id} created (${created.total_qty_q} q) preserving individual farmer lot provenance.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create consignment');
@@ -159,7 +187,10 @@ export const AggregatorPage: React.FC = () => {
   };
 
   const handleCreateBuyerOrder = async () => {
-    if (!orderConId || !orderBuyerId) return;
+    if (!orderConId || !orderBuyerId) {
+      setError('Choose a consignment and commercial buyer first.');
+      return;
+    }
     setError(null);
     setNotice(null);
     try {
@@ -168,7 +199,7 @@ export const AggregatorPage: React.FC = () => {
         agreed_rate_inr_q: Number(orderRate) || 2200,
       });
       setSettleOrderId(ord.order_id);
-      setNotice(`Buyer order ${ord.order_id} created for ${ord.buyer_name} at ₹${ord.agreed_rate_inr_q}/q.`);
+      setNotice(`Buyer offer ${ord.order_id} sent to ${ord.buyer_name} at ₹${ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q.`);
       await loadAll();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to create buyer order');
@@ -183,7 +214,7 @@ export const AggregatorPage: React.FC = () => {
         status,
         received_qty_q: status === 'COMPLETED' ? order.agreed_qty_q : undefined,
       });
-      setNotice(`Order ${order.order_id} marked ${status}.`);
+      setNotice(`Order ${order.order_id} updated to ${friendlyStatus(status)}.`);
       await loadAll();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update order');
@@ -207,7 +238,7 @@ export const AggregatorPage: React.FC = () => {
         handling_fee_inr: Number(handlingFee) || 0,
         aggregator_commission_pct: Number(commPct) || 0,
       });
-      setNotice(`Settlement ${stl.settlement_id} calculated (Net ₹${stl.net_distributable_inr.toLocaleString('en-IN')}).`);
+      setNotice(`Settlement ${stl.settlement_id} calculated (Net distributable ₹${stl.net_distributable_inr.toLocaleString('en-IN')}).`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not create settlement');
@@ -229,7 +260,7 @@ export const AggregatorPage: React.FC = () => {
         method: 'Manual / Bank Transfer',
         reference: entry.ref || 'MANUAL-LEDGER',
       });
-      setNotice(`Recorded ₹${amt.toLocaleString('en-IN')} payment on ${updated.settlement_id} (${updated.status}).`);
+      setNotice(`Recorded ₹${amt.toLocaleString('en-IN')} payout on ${updated.settlement_id} (${friendlyStatus(updated.status)}).`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Payment recording failed');
@@ -242,530 +273,614 @@ export const AggregatorPage: React.FC = () => {
     .reduce((acc, c) => acc + c.accepted_qty_q, 0);
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="w-full space-y-6 p-4 sm:p-6 lg:p-8">
       <PageHeader
-        eyebrow="FPO & Aggregator Network"
-        title="Consignments & Payouts"
-        subtitle="Pool graded farmer lots into commercial consignments, lock buyer orders, and settle farmer payouts transparently."
+        eyebrow="FPO & AGGREGATOR WORKBENCH"
+        title="Consignments & Farmer Payouts"
+        subtitle="Review incoming farm requests, pool graded single-crop lots into buyer consignments, and distribute transparent per-farmer payouts."
         action={
-          <Button variant="secondary" onClick={() => void loadAll()}>
-            {loading ? 'Refreshing...' : 'Refresh'}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              to="/agg/listings"
+              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+            >
+              Farmer Listings
+            </Link>
+            <Link
+              to="/agg/stock"
+              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+            >
+              Stock &amp; Rates
+            </Link>
+            <Button variant="secondary" onClick={() => void loadAll()}>
+              {loading ? 'Refreshing...' : 'Refresh'}
+            </Button>
+          </div>
         }
       />
 
-      {/* Pipeline Navigation Strip */}
-      <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <Link
-          to="/agg/listings"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
-        >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
-          </div>
-          <span className="text-xs font-semibold text-moss">Open →</span>
-        </Link>
-        <Link
-          to="/agg/stock"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
-        >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">2. Collected Stock</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">Manage stock &amp; rates</div>
-          </div>
-          <span className="text-xs font-semibold text-moss">Open →</span>
-        </Link>
-        <div className="flex items-center justify-between bg-moss-tint/50 px-4 py-3.5">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">3. Consignments &amp; Payouts</div>
-            <div className="mt-0.5 text-sm font-bold text-ink">Pool lots &amp; settle payouts</div>
-          </div>
-          <span className="rounded-[8px] bg-moss px-2 py-0.5 text-[11px] font-bold text-surface">Active</span>
-        </div>
-      </div>
-
-      {loading && collections.length === 0 && consignments.length === 0 && <SkeletonCard rows={5} />}
-
       {error && (
-        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-medium text-brick">
+        <div role="alert" className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-medium text-moss-dark">
+        <div role="status" className="rounded-[12px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
           {notice}
         </div>
       )}
 
-      {/* Summary Strip */}
-      <div className="grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        <div className="p-4">
-          <div className="text-xs font-medium text-ink-muted">Awaiting Collection Action</div>
-          <div className="mt-1 tabular-nums text-2xl font-extrabold text-ochre">{pendingReqCount}</div>
+      {/* Single Clean Hairline-Divided Overview Strip */}
+      <div className="grid grid-cols-2 divide-y divide-border/70 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Awaiting Collection</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-ochre tabular-nums">
+            {pendingReqCount}
+          </div>
+          <div className="mt-0.5 text-xs text-ink-muted">Incoming farmer requests</div>
         </div>
-        <div className="p-4">
-          <div className="text-xs font-medium text-ink-muted">Accepted / Collected Qty</div>
-          <div className="mt-1 tabular-nums text-2xl font-extrabold text-moss-dark">{acceptedQty.toFixed(1)}q</div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Collected Qty</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-moss tabular-nums">
+            {acceptedQty} q
+          </div>
+          <div className="mt-0.5 text-xs text-ink-muted">Accepted &amp; ready to pool</div>
         </div>
-        <div className="p-4">
-          <div className="text-xs font-medium text-ink-muted">Active Consignments</div>
-          <div className="mt-1 tabular-nums text-2xl font-extrabold text-ink">{consignments.length}</div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pooled Consignments</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">
+            {consignments.length}
+          </div>
+          <div className="mt-0.5 text-xs text-ink-muted">Buyer-ready manifests</div>
         </div>
-        <div className="p-4">
-          <div className="text-xs font-medium text-ink-muted">Settlements Tracked</div>
-          <div className="mt-1 tabular-nums text-2xl font-extrabold text-soil">{settlements.length}</div>
+        <div className="p-4 sm:p-5">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Settlements Tracked</div>
+          <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">
+            {settlements.length}
+          </div>
+          <div className="mt-0.5 text-xs text-ink-muted">Per-farmer ledger splits</div>
         </div>
       </div>
 
-      {/* FEATURE 3A: Collection Requests Inbox */}
-      <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
-          <h2 className="font-heading text-lg font-bold text-ink">
-            1. Farmer Collection Requests ({filteredCollections.length})
-          </h2>
-          <div className="flex flex-wrap gap-2">
-            <select
-              aria-label="Filter by crop"
-              value={cropFilter}
-              onChange={(e) => setCropFilter(e.target.value)}
-              className="min-h-[40px] rounded-[10px] border border-border bg-bg px-3.5 text-sm text-ink"
-            >
-              <option value="all">All crops</option>
-              <option value="tomato">Tomato</option>
-              <option value="onion">Onion</option>
-              <option value="potato">Potato</option>
-            </select>
-            <select
-              aria-label="Filter by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="min-h-[40px] rounded-full border border-border bg-bg px-3.5 text-sm text-ink"
-            >
-              <option value="all">All statuses</option>
-              <option value="REQUESTED">Requested</option>
-              <option value="ACCEPTED">Accepted</option>
-              <option value="PARTIALLY_ACCEPTED">Partially accepted</option>
-              <option value="COLLECTED">Collected</option>
-              <option value="REJECTED">Rejected</option>
-            </select>
-          </div>
-        </div>
-
-        {filteredCollections.length === 0 ? (
-          <p className="py-4 text-sm text-ink-muted">
-            No collection requests yet. When a farmer confirms a harvest plan, their request appears here automatically.
-          </p>
-        ) : (
-          <div className="space-y-3">
-            {filteredCollections.map((req) => (
-              <div
-                key={req.request_id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-bg p-4"
-              >
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => setSelectedLotId(req.lot_id)}
-                      className="font-semibold text-moss hover:underline"
-                    >
-                      {req.lot_id}
-                    </button>
-                    <span className="font-bold text-ink">{req.farmer_name}</span>
-                    <span className="rounded-full bg-soil-tint px-2.5 py-0.5 text-xs font-semibold text-soil">
-                      {req.status}
-                    </span>
-                  </div>
-                  <div className="text-sm text-ink-muted">
-                    {friendlyCrop(req.crop)} (Grade {req.grade}) · {req.requested_qty_q}q requested · Village:{' '}
-                    {friendlyPlace(req.village)} · Dest: {friendlyPlace(req.destination_id)} ·{' '}
-                    {friendlyDateTime(req.created_at)}
-                  </div>
-                  {req.reason && <div className="text-sm text-brick">Note: {req.reason}</div>}
-                </div>
-
-                {req.status === 'REQUESTED' && (
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      type="number"
-                      min={0.5}
-                      max={req.requested_qty_q}
-                      step={0.5}
-                      placeholder={`${req.requested_qty_q}q`}
-                      value={partialQtys[req.request_id] ?? ''}
-                      onChange={(e) =>
-                        setPartialQtys((p) => ({ ...p, [req.request_id]: e.target.value }))
-                      }
-                      className="min-h-[40px] w-24 rounded-sm border border-border bg-surface px-2.5 text-sm"
-                      title="Accepted quantity (q)"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleCollectionAction(req, 'ACCEPTED')}
-                      className="min-h-[40px] rounded-full bg-moss px-4 py-1.5 text-sm font-semibold text-surface hover:bg-moss-dark"
-                    >
-                      Accept Full
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void handleCollectionAction(req, 'PARTIALLY_ACCEPTED')}
-                      className="min-h-[40px] rounded-full border border-moss bg-surface px-3.5 py-1.5 text-sm font-semibold text-moss hover:bg-moss-tint"
-                    >
-                      Accept Partial
-                    </button>
-                    <input
-                      type="text"
-                      placeholder="Reject reason"
-                      value={rejectReasons[req.request_id] ?? ''}
-                      onChange={(e) =>
-                        setRejectReasons((p) => ({ ...p, [req.request_id]: e.target.value }))
-                      }
-                      className="min-h-[40px] w-36 rounded-sm border border-border bg-surface px-2.5 text-sm"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => void handleCollectionAction(req, 'REJECTED')}
-                      className="min-h-[40px] rounded-full border border-brick bg-brick-tint px-3.5 py-1.5 text-sm font-semibold text-brick"
-                    >
-                      Reject
-                    </button>
-                  </div>
-                )}
-
-                {(req.status === 'ACCEPTED' || req.status === 'PARTIALLY_ACCEPTED') && (
-                  <button
-                    type="button"
-                    onClick={() => void handleCollectionAction(req, 'COLLECTED')}
-                    className="min-h-[40px] rounded-full bg-moss px-4 py-1.5 text-sm font-semibold text-surface hover:bg-moss-dark"
-                  >
-                    Mark Collected ({req.accepted_qty_q}q)
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* FEATURE 3B: Lot Consolidation into Consignments */}
-      <section className="rounded-sm border border-border bg-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <div>
-            <h2 className="font-heading text-lg font-semibold text-soil">
-              2. Consolidate Compatible Lots into a Consignment
-            </h2>
-            <p className="text-sm text-ink-muted">
-              Original farmer Crop IDs remain intact inside the consignment manifest.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              value={conDest}
-              onChange={(e) => setConDest(e.target.value)}
-              className="min-h-[42px] rounded-full border border-border bg-bg px-4 text-sm text-ink"
-            >
-              <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
-              <option value="APMC-MUM">Mumbai Vashi Mandi</option>
-              <option value="APMC-NSK">Nashik Mandi</option>
-              <option value="APMC-LSG">Lasalgaon Mandi</option>
-            </select>
-            <input
-              type="text"
-              value={conWindow}
-              onChange={(e) => setConWindow(e.target.value)}
-              className="min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm text-ink"
-              placeholder="Delivery window"
-            />
-            <button
-              type="button"
-              onClick={() => void handleCreateConsignment()}
-              className="min-h-[42px] rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
-            >
-              Create Consignment ({Object.keys(selectedAllocations).length} selected)
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-          {consolidatableLots.map((lot) => {
-            const checked = selectedAllocations[lot.lot_id] !== undefined;
-            return (
-              <button
-                key={lot.lot_id}
-                type="button"
-                aria-pressed={checked}
-                onClick={() => toggleLotAllocation(lot.lot_id, lot.quantity_q)}
-                className={`cursor-pointer rounded-sm border p-3.5 text-left text-sm transition-colors ${
-                  checked ? 'border-moss bg-moss-tint' : 'border-border bg-bg hover:border-soil'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 font-bold text-ink">
-                  <span>{lot.farmer_name}</span>
-                  <span className="tabular-nums text-moss">{lot.quantity_q}q</span>
-                </div>
-                <div className="mt-1 text-ink-muted">
-                  {lot.lot_id} · {friendlyCrop(lot.crop)} (Grade {lot.grade}) · {lot.rsl_hours.toFixed(0)}h fresh
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {consignments.length > 0 && (
-          <div className="mt-5 space-y-3 border-t border-border pt-4">
-            <h3 className="text-base font-semibold text-soil">Active Consignments &amp; Manifests</h3>
-            {consignments.map((con) => (
-              <div key={con.consignment_id} className="rounded-sm border border-border bg-bg p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="font-bold text-ink">
-                    {con.consignment_id} · {friendlyCrop(con.crop)} ({con.total_qty_q}q) →{' '}
-                    {friendlyPlace(con.destination_id)}
-                  </div>
-                  <span className="rounded-full bg-soil-tint px-3 py-0.5 text-xs font-semibold text-soil">
-                    {con.status}
-                  </span>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-2 text-xs">
-                  {con.items.map((it) => (
-                    <span
-                      key={it.item_id}
-                      className="rounded-sm border border-border bg-surface px-2.5 py-1 text-ink"
-                    >
-                      {it.farmer_name} ({it.lot_id}): <strong>{it.allocated_qty_q}q</strong>
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* FEATURE 4: Bulk Buyer Matching & Farmer-Wise Settlement */}
-      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <section className="rounded-sm border border-border bg-surface p-5">
-          <h2 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
-            3. Bulk Buyer Orders
-          </h2>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <select
-              value={orderConId}
-              onChange={(e) => setOrderConId(e.target.value)}
-              className="min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm"
-            >
-              <option value="">Select consignment</option>
-              {consignments.map((c) => (
-                <option key={c.consignment_id} value={c.consignment_id}>
-                  {c.consignment_id} ({c.crop} {c.total_qty_q}q)
-                </option>
-              ))}
-            </select>
-            <select
-              value={orderBuyerId}
-              onChange={(e) => setOrderBuyerId(e.target.value)}
-              className="min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm"
-            >
-              <option value="">Select buyer</option>
-              {secondaryBuyers.map((b) => (
-                <option key={b.buyer_id} value={b.buyer_id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                value={orderRate}
-                onChange={(e) => setOrderRate(e.target.value)}
-                className="min-h-[42px] w-24 rounded-sm border border-border bg-bg px-2.5 text-sm"
-                placeholder="₹/q"
-              />
-              <button
-                type="button"
-                onClick={() => void handleCreateBuyerOrder()}
-                className="min-h-[42px] flex-1 rounded-full bg-moss px-3 text-sm font-semibold text-surface hover:bg-moss-dark"
-              >
-                Send Offer
-              </button>
-            </div>
-          </div>
-
-          <div className="mt-4 space-y-2.5">
-            {orders.map((ord) => (
-              <div key={ord.order_id} className="rounded-sm border border-border bg-bg p-3 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
-                  <span>
-                    {ord.order_id} · {ord.buyer_name}
-                  </span>
-                  <span className="text-moss">
-                    {ord.agreed_qty_q}q @ ₹{ord.agreed_rate_inr_q}/q
-                  </span>
-                </div>
-                <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-ink-muted">
-                  <span>
-                    Consignment {ord.consignment_id} · Status: <strong>{ord.status}</strong>
-                  </span>
-                  <div className="flex gap-2">
-                    {ord.status === 'OFFER_PENDING' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleOrderStatus(ord, 'ACCEPTED')}
-                        className="rounded-full bg-moss px-3 py-1 text-xs font-semibold text-surface"
-                      >
-                        Record Buyer Accepted
-                      </button>
-                    )}
-                    {ord.status === 'ACCEPTED' && (
-                      <button
-                        type="button"
-                        onClick={() => void handleOrderStatus(ord, 'COMPLETED')}
-                        className="rounded-full border border-moss bg-surface px-3 py-1 text-xs font-semibold text-moss"
-                      >
-                        Record Delivered &amp; Received
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        <section className="rounded-sm border border-border bg-surface p-5">
-          <h2 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
-            4. Farmer-Wise Settlement Ledger
-          </h2>
-          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-            <select
-              value={settleOrderId}
-              onChange={(e) => setSettleOrderId(e.target.value)}
-              className="col-span-2 min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm sm:col-span-3"
-            >
-              <option value="">Select buyer order to settle</option>
-              {orders.map((o) => (
-                <option key={o.order_id} value={o.order_id}>
-                  {o.order_id} — {o.buyer_name} ({o.agreed_qty_q}q @ ₹{o.agreed_rate_inr_q}/q)
-                </option>
-              ))}
-            </select>
-            <label className="text-xs text-ink-muted">
-              Transport ₹
-              <input
-                type="number"
-                value={transportFee}
-                onChange={(e) => setTransportFee(e.target.value)}
-                className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <label className="text-xs text-ink-muted">
-              Storage ₹
-              <input
-                type="number"
-                value={storageFee}
-                onChange={(e) => setStorageFee(e.target.value)}
-                className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-sm text-ink"
-              />
-            </label>
-            <label className="text-xs text-ink-muted">
-              Handling ₹ / Comm %
-              <div className="mt-1 flex gap-1">
-                <input
-                  type="number"
-                  value={handlingFee}
-                  onChange={(e) => setHandlingFee(e.target.value)}
-                  className="w-1/2 rounded-sm border border-border bg-bg px-2 py-1.5 text-sm text-ink"
-                />
-                <input
-                  type="number"
-                  value={commPct}
-                  onChange={(e) => setCommPct(e.target.value)}
-                  className="w-1/2 rounded-sm border border-border bg-bg px-2 py-1.5 text-sm text-ink"
-                />
-              </div>
-            </label>
-          </div>
+      {/* Stage Filter Tabs */}
+      <div className="flex flex-wrap gap-1.5 rounded-[12px] border border-border/80 bg-surface p-1.5">
+        {(
+          [
+            ['all', 'All Workflow Stages'],
+            ['collections', `1. Collection (${collections.length})`],
+            ['consolidate', `2. Pool Lots (${consolidatableLots.length})`],
+            ['orders', `3. Buyer Offers (${orders.length})`],
+            ['settlements', `4. Payouts (${settlements.length})`],
+          ] as const
+        ).map(([key, label]) => (
           <button
+            key={key}
             type="button"
-            onClick={() => void handleCreateSettlement()}
-            className="mt-3 min-h-[42px] w-full rounded-full bg-moss px-4 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
+            onClick={() => setActiveTab(key)}
+            className={`rounded-[9px] px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
+              activeTab === key
+                ? 'bg-moss text-surface shadow-xs'
+                : 'text-ink-muted hover:bg-bg hover:text-ink'
+            }`}
           >
-            Calculate Transparent Settlement
+            {label}
           </button>
+        ))}
+      </div>
 
-          <div className="mt-4 space-y-3">
-            {settlements.map((s) => (
-              <div key={s.settlement_id} className="rounded-sm border border-border bg-bg p-3.5 text-sm">
-                <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
-                  <span>
-                    {s.settlement_id} · {s.buyer_name}
-                  </span>
-                  <span className="rounded-full bg-moss-tint px-2.5 py-0.5 text-xs font-semibold text-moss">
-                    {s.status}
-                  </span>
-                </div>
-                <div className="mt-1 tabular-nums text-xs text-ink-muted">
-                  Gross ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Transport ₹{s.transport_fee_inr} · Storage ₹
-                  {s.storage_fee_inr} · Handling ₹{s.handling_fee_inr} · Aggregator Fee ₹{s.aggregator_commission_inr}
-                </div>
-                <div className="mt-1.5 flex justify-between font-semibold text-ink">
-                  <span>Net to Farmers: ₹{s.net_distributable_inr.toLocaleString('en-IN')}</span>
-                  <span className="text-moss">Paid: ₹{s.paid_amount_inr.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="mt-2 space-y-1 border-t border-border pt-2">
-                  {s.farmer_shares.map((sh) => (
-                    <div key={sh.share_id} className="flex justify-between text-xs">
-                      <span>
-                        {sh.farmer_name} ({sh.lot_id}, {sh.qty_q}q)
+      {/* 1. Farmer Collection Requests */}
+      {(activeTab === 'all' || activeTab === 'collections') && (
+        <Card
+          title={`1. Farmer Collection Requests (${filteredCollections.length})`}
+          subtitle="Approve full harvest pickup, negotiate partial intake weight, or record decline reasons cleanly."
+          action={
+            <div className="flex flex-wrap gap-2">
+              <select
+                aria-label="Filter collections by crop"
+                value={cropFilter}
+                onChange={(e) => setCropFilter(e.target.value)}
+                className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
+              >
+                <option value="all">All crops</option>
+                <option value="tomato">Tomato</option>
+                <option value="onion">Onion</option>
+                <option value="potato">Potato</option>
+              </select>
+              <select
+                aria-label="Filter collections by status"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
+              >
+                <option value="all">All statuses</option>
+                <option value="REQUESTED">Requested</option>
+                <option value="ACCEPTED">Accepted</option>
+                <option value="COLLECTED">Collected</option>
+                <option value="REJECTED">Declined</option>
+              </select>
+            </div>
+          }
+        >
+          {filteredCollections.length === 0 ? (
+            <EmptyState
+              title="No matching collection requests"
+              description="When farmers submit crop listings to your FPO, they appear here for intake scheduling."
+            />
+          ) : (
+            <div className="space-y-3">
+              {filteredCollections.map((req) => {
+                const isExpanded = expandedReqId === req.request_id;
+                return (
+                  <div
+                    key={req.request_id}
+                    className="rounded-[14px] border border-border/80 bg-bg/50 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <CropVisual crop={req.crop} size="sm" />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-heading text-base font-bold text-ink">
+                              {req.farmer_name} · {friendlyCrop(req.crop)} ({req.requested_qty_q} q)
+                            </span>
+                            <StatusPill
+                              status={
+                                req.status === 'COLLECTED' || req.status === 'ACCEPTED'
+                                  ? 'GREEN'
+                                  : req.status === 'REJECTED'
+                                    ? 'RED'
+                                    : 'AMBER'
+                              }
+                              label={friendlyStatus(req.status)}
+                            />
+                          </div>
+                          <p className="mt-0.5 text-xs text-ink-muted">
+                            <span className="font-mono">{req.lot_id}</span> · Grade {req.grade} ·{' '}
+                            {req.village || 'Nashik Corridor'} → {friendlyPlace(req.destination_id)} ·{' '}
+                            {friendlyDateTime(req.created_at)}
+                          </p>
+                        </div>
+                      </div>
+
+                      {req.status === 'REQUESTED' && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Button
+                            variant="primary"
+                            onClick={() => void handleCollectionAction(req, 'ACCEPTED')}
+                          >
+                            Accept Full ({req.requested_qty_q}q)
+                          </Button>
+                          <Button
+                            variant="secondary"
+                            onClick={() =>
+                              setExpandedReqId((prev) =>
+                                prev === req.request_id ? null : req.request_id,
+                              )
+                            }
+                          >
+                            {isExpanded ? 'Hide Options' : 'Partial / Decline'}
+                          </Button>
+                        </div>
+                      )}
+
+                      {(req.status === 'ACCEPTED' || req.status === 'PARTIALLY_ACCEPTED') && (
+                        <Button
+                          variant="primary"
+                          onClick={() => void handleCollectionAction(req, 'COLLECTED')}
+                        >
+                          Mark Collected ({req.accepted_qty_q}q)
+                        </Button>
+                      )}
+                    </div>
+
+                    {isExpanded && req.status === 'REQUESTED' && (
+                      <div className="mt-3.5 grid grid-cols-1 gap-3 border-t border-border/70 pt-3 sm:grid-cols-12 sm:items-end">
+                        <label className="block sm:col-span-3">
+                          <span className="text-xs font-semibold text-ink-muted">Accepted Qty (q)</span>
+                          <input
+                            type="number"
+                            min="0.5"
+                            step="0.5"
+                            max={req.requested_qty_q}
+                            value={partialQtys[req.request_id] ?? String(req.requested_qty_q)}
+                            onChange={(e) =>
+                              setPartialQtys((p) => ({ ...p, [req.request_id]: e.target.value }))
+                            }
+                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                          />
+                        </label>
+                        <label className="block sm:col-span-5">
+                          <span className="text-xs font-semibold text-ink-muted">Decision / Rejection Reason</span>
+                          <input
+                            type="text"
+                            placeholder="e.g., Vehicle capacity full, partial weight accepted"
+                            value={rejectReasons[req.request_id] ?? ''}
+                            onChange={(e) =>
+                              setRejectReasons((p) => ({ ...p, [req.request_id]: e.target.value }))
+                            }
+                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                          />
+                        </label>
+                        <div className="flex flex-wrap gap-2 sm:col-span-4 sm:justify-end">
+                          <Button
+                            variant="secondary"
+                            onClick={() => void handleCollectionAction(req, 'PARTIALLY_ACCEPTED')}
+                          >
+                            Accept Partial
+                          </Button>
+                          <Button
+                            variant="danger"
+                            onClick={() => void handleCollectionAction(req, 'REJECTED')}
+                          >
+                            Reject
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </Card>
+      )}
+
+      {/* 2. Lot Consolidation into Commercial Consignments */}
+      {(activeTab === 'all' || activeTab === 'consolidate') && (
+        <Card
+          title="2. Consolidate Compatible Lots into a Consignment"
+          subtitle="Select farmer batches of the same crop, customize allocated weights, and create a buyer-ready manifest while preserving lot IDs."
+        >
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+              {consolidatableLots.map((lot) => {
+                const checked = selectedAllocations[lot.lot_id] !== undefined;
+                return (
+                  <div
+                    key={lot.lot_id}
+                    className={`rounded-[14px] border p-4 transition-all ${
+                      checked
+                        ? 'border-moss bg-moss-tint/60 shadow-xs'
+                        : 'border-border/80 bg-bg/50 hover:border-moss/50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={checked}
+                      onClick={() => toggleLotAllocation(lot.lot_id, lot.quantity_q)}
+                      className="flex w-full items-start justify-between gap-2 text-left"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <CropVisual crop={lot.crop} size="sm" />
+                        <div>
+                          <div className="text-sm font-bold text-ink">{lot.farmer_name}</div>
+                          <div className="text-xs text-ink-muted">
+                            <span className="font-mono">{lot.lot_id}</span> · Grade {lot.grade}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="rounded-full bg-surface px-2.5 py-1 text-xs font-bold text-moss-dark tabular-nums">
+                        {lot.quantity_q} q
                       </span>
-                      <span className="tabular-nums font-semibold">
-                        Due ₹{sh.net_due_inr.toLocaleString('en-IN')} · Paid ₹{sh.paid_inr.toLocaleString('en-IN')} (
-                        {sh.status})
+                    </button>
+
+                    <div className="mt-2.5 flex items-center justify-between text-xs text-ink-muted">
+                      <span>{friendlyCrop(lot.crop)} • {Math.round(lot.rsl_hours)}h fresh</span>
+                      {checked && (
+                        <label
+                          className="flex items-center gap-1.5 font-semibold text-moss-dark"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span>Pool (q):</span>
+                          <input
+                            type="number"
+                            min="0.5"
+                            step="0.5"
+                            max={lot.quantity_q}
+                            value={selectedAllocations[lot.lot_id]}
+                            onChange={(e) =>
+                              setSelectedAllocations((prev) => ({
+                                ...prev,
+                                [lot.lot_id]: Number(e.target.value) || 0,
+                              }))
+                            }
+                            className="h-7 w-16 rounded-[6px] border border-moss/40 bg-surface px-2 text-right text-xs font-bold text-ink"
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {mixedCropWarning && (
+              <div className="rounded-[12px] border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-semibold text-soil">
+                Mixed crops selected ({selectedCrops.map(friendlyCrop).join(' + ')}). Bundle one crop type per consignment to maintain biological compatibility and clean buyer grading.
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-[14px] border border-border/75 bg-bg/60 p-4">
+              <div className="flex flex-wrap gap-3">
+                <label className="block">
+                  <span className="text-xs font-semibold text-ink-muted">Destination Market / Hub</span>
+                  <select
+                    value={conDest}
+                    onChange={(e) => setConDest(e.target.value)}
+                    className="mt-1 block min-h-[42px] rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-ink"
+                  >
+                    <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
+                    <option value="APMC-MUM">Mumbai Vashi Mandi</option>
+                    <option value="APMC-NSK">Nashik Mandi</option>
+                    <option value="APMC-LSG">Lasalgaon Mandi</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="text-xs font-semibold text-ink-muted">Dispatch Window</span>
+                  <input
+                    type="text"
+                    value={conWindow}
+                    onChange={(e) => setConWindow(e.target.value)}
+                    className="mt-1 block min-h-[42px] rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-bold text-ink tabular-nums">
+                  Total Pooled: {totalSelectedQty.toFixed(1)} q
+                </span>
+                <Button
+                  variant="primary"
+                  disabled={selectedLotObjects.length === 0 || mixedCropWarning}
+                  onClick={() => void handleCreateConsignment()}
+                >
+                  Create Consignment ({selectedLotObjects.length} selected)
+                </Button>
+              </div>
+            </div>
+
+            {consignments.length > 0 && (
+              <div className="space-y-2.5 pt-2">
+                <h3 className="font-heading text-base font-bold text-ink">
+                  Active Consignments &amp; Provenance Manifests
+                </h3>
+                {consignments.map((con) => (
+                  <div key={con.consignment_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="font-bold text-ink">
+                        <span className="font-mono">{con.consignment_id}</span> · {friendlyCrop(con.crop)} ({con.total_qty_q} q) →{' '}
+                        {friendlyPlace(con.destination_id)}
+                      </div>
+                      <StatusPill
+                        status={con.status === 'OPEN' || con.status === 'CONSOLIDATED' ? 'GREEN' : 'AMBER'}
+                        label={friendlyStatus(con.status)}
+                      />
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                      {con.items.map((it) => (
+                        <span
+                          key={it.item_id}
+                          className="rounded-[8px] border border-border bg-surface px-2.5 py-1 text-ink"
+                        >
+                          {it.farmer_name} (<span className="font-mono">{it.lot_id}</span>): <strong>{it.allocated_qty_q} q</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {/* 3 & 4. Bulk Buyer Offers + Per-Farmer Settlement Ledger */}
+      {(activeTab === 'all' || activeTab === 'orders' || activeTab === 'settlements') && (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {(activeTab === 'all' || activeTab === 'orders') && (
+            <Card title="3. Commercial Buyer Offers & Orders">
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                <select
+                  aria-label="Select consignment for buyer offer"
+                  value={orderConId}
+                  onChange={(e) => setOrderConId(e.target.value)}
+                  className="min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm"
+                >
+                  <option value="">Select consignment</option>
+                  {consignments.map((c) => (
+                    <option key={c.consignment_id} value={c.consignment_id}>
+                      {c.consignment_id} ({friendlyCrop(c.crop)} {c.total_qty_q}q)
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Select commercial buyer"
+                  value={orderBuyerId}
+                  onChange={(e) => setOrderBuyerId(e.target.value)}
+                  className="min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm"
+                >
+                  <option value="">Select buyer</option>
+                  {secondaryBuyers.map((b) => (
+                    <option key={b.buyer_id} value={b.buyer_id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+                <div className="flex gap-2">
+                  <input
+                    type="number"
+                    value={orderRate}
+                    onChange={(e) => setOrderRate(e.target.value)}
+                    className="min-h-[42px] w-24 rounded-[10px] border border-border bg-bg px-2.5 text-sm font-semibold"
+                    placeholder="₹/q"
+                  />
+                  <Button variant="primary" onClick={() => void handleCreateBuyerOrder()}>
+                    Send Offer
+                  </Button>
+                </div>
+              </div>
+
+              <div className="mt-4 space-y-2.5">
+                {orders.map((ord) => (
+                  <div key={ord.order_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-3.5 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
+                      <span>{ord.buyer_name}</span>
+                      <span className="text-moss tabular-nums">
+                        {ord.agreed_qty_q} q @ ₹{ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q
                       </span>
                     </div>
+                    <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+                      <span>
+                        <span className="font-mono">{ord.order_id}</span> · {ord.consignment_id} ·{' '}
+                        <StatusPill
+                          status={ord.status === 'COMPLETED' ? 'GREEN' : 'AMBER'}
+                          label={friendlyStatus(ord.status)}
+                        />
+                      </span>
+                      <div className="flex gap-2">
+                        {ord.status === 'OFFER_PENDING' && (
+                          <Button variant="primary" onClick={() => void handleOrderStatus(ord, 'ACCEPTED')}>
+                            Confirm Buyer Accepted
+                          </Button>
+                        )}
+                        {ord.status === 'ACCEPTED' && (
+                          <Button variant="secondary" onClick={() => void handleOrderStatus(ord, 'COMPLETED')}>
+                            Mark Delivered
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {(activeTab === 'all' || activeTab === 'settlements') && (
+            <Card title="4. Transparent Farmer-Wise Settlements">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+                <select
+                  aria-label="Select order to settle"
+                  value={settleOrderId}
+                  onChange={(e) => setSettleOrderId(e.target.value)}
+                  className="col-span-2 min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm sm:col-span-3"
+                >
+                  <option value="">Select buyer order to settle</option>
+                  {orders.map((o) => (
+                    <option key={o.order_id} value={o.order_id}>
+                      {o.order_id} — {o.buyer_name} ({o.agreed_qty_q}q @ ₹{o.agreed_rate_inr_q}/q)
+                    </option>
                   ))}
-                </div>
-                {s.status !== 'PAID' && (
-                  <div className="mt-3 flex gap-2">
+                </select>
+                <label className="text-xs font-semibold text-ink-muted">
+                  Transport (₹)
+                  <input
+                    type="number"
+                    value={transportFee}
+                    onChange={(e) => setTransportFee(e.target.value)}
+                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-muted">
+                  Storage (₹)
+                  <input
+                    type="number"
+                    value={storageFee}
+                    onChange={(e) => setStorageFee(e.target.value)}
+                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                  />
+                </label>
+                <label className="text-xs font-semibold text-ink-muted">
+                  Handling ₹ / Fee %
+                  <div className="mt-1 flex gap-1.5">
                     <input
                       type="number"
-                      placeholder="Amount ₹"
-                      value={payInputs[s.settlement_id]?.amount ?? ''}
-                      onChange={(e) =>
-                        setPayInputs((p) => ({
-                          ...p,
-                          [s.settlement_id]: { amount: e.target.value, ref: p[s.settlement_id]?.ref ?? '' },
-                        }))
-                      }
-                      className="min-h-[38px] w-28 rounded-sm border border-border bg-surface px-2.5 text-sm"
+                      value={handlingFee}
+                      onChange={(e) => setHandlingFee(e.target.value)}
+                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
                     />
                     <input
-                      type="text"
-                      placeholder="Ref (UTR/Manual)"
-                      value={payInputs[s.settlement_id]?.ref ?? ''}
-                      onChange={(e) =>
-                        setPayInputs((p) => ({
-                          ...p,
-                          [s.settlement_id]: { amount: p[s.settlement_id]?.amount ?? '', ref: e.target.value },
-                        }))
-                      }
-                      className="min-h-[38px] flex-1 rounded-sm border border-border bg-surface px-2.5 text-sm"
+                      type="number"
+                      value={commPct}
+                      onChange={(e) => setCommPct(e.target.value)}
+                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
                     />
-                    <button
-                      type="button"
-                      onClick={() => void handleRecordPayment(s.settlement_id)}
-                      className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
-                    >
-                      Record Payout
-                    </button>
                   </div>
-                )}
+                </label>
               </div>
-            ))}
-          </div>
-        </section>
-      </div>
+              <Button variant="primary" fullWidth className="mt-3" onClick={() => void handleCreateSettlement()}>
+                Calculate Proportional Farmer Payouts
+              </Button>
+
+              <div className="mt-4 space-y-3">
+                {settlements.map((s) => (
+                  <div key={s.settlement_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4 text-sm">
+                    <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
+                      <span>{s.buyer_name}</span>
+                      <StatusPill
+                        status={s.status === 'PAID' ? 'GREEN' : 'AMBER'}
+                        label={friendlyStatus(s.status)}
+                      />
+                    </div>
+                    <div className="mt-1 tabular-nums text-xs text-ink-muted">
+                      Gross ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Transport ₹{s.transport_fee_inr} · Storage ₹
+                      {s.storage_fee_inr} · Handling ₹{s.handling_fee_inr} · FPO Fee ₹{s.aggregator_commission_inr}
+                    </div>
+                    <div className="mt-2 flex justify-between font-bold text-ink">
+                      <span>Net Distributable: ₹{s.net_distributable_inr.toLocaleString('en-IN')}</span>
+                      <span className="text-moss">Paid: ₹{s.paid_amount_inr.toLocaleString('en-IN')}</span>
+                    </div>
+                    <div className="mt-2.5 space-y-1 border-t border-border/70 pt-2">
+                      {s.farmer_shares.map((sh) => (
+                        <div key={sh.share_id} className="flex justify-between text-xs">
+                          <span>
+                            {sh.farmer_name} (<span className="font-mono">{sh.lot_id}</span>, {sh.qty_q}q)
+                          </span>
+                          <span className="tabular-nums font-semibold">
+                            Due ₹{sh.net_due_inr.toLocaleString('en-IN')} · Paid ₹{sh.paid_inr.toLocaleString('en-IN')} (
+                            {friendlyStatus(sh.status)})
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    {s.status !== 'PAID' && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <input
+                          type="number"
+                          placeholder="Amount ₹"
+                          value={payInputs[s.settlement_id]?.amount ?? ''}
+                          onChange={(e) =>
+                            setPayInputs((p) => ({
+                              ...p,
+                              [s.settlement_id]: { amount: e.target.value, ref: p[s.settlement_id]?.ref ?? '' },
+                            }))
+                          }
+                          className="min-h-[38px] w-28 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                        />
+                        <input
+                          type="text"
+                          placeholder="UTR / Reference note"
+                          value={payInputs[s.settlement_id]?.ref ?? ''}
+                          onChange={(e) =>
+                            setPayInputs((p) => ({
+                              ...p,
+                              [s.settlement_id]: { amount: p[s.settlement_id]?.amount ?? '', ref: e.target.value },
+                            }))
+                          }
+                          className="min-h-[38px] flex-1 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                        />
+                        <Button variant="primary" onClick={() => void handleRecordPayment(s.settlement_id)}>
+                          Record Payout
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
     </div>
   );
 };
-

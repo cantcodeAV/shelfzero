@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Button, Card, StatusPill } from '../components/ui';
 import { shelfZeroApi } from '../services/api';
 import type { EnrichedPassportView } from '../types/shelfzero';
-import { friendlyCrop, friendlyDateTime } from '../utils/friendlyNames';
+import { friendlyCrop, friendlyDateTime, friendlyStage } from '../utils/friendlyNames';
 
 export const PublicVerifyPage: React.FC = () => {
   const { lotId } = useParams<{ lotId?: string }>();
@@ -135,8 +135,8 @@ export const PublicVerifyPage: React.FC = () => {
                 {data.structured_events.map((ev) => (
                   <div key={ev.event_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-bg px-3 py-2">
                     <div>
-                      <span className="mr-2 rounded-full bg-soil-tint px-2 py-0.5 font-semibold text-soil">
-                        {ev.event_type} ({ev.organization})
+                      <span className="mr-2 rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
+                        {friendlyStage(ev.event_type)} ({ev.organization})
                       </span>
                       <span className="text-ink">{ev.details}</span>
                       <div className="mt-0.5 text-ink-muted">

@@ -78,6 +78,42 @@ export function setOnUnauthorized(handler: (() => void) | null): void {
   _onUnauthorizedHandler = handler;
 }
 
+export function formatApiErrorDetail(raw: unknown, fallback: string): string {
+  if (!raw) return fallback;
+  if (typeof raw === 'string') return raw.trim() || fallback;
+  if (Array.isArray(raw)) {
+    const parts = raw
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          const rec = item as Record<string, unknown>;
+          const msg = typeof rec.msg === 'string' ? rec.msg : typeof rec.message === 'string' ? rec.message : '';
+          const locArr = Array.isArray(rec.loc)
+            ? rec.loc.filter((seg) => seg !== 'body' && seg !== 'query').map(String)
+            : [];
+          if (msg && locArr.length > 0) return `${locArr.join('.')}: ${msg}`;
+          if (msg) return msg;
+          return JSON.stringify(rec);
+        }
+        return String(item);
+      })
+      .filter(Boolean);
+    return parts.length > 0 ? parts.join(' • ') : fallback;
+  }
+  if (typeof raw === 'object') {
+    const rec = raw as Record<string, unknown>;
+    const candidate = rec.message ?? rec.detail ?? rec.error ?? rec.reason;
+    if (typeof candidate === 'string' && candidate.trim()) return candidate.trim();
+    if (candidate) return formatApiErrorDetail(candidate, fallback);
+    try {
+      return JSON.stringify(rec);
+    } catch {
+      return fallback;
+    }
+  }
+  return String(raw);
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const authHeader: Record<string, string> = _authToken
     ? { Authorization: `Bearer ${_authToken}` }
@@ -98,8 +134,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await res.json()) as { detail?: unknown; message?: unknown; error?: unknown };
+      const raw = body?.detail ?? body?.message ?? body?.error;
+      if (raw !== undefined && raw !== null) {
+        detail = formatApiErrorDetail(raw, detail);
+      }
     } catch {
       // ignore non-JSON error body
     }
@@ -338,7 +377,14 @@ export const shelfZeroApi = {
       body: fd,
     });
     if (!res.ok) {
-      throw new Error(`${res.status} ${res.statusText}`);
+      let detail = `${res.status} ${res.statusText}`;
+      try {
+        const body = (await res.json()) as { detail?: unknown; message?: unknown };
+        detail = formatApiErrorDetail(body?.detail ?? body?.message, detail);
+      } catch {
+        // ignore non-JSON error body
+      }
+      throw new Error(detail);
     }
     return (await res.json()) as VoiceTranscribeResponse;
   },
