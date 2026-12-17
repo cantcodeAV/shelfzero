@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, StatusPill } from '../../components/ui';
+import { Link } from 'react-router-dom';
+import { Button, Card, CropVisual, EmptyState, Modal, ModalCloseButton, PageHeader, SkeletonCard, StatusPill } from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type {
@@ -11,11 +12,12 @@ import type {
 } from '../../types/shelfzero';
 
 export const AggregatorStockPage: React.FC = () => {
-  const { providerIds, setProviderId, secondaryBuyers, tickCount } = useShelfZeroState();
+  const { authSession, providerIds, setProviderId, secondaryBuyers, tickCount } = useShelfZeroState();
   const [aggregators, setAggregators] = useState<AggregatorInfo[]>([]);
   const [listings, setListings] = useState<ListingRecord[]>([]);
   const [mandiPrices, setMandiPrices] = useState<Record<string, { market: string; price: number }>>({});
   const [saleForms, setSaleForms] = useState<Record<string, { price: string; buyer: string }>>({});
+  const [initialLoading, setInitialLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -28,7 +30,9 @@ export const AggregatorStockPage: React.FC = () => {
     trips: SharedTripView[];
   } | null>(null);
 
-  const activeAggId = providerIds.aggregatorId;
+  const isLockedOrg = Boolean(authSession?.role === 'aggregator' && authSession?.org_id);
+  const activeAggId = isLockedOrg && authSession?.org_id ? authSession.org_id : providerIds.aggregatorId;
+  const activeAggObj = aggregators.find((a) => a.aggregator_id === activeAggId);
 
   const load = useCallback(async () => {
     try {
@@ -40,6 +44,8 @@ export const AggregatorStockPage: React.FC = () => {
       setListings(lsts);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load stock');
+    } finally {
+      setInitialLoading(false);
     }
   }, [activeAggId]);
 
@@ -147,39 +153,85 @@ export const AggregatorStockPage: React.FC = () => {
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
       <PageHeader
+        eyebrow="FPO & Aggregator Network"
         title="My Stock & Sales"
-        subtitle="Manage collected stock, compare mandi and buyer prices, book storage or transport, and record sales."
+        subtitle="Manage collected stock, compare mandi and buyer rates, book storage or transport, and close sales."
         action={
-          <label className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-            <span>Viewing as:</span>
-            <select
-              aria-label="Viewing as aggregator"
-              value={activeAggId}
-              onChange={(e) => setProviderId('aggregatorId', e.target.value)}
-              className="bg-transparent text-ink outline-none"
-            >
-              {aggregators.map((a) => (
-                <option key={a.aggregator_id} value={a.aggregator_id}>
-                  {a.name} ({a.village})
-                </option>
-              ))}
-            </select>
-          </label>
+          isLockedOrg ? (
+            <span className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+              {activeAggObj ? `${activeAggObj.name} (${activeAggObj.village})` : activeAggId}
+            </span>
+          ) : (
+            <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+              <span className="text-ink-muted">Hub:</span>
+              <select
+                aria-label="Viewing as aggregator"
+                value={activeAggId}
+                onChange={(e) => setProviderId('aggregatorId', e.target.value)}
+                className="bg-transparent text-ink outline-none"
+              >
+                {aggregators.map((a) => (
+                  <option key={a.aggregator_id} value={a.aggregator_id}>
+                    {a.name} ({a.village})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )
         }
       />
 
       {error && (
-        <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
+        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
           {notice}
         </div>
       )}
 
-      {stockItems.length === 0 ? (
+      {/* Pipeline Navigation Strip */}
+      <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <Link
+          to="/agg/listings"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+        >
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
+          </div>
+          <span className="text-xs font-semibold text-moss">← Back</span>
+        </Link>
+        <div className="flex items-center justify-between bg-moss-tint/50 px-4 py-3.5">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">2. Collected Stock</div>
+            <div className="mt-0.5 text-sm font-bold text-ink tabular-nums">
+              {stockItems.filter((s) => s.status === 'IN_STOCK').length} in stock ·{' '}
+              {stockItems
+                .filter((s) => s.status === 'IN_STOCK')
+                .reduce((acc, r) => acc + (r.collected_quantity_q ?? r.quantity_q), 0)
+                .toFixed(1)}q ({stockItems.filter((s) => s.status === 'SOLD').length} sold)
+            </div>
+          </div>
+          <span className="rounded-[8px] bg-moss px-2 py-0.5 text-[11px] font-bold text-surface">Active</span>
+        </div>
+        <Link
+          to="/aggregator"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+        >
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Pool loads &amp; settle buyers</div>
+          </div>
+          <span className="text-xs font-semibold text-moss">Open →</span>
+        </Link>
+      </div>
+
+      {initialLoading && stockItems.length === 0 ? (
+        <SkeletonCard rows={5} />
+      ) : stockItems.length === 0 ? (
         <EmptyState
           title="No collected stock yet"
           description="Confirm collected quantities on Farmer Listings to move batches into My Stock."
@@ -195,20 +247,23 @@ export const AggregatorStockPage: React.FC = () => {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
                   {/* Left: Stock & Actions */}
                   <div className="space-y-3 lg:col-span-7">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <h2 className="font-heading text-lg font-bold capitalize text-ink">
-                            {rec.crop} · {qty} q (Grade {rec.grade || 'A'})
-                          </h2>
-                          <StatusPill
-                            status={rec.status === 'SOLD' ? 'GREEN' : 'AMBER'}
-                            label={rec.status === 'IN_STOCK' ? 'In stock' : 'Sold'}
-                          />
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-3">
+                        <CropVisual crop={rec.crop} size="sm" />
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <h2 className="font-heading text-base font-bold capitalize text-ink">
+                              {rec.crop} · {qty} q (Grade {rec.grade || 'A'})
+                            </h2>
+                            <StatusPill
+                              status={rec.status === 'SOLD' ? 'GREEN' : 'AMBER'}
+                              label={rec.status === 'IN_STOCK' ? 'In stock' : 'Sold'}
+                            />
+                          </div>
+                          <p className="text-xs text-ink-muted">
+                            From {rec.farmer_name || rec.farmer_id} · {rec.lot_id}
+                          </p>
                         </div>
-                        <p className="text-sm text-ink-muted">
-                          From {rec.farmer_name || rec.farmer_id} · Lot {rec.lot_id}
-                        </p>
                       </div>
                       {rec.status === 'IN_STOCK' && (
                         <div className="flex flex-wrap gap-2">
@@ -223,11 +278,11 @@ export const AggregatorStockPage: React.FC = () => {
                     </div>
 
                     {rec.status === 'SOLD' ? (
-                      <div className="rounded-[12px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
+                      <div className="rounded-[10px] border border-moss/40 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
                         Sold to {rec.buyer_name} at ₹{rec.sale_price_inr_q}/q
                       </div>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+                      <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                         <input
                           type="number"
                           placeholder="Selling ₹/q"
@@ -241,7 +296,7 @@ export const AggregatorStockPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="min-h-[44px] w-32 rounded-[14px] border border-border bg-bg px-3 text-sm text-ink"
+                          className="min-h-[40px] w-32 rounded-[10px] border border-border bg-bg px-3 text-sm text-ink"
                         />
                         <input
                           type="text"
@@ -256,7 +311,7 @@ export const AggregatorStockPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="min-h-[44px] flex-1 rounded-[14px] border border-border bg-bg px-3 text-sm text-ink"
+                          className="min-h-[40px] flex-1 rounded-[10px] border border-border bg-bg px-3 text-sm text-ink"
                         />
                         <Button
                           variant="primary"
@@ -278,14 +333,31 @@ export const AggregatorStockPage: React.FC = () => {
                         <strong className="text-moss">₹{mandi.price}/q</strong>
                       </div>
                     )}
-                    {buyers.map((b) => (
-                      <div key={b.buyer_id} className="flex justify-between text-xs">
-                        <span className="truncate text-ink">{b.name}</span>
-                        <strong className="tabular-nums text-ink">
-                          ₹{b.offer_inr_per_q[rec.crop] ?? 0}/q
-                        </strong>
-                      </div>
-                    ))}
+                    {buyers.map((b) => {
+                      const offer = b.offer_inr_per_q[rec.crop] ?? 0;
+                      return (
+                        <div key={b.buyer_id} className="flex items-center justify-between gap-2 text-xs">
+                          <span className="truncate text-ink">{b.name}</span>
+                          <div className="flex shrink-0 items-center gap-2">
+                            <strong className="tabular-nums text-ink">₹{offer}/q</strong>
+                            {rec.status === 'IN_STOCK' && offer > 0 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSaleForms((p) => ({
+                                    ...p,
+                                    [rec.listing_id]: { price: String(offer), buyer: b.name },
+                                  }))
+                                }
+                                className="rounded-full border border-moss bg-moss-tint px-2 py-0.5 text-[11px] font-bold text-moss-dark hover:bg-moss hover:text-surface"
+                              >
+                                Use offer
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </Card>
@@ -294,48 +366,54 @@ export const AggregatorStockPage: React.FC = () => {
         </div>
       )}
 
-      {/* Compact Booking Modal */}
-      {modal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-[14px] border border-border bg-surface p-5">
+      {/* Accessible Booking Modal */}
+      <Modal
+        open={Boolean(modal)}
+        onClose={() => setModal(null)}
+        title={modal ? `${modal.mode === 'storage' ? 'Request Storage' : 'Book Transport'} (${modal.listing.crop})` : 'Book Service'}
+        maxWidthClass="max-w-lg"
+      >
+        {modal && (
+          <div className="overflow-y-auto p-5">
             <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
               <h3 className="font-heading text-lg font-bold text-soil">
                 {modal.mode === 'storage' ? 'Request Storage' : 'Book Transport'} ({modal.listing.crop})
               </h3>
-              <button
-                type="button"
-                onClick={() => setModal(null)}
-                className="min-h-[40px] rounded-full px-3 text-sm font-semibold text-ink-muted hover:bg-soil-tint"
-              >
-                Close
-              </button>
+              <ModalCloseButton onClick={() => setModal(null)} />
             </div>
 
             {modal.mode === 'storage' ? (
-              <div className="space-y-2.5">
-                {modal.storageOpts.map((opt) => (
-                  <div
-                    key={opt.chamber_id}
-                    className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-bg p-3 text-sm"
-                  >
-                    <div>
-                      <div className="font-bold text-ink">
-                        {opt.hub_name} — {opt.chamber_name}
-                      </div>
-                      <div className="text-xs text-ink-muted">
-                        {opt.free_q}q free · ₹{opt.price}/{opt.price_unit}
-                      </div>
-                    </div>
-                    <Button
-                      variant="primary"
-                      disabled={opt.free_q < (modal.listing.collected_quantity_q ?? modal.listing.quantity_q)}
-                      onClick={() => void handleBookFromModal(opt.chamber_id)}
+              modal.storageOpts.length === 0 ? (
+                <EmptyState title="No compatible chambers found" description="No storage chambers currently match this crop." />
+              ) : (
+                <div className="space-y-2.5">
+                  {modal.storageOpts.map((opt) => (
+                    <div
+                      key={opt.chamber_id}
+                      className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-bg p-3 text-sm"
                     >
-                      Book
-                    </Button>
-                  </div>
-                ))}
-              </div>
+                      <div>
+                        <div className="font-bold text-ink">
+                          {opt.hub_name} — {opt.chamber_name}
+                        </div>
+                        <div className="text-xs text-ink-muted">
+                          {opt.free_q}q free · ₹{opt.price}/{opt.price_unit}
+                        </div>
+                      </div>
+                      <Button
+                        variant="primary"
+                        size="sm"
+                        disabled={opt.free_q < (modal.listing.collected_quantity_q ?? modal.listing.quantity_q)}
+                        onClick={() => void handleBookFromModal(opt.chamber_id)}
+                      >
+                        Book
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )
+            ) : modal.trips.length === 0 ? (
+              <EmptyState title="No scheduled trips available" description="No compatible shared transport trips found right now." />
             ) : (
               <div className="space-y-2.5">
                 {modal.trips.map((tr) => (
@@ -353,6 +431,7 @@ export const AggregatorStockPage: React.FC = () => {
                     </div>
                     <Button
                       variant="primary"
+                      size="sm"
                       disabled={tr.free_q < (modal.listing.collected_quantity_q ?? modal.listing.quantity_q)}
                       onClick={() => void handleBookFromModal(tr.trip_id)}
                     >
@@ -363,8 +442,8 @@ export const AggregatorStockPage: React.FC = () => {
               </div>
             )}
           </div>
-        </div>
-      )}
+        )}
+      </Modal>
     </div>
   );
 };

@@ -9,16 +9,25 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from data_loader import get_provenance_summary
+import inventory_service as inv
+import workflow_store as wf_store
 from db_store import (
+    clear_traceability_for_lots,
     get_farmer,
+    get_max_traceability_seq,
     load_bookings,
     load_farmer_batches,
     load_listings,
+    load_shared_trips,
     load_storage_crop_settings,
+    load_traceability_blocks,
     save_booking,
     save_farmer_batch,
     save_listing,
+    save_shared_trip,
     save_storage_crop_settings,
+    save_traceability_block,
+    seed_shared_trips_if_empty,
 )
 from engines.decay_engine import (
     apply_decay_tick,
@@ -99,13 +108,15 @@ class ShelfZeroStateManager:
     Every engine reads/writes through this single shared canonical data model.
     """
 
-    def __init__(self) -> None:
+    def __init__(self, demo_mode: bool = False) -> None:
+        self.demo_mode: bool = bool(demo_mode)
         self.crops_file = _load_json("crops.json")
         self.crops_cfg: Dict[str, Any] = self.crops_file["crops"]
         self.tiers_cfg: Dict[str, Any] = _load_json("storage_tiers.json")
         self.seed_corridor: Dict[str, Any] = _load_json("seed_corridor.json")
 
-        self.ledger = TraceabilityLedger()
+        self._persistence_ready: bool = False
+        self.ledger = TraceabilityLedger(on_append=self._on_ledger_append)
         self._lock = threading.RLock()
         self.virtual_mode: bool = True
         self.tick_count: int = 0
@@ -147,23 +158,84 @@ class ShelfZeroStateManager:
         self.reset()
         if "PYTEST_CURRENT_TEST" not in os.environ:
             self._calibrate_live_real_data()
-            self._load_persisted_farmer_batches()
-            self._load_persisted_farmer_actions()
+        self._load_persisted_traceability()
+        self._load_persisted_farmer_batches()
+        self._load_persisted_farmer_actions()
+        self._persistence_ready = True
+
+    def _on_ledger_append(self, seq: int, block: Any) -> None:
+        if not self._persistence_ready:
+            return
+        try:
+            chain = self.ledger.get_chain(block.lot_id)
+            for idx, b in enumerate(chain):
+                try:
+                    b_seq = int(str(b.event_id).split("-")[-1])
+                except ValueError:
+                    b_seq = seq if idx == len(chain) - 1 else seq - (len(chain) - 1 - idx)
+                save_traceability_block(b_seq, b)
+        except Exception:
+            pass
+
+    def _load_persisted_traceability(self) -> None:
+        try:
+            chains, max_seq = load_traceability_blocks()
+            if chains:
+                self.ledger.restore_chains(chains, max_seq)
+        except Exception:
+            pass
 
     @property
     def sim_time_iso(self) -> str:
         return self.sim_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
 
     def reset(self) -> StateSnapshot:
-        """Restore clean deterministic demo state from JSON seeds."""
+        """Restore clean deterministic demo state from JSON seeds without wiping real SQLite history."""
+        prev_ready = getattr(self, "_persistence_ready", False)
+        self._persistence_ready = False
         seed = copy.deepcopy(self.seed_corridor)
+        if self.demo_mode:
+            import demo_seed
+
+            if prev_ready:
+                demo_seed.reset_demo_database()
+            else:
+                demo_seed.ensure_demo_seeded()
+        elif prev_ready:
+            # Demo reset requested on an initialized instance: clear prior demo-seed lot blocks
+            # without touching any real farmer batches or custom persisted lot chains.
+            try:
+                seed_lot_ids = [str(raw["lot_id"]) for raw in seed.get("lots", []) if raw.get("lot_id")]
+                seed_resource_ids = [
+                    str(c["chamber_id"])
+                    for h in seed.get("hubs", [])
+                    for c in h.get("chambers", [])
+                    if c.get("chamber_id")
+                ] + [str(t["trip_id"]) for t in seed.get("shared_trips", []) if t.get("trip_id")]
+                clear_traceability_for_lots(seed_lot_ids)
+                inv.reset_seed_inventory(seed_lot_ids, seed_resource_ids=seed_resource_ids)
+            except Exception:
+                pass
         self.ledger.reset()
+        try:
+            max_db_seq = get_max_traceability_seq()
+            if max_db_seq > self.ledger._seq:
+                self.ledger._seq = max_db_seq
+        except Exception:
+            pass
         self.virtual_mode = True
         self.tick_count = 0
         self.sim_dt = datetime.fromisoformat(
             seed["metadata"]["sim_start_ts"].replace("Z", "+00:00")
         )
         self._lot_seq = 300
+        try:
+            self._lot_seq = max(self._lot_seq, inv.get_max_lot_seq("LOT-NSK-"))
+            for fb in load_farmer_batches():
+                if fb.lot_id.startswith("LOT-NSK-") and fb.lot_id.split("-")[-1].isdigit():
+                    self._lot_seq = max(self._lot_seq, int(fb.lot_id.split("-")[-1]))
+        except Exception:
+            pass
         self._alert_seq = 100
         self._wa_seq = 500
         self.active_crisis = None
@@ -176,17 +248,38 @@ class ShelfZeroStateManager:
         self.whatsapp_messages = []
 
         self.markets = [MarketNode(**m) for m in seed["markets"]]
-        self.hubs = [StorageHub(**h) for h in seed["hubs"]]
-        self.trucks = {t["truck_id"]: Truck(**t) for t in seed["trucks"]}
-        self.secondary_buyers = [SecondaryBuyer(**b) for b in seed["secondary_buyers"]]
-        self.gap_heatmap = [GapHeatmapBlock(**g) for g in seed["gap_heatmap"]]
-        self.aggregators: List[AggregatorInfo] = [
-            AggregatorInfo(**a) for a in seed.get("aggregators", [])
-        ]
-        self.transporters: List[TransporterInfo] = [
-            TransporterInfo(**tr) for tr in seed.get("transporters", [])
-        ]
-        self.shared_trips: List[Dict[str, Any]] = seed.get("shared_trips", [])
+        if self.demo_mode:
+            import demo_seed
+
+            self.hubs = demo_seed.build_demo_hubs()
+            self.trucks = demo_seed.build_demo_trucks()
+            self.secondary_buyers = demo_seed.build_demo_secondary_buyers(seed)
+            self.gap_heatmap = [GapHeatmapBlock(**g) for g in seed["gap_heatmap"]]
+            self.aggregators = demo_seed.build_demo_aggregators()
+            self.transporters = demo_seed.build_demo_transporters()
+            self.shared_trips = []
+            demo_lots = demo_seed.build_demo_lots()
+        else:
+            self.hubs = [StorageHub(**h) for h in seed["hubs"]]
+            self.trucks = {t["truck_id"]: Truck(**t) for t in seed["trucks"]}
+            self.secondary_buyers = [SecondaryBuyer(**b) for b in seed["secondary_buyers"]]
+            self.gap_heatmap = [GapHeatmapBlock(**g) for g in seed["gap_heatmap"]]
+            self.aggregators = [
+                AggregatorInfo(**a) for a in seed.get("aggregators", [])
+            ]
+            self.transporters = [
+                TransporterInfo(**tr) for tr in seed.get("transporters", [])
+            ]
+            self.shared_trips = seed.get("shared_trips", [])
+            demo_lots = None
+        try:
+            wf_store.sync_buyer_capacities_from_seeds(self.secondary_buyers, reset_used=prev_ready and not self.demo_mode)
+            cap_by_id = {c.buyer_id: c.remaining_capacity_q for c in wf_store.list_buyer_capacities()}
+            for b in self.secondary_buyers:
+                if b.buyer_id in cap_by_id:
+                    b.intake_capacity_q = cap_by_id[b.buyer_id]
+        except Exception:
+            pass
         self.listings: Dict[str, ListingRecord] = {}
         self.farmer_bookings: Dict[str, FarmerBookingRecord] = {}
         self.storage_crop_settings: Dict[tuple[str, str], StorageCropSetting] = {}
@@ -194,10 +287,23 @@ class ShelfZeroStateManager:
         self._listing_seq: int = 100
         self._booking_seq: int = 100
         self._trip_seq: int = 100
+        try:
+            for r in load_listings():
+                if r.listing_id.split("-")[-1].isdigit():
+                    self._listing_seq = max(self._listing_seq, int(r.listing_id.split("-")[-1]))
+            for b in load_bookings():
+                if b.booking_id.split("-")[-1].isdigit():
+                    self._booking_seq = max(self._booking_seq, int(b.booking_id.split("-")[-1]))
+            for t in load_shared_trips():
+                tid = str(t.get("trip_id", ""))
+                if tid.split("-")[-1].isdigit():
+                    self._trip_seq = max(self._trip_seq, int(tid.split("-")[-1]))
+        except Exception:
+            pass
 
         self.lots = {}
-        for raw_lot in seed["lots"]:
-            lot = Lot(**raw_lot)
+        initial_lots = demo_lots if demo_lots is not None else [Lot(**raw_lot) for raw_lot in seed["lots"]]
+        for lot in initial_lots:
             crop_cfg = self.crops_cfg[lot.crop]
             # Seed initial telemetry point & compute exact AF/effective RSL without draining RSL
             apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=self.sim_time_iso)
@@ -238,8 +344,26 @@ class ShelfZeroStateManager:
                 hold_days=hold_d,
             )
             lot.recommended_action = report.recommended_action
+            try:
+                inv.ensure_inventory_lot(
+                    lot_id=lot.lot_id,
+                    farmer_id=lot.farmer_id,
+                    crop=lot.crop,
+                    grade=lot.grade,
+                    quantity_q=lot.quantity_q,
+                    location=lot.location.node_id,
+                    status=lot.status,
+                    parent_lot_id=lot.parent_lot_id,
+                    root_lot_id=lot.root_lot_id,
+                    force_reset_demo=prev_ready,
+                )
+            except Exception:
+                pass
 
         self._refresh_chamber_diagnostics()
+        if self.demo_mode and prev_ready:
+            self._load_persisted_farmer_actions()
+        self._persistence_ready = prev_ready
         return self.get_state_snapshot()
 
     def _refresh_chamber_diagnostics(self) -> None:
@@ -249,6 +373,11 @@ class ShelfZeroStateManager:
                     sum(self.lots[lid].quantity_q for lid in ch.lot_ids if lid in self.lots),
                     2,
                 )
+                try:
+                    ch.reserved_q = round(inv.get_chamber_reserved_qty(ch.chamber_id), 2)
+                except Exception:
+                    ch.reserved_q = 0.0
+                ch.available_q = round(max(0.0, ch.capacity_q - ch.occupied_q - ch.reserved_q), 2)
                 ch.compatibility_warnings = check_chamber_compatibility(
                     ch, self.lots, self.crops_cfg
                 )
@@ -332,6 +461,8 @@ class ShelfZeroStateManager:
 
     def _calibrate_live_real_data(self) -> None:
         """Calibrate corridor lots and hubs with real Open-Meteo weather, OSRM road ETAs, and Dec 2026 mandi prices."""
+        if getattr(self, "demo_mode", False):
+            return
         forecast = self.get_availability_forecast()
         for hub in self.hubs:
             hub_key = "lasalgaon" if "LSG" in hub.hub_id else ("nashik_city" if "SNR" in hub.hub_id else "pimpalgaon_baswant")
@@ -370,11 +501,24 @@ class ShelfZeroStateManager:
                 hold_days=3 if lot.rsl_hours >= 90.0 else 2,
             )
             lot.recommended_action = report.recommended_action
+            try:
+                inv.ensure_inventory_lot(
+                    lot_id=lot.lot_id,
+                    farmer_id=lot.farmer_id,
+                    crop=lot.crop,
+                    grade=lot.grade,
+                    quantity_q=lot.quantity_q,
+                    location=lot.location.node_id,
+                    status=lot.status,
+                    parent_lot_id=lot.parent_lot_id,
+                    root_lot_id=lot.root_lot_id,
+                    force_reset_demo=prev_ready,
+                )
+            except Exception:
+                pass
             lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
 
     def _save_persisted_farmer_batches(self) -> None:
-        if "PYTEST_CURRENT_TEST" in os.environ:
-            return
         try:
             for lid in sorted(self._persisted_lot_ids):
                 lot = self.lots.get(lid)
@@ -397,12 +541,27 @@ class ShelfZeroStateManager:
                     self._lot_seq = num
             except ValueError:
                 pass
-            self.ledger.append_event(
-                lot_id=lot.lot_id,
-                stage="HARVEST_LOGGED",
-                details=f"{lot.farmer_name} logged {lot.quantity_q}q Grade-{lot.grade} {lot.crop}",
-                ts=lot.harvest_ts,
-            )
+            if not self.ledger.get_chain(lot.lot_id):
+                self.ledger.append_event(
+                    lot_id=lot.lot_id,
+                    stage="HARVEST_LOGGED",
+                    details=f"{lot.farmer_name} logged {lot.quantity_q}q Grade-{lot.grade} {lot.crop}",
+                    ts=lot.harvest_ts,
+                )
+            try:
+                inv.ensure_inventory_lot(
+                    lot_id=lot.lot_id,
+                    farmer_id=lot.farmer_id,
+                    crop=lot.crop,
+                    grade=lot.grade,
+                    quantity_q=lot.quantity_q,
+                    location=lot.location.node_id,
+                    status=lot.status,
+                    parent_lot_id=lot.parent_lot_id,
+                    root_lot_id=lot.root_lot_id,
+                )
+            except Exception:
+                pass
             added = True
         if added:
             self.sync_real_time_decay()
@@ -438,8 +597,14 @@ class ShelfZeroStateManager:
             apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=now_iso, record_history=False)
 
     def create_lot(self, req: LotCreateRequest) -> Lot:
-        self._lot_seq += 1
-        lot_id = f"LOT-NSK-{self._lot_seq}"
+        prefix = "LOT-DEMO-" if self.demo_mode else "LOT-NSK-"
+        self._lot_seq = max(self._lot_seq, 400 if self.demo_mode else 300) + 1
+        while (
+            f"{prefix}{self._lot_seq}" in self.lots
+            or inv.get_inventory_lot(f"{prefix}{self._lot_seq}") is not None
+        ):
+            self._lot_seq += 1
+        lot_id = f"{prefix}{self._lot_seq}"
         crop_cfg = self.crops_cfg[req.crop]
         t_c, rh = self._resolve_real_tier_conditions(req.storage_tier, req.node_id)
 
@@ -475,16 +640,15 @@ class ShelfZeroStateManager:
             village=req.village,
         )
         apply_decay_tick(lot, dt_hours=0.0, crop_cfg=crop_cfg, ts_str=now_iso)
-        if not req.farmer_id.startswith("FRM-DEMO-"):
+        if self.demo_mode or not req.farmer_id.startswith("FRM-DEMO-"):
             lot.is_real_batch = True
-            if "PYTEST_CURRENT_TEST" not in os.environ:
-                self._persisted_lot_ids.add(lot_id)
+            self._persisted_lot_ids.add(lot_id)
         self.lots[lot_id] = lot
 
         report = self.get_lot_decisions(lot_id, hold_days=3)
         lot.recommended_action = report.recommended_action
         lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
-        if "PYTEST_CURRENT_TEST" not in os.environ:
+        if lot.is_real_batch:
             self._save_persisted_farmer_batches()
 
         self.ledger.append_event(
@@ -495,6 +659,26 @@ class ShelfZeroStateManager:
                 f"(recommended: {lot.recommended_action.action})"
             ),
             ts=self.sim_time_iso,
+        )
+        inv.ensure_inventory_lot(
+            lot_id=lot.lot_id,
+            farmer_id=lot.farmer_id,
+            crop=lot.crop,
+            grade=lot.grade,
+            quantity_q=lot.quantity_q,
+            location=lot.location.node_id,
+            status=lot.status,
+            actor_id=lot.farmer_id,
+            actor_role="farmer",
+        )
+        wf_store.append_event(
+            entity_type="lot",
+            entity_id=lot.lot_id,
+            event_type="HARVEST_LOGGED",
+            actor_id=lot.farmer_id,
+            actor_role="farmer",
+            details=f"Logged {lot.quantity_q}q {lot.crop} (Grade {lot.grade})",
+            lot_id=lot.lot_id,
         )
 
         # Emit vernacular WhatsApp intake confirmation card for Farmer Bot UI
@@ -528,6 +712,92 @@ class ShelfZeroStateManager:
             ),
         )
         return lot
+
+    def split_lot(
+        self,
+        parent_lot_id: str,
+        split_qty_q: float,
+        actor_id: str,
+        actor_role: str,
+        reason: str = "Partial lot split",
+        destination_id: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        if parent_lot_id not in self.lots:
+            raise KeyError(f"Lot '{parent_lot_id}' not found")
+        parent = self.lots[parent_lot_id]
+        inv.ensure_inventory_lot(
+            lot_id=parent.lot_id,
+            farmer_id=parent.farmer_id,
+            crop=parent.crop,
+            grade=parent.grade,
+            quantity_q=parent.quantity_q,
+            location=parent.location.node_id,
+            status=parent.status,
+            parent_lot_id=parent.parent_lot_id,
+            root_lot_id=parent.root_lot_id,
+        )
+        parent_inv, child_inv = inv.split_inventory_lot(
+            parent_lot_id=parent_lot_id,
+            split_qty_q=split_qty_q,
+            actor_id=actor_id,
+            actor_role=actor_role,
+            reason=reason,
+        )
+        child_lot = parent.model_copy(
+            deep=True,
+            update={
+                "lot_id": child_inv.lot_id,
+                "parent_lot_id": parent.lot_id,
+                "root_lot_id": parent.root_lot_id or parent.lot_id,
+                "quantity_q": round(child_inv.harvested_qty_q, 2),
+                "destination_id": destination_id or parent.destination_id,
+                "baseline_net_inr": round(parent.baseline_net_inr * (child_inv.harvested_qty_q / max(0.1, parent.quantity_q)), 2),
+                "shelfzero_net_inr": round(parent.shelfzero_net_inr * (child_inv.harvested_qty_q / max(0.1, parent.quantity_q)), 2),
+                "telemetry_history": [],
+            },
+        )
+        orig_parent_q = max(0.1, parent.quantity_q)
+        parent.quantity_q = round(parent_inv.harvested_qty_q, 2)
+        ratio_p = parent.quantity_q / orig_parent_q
+        parent.baseline_net_inr = round(parent.baseline_net_inr * ratio_p, 2)
+        parent.shelfzero_net_inr = round(parent.shelfzero_net_inr * ratio_p, 2)
+        if not parent.root_lot_id:
+            parent.root_lot_id = parent.lot_id
+
+        self.lots[child_lot.lot_id] = child_lot
+        if parent.is_real_batch:
+            self._persisted_lot_ids.add(child_lot.lot_id)
+            save_farmer_batch(parent)
+            save_farmer_batch(child_lot)
+
+        self.ledger.append_event(
+            lot_id=parent.lot_id,
+            stage="LOT_SPLIT",
+            details=f"Split {child_lot.quantity_q}q into child lot {child_lot.lot_id} (remaining {parent.quantity_q}q): {reason}",
+            ts=self.sim_time_iso,
+        )
+        self.ledger.append_event(
+            lot_id=child_lot.lot_id,
+            stage="LOT_SPLIT",
+            details=f"Child lot {child_lot.lot_id} split from {parent.lot_id} ({child_lot.quantity_q}q {child_lot.crop}): {reason}",
+            ts=self.sim_time_iso,
+        )
+        wf_store.append_event(
+            entity_type="lot",
+            entity_id=child_lot.lot_id,
+            event_type="LOT_SPLIT",
+            actor_id=actor_id,
+            actor_role=actor_role,
+            details=f"Split {child_lot.quantity_q}q from {parent.lot_id} -> {child_lot.lot_id}",
+            lot_id=child_lot.lot_id,
+        )
+        self._refresh_chamber_diagnostics()
+        return {
+            "parent_lot": parent,
+            "child_lot": child_lot,
+            "parent_inventory": parent_inv,
+            "child_inventory": child_inv,
+        }
 
     def create_preset_smallholders(self, mode: str = "mixed_corridor") -> List[Lot]:
         """
@@ -665,58 +935,144 @@ class ShelfZeroStateManager:
                             ),
                             ts=self.sim_time_iso,
                         )
-                    if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+                    if lot.is_real_batch:
                         save_farmer_batch(lot)
 
         return comparison
 
-    def book_storage_slot(self, lot_id: str, chamber_id: str) -> StorageChamber:
-        if lot_id not in self.lots:
-            raise KeyError(f"Lot '{lot_id}' not found")
-        chamber = self._find_chamber(chamber_id)
-        if chamber is None:
-            raise KeyError(f"Chamber '{chamber_id}' not found")
+    def book_storage_slot(
+        self,
+        lot_id: str,
+        chamber_id: str,
+        enforce_reservation: bool = False,
+        enforce_compatibility: bool = False,
+        actor_id: str = "system",
+        actor_role: str = "storage",
+    ) -> StorageChamber:
+        with inv._TX_LOCK:
+            if lot_id not in self.lots:
+                raise KeyError(f"Lot '{lot_id}' not found")
+            chamber = self._find_chamber(chamber_id)
+            if chamber is None:
+                raise KeyError(f"Chamber '{chamber_id}' not found")
+            parent_hub = next(h for h in self.hubs if any(c.chamber_id == chamber_id for c in h.chambers))
 
-        lot = self.lots[lot_id]
-        free_q = chamber.capacity_q - chamber.occupied_q
-        if lot_id not in chamber.lot_ids and free_q < lot.quantity_q:
-            raise ValueError(
-                f"Insufficient capacity in {chamber_id}: {free_q}q free < {lot.quantity_q}q required"
+            lot = self.lots[lot_id]
+            if enforce_compatibility:
+                setting = self.storage_crop_settings.get((parent_hub.hub_id, lot.crop))
+                if setting is not None and not setting.accepted:
+                    raise ValueError(f"{parent_hub.name} is currently not accepting {lot.crop}.")
+                compat_issue = self.check_crop_chamber_compatibility_issue(lot.crop, chamber)
+                if compat_issue:
+                    raise ValueError(compat_issue)
+
+            reserved_q = inv.get_chamber_reserved_qty(chamber_id) if enforce_reservation else 0.0
+            free_q = chamber.capacity_q - chamber.occupied_q - reserved_q
+            if lot_id not in chamber.lot_ids and free_q < lot.quantity_q - 1e-6:
+                raise ValueError(
+                    f"Insufficient capacity in {chamber_id}: {max(0.0, free_q):.1f}q free < {lot.quantity_q}q required"
+                )
+
+            if enforce_reservation and lot.chamber_id != chamber_id:
+                inv.ensure_inventory_lot(
+                    lot_id=lot.lot_id,
+                    farmer_id=lot.farmer_id,
+                    crop=lot.crop,
+                    grade=lot.grade,
+                    quantity_q=lot.quantity_q,
+                    location=lot.location.node_id,
+                    status=lot.status,
+                )
+                existing_chamber_res = [
+                    r
+                    for r in inv.list_reservations(lot_id=lot_id, resource_type="storage_chamber", active_only=True)
+                ]
+                for er in existing_chamber_res:
+                    if er.resource_id != chamber_id:
+                        try:
+                            inv.transition_reservation(
+                                reservation_id=er.reservation_id,
+                                new_status="COMPLETED" if er.status == "ACTIVE" else "CANCELLED",
+                                actor_id=actor_id,
+                                actor_role=actor_role,
+                                reason=f"Moved to chamber {chamber_id}",
+                            )
+                        except ValueError:
+                            pass
+                if not any(er.resource_id == chamber_id and er.status == "ACTIVE" for er in existing_chamber_res):
+                    inv.reserve_inventory_resource(
+                        lot_id=lot.lot_id,
+                        resource_type="storage_chamber",
+                        resource_id=chamber_id,
+                        quantity_q=lot.quantity_q,
+                        requester_id=actor_id,
+                        requester_role=actor_role,
+                        status="ACTIVE",
+                        external_ref_id=f"SBK-DIRECT-{lot_id}-{chamber_id}",
+                        resource_capacity_q=chamber.capacity_q,
+                        resource_occupied_q=chamber.occupied_q,
+                        reason=f"Direct storage check-in at {chamber.name}",
+                    )
+                    tier_tariffs = {"ambient": 0.0, "zecc": 5.0, "evaporative": 8.5, "solar": 18.0, "cold": 36.0, "reefer": 32.0}
+                    try:
+                        bkg = wf_store.create_storage_booking(
+                            lot_id=lot.lot_id,
+                            consignment_id=None,
+                            farmer_id=lot.farmer_id,
+                            farmer_name=lot.farmer_name,
+                            hub_id=parent_hub.hub_id,
+                            chamber_id=chamber_id,
+                            crop=lot.crop,
+                            requested_qty_q=lot.quantity_q,
+                            chamber_capacity_q=chamber.capacity_q,
+                            chamber_occupied_q=chamber.occupied_q,
+                            duration_days=7,
+                            tariff_inr_q_day=tier_tariffs.get(chamber.storage_tier, 8.5),
+                        )
+                        wf_store.update_storage_booking(
+                            booking_id=bkg.booking_id,
+                            status="APPROVED",
+                        )
+                        wf_store.update_storage_booking(
+                            booking_id=bkg.booking_id,
+                            status="RECEIVED_IN_STORAGE",
+                            received_qty_q=lot.quantity_q,
+                        )
+                    except ValueError:
+                        pass
+
+            # Remove from previous chamber if any
+            if lot.chamber_id and lot.chamber_id != chamber_id:
+                prev_ch = self._find_chamber(lot.chamber_id)
+                if prev_ch and lot_id in prev_ch.lot_ids:
+                    prev_ch.lot_ids.remove(lot_id)
+
+            if lot_id not in chamber.lot_ids:
+                chamber.lot_ids.append(lot_id)
+
+            lot.chamber_id = chamber_id
+            lot.storage_tier = chamber.storage_tier
+            lot.status = "IN_STORAGE"
+            lot.temp_c = chamber.temp_c
+            lot.rh_pct = chamber.rh_pct
+            lot.location = Location(lat=parent_hub.lat, lng=parent_hub.lng, node_id=chamber_id)
+            apply_decay_tick(
+                lot, dt_hours=0.0, crop_cfg=self.crops_cfg[lot.crop], ts_str=self.sim_time_iso
             )
+            self._refresh_chamber_diagnostics()
 
-        # Remove from previous chamber if any
-        if lot.chamber_id and lot.chamber_id != chamber_id:
-            prev_ch = self._find_chamber(lot.chamber_id)
-            if prev_ch and lot_id in prev_ch.lot_ids:
-                prev_ch.lot_ids.remove(lot_id)
-
-        if lot_id not in chamber.lot_ids:
-            chamber.lot_ids.append(lot_id)
-
-        lot.chamber_id = chamber_id
-        lot.storage_tier = chamber.storage_tier
-        lot.status = "IN_STORAGE"
-        lot.temp_c = chamber.temp_c
-        lot.rh_pct = chamber.rh_pct
-        parent_hub = next(h for h in self.hubs if any(c.chamber_id == chamber_id for c in h.chambers))
-        lot.location = Location(lat=parent_hub.lat, lng=parent_hub.lng, node_id=chamber_id)
-        apply_decay_tick(
-            lot, dt_hours=0.0, crop_cfg=self.crops_cfg[lot.crop], ts_str=self.sim_time_iso
-        )
-        self._refresh_chamber_diagnostics()
-
-        self.ledger.append_event(
-            lot_id=lot.lot_id,
-            stage="STORAGE_ASSIGNED",
-            details=(
-                f"Booked micro-storage slot in {chamber.name} ({chamber.storage_tier}, "
-                f"{chamber.temp_c}°C / {chamber.rh_pct}% RH)"
-            ),
-            ts=self.sim_time_iso,
-        )
-        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
-            save_farmer_batch(lot)
-        return chamber
+            self.ledger.append_event(
+                lot_id=lot.lot_id,
+                stage="STORAGE_ASSIGNED",
+                details=(
+                    f"Booked micro-storage slot in {chamber.name} ({chamber.storage_tier}, "
+                    f"{chamber.temp_c}°C / {chamber.rh_pct}% RH)"
+                ),
+                ts=self.sim_time_iso,
+            )
+            if lot.is_real_batch:
+                save_farmer_batch(lot)
+            return chamber
 
     def apply_farmer_plan(
         self,
@@ -730,7 +1086,14 @@ class ShelfZeroStateManager:
         storage_label = "No storage (Sell directly)"
         if req.storage_chamber_id:
             if lot.chamber_id != req.storage_chamber_id:
-                chamber = self.book_storage_slot(lot_id, req.storage_chamber_id)
+                chamber = self.book_storage_slot(
+                    lot_id,
+                    req.storage_chamber_id,
+                    enforce_reservation=True,
+                    enforce_compatibility=False,
+                    actor_id=lot.farmer_id,
+                    actor_role="farmer",
+                )
             else:
                 chamber = self._find_chamber(req.storage_chamber_id)
             if chamber:
@@ -775,7 +1138,7 @@ class ShelfZeroStateManager:
             details=reason,
             ts=self.sim_time_iso,
         )
-        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+        if lot.is_real_batch:
             save_farmer_batch(lot)
         return lot
 
@@ -988,6 +1351,27 @@ class ShelfZeroStateManager:
         if lot_id not in self.lots:
             raise KeyError(f"Lot '{lot_id}' not found")
         lot = self.lots[lot_id]
+        if lot.status == "RESCUED" or lot.rescue_tier_applied is not None:
+            raise ValueError(f"Lot '{lot_id}' has already been rescued (Tier {lot.rescue_tier_applied}); duplicate rescue is blocked.")
+        if lot.is_real_batch:
+            prior_ops = [
+                op for op in wf_store.list_rescue_operations(lot_id=lot_id) if op.status in ("APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED")
+            ]
+            if prior_ops:
+                raise ValueError(f"Lot '{lot_id}' already has an active/completed rescue operation ({prior_ops[0].rescue_id}).")
+
+        from engines.lot_intelligence import assess_lot_safety_eligibility
+
+        safety = assess_lot_safety_eligibility(lot)
+        if tier in (1, 2) and not safety["human_edible_eligible"]:
+            raise ValueError(
+                f"Food safety block: lot '{lot_id}' is not eligible for commercial fresh human consumption ({'; '.join(safety['reasons'])})."
+            )
+        if tier == 3 and not safety["processing_eligible"]:
+            raise ValueError(
+                f"Food safety block: lot '{lot_id}' is past safe processing thresholds."
+            )
+
         forecast = self.get_availability_forecast()
 
         cached = self.crisis_options_by_lot.get(lot_id)
@@ -1007,6 +1391,38 @@ class ShelfZeroStateManager:
             raise ValueError(f"Rescue tier {tier} not available for lot '{lot_id}'")
         if not chosen.feasible:
             raise ValueError(f"Rescue tier {tier} is infeasible for lot '{lot_id}': {chosen.reason}")
+
+        target_buyer = next((b for b in self.secondary_buyers if b.buyer_id == chosen.target_id), None)
+        if target_buyer is not None:
+            if tier == 4 and target_buyer.category == "food_bank" and not safety["human_edible_eligible"]:
+                raise ValueError("Unsafe produce cannot be routed to human food bank redistribution; use non-food feed or disposal.")
+            if target_buyer.intake_capacity_q < lot.quantity_q - 1e-6:
+                raise ValueError(
+                    f"Insufficient buyer capacity on {target_buyer.name}: {target_buyer.intake_capacity_q:.1f}q < {lot.quantity_q:.1f}q."
+                )
+            target_buyer.intake_capacity_q = round(max(0.0, target_buyer.intake_capacity_q - lot.quantity_q), 2)
+            try:
+                wf_store.adjust_buyer_capacity(target_buyer.buyer_id, lot.quantity_q)
+            except Exception:
+                pass
+            if lot.is_real_batch:
+                wf_store.create_rescue_operation(
+                    lot_id=lot.lot_id,
+                    tier=tier,
+                    target_id=target_buyer.buyer_id,
+                    target_name=target_buyer.name,
+                    target_category=target_buyer.category,
+                    quantity_q=lot.quantity_q,
+                    unit_price_inr_q=chosen.unit_price_inr_per_q,
+                    salvage_value_inr=chosen.salvage_value_inr,
+                    loss_avoided_inr=chosen.loss_avoided_inr,
+                    food_saved_kg=chosen.food_saved_kg,
+                    edibility_class=safety["safety_tier"],
+                    status="APPROVED",
+                    spoilage_loss_q=0.0,
+                    actor_id=lot.farmer_id,
+                    notes=chosen.reason,
+                )
 
         # Compute real alert-to-action latency
         triggered_wall = self.crisis_trigger_wall_ts.pop(lot_id, None)
@@ -1104,7 +1520,7 @@ class ShelfZeroStateManager:
         self.active_waveform_replays = {}
 
         self._refresh_chamber_diagnostics()
-        if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+        if lot.is_real_batch:
             save_farmer_batch(lot)
         kpis, _ = compute_counterfactual_and_kpis(
             list(self.lots.values()),
@@ -1630,10 +2046,35 @@ class ShelfZeroStateManager:
     def _load_persisted_farmer_actions(self) -> None:
         for rec in load_listings():
             self.listings[rec.listing_id] = rec
+            try:
+                num = int(rec.listing_id.split("-")[-1])
+                if num > self._listing_seq:
+                    self._listing_seq = num
+            except ValueError:
+                pass
         for bkg in load_bookings():
             self.farmer_bookings[bkg.booking_id] = bkg
+            try:
+                num = int(bkg.booking_id.split("-")[-1])
+                if num > self._booking_seq:
+                    self._booking_seq = num
+            except ValueError:
+                pass
         for st in load_storage_crop_settings():
             self.storage_crop_settings[(st.hub_id, st.crop)] = st
+
+        seed_shared_trips_if_empty(self.shared_trips)
+        persisted_trips = load_shared_trips()
+        if persisted_trips:
+            self.shared_trips = persisted_trips
+            for t in self.shared_trips:
+                tid = str(t.get("trip_id", ""))
+                try:
+                    num = int(tid.split("-")[-1])
+                    if num > self._trip_seq:
+                        self._trip_seq = num
+                except ValueError:
+                    pass
 
     def get_aggregators(self) -> List[AggregatorInfo]:
         return list(self.aggregators)
@@ -1653,39 +2094,80 @@ class ShelfZeroStateManager:
         agg = next((a for a in self.aggregators if a.aggregator_id == aggregator_id), None)
         if agg is None:
             raise KeyError(f"Aggregator '{aggregator_id}' not found")
-        self._listing_seq += 1
-        lid = f"LST-{self._listing_seq}"
-        offer_price = expected_price_inr_q
-        if offer_price is None:
-            offer_price = float(agg.offer_inr_per_q.get(lot.crop, lot.expected_price_inr_q or 0.0))
-        farmer_profile = get_farmer(lot.farmer_id)
-        farmer_phone = (farmer_profile or {}).get("phone", "+91-90000-20001")
-        rec = ListingRecord(
-            listing_id=lid,
-            lot_id=lot.lot_id,
-            farmer_id=lot.farmer_id,
-            farmer_name=lot.farmer_name,
-            farmer_phone=farmer_phone,
-            village=lot.village or lot.location.node_id,
-            grade=lot.grade,
-            aggregator_id=agg.aggregator_id,
-            aggregator_name=agg.name,
-            crop=lot.crop,
-            quantity_q=lot.quantity_q,
-            expected_price_inr_q=round(float(offer_price), 2),
-            status="LISTED",
-            created_ts=self.sim_time_iso,
-        )
-        self.listings[lid] = rec
-        if "PYTEST_CURRENT_TEST" not in os.environ:
+        with inv._TX_LOCK:
+            dup = next(
+                (
+                    i
+                    for i in self.listings.values()
+                    if i.lot_id == lot_id and i.status in ("LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD")
+                ),
+                None,
+            )
+            if dup is not None:
+                raise ValueError(
+                    f"Lot '{lot_id}' already has an active/completed listing ({dup.listing_id}, status={dup.status})."
+                )
+            self._listing_seq += 1
+            lid = f"LST-{self._listing_seq}"
+            offer_price = expected_price_inr_q
+            if offer_price is None:
+                offer_price = float(agg.offer_inr_per_q.get(lot.crop, lot.expected_price_inr_q or 0.0))
+            farmer_profile = get_farmer(lot.farmer_id)
+            farmer_phone = (farmer_profile or {}).get("phone", "+91-90000-20001")
+            inv.ensure_inventory_lot(
+                lot_id=lot.lot_id,
+                farmer_id=lot.farmer_id,
+                crop=lot.crop,
+                grade=lot.grade,
+                quantity_q=lot.quantity_q,
+                location=lot.location.node_id,
+                status=lot.status,
+            )
+            inv.reserve_inventory_resource(
+                lot_id=lot.lot_id,
+                resource_type="listing",
+                resource_id=agg.aggregator_id,
+                quantity_q=lot.quantity_q,
+                requester_id=agg.aggregator_id,
+                requester_role="aggregator",
+                status="REQUESTED",
+                external_ref_id=lid,
+                reason=f"Listed {lot.quantity_q}q {lot.crop} to {agg.name}",
+            )
+            rec = ListingRecord(
+                listing_id=lid,
+                lot_id=lot.lot_id,
+                farmer_id=lot.farmer_id,
+                farmer_name=lot.farmer_name,
+                farmer_phone=farmer_phone,
+                village=lot.village or lot.location.node_id,
+                grade=lot.grade,
+                aggregator_id=agg.aggregator_id,
+                aggregator_name=agg.name,
+                crop=lot.crop,
+                quantity_q=lot.quantity_q,
+                expected_price_inr_q=round(float(offer_price), 2),
+                status="LISTED",
+                created_ts=self.sim_time_iso,
+            )
+            self.listings[lid] = rec
             save_listing(rec)
-        self.ledger.append_event(
-            lot_id=lot.lot_id,
-            stage="LISTED_TO_AGGREGATOR",
-            details=f"Listed {lot.quantity_q}q {lot.crop} to {agg.name} at ₹{rec.expected_price_inr_q:.0f}/q",
-            ts=self.sim_time_iso,
-        )
-        return rec
+            self.ledger.append_event(
+                lot_id=lot.lot_id,
+                stage="LISTED_TO_AGGREGATOR",
+                details=f"Listed {lot.quantity_q}q {lot.crop} to {agg.name} at ₹{rec.expected_price_inr_q:.0f}/q",
+                ts=self.sim_time_iso,
+            )
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=lid,
+                event_type="LISTING_CREATED",
+                actor_id=lot.farmer_id,
+                actor_role="farmer",
+                details=f"Listed {lot.quantity_q}q {lot.crop} to {agg.name} at ₹{rec.expected_price_inr_q:.0f}/q",
+                lot_id=lot.lot_id,
+            )
+            return rec
 
     def get_listings(self, farmer_id: Optional[str] = None, aggregator_id: Optional[str] = None) -> List[ListingRecord]:
         items = list(self.listings.values())
@@ -1696,65 +2178,162 @@ class ShelfZeroStateManager:
         return sorted(items, key=lambda x: x.created_ts, reverse=True)
 
     def accept_listing(self, listing_id: str) -> ListingRecord:
-        rec = self.listings.get(listing_id)
-        if rec is None:
-            raise KeyError(f"Listing '{listing_id}' not found")
-        rec.status = "ACCEPTED"
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_listing(rec)
-        if rec.lot_id in self.lots:
-            self.ledger.append_event(
-                lot_id=rec.lot_id,
-                stage="AGGREGATOR_ACCEPTED",
-                details=f"{rec.aggregator_name} accepted {rec.quantity_q}q {rec.crop}",
-                ts=self.sim_time_iso,
+        with inv._TX_LOCK:
+            rec = self.listings.get(listing_id)
+            if rec is None:
+                raise KeyError(f"Listing '{listing_id}' not found")
+            if rec.status == "ACCEPTED":
+                return rec
+            if rec.status != "LISTED":
+                raise ValueError(f"Cannot accept listing {listing_id} in status '{rec.status}'.")
+            inv.transition_reservation(
+                external_ref_id=listing_id,
+                resource_type="listing",
+                new_status="CONFIRMED",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                reason=f"Accepted listing {listing_id}",
             )
-        return rec
+            rec.status = "ACCEPTED"
+            save_listing(rec)
+            if rec.lot_id in self.lots:
+                self.ledger.append_event(
+                    lot_id=rec.lot_id,
+                    stage="AGGREGATOR_ACCEPTED",
+                    details=f"{rec.aggregator_name} accepted {rec.quantity_q}q {rec.crop}",
+                    ts=self.sim_time_iso,
+                )
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=listing_id,
+                event_type="LISTING_ACCEPTED",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                details=f"{rec.aggregator_name} accepted {rec.quantity_q}q {rec.crop}",
+                lot_id=rec.lot_id,
+            )
+            return rec
 
     def reject_listing(self, listing_id: str) -> ListingRecord:
-        rec = self.listings.get(listing_id)
-        if rec is None:
-            raise KeyError(f"Listing '{listing_id}' not found")
-        rec.status = "REJECTED"
-        if "PYTEST_CURRENT_TEST" not in os.environ:
+        with inv._TX_LOCK:
+            rec = self.listings.get(listing_id)
+            if rec is None:
+                raise KeyError(f"Listing '{listing_id}' not found")
+            if rec.status == "REJECTED":
+                return rec
+            if rec.status not in ("LISTED", "ACCEPTED"):
+                raise ValueError(f"Cannot reject listing {listing_id} in status '{rec.status}'.")
+            inv.transition_reservation(
+                external_ref_id=listing_id,
+                resource_type="listing",
+                new_status="REJECTED",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                reason=f"Rejected listing {listing_id}",
+            )
+            rec.status = "REJECTED"
             save_listing(rec)
-        return rec
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=listing_id,
+                event_type="LISTING_REJECTED",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                details=f"{rec.aggregator_name} rejected listing for {rec.quantity_q}q {rec.crop}",
+                lot_id=rec.lot_id,
+            )
+            return rec
 
     def collect_listing(self, listing_id: str, collected_quantity_q: float) -> ListingRecord:
-        rec = self.listings.get(listing_id)
-        if rec is None:
-            raise KeyError(f"Listing '{listing_id}' not found")
-        rec.collected_quantity_q = round(float(collected_quantity_q), 2)
-        rec.status = "IN_STOCK"
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_listing(rec)
-        if rec.lot_id in self.lots:
-            self.ledger.append_event(
-                lot_id=rec.lot_id,
-                stage="COLLECTED_BY_AGGREGATOR",
-                details=f"Collected {rec.collected_quantity_q}q {rec.crop} by {rec.aggregator_name}",
-                ts=self.sim_time_iso,
+        with inv._TX_LOCK:
+            rec = self.listings.get(listing_id)
+            if rec is None:
+                raise KeyError(f"Listing '{listing_id}' not found")
+            if rec.status == "IN_STOCK":
+                return rec
+            if rec.status not in ("LISTED", "ACCEPTED"):
+                raise ValueError(f"Cannot collect listing {listing_id} in status '{rec.status}'.")
+            if collected_quantity_q <= 0 or collected_quantity_q > rec.quantity_q + 1e-6:
+                raise ValueError(
+                    f"Collected quantity ({collected_quantity_q}q) must be between 0.1q and {rec.quantity_q}q."
+                )
+            rec.collected_quantity_q = round(float(collected_quantity_q), 2)
+            inv.transition_reservation(
+                external_ref_id=listing_id,
+                resource_type="listing",
+                new_status="ACTIVE",
+                quantity_q=rec.collected_quantity_q,
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                reason=f"Collected {rec.collected_quantity_q}q into aggregator stock",
             )
-        return rec
+            rec.status = "IN_STOCK"
+            save_listing(rec)
+            if rec.lot_id in self.lots:
+                self.lots[rec.lot_id].status = "COLLECTED"
+                if self.lots[rec.lot_id].is_real_batch:
+                    save_farmer_batch(self.lots[rec.lot_id])
+                self.ledger.append_event(
+                    lot_id=rec.lot_id,
+                    stage="COLLECTED_BY_AGGREGATOR",
+                    details=f"Collected {rec.collected_quantity_q}q {rec.crop} by {rec.aggregator_name}",
+                    ts=self.sim_time_iso,
+                )
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=listing_id,
+                event_type="LISTING_COLLECTED",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                details=f"Collected {rec.collected_quantity_q}q {rec.crop} into stock",
+                lot_id=rec.lot_id,
+            )
+            return rec
 
     def record_listing_sale(self, listing_id: str, sale_price_inr_q: float, buyer_name: str) -> ListingRecord:
-        rec = self.listings.get(listing_id)
-        if rec is None:
-            raise KeyError(f"Listing '{listing_id}' not found")
-        rec.sale_price_inr_q = round(float(sale_price_inr_q), 2)
-        rec.buyer_name = buyer_name.strip()
-        rec.sold_ts = self.sim_time_iso
-        rec.status = "SOLD"
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_listing(rec)
-        if rec.lot_id in self.lots:
-            self.ledger.append_event(
-                lot_id=rec.lot_id,
-                stage="SOLD_BY_AGGREGATOR",
-                details=f"Sold to {rec.buyer_name} at ₹{rec.sale_price_inr_q:.0f}/q",
-                ts=self.sim_time_iso,
+        with inv._TX_LOCK:
+            rec = self.listings.get(listing_id)
+            if rec is None:
+                raise KeyError(f"Listing '{listing_id}' not found")
+            if rec.status == "SOLD":
+                return rec
+            if rec.status not in ("ACCEPTED", "IN_STOCK", "COLLECTED"):
+                raise ValueError(f"Cannot record sale for listing {listing_id} in status '{rec.status}'.")
+            sold_qty = rec.collected_quantity_q if rec.collected_quantity_q is not None else rec.quantity_q
+            inv.transition_reservation(
+                external_ref_id=listing_id,
+                resource_type="listing",
+                new_status="COMPLETED",
+                quantity_q=sold_qty,
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                reason=f"Sold {sold_qty}q to {buyer_name.strip()} at ₹{sale_price_inr_q:.0f}/q",
             )
-        return rec
+            rec.sale_price_inr_q = round(float(sale_price_inr_q), 2)
+            rec.buyer_name = buyer_name.strip()
+            rec.sold_ts = self.sim_time_iso
+            rec.status = "SOLD"
+            save_listing(rec)
+            if rec.lot_id in self.lots:
+                self.lots[rec.lot_id].status = "SOLD"
+                if self.lots[rec.lot_id].is_real_batch:
+                    save_farmer_batch(self.lots[rec.lot_id])
+                self.ledger.append_event(
+                    lot_id=rec.lot_id,
+                    stage="SOLD_BY_AGGREGATOR",
+                    details=f"Sold to {rec.buyer_name} at ₹{rec.sale_price_inr_q:.0f}/q",
+                    ts=self.sim_time_iso,
+                )
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=listing_id,
+                event_type="LISTING_SOLD",
+                actor_id=rec.aggregator_id,
+                actor_role="aggregator",
+                details=f"Sold {sold_qty}q {rec.crop} to {rec.buyer_name} at ₹{rec.sale_price_inr_q:.0f}/q",
+                lot_id=rec.lot_id,
+            )
+            return rec
 
     def _trip_compatibility(self, crop: str, loaded_cargo: List[Dict[str, Any]]) -> tuple[str, str]:
         crops = {c["crop"] for c in loaded_cargo if float(c.get("quantity_q", 0)) > 0}
@@ -1831,6 +2410,8 @@ class ShelfZeroStateManager:
         self._trip_seq += 1
         tid = f"TRIP-{self._trip_seq}"
         load_q = round(sum(c.quantity_q for c in req.loaded_cargo), 2)
+        if load_q > float(req.capacity_q) + 1e-6:
+            raise ValueError(f"Initial cargo load ({load_q}q) exceeds trip capacity ({req.capacity_q}q).")
         raw = {
             "trip_id": tid,
             "owner_id": req.owner_id,
@@ -1849,6 +2430,15 @@ class ShelfZeroStateManager:
             "loaded_cargo": [{"crop": c.crop, "quantity_q": c.quantity_q} for c in req.loaded_cargo],
         }
         self.shared_trips.insert(0, raw)
+        save_shared_trip(raw)
+        wf_store.append_event(
+            entity_type="shared_trip",
+            entity_id=tid,
+            event_type="SHARED_TRIP_CREATED",
+            actor_id=req.owner_id,
+            actor_role="transport",
+            details=f"Shared trip {tid} scheduled: {req.origin_village} -> {req.destination_id} ({req.capacity_q}q cap)",
+        )
         return self._trip_to_view(raw)
 
     def update_shared_trip(self, trip_id: str, req: SharedTripUpdateRequest) -> SharedTripView:
@@ -1870,6 +2460,15 @@ class ShelfZeroStateManager:
             val = getattr(req, field)
             if val is not None:
                 raw[field] = val
+        save_shared_trip(raw)
+        wf_store.append_event(
+            entity_type="shared_trip",
+            entity_id=trip_id,
+            event_type="SHARED_TRIP_UPDATED",
+            actor_id=str(raw.get("owner_id") or "TRN-01"),
+            actor_role="transport",
+            details=f"Updated shared trip {trip_id} ({raw['origin_village']} -> {raw['destination_id']})",
+        )
         return self._trip_to_view(raw)
 
     def get_hub_settings(self, hub_id: str) -> List[StorageCropSetting]:
@@ -1895,8 +2494,7 @@ class ShelfZeroStateManager:
             )
             self.storage_crop_settings[(hub_id, s.crop)] = rec
             updated.append(rec)
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_storage_crop_settings(updated)
+        save_storage_crop_settings(updated)
         return self.get_hub_settings(hub_id)
 
     def get_hub_bookings(self, hub_id: str) -> List[FarmerBookingRecord]:
@@ -1920,6 +2518,24 @@ class ShelfZeroStateManager:
         ]
         return sorted(items, key=lambda x: x.created_ts, reverse=True)
 
+    def check_crop_chamber_compatibility_issue(self, crop: str, chamber: StorageChamber) -> Optional[str]:
+        """Verify biological safety of placing `crop` into `chamber` (temperature, ethylene, odor)."""
+        crop_cfg = self.crops_cfg.get(crop, {})
+        if crop == "tomato" and chamber.temp_c < 10.0:
+            return f"Chilling injury risk for stored Tomatoes ({chamber.temp_c}°C < 10°C)."
+        crops_present = {self.lots[lid].crop for lid in chamber.lot_ids if lid in self.lots}
+        for existing_c in crops_present:
+            if existing_c == crop:
+                continue
+            ex_cfg = self.crops_cfg.get(existing_c, {})
+            if (crop_cfg.get("ethylene_producer") and ex_cfg.get("ethylene_sensitive")) or (
+                crop_cfg.get("ethylene_sensitive") and ex_cfg.get("ethylene_producer")
+            ):
+                return "Ethylene conflict: Tomato (ethylene producer) co-stored with Potato (ethylene sensitive — induces sprouting)."
+            if crop_cfg.get("strong_odor") or ex_cfg.get("strong_odor"):
+                return "Odor contamination risk: Onion (strong odor) sharing airspace with other crops."
+        return None
+
     def get_storage_options(self, crop: str, quantity_q: float) -> List[StorageOptionView]:
         tier_cost = {
             t["tier_id"]: float(t.get("cost_inr_per_q_day") or 0.0)
@@ -1930,60 +2546,61 @@ class ShelfZeroStateManager:
         unit: str = "week" if is_tomato else "month"
         farm_lat, farm_lng = 20.1670, 73.9810
 
-        options: List[StorageOptionView] = []
+        options: List[tuple[StorageOptionView, bool]] = []
         for hub in self.hubs:
             setting = self.storage_crop_settings.get((hub.hub_id, crop))
             if setting is not None and not setting.accepted:
                 continue
             dist_km = round(max(1.5, haversine_km(farm_lat, farm_lng, hub.lat, hub.lng) * 1.2), 1)
             for ch in hub.chambers:
-                free_q = round(max(0.0, ch.capacity_q - ch.occupied_q), 2)
+                reserved_q = round(inv.get_chamber_reserved_qty(ch.chamber_id), 2)
+                free_q = round(max(0.0, ch.capacity_q - ch.occupied_q - reserved_q), 2)
                 daily_rate = tier_cost.get(ch.storage_tier, 8.5)
                 unit_price = setting.price_inr_per_q if setting is not None else round(daily_rate * mult, 2)
                 eff_unit = setting.price_unit if setting is not None else unit
                 total_batch_price = round(unit_price * quantity_q, 2)
                 fits = free_q >= quantity_q
-                temp_ok = not (is_tomato and ch.temp_c < 10.0)
+                compat_issue = self.check_crop_chamber_compatibility_issue(crop, ch)
+                compat_ok = compat_issue is None
                 fit_score = round(
                     (100.0 if fits else 20.0)
-                    + (40.0 if temp_ok else -60.0)
+                    + (40.0 if compat_ok else -80.0)
                     - dist_km * 0.8
                     - (unit_price / mult) * 0.5,
                     2,
                 )
                 reason = (
                     f"{ch.temp_c}°C, {free_q}q free, {dist_km} km away"
-                    if temp_ok
-                    else f"Too cold ({ch.temp_c}°C) for tomatoes"
+                    if compat_ok
+                    else str(compat_issue)
                 )
-                options.append(
-                    StorageOptionView(
-                        hub_id=hub.hub_id,
-                        hub_name=hub.name,
-                        block=hub.block,
-                        chamber_id=ch.chamber_id,
-                        chamber_name=ch.name,
-                        storage_tier=ch.storage_tier,
-                        distance_km=dist_km,
-                        free_q=free_q,
-                        capacity_q=ch.capacity_q,
-                        temp_c=ch.temp_c,
-                        rh_pct=ch.rh_pct,
-                        price=unit_price,
-                        price_unit=eff_unit,  # type: ignore[arg-type]
-                        total_batch_price=total_batch_price,
-                        fit_score=fit_score,
-                        recommended=False,
-                        reason=reason,
-                    )
+                view = StorageOptionView(
+                    hub_id=hub.hub_id,
+                    hub_name=hub.name,
+                    block=hub.block,
+                    chamber_id=ch.chamber_id,
+                    chamber_name=ch.name,
+                    storage_tier=ch.storage_tier,
+                    distance_km=dist_km,
+                    free_q=free_q,
+                    capacity_q=ch.capacity_q,
+                    temp_c=ch.temp_c,
+                    rh_pct=ch.rh_pct,
+                    price=unit_price,
+                    price_unit=eff_unit,  # type: ignore[arg-type]
+                    total_batch_price=total_batch_price,
+                    fit_score=fit_score,
+                    recommended=False,
+                    reason=reason,
                 )
+                options.append((view, compat_ok))
 
-        options.sort(key=lambda o: (-o.fit_score, o.distance_km))
-        for opt in options:
-            if opt.free_q >= quantity_q and not (is_tomato and opt.temp_c < 10.0):
-                opt.recommended = True
+        options.sort(key=lambda pair: (-pair[0].fit_score, pair[0].distance_km))
+        for view, compat_ok in options:
+            if view.free_q >= quantity_q and compat_ok:
+                view.recommended = True
                 break
-        return options
+        return [view for view, _ in options]
 
     def release_storage_slot(self, lot_id: str, chamber_id: str, quantity_q: float = 0.0) -> StorageChamber:
         chamber = self._find_chamber(chamber_id)
@@ -2001,7 +2618,7 @@ class ShelfZeroStateManager:
                 details=f"Released from {chamber.name}",
                 ts=self.sim_time_iso,
             )
-            if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
+            if lot.is_real_batch:
                 save_farmer_batch(lot)
         else:
             chamber.occupied_q = round(max(0.0, chamber.occupied_q - quantity_q), 2)
@@ -2060,58 +2677,101 @@ class ShelfZeroStateManager:
         requester_id: Optional[str] = None,
         listing_id: Optional[str] = None,
     ) -> FarmerBookingRecord:
-        (
-            res_lot_id,
-            res_farmer_id,
-            res_req_id,
-            res_req_name,
-            res_req_phone,
-            res_pickup,
-            res_crop,
-            res_qty,
-        ) = self._resolve_booking_target(lot_id, listing_id, requester_type, requester_id, farmer_id)
+        with inv._TX_LOCK:
+            (
+                res_lot_id,
+                res_farmer_id,
+                res_req_id,
+                res_req_name,
+                res_req_phone,
+                res_pickup,
+                res_crop,
+                res_qty,
+            ) = self._resolve_booking_target(lot_id, listing_id, requester_type, requester_id, farmer_id)
 
-        ch = self._find_chamber(chamber_id)
-        if ch is None:
-            raise KeyError(f"Chamber '{chamber_id}' not found")
-        hub = next((h for h in self.hubs if any(c.chamber_id == chamber_id for c in h.chambers)), None)
-        free_q = ch.capacity_q - ch.occupied_q
-        if free_q < res_qty:
-            raise ValueError(f"Not enough free space in {ch.name}: {free_q}q free < {res_qty}q needed")
+            ch = self._find_chamber(chamber_id)
+            if ch is None:
+                raise KeyError(f"Chamber '{chamber_id}' not found")
+            hub = next((h for h in self.hubs if any(c.chamber_id == chamber_id for c in h.chambers)), None)
+            if hub is not None:
+                setting = self.storage_crop_settings.get((hub.hub_id, res_crop))
+                if setting is not None and not setting.accepted:
+                    raise ValueError(f"{hub.name} is currently not accepting {res_crop}.")
+            compat_issue = self.check_crop_chamber_compatibility_issue(res_crop, ch)
+            if compat_issue:
+                raise ValueError(compat_issue)
 
-        self._booking_seq += 1
-        bid = f"FBK-{self._booking_seq}"
-        rec = FarmerBookingRecord(
-            booking_id=bid,
-            type="storage",
-            lot_id=res_lot_id,
-            farmer_id=res_farmer_id,
-            requester_type=requester_type,  # type: ignore[arg-type]
-            requester_id=res_req_id,
-            requester_name=res_req_name,
-            requester_phone=res_req_phone,
-            pickup_location=res_pickup,
-            hub_id=hub.hub_id if hub else "",
-            provider_id=ch.chamber_id,
-            provider_name=ch.name,
-            crop=res_crop,  # type: ignore[arg-type]
-            quantity_q=res_qty,
-            duration_days=duration_days,
-            status="REQUESTED",
-            created_ts=self.sim_time_iso,
-        )
-        # Note: REQUESTED does NOT change chamber occupancy yet
-        self.farmer_bookings[bid] = rec
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_booking(rec)
-        if res_lot_id in self.lots:
-            self.ledger.append_event(
+            reserved_q = inv.get_chamber_reserved_qty(ch.chamber_id)
+            free_q = ch.capacity_q - ch.occupied_q - reserved_q
+            if free_q < res_qty - 1e-6:
+                raise ValueError(f"Not enough free space in {ch.name}: {max(0.0, free_q):.1f}q free < {res_qty}q needed")
+
+            self._booking_seq += 1
+            bid = f"FBK-{self._booking_seq}"
+            if res_lot_id in self.lots:
+                lot_obj = self.lots[res_lot_id]
+                inv.ensure_inventory_lot(
+                    lot_id=lot_obj.lot_id,
+                    farmer_id=lot_obj.farmer_id,
+                    crop=lot_obj.crop,
+                    grade=lot_obj.grade,
+                    quantity_q=lot_obj.quantity_q,
+                    location=lot_obj.location.node_id,
+                    status=lot_obj.status,
+                )
+            inv.reserve_inventory_resource(
                 lot_id=res_lot_id,
-                stage="STORAGE_BOOKING_REQUESTED",
-                details=f"Requested {res_qty}q in {ch.name} for {duration_days} days",
-                ts=self.sim_time_iso,
+                resource_type="storage_chamber",
+                resource_id=ch.chamber_id,
+                quantity_q=res_qty,
+                requester_id=res_req_id,
+                requester_role=requester_type,
+                status="REQUESTED",
+                external_ref_id=bid,
+                resource_capacity_q=ch.capacity_q,
+                resource_occupied_q=ch.occupied_q,
+                reason=f"Requested {res_qty}q in {ch.name} for {duration_days} days",
             )
-        return rec
+            rec = FarmerBookingRecord(
+                booking_id=bid,
+                type="storage",
+                lot_id=res_lot_id,
+                farmer_id=res_farmer_id,
+                requester_type=requester_type,  # type: ignore[arg-type]
+                requester_id=res_req_id,
+                requester_name=res_req_name,
+                requester_phone=res_req_phone,
+                pickup_location=res_pickup,
+                hub_id=hub.hub_id if hub else "",
+                provider_id=ch.chamber_id,
+                provider_name=ch.name,
+                crop=res_crop,  # type: ignore[arg-type]
+                quantity_q=res_qty,
+                duration_days=duration_days,
+                status="REQUESTED",
+                created_ts=self.sim_time_iso,
+            )
+            # Note: REQUESTED reserves ch.reserved_q atomically without changing ch.occupied_q until STORED
+            self.farmer_bookings[bid] = rec
+            save_booking(rec)
+            self._refresh_chamber_diagnostics()
+            if res_lot_id in self.lots:
+                self.ledger.append_event(
+                    lot_id=res_lot_id,
+                    stage="STORAGE_BOOKING_REQUESTED",
+                    details=f"Requested {res_qty}q in {ch.name} for {duration_days} days",
+                    ts=self.sim_time_iso,
+                )
+            wf_store.append_event(
+                entity_type="storage_booking",
+                entity_id=bid,
+                event_type="STORAGE_BOOKING_REQUESTED",
+                actor_id=res_req_id,
+                actor_role=requester_type,
+                details=f"Requested {res_qty}q storage in {ch.name} ({duration_days}d)",
+                lot_id=res_lot_id,
+            )
+            return rec
 
     def create_transport_booking(
         self,
@@ -2122,72 +2782,114 @@ class ShelfZeroStateManager:
         requester_id: Optional[str] = None,
         listing_id: Optional[str] = None,
     ) -> FarmerBookingRecord:
-        (
-            res_lot_id,
-            res_farmer_id,
-            res_req_id,
-            res_req_name,
-            res_req_phone,
-            res_pickup,
-            res_crop,
-            res_qty,
-        ) = self._resolve_booking_target(lot_id, listing_id, requester_type, requester_id, farmer_id)
+        with inv._TX_LOCK:
+            (
+                res_lot_id,
+                res_farmer_id,
+                res_req_id,
+                res_req_name,
+                res_req_phone,
+                res_pickup,
+                res_crop,
+                res_qty,
+            ) = self._resolve_booking_target(lot_id, listing_id, requester_type, requester_id, farmer_id)
 
-        trip = next((t for t in self.shared_trips if t["trip_id"] == trip_id), None)
-        if trip is None:
-            raise KeyError(f"Trip '{trip_id}' not found")
-        free_q = float(trip["capacity_q"]) - float(trip["load_q"])
-        if free_q < res_qty:
-            raise ValueError(f"Not enough space on {trip_id}: {free_q:.1f}q free < {res_qty:.1f}q needed")
-
-        # Space on a trip is held at REQUESTED
-        trip["load_q"] = round(float(trip["load_q"]) + res_qty, 2)
-        trip.setdefault("loaded_cargo", []).append({"crop": res_crop, "quantity_q": res_qty})
-
-        self._booking_seq += 1
-        bid = f"FBK-{self._booking_seq}"
-        rec = FarmerBookingRecord(
-            booking_id=bid,
-            type="transport",
-            lot_id=res_lot_id,
-            farmer_id=res_farmer_id,
-            requester_type=requester_type,  # type: ignore[arg-type]
-            requester_id=res_req_id,
-            requester_name=res_req_name,
-            requester_phone=res_req_phone,
-            pickup_location=res_pickup,
-            hub_id="",
-            provider_id=trip_id,
-            provider_name=f"{trip['origin_village']} → {trip['destination_id']}",
-            crop=res_crop,  # type: ignore[arg-type]
-            quantity_q=res_qty,
-            duration_days=None,
-            status="REQUESTED",
-            created_ts=self.sim_time_iso,
-        )
-        self.farmer_bookings[bid] = rec
-        if "PYTEST_CURRENT_TEST" not in os.environ:
-            save_booking(rec)
-        if res_lot_id in self.lots:
-            lot = self.lots[res_lot_id]
-            trip_price_q = float(trip.get("price_inr_per_q", 200.0))
-            if lot.expected_price_inr_q and lot.expected_price_inr_q > 0:
-                lot.shelfzero_net_inr = round(
-                    max(0.0, (lot.expected_price_inr_q - trip_price_q) * lot.quantity_q), 2
+            trip = next((t for t in self.shared_trips if t["trip_id"] == trip_id), None)
+            if trip is None:
+                raise KeyError(f"Trip '{trip_id}' not found")
+            active_trip_res_q = sum(
+                r.quantity_q
+                for r in inv.list_reservations(
+                    resource_type="transport_trip", resource_id=trip_id, active_only=True
                 )
-            elif lot.shelfzero_net_inr > 0:
-                lot.shelfzero_net_inr = round(
-                    max(0.0, lot.shelfzero_net_inr + (200.0 - trip_price_q) * lot.quantity_q), 2
-                )
-            if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
-                save_farmer_batch(lot)
-            self.ledger.append_event(
-                lot_id=res_lot_id,
-                stage="SHARED_TRUCK_REQUESTED",
-                details=f"Requested {res_qty}q on shared truck {trip_id} ({trip['driver_name']})",
-                ts=self.sim_time_iso,
             )
-        return rec
+            base_load_q = max(0.0, float(trip["load_q"]) - active_trip_res_q)
+            free_q = float(trip["capacity_q"]) - float(trip["load_q"])
+            if free_q < res_qty - 1e-6:
+                raise ValueError(f"Not enough space on {trip_id}: {max(0.0, free_q):.1f}q free < {res_qty:.1f}q needed")
+
+            self._booking_seq += 1
+            bid = f"FBK-{self._booking_seq}"
+            if res_lot_id in self.lots:
+                lot_obj = self.lots[res_lot_id]
+                inv.ensure_inventory_lot(
+                    lot_id=lot_obj.lot_id,
+                    farmer_id=lot_obj.farmer_id,
+                    crop=lot_obj.crop,
+                    grade=lot_obj.grade,
+                    quantity_q=lot_obj.quantity_q,
+                    location=lot_obj.location.node_id,
+                    status=lot_obj.status,
+                )
+            inv.reserve_inventory_resource(
+                lot_id=res_lot_id,
+                resource_type="transport_trip",
+                resource_id=trip_id,
+                quantity_q=res_qty,
+                requester_id=res_req_id,
+                requester_role=requester_type,
+                status="REQUESTED",
+                external_ref_id=bid,
+                resource_capacity_q=float(trip["capacity_q"]),
+                resource_occupied_q=base_load_q,
+                reason=f"Booked {res_qty}q on shared trip {trip_id}",
+            )
+
+            # Space on a trip is held at REQUESTED
+            trip["load_q"] = round(float(trip["load_q"]) + res_qty, 2)
+            trip.setdefault("loaded_cargo", []).append({"crop": res_crop, "quantity_q": res_qty})
+            save_shared_trip(trip)
+
+            rec = FarmerBookingRecord(
+                booking_id=bid,
+                type="transport",
+                lot_id=res_lot_id,
+                farmer_id=res_farmer_id,
+                requester_type=requester_type,  # type: ignore[arg-type]
+                requester_id=res_req_id,
+                requester_name=res_req_name,
+                requester_phone=res_req_phone,
+                pickup_location=res_pickup,
+                hub_id="",
+                provider_id=trip_id,
+                provider_name=f"{trip['origin_village']} → {trip['destination_id']}",
+                crop=res_crop,  # type: ignore[arg-type]
+                quantity_q=res_qty,
+                duration_days=None,
+                status="REQUESTED",
+                created_ts=self.sim_time_iso,
+            )
+            self.farmer_bookings[bid] = rec
+            save_booking(rec)
+            if res_lot_id in self.lots:
+                lot = self.lots[res_lot_id]
+                trip_price_q = float(trip.get("price_inr_per_q", 200.0))
+                if lot.expected_price_inr_q and lot.expected_price_inr_q > 0:
+                    lot.shelfzero_net_inr = round(
+                        max(0.0, (lot.expected_price_inr_q - trip_price_q) * lot.quantity_q), 2
+                    )
+                elif lot.shelfzero_net_inr > 0:
+                    lot.shelfzero_net_inr = round(
+                        max(0.0, lot.shelfzero_net_inr + (200.0 - trip_price_q) * lot.quantity_q), 2
+                    )
+                if lot.is_real_batch:
+                    save_farmer_batch(lot)
+                self.ledger.append_event(
+                    lot_id=res_lot_id,
+                    stage="SHARED_TRUCK_REQUESTED",
+                    details=f"Requested {res_qty}q on shared truck {trip_id} ({trip['driver_name']})",
+                    ts=self.sim_time_iso,
+                )
+            wf_store.append_event(
+                entity_type="transport_booking",
+                entity_id=bid,
+                event_type="SHARED_TRUCK_REQUESTED",
+                actor_id=res_req_id,
+                actor_role=requester_type,
+                details=f"Requested {res_qty}q on {trip_id} ({trip['origin_village']} -> {trip['destination_id']})",
+                lot_id=res_lot_id,
+            )
+            return rec
 
     def _restore_trip_space(self, trip_id: str, crop: str, quantity_q: float) -> None:
         trip = next((t for t in self.shared_trips if t["trip_id"] == trip_id), None)
@@ -2199,6 +2901,7 @@ class ShelfZeroStateManager:
             if cargo[idx].get("crop") == crop and abs(float(cargo[idx].get("quantity_q", 0)) - quantity_q) < 0.01:
                 cargo.pop(idx)
                 break
+        save_shared_trip(trip)
 
     def update_booking_status(
         self,
@@ -2206,47 +2909,142 @@ class ShelfZeroStateManager:
         status: str,
         farmer_id: Optional[str] = None,
     ) -> FarmerBookingRecord:
-        rec = self.farmer_bookings.get(booking_id)
-        if rec is None:
-            raise KeyError(f"Booking '{booking_id}' not found")
-        if farmer_id is not None:
-            self.assert_lot_owner(rec.lot_id, farmer_id)
-        valid_storage = {"REQUESTED", "STORED", "TAKEN_OUT", "REJECTED"}
-        valid_transport = {"REQUESTED", "BOOKED", "IN_TRANSIT", "DELIVERED", "REJECTED"}
-        allowed = valid_storage if rec.type == "storage" else valid_transport
-        if status not in allowed:
-            raise ValueError(f"Invalid status '{status}' for {rec.type} booking.")
+        with inv._TX_LOCK:
+            rec = self.farmer_bookings.get(booking_id)
+            if rec is None:
+                raise KeyError(f"Booking '{booking_id}' not found")
+            if farmer_id is not None:
+                self.assert_lot_owner(rec.lot_id, farmer_id)
+            valid_storage = {"REQUESTED", "STORED", "TAKEN_OUT", "REJECTED"}
+            valid_transport = {"REQUESTED", "BOOKED", "IN_TRANSIT", "DELIVERED", "REJECTED"}
+            allowed = valid_storage if rec.type == "storage" else valid_transport
+            if status not in allowed:
+                raise ValueError(f"Invalid status '{status}' for {rec.type} booking.")
 
-        prev_status = rec.status
-        rec.status = status  # type: ignore[assignment]
-        if rec.type == "storage":
-            if status == "STORED":
-                if rec.lot_id in self.lots:
-                    self.book_storage_slot(rec.lot_id, rec.provider_id)
-                else:
-                    ch = self._find_chamber(rec.provider_id)
-                    if ch:
-                        ch.occupied_q = round(min(ch.capacity_q, ch.occupied_q + rec.quantity_q), 2)
-            elif status == "TAKEN_OUT":
-                self.release_storage_slot(rec.lot_id, rec.provider_id, rec.quantity_q)
-        else:
-            if status == "REJECTED" and prev_status != "REJECTED":
-                self._restore_trip_space(rec.provider_id, rec.crop, rec.quantity_q)
-            elif status in ("IN_TRANSIT", "DELIVERED") and rec.lot_id in self.lots:
-                lot = self.lots[rec.lot_id]
-                lot.status = status
-                self.ledger.append_event(
-                    lot_id=lot.lot_id,
-                    stage=status,
-                    details=f"Shared truck {rec.provider_id} marked {status.lower().replace('_', ' ')}",
-                    ts=self.sim_time_iso,
-                )
-                if lot.is_real_batch and "PYTEST_CURRENT_TEST" not in os.environ:
-                    save_farmer_batch(lot)
+            prev_status = rec.status
+            if prev_status == status:
+                return rec
+            if prev_status in ("REJECTED", "TAKEN_OUT", "DELIVERED") and status != prev_status:
+                raise ValueError(f"Booking '{booking_id}' is already finalized in status '{prev_status}'.")
 
-        if "PYTEST_CURRENT_TEST" not in os.environ:
+            rec.status = status  # type: ignore[assignment]
+            if rec.type == "storage":
+                if status == "STORED":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="storage_chamber",
+                        new_status="ACTIVE",
+                        actor_id=rec.hub_id or rec.provider_id,
+                        actor_role="storage",
+                        reason=f"Checked in {rec.quantity_q}q into {rec.provider_id}",
+                    )
+                    if rec.lot_id in self.lots:
+                        self.book_storage_slot(rec.lot_id, rec.provider_id)
+                    else:
+                        ch = self._find_chamber(rec.provider_id)
+                        if ch:
+                            ch.occupied_q = round(min(ch.capacity_q, ch.occupied_q + rec.quantity_q), 2)
+                elif status == "TAKEN_OUT":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="storage_chamber",
+                        new_status="COMPLETED",
+                        actor_id=rec.hub_id or rec.provider_id,
+                        actor_role="storage",
+                        reason=f"Checked out {rec.quantity_q}q from {rec.provider_id}",
+                    )
+                    self.release_storage_slot(rec.lot_id, rec.provider_id, rec.quantity_q)
+                elif status == "REJECTED":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="storage_chamber",
+                        new_status="REJECTED",
+                        actor_id=rec.hub_id or rec.provider_id,
+                        actor_role="storage",
+                        reason=f"Storage booking {booking_id} rejected/cancelled",
+                    )
+                self._refresh_chamber_diagnostics()
+            else:
+                if status == "BOOKED":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="transport_trip",
+                        new_status="CONFIRMED",
+                        actor_id=rec.provider_id,
+                        actor_role="transport",
+                        reason=f"Shared trip {rec.provider_id} confirmed booking {booking_id}",
+                    )
+                elif status == "REJECTED":
+                    if prev_status != "REJECTED":
+                        inv.transition_reservation(
+                            external_ref_id=booking_id,
+                            resource_type="transport_trip",
+                            new_status="REJECTED",
+                            actor_id=rec.provider_id,
+                            actor_role="transport",
+                            reason=f"Transport booking {booking_id} rejected/cancelled",
+                        )
+                        self._restore_trip_space(rec.provider_id, rec.crop, rec.quantity_q)
+                elif status == "IN_TRANSIT":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="transport_trip",
+                        new_status="ACTIVE",
+                        actor_id=rec.provider_id,
+                        actor_role="transport",
+                        reason=f"In transit on {rec.provider_id}",
+                    )
+                    inv.record_dispatch_and_delivery(
+                        lot_id=rec.lot_id,
+                        phase="DISPATCHED",
+                        qty_q=rec.quantity_q,
+                        actor_id=rec.provider_id,
+                        actor_role="transport",
+                        location=rec.provider_id,
+                    )
+                elif status == "DELIVERED":
+                    inv.transition_reservation(
+                        external_ref_id=booking_id,
+                        resource_type="transport_trip",
+                        new_status="COMPLETED",
+                        actor_id=rec.provider_id,
+                        actor_role="transport",
+                        reason=f"Delivered by {rec.provider_id}",
+                    )
+                    inv.record_dispatch_and_delivery(
+                        lot_id=rec.lot_id,
+                        phase="DELIVERED",
+                        qty_q=rec.quantity_q,
+                        actor_id=rec.provider_id,
+                        actor_role="transport",
+                        location=rec.provider_name or rec.provider_id,
+                        received_qty_q=rec.quantity_q,
+                    )
+                    self._restore_trip_space(rec.provider_id, rec.crop, rec.quantity_q)
+
+                if status in ("IN_TRANSIT", "DELIVERED") and rec.lot_id in self.lots:
+                    lot = self.lots[rec.lot_id]
+                    lot.status = status
+                    self.ledger.append_event(
+                        lot_id=lot.lot_id,
+                        stage=status,
+                        details=f"Shared truck {rec.provider_id} marked {status.lower().replace('_', ' ')}",
+                        ts=self.sim_time_iso,
+                    )
+                    if lot.is_real_batch:
+                        save_farmer_batch(lot)
+
+            wf_store.append_event(
+                entity_type="storage_booking" if rec.type == "storage" else "transport_booking",
+                entity_id=booking_id,
+                event_type=f"{rec.type.upper()}_{status}",
+                actor_id=rec.hub_id or rec.provider_id,
+                actor_role="storage" if rec.type == "storage" else "transport",
+                details=f"{rec.type.capitalize()} booking {booking_id} updated to {status} ({rec.quantity_q}q {rec.crop})",
+                lot_id=rec.lot_id,
+            )
             save_booking(rec)
-        return rec
+            return rec
 
     def get_farmer_activity(self, farmer_id: Optional[str] = None) -> List[FarmerActivityItem]:
         items: List[FarmerActivityItem] = []
@@ -2290,5 +3088,38 @@ class ShelfZeroStateManager:
                     updated_ts=bkg.created_ts,
                 )
             )
+        for col in wf_store.list_collection_requests(farmer_id=farmer_id):
+            items.append(
+                FarmerActivityItem(
+                    kind="collection",
+                    lot_id=col.lot_id,
+                    label=f"Collection {col.accepted_qty_q or col.requested_qty_q}q {col.crop} · {col.aggregator_id}",
+                    status=col.status,
+                    updated_ts=col.updated_at,
+                )
+            )
+        for sb in wf_store.list_storage_bookings(farmer_id=farmer_id):
+            items.append(
+                FarmerActivityItem(
+                    kind="storage",
+                    lot_id=sb.lot_id,
+                    label=f"{sb.requested_qty_q}q {sb.crop} · {sb.chamber_id} ({sb.duration_days}d)",
+                    status=sb.status,
+                    updated_ts=sb.updated_at,
+                )
+            )
+        for stl in wf_store.list_settlements(farmer_id=farmer_id):
+            for sh in stl.farmer_shares:
+                if farmer_id and sh.farmer_id != farmer_id:
+                    continue
+                items.append(
+                    FarmerActivityItem(
+                        kind="settlement",
+                        lot_id=sh.lot_id,
+                        label=f"Settlement ₹{sh.net_due_inr:,.0f} net · {stl.buyer_name} ({sh.qty_q}q)",
+                        status=stl.status,
+                        updated_ts=stl.updated_at,
+                    )
+                )
         items.sort(key=lambda x: x.updated_ts, reverse=True)
         return items

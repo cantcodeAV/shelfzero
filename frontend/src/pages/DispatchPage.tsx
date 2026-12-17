@@ -5,11 +5,15 @@ import { useDispatchPooling, useLotDecisions, useShelfZeroState } from '../hooks
 import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
 
 export const DispatchPage: React.FC = () => {
-  const { lots, productRole } = useShelfZeroState();
-
+  const { productRole } = useShelfZeroState();
   if (productRole === 'farmer') {
     return <FarmerTransportView />;
   }
+  return <DispatchOperationsView />;
+};
+
+const DispatchOperationsView: React.FC = () => {
+  const { lots } = useShelfZeroState();
   const [selectedLotId, setSelectedLotId] = useState<string>(lots[0]?.lot_id ?? '');
   const [holdDays, setHoldDays] = useState<number>(3);
   const [showUnsafeOptions, setShowUnsafeOptions] = useState<boolean>(false);

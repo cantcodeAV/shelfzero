@@ -3,7 +3,7 @@ export type GradeType = 'A' | 'B' | 'C';
 export type StorageTierType = 'ambient' | 'zecc' | 'evaporative' | 'solar' | 'cold' | 'reefer';
 export type RiskStatusType = 'GREEN' | 'AMBER' | 'RED';
 export type CrisisType = 'compressor_fail' | 'door_open' | 'highway_jam' | 'ethylene_alert';
-export type ProductRole = 'farmer' | 'aggregator' | 'storage' | 'transport' | 'operator';
+export type ProductRole = 'farmer' | 'aggregator' | 'buyer' | 'storage' | 'transport' | 'operator';
 export type UserRole =
   | ProductRole
   | 'storage_owner'
@@ -19,6 +19,9 @@ export interface FarmerProfile {
   farmer_name: string;
   village: string;
   email?: string;
+  role?: ProductRole;
+  org_id?: string;
+  is_demo?: boolean;
 }
 
 export interface FarmerAuthResponse {
@@ -26,6 +29,9 @@ export interface FarmerAuthResponse {
   farmer_name: string;
   email: string;
   village: string;
+  role?: ProductRole;
+  org_id?: string;
+  is_demo?: boolean;
   access_token: string | null;
   provider: 'supabase' | 'local_sqlite' | string;
   requires_email_confirmation: boolean;
@@ -35,6 +41,8 @@ export interface AuthConfigResponse {
   provider: string;
   supabase_configured: boolean;
   demo_accounts_enabled: boolean;
+  demo_mode_enabled?: boolean;
+  demo_password_configured?: boolean;
 }
 
 export interface Location {
@@ -94,6 +102,8 @@ export interface Lot {
   is_real_batch?: boolean;
   expected_price_inr_q?: number | null;
   village?: string;
+  parent_lot_id?: string | null;
+  root_lot_id?: string | null;
   telemetry_history: TelemetryPoint[];
 }
 
@@ -128,6 +138,8 @@ export interface StorageChamber {
   storage_tier: StorageTierType;
   capacity_q: number;
   occupied_q: number;
+  reserved_q?: number;
+  available_q?: number;
   temp_c: number;
   rh_pct: number;
   door_open_sec: number;
@@ -559,6 +571,9 @@ export interface StorageBookRequest {
 export interface VoiceParseResponse {
   model: string;
   text: string;
+  language?: string;
+  requires_confirmation?: boolean;
+  confirmation_prompt?: string | Record<string, string>;
   slots: {
     crop: CropType | null;
     raw_qty: number | null;
@@ -573,26 +588,12 @@ export interface VoiceTranscribeResponse {
   model: string;
   transcript: string;
   detected_language: string;
-  slots: VoiceParseResponse['slots'];
-}
-
-export interface VoiceParseResponse {
-  model: string;
-  text: string;
-  slots: {
-    crop: CropType | null;
-    raw_qty: number | null;
-    unit: string | null;
-    qty_quintals: number | null;
-    mandi: string | null;
-    intent: string | null;
-  };
-}
-
-export interface VoiceTranscribeResponse {
-  model: string;
-  transcript: string;
-  detected_language: string;
+  requires_confirmation?: boolean;
+  confirmation_prompt?: string | Record<string, string>;
+  accuracy_guard_triggered?: boolean;
+  requires_typed_input?: boolean;
+  error_message?: string | null;
+  fallback_mode?: string;
   slots: VoiceParseResponse['slots'];
 }
 
@@ -921,6 +922,8 @@ export interface OperatorOverviewResponse {
     open_incidents: number;
     pending_settlements_inr: number;
     storage_utilization_pct: number;
+    open_buyer_demands?: number;
+    active_listings?: number;
   };
   action_queue: OperatorQueueItem[];
   collections: CollectionRequestRecord[];
@@ -931,6 +934,7 @@ export interface OperatorOverviewResponse {
   trips: TransportTripRecord[];
   settlements: SettlementRecord[];
   incidents: OperatorIncidentRecord[];
+  recent_events?: WorkflowEventRecord[];
 }
 
 export interface AggregatorInfo {
@@ -1045,9 +1049,449 @@ export interface StorageOptionView {
 }
 
 export interface FarmerActivityItem {
-  kind: 'plan' | 'listing' | 'storage' | 'transport';
+  kind: 'plan' | 'listing' | 'storage' | 'transport' | 'collection' | 'consignment' | 'settlement' | 'buyer_order' | 'inventory';
   lot_id: string;
   label: string;
   status: string;
   updated_ts: string;
+}
+
+export interface BuyerDemandRecord {
+  demand_id: string;
+  buyer_id: string;
+  buyer_name: string;
+  crop: string;
+  grade: string;
+  qty_q: number;
+  max_price_inr_q: number;
+  destination_id: string;
+  needed_by: string;
+  notes: string;
+  status: 'OPEN' | 'MATCHED' | 'FULFILLED' | 'CANCELLED' | string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InventoryLotRecord {
+  lot_id: string;
+  parent_lot_id?: string | null;
+  root_lot_id: string;
+  farmer_id: string;
+  org_id: string;
+  crop: string;
+  grade: string;
+  unit: string;
+  harvested_qty_q: number;
+  available_qty_q: number;
+  reserved_qty_q: number;
+  allocated_qty_q: number;
+  dispatched_qty_q: number;
+  sold_qty_q: number;
+  spoilage_loss_q: number;
+  returned_qty_q: number;
+  current_location: string;
+  inventory_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InventoryMovementRecord {
+  movement_id: string;
+  lot_id: string;
+  parent_lot_id?: string | null;
+  reservation_id?: string | null;
+  plan_group_id?: string | null;
+  movement_type: string;
+  qty_delta_q: number;
+  before_available_q: number;
+  after_available_q: number;
+  before_reserved_q: number;
+  after_reserved_q: number;
+  before_allocated_q: number;
+  after_allocated_q: number;
+  before_dispatched_q: number;
+  after_dispatched_q: number;
+  before_sold_q: number;
+  after_sold_q: number;
+  before_spoilage_q: number;
+  after_spoilage_q: number;
+  location: string;
+  actor_id: string;
+  actor_role: string;
+  reason: string;
+  idempotency_key?: string | null;
+  created_at: string;
+}
+
+export interface ReservationRecord {
+  reservation_id: string;
+  plan_group_id: string;
+  lot_id: string;
+  resource_type: string;
+  resource_id: string;
+  external_ref_id: string;
+  requester_id: string;
+  requester_role: string;
+  quantity_q: number;
+  status: string;
+  idempotency_key?: string | null;
+  reason: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InventoryLotDetailResponse {
+  lot: InventoryLotRecord;
+  movements: InventoryMovementRecord[];
+  reservations: ReservationRecord[];
+}
+
+export interface LotInspectionRecord {
+  inspection_id: string;
+  lot_id: string;
+  inspector_id: string;
+  inspector_role: string;
+  grade: string;
+  defects: string[];
+  edible_ok: boolean;
+  processing_ok: boolean;
+  feed_ok: boolean;
+  temp_c?: number | null;
+  rh_pct?: number | null;
+  notes: string;
+  source: string;
+  evidence_ref: string;
+  created_at: string;
+}
+
+export interface LotIntelligenceProfile {
+  lot_id: string;
+  parent_lot_id?: string | null;
+  root_lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  org_id: string;
+  crop: CropType;
+  variety: string;
+  grade: GradeType;
+  harvest_ts: string;
+  harvest_age_hours: number;
+  current_location: string;
+  status: string;
+  inventory: {
+    unit: string;
+    harvested_qty_q: number;
+    available_qty_q: number;
+    reserved_qty_q: number;
+    allocated_qty_q: number;
+    dispatched_qty_q: number;
+    sold_qty_q: number;
+    spoilage_loss_q: number;
+    returned_qty_q: number;
+    inventory_status: string;
+  };
+  freshness: {
+    risk_status: RiskStatusType;
+    rsl_hours_estimated: number;
+    effective_rsl_hours_estimated: number;
+    acceleration_factor_modeled: number;
+    spoilage_pct_modeled: number;
+    deterioration_explanation: string;
+    biological_hazards: string[];
+  };
+  environment: {
+    storage_tier: StorageTierType;
+    chamber_id?: string | null;
+    temp_c: number;
+    rh_pct: number;
+    ethylene_exposure_ppm: number;
+    door_open_sec: number;
+    sensor_excursion: boolean;
+    telemetry_history: TelemetryPoint[];
+  };
+  fefo_priority: {
+    rank: number | null;
+    total_active_lots: number;
+    priority_label: string;
+  };
+  safety_eligibility: {
+    human_edible_eligible: boolean;
+    processing_eligible: boolean;
+    feed_eligible: boolean;
+    safety_tier: string;
+    latest_inspection_id?: string | null;
+    inspection_status: string;
+    reasons: string[];
+  };
+  suggested_next_action: {
+    action: string;
+    feasible: boolean;
+    priority: number;
+    summary: string;
+    expected_net_inr?: number;
+    recommended_chamber_id?: string | null;
+  };
+  candidate_actions: {
+    action: string;
+    feasible: boolean;
+    priority: number;
+    summary: string;
+    expected_net_inr?: number;
+    recommended_chamber_id?: string | null;
+  }[];
+  reservations: ReservationRecord[];
+  movements: InventoryMovementRecord[];
+  inspections: LotInspectionRecord[];
+  decision_history: { source: string; ts: string; summary: string }[];
+  traceability_events: TraceabilityBlock[];
+  traceability_chain_valid: boolean;
+  epistemic_labels: Record<string, string>;
+}
+
+export interface MarketMatchCandidate {
+  match_id: string;
+  channel: string;
+  demand_classification: string;
+  target_id: string;
+  target_name: string;
+  demand_id?: string | null;
+  destination_id: string;
+  crop: string;
+  required_grade: string;
+  matched_qty_q: number;
+  buyer_requested_qty_q?: number | null;
+  offer_rate_inr_q: number;
+  quantity_compatibility: string;
+  delivery_feasibility: string;
+  feasible: boolean;
+  matching_score: number;
+  estimated_net_realization_inr: number;
+  estimated_net_per_q: number;
+  cost_breakdown: {
+    transport_inr: number;
+    storage_inr: number;
+    handling_inr: number;
+    apmc_fee_inr: number;
+    route_km: number;
+    eta_hours: number;
+    route_source: string;
+  };
+  why_it_matches: string;
+  why_lower_ranked?: string | null;
+  data_freshness: string;
+  can_confirm_offer: boolean;
+}
+
+export interface MarketMatchingReport {
+  lot_id: string;
+  crop: CropType;
+  grade: GradeType;
+  available_qty_q: number;
+  effective_rsl_hours: number;
+  safety_eligibility: LotIntelligenceProfile['safety_eligibility'];
+  mandi_arrivals_disclaimer: string;
+  sell_now_vs_store: {
+    best_sell_now: DecisionOption | null;
+    best_store_and_sell: DecisionOption | null;
+    recommended_strategy: string;
+  };
+  matches: MarketMatchCandidate[];
+  rejected_demands: { demand_id: string; buyer_name: string; reason: string }[];
+  auto_allocated: boolean;
+  epistemic_labels: Record<string, string>;
+}
+
+export interface CollectiveMemberRecord {
+  member_id: string;
+  collective_id: string;
+  lot_id: string;
+  farmer_id: string;
+  farmer_name: string;
+  village: string;
+  contributed_qty_q: number;
+  consent_status: 'PENDING' | 'CONSENTED' | 'DECLINED' | 'WITHDRAWN';
+  consent_ts?: string | null;
+  expected_gross_inr: number;
+  expected_transport_inr: number;
+  expected_other_fees_inr: number;
+  expected_net_inr: number;
+  consignment_id?: string | null;
+  settlement_id?: string | null;
+}
+
+export interface CollectiveRecord {
+  collective_id: string;
+  organizer_id: string;
+  organizer_role: string;
+  title: string;
+  crop: string;
+  destination_id: string;
+  buyer_demand_id?: string | null;
+  buyer_id?: string | null;
+  target_qty_q: number;
+  vehicle_id?: string | null;
+  status: string;
+  route_plan: {
+    solver_used?: string;
+    vehicle_id?: string;
+    vehicle_name?: string;
+    vehicle_capacity_q?: number;
+    total_consented_qty_q?: number;
+    fill_rate_pct?: number;
+    reference_rate_inr_q?: number;
+    is_estimate_disclaimer?: string;
+    pooled_cost_per_q?: number;
+    unpooled_cost_per_q?: number;
+    freight_savings_pct?: number;
+    stops?: {
+      lot_id: string;
+      farmer_name: string;
+      crop: string;
+      quantity_q: number;
+      fefo_unload_order: number;
+      deck_zone: string;
+      pooled_freight_inr: number;
+      unpooled_freight_inr: number;
+      freight_savings_inr: number;
+    }[];
+  };
+  members: CollectiveMemberRecord[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EnrichedPassportView {
+  lot_id: string;
+  parent_lot_id?: string | null;
+  root_lot_id: string;
+  crop: CropType;
+  variety: string;
+  grade: GradeType;
+  harvest_ts: string;
+  quantity_q: number;
+  status: string;
+  risk_status: RiskStatusType;
+  farmer_identity: {
+    farmer_name: string;
+    village: string;
+    consent: {
+      lot_id: string;
+      share_farmer_name: boolean;
+      share_village: boolean;
+      updated_by: string;
+      updated_at: string;
+    };
+  };
+  observations: {
+    latest_temp_c: number;
+    latest_rh_pct: number;
+    storage_tier: string;
+    data_origin: string;
+  };
+  inspections: LotInspectionRecord[];
+  storage_events: { booking_id: string; chamber_id: string; status: string; intake_ts?: string | null; release_ts?: string | null }[];
+  transport_events: { trip_id: string; origin_id: string; destination_id: string; status: string }[];
+  buyer_delivery_status: { order_id: string; status: string; agreed_qty_q?: number; received_qty_q?: number | null }[];
+  settlement_status: string;
+  chain_valid: boolean;
+  block_count: number;
+  latest_hash: string;
+  qr_payload: string;
+  blocks: TraceabilityBlock[];
+  structured_events: {
+    event_id: string;
+    ts: string;
+    actor: string;
+    organization: string;
+    event_type: string;
+    source: string;
+    evidence_ref: string;
+    details: string;
+  }[];
+  integrity_disclaimer: string;
+  public_redacted: boolean;
+}
+
+export interface RescueOperationRecord {
+  rescue_id: string;
+  lot_id: string;
+  tier: number;
+  target_id: string;
+  target_name: string;
+  target_category: string;
+  quantity_q: number;
+  unit_price_inr_q: number;
+  salvage_value_inr: number;
+  loss_avoided_inr: number;
+  food_saved_kg: number;
+  edibility_class: string;
+  status: string;
+  spoilage_loss_q: number;
+  actor_id: string;
+  notes: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SurplusOverviewResponse {
+  surplus_lots: {
+    lot_id: string;
+    farmer_name: string;
+    crop: string;
+    grade: string;
+    available_qty_q: number;
+    risk_status: RiskStatusType;
+    effective_rsl_hours: number;
+    status: string;
+    already_rescued: boolean;
+    safety_eligibility: LotIntelligenceProfile['safety_eligibility'];
+    options: (RescueOption & {
+      remaining_capacity_q?: number;
+      eligible_for_safety?: boolean;
+      safety_note?: string | null;
+    })[];
+  }[];
+  buyer_capacities: {
+    buyer_id: string;
+    total_capacity_q: number;
+    used_capacity_q: number;
+    remaining_capacity_q: number;
+    updated_at: string;
+  }[];
+  rescue_operations: RescueOperationRecord[];
+  totals: {
+    recovered_qty_q: number;
+    value_recovered_inr: number;
+    disposed_spoilage_q: number;
+  };
+}
+
+export interface DigitalTwinSnapshot {
+  generated_at: string;
+  virtual_mode: boolean;
+  filters_applied: Record<string, string>;
+  lots: (Lot & { available_qty_q: number; location_node: string; data_origin: string })[];
+  hubs: (StorageHub & {
+    capacity_q: number;
+    occupied_q: number;
+    reserved_q: number;
+    utilization_pct: number;
+    data_origin: string;
+  })[];
+  markets: (MarketNode & { data_origin: string })[];
+  buyers: (SecondaryBuyer & { data_origin: string })[];
+  buyer_demands: BuyerDemandRecord[];
+  trucks: (Truck & { data_origin: string })[];
+  trips: TransportTripRecord[];
+  shared_trips: SharedTripView[];
+  collectives: CollectiveRecord[];
+  supply_vs_demand: {
+    crop: string;
+    available_supply_q: number;
+    open_buyer_demand_q: number;
+    unmatched_surplus_q: number;
+  }[];
+  bottlenecks: { kind: string; severity: string; target_id: string; message: string }[];
+  timeline: WorkflowEventRecord[];
+  data_provenance_legend: Record<string, string>;
 }

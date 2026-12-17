@@ -3,6 +3,7 @@ import { MyActivity } from './MyActivity';
 import { MarketRiskCard } from '../ml/MarketRiskCard';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
+import { CropVisual, PageHeader } from '../ui';
 import { Icon } from '../ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
@@ -270,44 +271,121 @@ export const FarmerSellBuyView: React.FC = () => {
   };
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1200px] space-y-5 p-4 sm:p-6">
+    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
       {/* Header */}
-      <section className="rounded-[18px] border border-border bg-surface p-5 shadow-sm">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="font-heading text-2xl font-bold text-[#1E4D2B] sm:text-3xl">
-              {t.sellBuyTitle}
-            </h1>
-            <p className="mt-1 text-sm text-ink-muted sm:text-base">{t.sellBuySubtitle}</p>
-          </div>
+      <PageHeader
+        eyebrow={language === 'mr' ? 'विक्री आणि भाव' : language === 'hi' ? 'बिक्री और मंडी भाव' : 'Market & Sales'}
+        title={t.sellBuyTitle}
+        subtitle={t.sellBuySubtitle}
+        action={
           <button
             type="button"
             onClick={handleReadSummary}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-bg px-4 py-2 text-sm font-bold text-ink hover:border-[#2D6A3E] hover:bg-moss-tint/50"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-moss hover:bg-moss-tint/40"
           >
-            <Icon name="speaker" className="h-4 w-4 text-[#2D6A3E]" />
+            <Icon name="speaker" className="h-4 w-4 text-moss" />
             <span>{t.readAloud}</span>
           </button>
+        }
+      />
+
+      {/* STEP 1: SELECT HARVEST BATCH OR CROP */}
+      <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-heading text-lg font-bold tracking-tight text-ink sm:text-xl">
+            {language === 'mr'
+              ? '१. तुमचे पीक किंवा बॅच निवडा'
+              : language === 'hi'
+                ? '१. अपनी फसल या बैच चुनें'
+                : '1. Select Your Harvest Crop or Batch'}
+          </h2>
+          {myBatches.length > 0 && (
+            <span className="text-xs font-medium text-ink-muted">
+              {myBatches.length} {language === 'mr' ? 'बॅचेस उपलब्ध' : language === 'hi' ? 'बैच उपलब्ध' : 'batches ready'}
+            </span>
+          )}
         </div>
+
+        <div className="mt-4 grid grid-cols-3 gap-2.5 sm:max-w-lg">
+          {(['tomato', 'onion', 'potato'] as CropType[]).map((c) => {
+            const active = crop === c;
+            return (
+              <button
+                key={c}
+                type="button"
+                onClick={() => {
+                  setCrop(c);
+                  const firstOfCrop = myBatches.find((b) => b.crop === c);
+                  setSelectedLotId(firstOfCrop?.lot_id ?? '');
+                  setSelectedBuyer(null);
+                }}
+                className={`flex min-h-[56px] items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-all ${
+                  active
+                    ? 'border-moss bg-moss-tint/70 shadow-xs ring-1 ring-moss/30'
+                    : 'border-border/80 bg-bg/70 hover:border-moss/50 hover:bg-surface'
+                }`}
+              >
+                <CropVisual crop={c} size="sm" />
+                <span className={`text-sm font-bold ${active ? 'text-moss-dark' : 'text-ink'}`}>
+                  {cropName(c, language)}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        {myBatches.length > 0 && (
+          <div className="mt-4 border-t border-border/60 pt-4">
+            <div className="mb-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              {language === 'mr' ? 'तुमच्या नोंदवलेल्या बॅचेस' : language === 'hi' ? 'आपके दर्ज बैच' : 'Your Logged Batches'}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {myBatches.map((b) => (
+                <button
+                  key={b.lot_id}
+                  type="button"
+                  onClick={() => {
+                    setSelectedLotId(b.lot_id);
+                    setCrop(b.crop);
+                    setSelectedBuyer(null);
+                  }}
+                  className={`min-h-[44px] rounded-[10px] border px-3.5 py-2 text-left text-sm transition-colors ${
+                    selectedLotId === b.lot_id
+                      ? 'border-moss bg-moss-tint font-semibold text-moss-dark'
+                      : 'border-border/80 bg-bg/60 text-ink hover:border-moss/60'
+                  }`}
+                >
+                  <span className="font-bold">{cropName(b.crop, language)}</span>
+                  <span className="mx-1.5 text-ink-muted">·</span>
+                  <span className="tabular-nums">{fmtDigits(b.quantity_q, language)} {t.quintalsUnit}</span>
+                  <span className="mx-1.5 text-ink-muted">·</span>
+                  <span className="text-xs text-ink-muted tabular-nums">
+                    {fmtDigits(Math.round(b.effective_rsl_hours), language)}h fresh
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
       </section>
 
       {/* Price range and risk this week (market-r2-v2) */}
       <MarketRiskCard crop={crop} />
 
       {/* STEP 2: SELECT BUYER OR MANDI */}
-      <section className="rounded-[18px] border border-border bg-surface p-5 shadow-sm">
+      <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-heading text-lg font-bold text-[#1E4D2B] sm:text-xl">
+          <h2 className="font-heading text-lg font-bold tracking-tight text-ink sm:text-xl">
             {t.step2ChooseBuyerTitle}
           </h2>
 
-          <div className="flex flex-wrap rounded-full border border-border bg-bg p-1">
+          <div className="flex flex-wrap gap-1 rounded-[12px] border border-border/80 bg-bg p-1">
             <button
               type="button"
               onClick={() => setBuyerSourceTab('mandi')}
-              className={`min-h-[44px] rounded-full px-4 text-sm font-bold ${
+              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
                 buyerSourceTab === 'mandi'
-                  ? 'bg-[#2D6A3E] text-surface'
+                  ? 'bg-moss text-surface shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -316,9 +394,9 @@ export const FarmerSellBuyView: React.FC = () => {
             <button
               type="button"
               onClick={() => setBuyerSourceTab('buyer')}
-              className={`min-h-[44px] rounded-full px-4 text-sm font-bold ${
+              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
                 buyerSourceTab === 'buyer'
-                  ? 'bg-[#2D6A3E] text-surface'
+                  ? 'bg-moss text-surface shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -327,9 +405,9 @@ export const FarmerSellBuyView: React.FC = () => {
             <button
               type="button"
               onClick={() => setBuyerSourceTab('aggregator')}
-              className={`min-h-[44px] rounded-full px-4 text-sm font-bold ${
+              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
                 buyerSourceTab === 'aggregator'
-                  ? 'bg-[#2D6A3E] text-surface'
+                  ? 'bg-moss text-surface shadow-xs'
                   : 'text-ink-muted hover:text-ink'
               }`}
             >
@@ -341,15 +419,15 @@ export const FarmerSellBuyView: React.FC = () => {
         {buyerSourceTab === 'aggregator' ? (
           <div className="mt-4 space-y-3">
             {quotes[0] && (
-              <div className="rounded-[12px] border border-border bg-bg px-4 py-2.5 text-sm text-ink">
+              <div className="rounded-[10px] border border-border/70 bg-bg/70 px-4 py-2.5 text-sm text-ink">
                 {t.mandiModalContext} ({quotes[0].market}):{' '}
-                <strong className="text-[#1E4D2B]">
+                <strong className="text-moss-dark tabular-nums">
                   ₹{fmtDigits(quotes[0].modal_price_inr_q, language)} {t.perQuintal}
                 </strong>
               </div>
             )}
             {listingNotice && (
-              <div className="rounded-[12px] border border-[#2D6A3E] bg-moss-tint px-4 py-2.5 text-sm font-bold text-[#1E4D2B]">
+              <div className="rounded-[10px] border border-moss/40 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
                 {listingNotice}
               </div>
             )}
@@ -359,7 +437,7 @@ export const FarmerSellBuyView: React.FC = () => {
                 return (
                   <div
                     key={agg.aggregator_id}
-                    className="flex flex-col justify-between rounded-[14px] border border-border bg-bg p-4"
+                    className="flex flex-col justify-between rounded-[14px] border border-border/80 bg-bg/50 p-4 transition-all hover:border-moss/50 hover:bg-surface"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
@@ -369,7 +447,7 @@ export const FarmerSellBuyView: React.FC = () => {
                         </p>
                       </div>
                       <div className="text-right tabular-nums">
-                        <div className="text-xl font-extrabold text-[#1E4D2B]">
+                        <div className="text-xl font-extrabold text-moss-dark">
                           ₹{fmtDigits(offer, language)}
                         </div>
                         <div className="text-xs text-ink-muted">{t.perQuintal}</div>
@@ -380,13 +458,13 @@ export const FarmerSellBuyView: React.FC = () => {
                         type="button"
                         disabled={listingBusyId === agg.aggregator_id}
                         onClick={() => void handleSellToAggregator(agg)}
-                        className="min-h-[44px] flex-1 rounded-full bg-[#2D6A3E] px-4 text-sm font-bold text-surface hover:bg-[#1E4D2B] disabled:opacity-50"
+                        className="min-h-[44px] flex-1 rounded-[10px] bg-moss px-4 text-sm font-semibold text-surface transition-colors hover:bg-moss-dark disabled:opacity-50"
                       >
                         {listingBusyId === agg.aggregator_id ? '...' : t.sellToAggregatorBtn}
                       </button>
                       <a
                         href={`tel:${agg.phone.replace(/[^+\d]/g, '')}`}
-                        className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-surface px-3.5 text-xs font-bold text-ink hover:border-[#2D6A3E]"
+                        className="inline-flex min-h-[44px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-moss"
                       >
                         {agg.phone}
                       </a>
@@ -398,7 +476,7 @@ export const FarmerSellBuyView: React.FC = () => {
           </div>
         ) : buyerSourceTab === 'mandi' ? (
           loadingQuotes ? (
-            <div className="mt-4 rounded-[14px] border border-border bg-bg p-6 text-center text-sm font-semibold text-ink-muted">
+            <div className="mt-4 rounded-[12px] border border-border/70 bg-bg/60 p-6 text-center text-sm font-medium text-ink-muted">
               {t.loadingRates}
             </div>
           ) : (
@@ -411,19 +489,10 @@ export const FarmerSellBuyView: React.FC = () => {
                 return (
                   <div
                     key={`${q.market}-${idx}`}
-                    onClick={() => {
-                      setSelectedBuyer({
-                        buyer_id: mapMandiMarketId(q.market),
-                        buyer_name: q.market,
-                        buyer_type: 'mandi',
-                        offer_inr_per_q: q.modal_price_inr_q,
-                        subtitle: q.district,
-                      });
-                    }}
-                    className={`flex cursor-pointer flex-col justify-between rounded-[14px] border-2 p-4 transition-all ${
+                    className={`flex flex-col justify-between rounded-[14px] border p-4 transition-all ${
                       isSelected
-                        ? 'border-[#2D6A3E] bg-moss-tint/70 shadow-sm'
-                        : 'border-border bg-bg hover:border-[#2D6A3E]/50'
+                        ? 'border-moss bg-moss-tint/60 shadow-xs ring-1 ring-moss/30'
+                        : 'border-border/80 bg-bg/50 hover:border-moss/50 hover:bg-surface'
                     }`}
                   >
                     <div>
@@ -433,20 +502,20 @@ export const FarmerSellBuyView: React.FC = () => {
                           <div className="text-xs text-ink-muted">{q.district}</div>
                         </div>
                         {isBest && (
-                          <span className="shrink-0 rounded-full bg-ochre px-2.5 py-0.5 text-[11px] font-bold text-surface">
+                          <span className="shrink-0 rounded-[8px] bg-ochre px-2.5 py-0.5 text-[11px] font-bold text-surface">
                             {t.bestRateBadge}
                           </span>
                         )}
                       </div>
 
                       <div className="mt-3 tabular-nums">
-                        <span className="text-2xl font-extrabold text-[#1E4D2B]">
+                        <span className="text-2xl font-extrabold text-moss-dark">
                           ₹{fmtDigits(Math.round(q.modal_price_inr_q).toLocaleString('en-IN'), language)}
                         </span>
-                        <span className="ml-1 text-xs font-semibold text-ink-muted">
+                        <span className="ml-1 text-xs font-medium text-ink-muted">
                           {t.perQuintal}
                         </span>
-                        <div className="text-xs font-bold text-soil">
+                        <div className="text-xs font-semibold text-soil">
                           ₹{fmtDigits(perKg, language)} {t.perKg}
                         </div>
                       </div>
@@ -454,10 +523,19 @@ export const FarmerSellBuyView: React.FC = () => {
 
                     <button
                       type="button"
-                      className={`mt-3 flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-full text-sm font-bold ${
+                      onClick={() => {
+                        setSelectedBuyer({
+                          buyer_id: mapMandiMarketId(q.market),
+                          buyer_name: q.market,
+                          buyer_type: 'mandi',
+                          offer_inr_per_q: q.modal_price_inr_q,
+                          subtitle: q.district,
+                        });
+                      }}
+                      className={`mt-3 flex min-h-[44px] w-full items-center justify-center gap-1.5 rounded-[10px] text-sm font-semibold transition-colors ${
                         isSelected
-                          ? 'bg-[#2D6A3E] text-surface'
-                          : 'border border-border bg-surface text-ink hover:border-[#2D6A3E]'
+                          ? 'bg-moss text-surface'
+                          : 'border border-border bg-surface text-ink hover:border-moss'
                       }`}
                     >
                       {isSelected && <Icon name="check" className="h-4 w-4" />}
@@ -483,10 +561,10 @@ export const FarmerSellBuyView: React.FC = () => {
                   key={String(val)}
                   type="button"
                   onClick={() => setBuyerFilter(val)}
-                  className={`min-h-[36px] rounded-full border px-3.5 text-xs font-bold ${
+                  className={`min-h-[36px] rounded-[8px] border px-3 text-xs font-semibold transition-colors ${
                     buyerFilter === val
-                      ? 'border-[#2D6A3E] bg-[#2D6A3E] text-surface'
-                      : 'border-border bg-bg text-ink-muted hover:text-ink'
+                      ? 'border-moss bg-moss text-surface'
+                      : 'border-border/80 bg-bg text-ink-muted hover:text-ink'
                   }`}
                 >
                   {lbl}
@@ -495,7 +573,7 @@ export const FarmerSellBuyView: React.FC = () => {
             </div>
 
             {buyersForCrop.length === 0 ? (
-              <p className="rounded-[12px] border border-border bg-bg p-4 text-center text-sm text-ink-muted">
+              <p className="rounded-[12px] border border-border/70 bg-bg/60 p-4 text-center text-sm text-ink-muted">
                 {t.noBuyersForCrop}
               </p>
             ) : (
@@ -507,40 +585,30 @@ export const FarmerSellBuyView: React.FC = () => {
                   return (
                     <div
                       key={b.buyer_id}
-                      onClick={() => {
-                        setSelectedBuyer({
-                          buyer_id: b.buyer_id,
-                          buyer_name: b.name,
-                          buyer_type: 'buyer',
-                          offer_inr_per_q: offerPrice,
-                          subtitle: buyerTypeLabel(b.tier),
-                          contact: b.contact,
-                        });
-                      }}
-                      className={`cursor-pointer rounded-[14px] border-2 p-4 transition-all ${
+                      className={`rounded-[14px] border p-4 transition-all ${
                         isSelected
-                          ? 'border-[#2D6A3E] bg-moss-tint/70 shadow-sm'
-                          : 'border-border bg-bg hover:border-[#2D6A3E]/50'
+                          ? 'border-moss bg-moss-tint/60 shadow-xs ring-1 ring-moss/30'
+                          : 'border-border/80 bg-bg/50 hover:border-moss/50 hover:bg-surface'
                       }`}
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
                         <div>
-                          <span className="inline-flex rounded-full bg-soil-tint px-2.5 py-0.5 text-xs font-bold text-soil">
+                          <span className="inline-flex rounded-[6px] bg-soil-tint px-2 py-0.5 text-[11px] font-semibold text-soil">
                             {buyerTypeLabel(b.tier)}
                           </span>
-                          <h3 className="mt-1 text-base font-bold text-ink">{b.name}</h3>
+                          <h3 className="mt-1.5 text-base font-bold text-ink">{b.name}</h3>
                           <p className="text-xs text-ink-muted">
                             {t.acceptsUpTo}: {fmtDigits(b.intake_capacity_q, language)} {t.quintalsUnit}
                           </p>
                         </div>
                         <div className="text-right tabular-nums">
-                          <div className="text-xl font-extrabold text-[#1E4D2B]">
+                          <div className="text-xl font-extrabold text-moss-dark">
                             ₹{fmtDigits(offerPrice, language)}
-                            <span className="ml-1 text-xs font-semibold text-ink-muted">
+                            <span className="ml-1 text-xs font-medium text-ink-muted">
                               {t.perQuintal}
                             </span>
                           </div>
-                          <div className="text-xs font-bold text-soil">
+                          <div className="text-xs font-semibold text-soil">
                             ₹{fmtDigits((offerPrice / 100).toFixed(2), language)} {t.perKg}
                           </div>
                         </div>
@@ -549,10 +617,20 @@ export const FarmerSellBuyView: React.FC = () => {
                       <div className="mt-3 flex flex-wrap items-center gap-2">
                         <button
                           type="button"
-                          className={`flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-full text-sm font-bold ${
+                          onClick={() => {
+                            setSelectedBuyer({
+                              buyer_id: b.buyer_id,
+                              buyer_name: b.name,
+                              buyer_type: 'buyer',
+                              offer_inr_per_q: offerPrice,
+                              subtitle: buyerTypeLabel(b.tier),
+                              contact: b.contact,
+                            });
+                          }}
+                          className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[10px] text-sm font-semibold transition-colors ${
                             isSelected
-                              ? 'bg-[#2D6A3E] text-surface'
-                              : 'border border-border bg-surface text-ink'
+                              ? 'bg-moss text-surface'
+                              : 'border border-border bg-surface text-ink hover:border-moss'
                           }`}
                         >
                           {isSelected && <Icon name="check" className="h-4 w-4" />}
@@ -560,10 +638,9 @@ export const FarmerSellBuyView: React.FC = () => {
                         </button>
                         <a
                           href={`tel:${b.contact}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className="inline-flex min-h-[38px] items-center gap-1 rounded-full border border-border bg-surface px-3.5 text-xs font-bold text-ink hover:border-[#2D6A3E]"
+                          className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink hover:border-moss"
                         >
-                          <span>📞</span>
+                          <span>Call</span>
                           <span>{b.contact}</span>
                         </a>
                       </div>
@@ -604,18 +681,18 @@ export const FarmerSellBuyView: React.FC = () => {
         const estTransportCost = Math.round(200 * effectiveQtyQ);
 
         return (
-          <section className="rounded-[18px] border border-border bg-surface p-5 shadow-sm">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-heading text-lg font-bold text-[#1E4D2B] sm:text-xl">
+          <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+            <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-heading text-lg font-bold tracking-tight text-ink sm:text-xl">
                 {t.step3CompareTitle} ({fmtDigits(holdDays, language)}d)
               </h2>
               <div className="flex flex-wrap items-center gap-3">
-                <label className="flex items-center gap-2 text-sm font-bold text-ink">
+                <label className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <span>{t.waitDaysLabel}:</span>
                   <select
                     value={holdDays}
                     onChange={(e) => setHoldDays(Number(e.target.value))}
-                    className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3 text-sm font-bold text-ink"
+                    className="min-h-[40px] rounded-[10px] border border-border bg-bg px-3 text-sm font-semibold text-ink"
                   >
                     {[1, 2, 3, 4].map((d) => (
                       <option key={d} value={d}>
@@ -624,7 +701,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     ))}
                   </select>
                 </label>
-                <span className="rounded-full bg-moss-tint px-3 py-1 text-xs font-bold text-[#1E4D2B]">
+                <span className="rounded-[8px] bg-moss-tint px-3 py-1.5 text-xs font-bold text-moss-dark tabular-nums">
                   {t.differenceLabel}: {diff >= 0 ? '+' : '-'}₹
                   {fmtDigits(Math.abs(diff).toLocaleString('en-IN'), language)}
                 </span>
@@ -633,39 +710,39 @@ export const FarmerSellBuyView: React.FC = () => {
 
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               <div
-                className={`rounded-[14px] border-2 p-4 ${
-                  !storeWins ? 'border-[#2D6A3E] bg-moss-tint/60' : 'border-border bg-bg'
+                className={`rounded-[14px] border p-4 ${
+                  !storeWins ? 'border-moss bg-moss-tint/50 ring-1 ring-moss/25' : 'border-border/80 bg-bg/50'
                 }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-heading text-base font-bold text-ink">{t.sellNowCol}</span>
                   {!storeWins && (
-                    <span className="rounded-full bg-[#2D6A3E] px-2.5 py-0.5 text-xs font-bold text-surface">
+                    <span className="rounded-[6px] bg-moss px-2.5 py-0.5 text-xs font-bold text-surface">
                       {t.bestBadge}
                     </span>
                   )}
                 </div>
-                <div className="mt-2 space-y-1 text-sm">
+                <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.netLabel}:</span>
-                    <strong className="text-[#1E4D2B]">
+                    <strong className="text-moss-dark tabular-nums">
                       ₹{fmtDigits(sellNet.toLocaleString('en-IN'), language)}
                     </strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.storageCostLabel}:</span>
-                    <span>₹{fmtDigits(0, language)}</span>
+                    <span className="tabular-nums">₹{fmtDigits(0, language)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.transportCostLabel}:</span>
-                    <span>₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}</span>
+                    <span className="tabular-nums">₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}</span>
                   </div>
                 </div>
               </div>
 
               <div
-                className={`rounded-[14px] border-2 p-4 ${
-                  storeWins ? 'border-[#2D6A3E] bg-moss-tint/60' : 'border-border bg-bg'
+                className={`rounded-[14px] border p-4 ${
+                  storeWins ? 'border-moss bg-moss-tint/50 ring-1 ring-moss/25' : 'border-border/80 bg-bg/50'
                 }`}
               >
                 <div className="flex items-center justify-between">
@@ -673,31 +750,31 @@ export const FarmerSellBuyView: React.FC = () => {
                     {t.storeThenSellCol} ({fmtDigits(holdDays, language)}d)
                   </span>
                   {storeWins && (
-                    <span className="rounded-full bg-[#2D6A3E] px-2.5 py-0.5 text-xs font-bold text-surface">
+                    <span className="rounded-[6px] bg-moss px-2.5 py-0.5 text-xs font-bold text-surface">
                       {t.bestBadge}
                     </span>
                   )}
                 </div>
-                <div className="mt-2 space-y-1 text-sm">
+                <div className="mt-3 space-y-1.5 text-sm">
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.netLabel}:</span>
-                    <strong className="text-[#1E4D2B]">
+                    <strong className="text-moss-dark tabular-nums">
                       ₹{fmtDigits(storeNet.toLocaleString('en-IN'), language)}
                     </strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.storageCostLabel}:</span>
-                    <span>₹{fmtDigits(estStorageCost.toLocaleString('en-IN'), language)}</span>
+                    <span className="tabular-nums">₹{fmtDigits(estStorageCost.toLocaleString('en-IN'), language)}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.transportCostLabel}:</span>
-                    <span>₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}</span>
+                    <span className="tabular-nums">₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}</span>
                   </div>
                 </div>
               </div>
             </div>
 
-            <p className="mt-3 text-sm font-medium text-ink-muted">{bestReason}</p>
+            <p className="mt-3 text-sm text-ink-muted">{bestReason}</p>
           </section>
         );
       })()}
@@ -729,55 +806,55 @@ export const FarmerSellBuyView: React.FC = () => {
           : estimatedNetInr;
 
         return (
-          <section className="rounded-[18px] border-2 border-[#2D6A3E] bg-surface p-5 shadow-sm">
-            <h2 className="font-heading text-xl font-bold text-[#1E4D2B]">
+          <section className="rounded-[16px] border border-moss/40 bg-surface p-5 shadow-sm sm:p-6">
+            <h2 className="font-heading text-xl font-bold tracking-tight text-ink">
               {t.whatNextTitle}
             </h2>
 
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="rounded-[12px] border border-border bg-bg p-3.5">
-                <div className="text-xs font-semibold text-ink-muted">{t.colCrop}</div>
+            <div className="mt-4 grid grid-cols-2 divide-y divide-border/60 rounded-[12px] border border-border/75 bg-bg/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="p-3.5">
+                <div className="text-xs font-medium text-ink-muted">{t.colCrop}</div>
                 <div className="mt-1 text-base font-bold text-ink">
                   {cropName(crop, language)} • {fmtDigits(effectiveQtyQ, language)} {t.quintalsUnit}
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-border bg-bg p-3.5">
-                <div className="text-xs font-semibold text-ink-muted">{t.selectedBuyerLabel}</div>
+              <div className="p-3.5">
+                <div className="text-xs font-medium text-ink-muted">{t.selectedBuyerLabel}</div>
                 <div className="mt-1 truncate text-base font-bold text-ink">
                   {selectedBuyer?.buyer_name ?? '—'}
                 </div>
-                <div className="text-xs font-bold text-[#2D6A3E] tabular-nums">
+                <div className="text-xs font-semibold text-moss tabular-nums">
                   {t.quotedPriceLabel}: ₹{fmtDigits(Math.round(buyerRatePerQ), language)} {t.perQuintal}
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-border bg-bg p-3.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-muted">
+              <div className="p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
                   <span>{t.sellNowCol}</span>
                   {!bestIsStore && !sellNowBlocked && (
-                    <span className="rounded-full bg-[#2D6A3E] px-2 py-0.5 text-[11px] font-bold text-surface">
+                    <span className="rounded-[6px] bg-moss px-2 py-0.5 text-[10px] font-bold text-surface">
                       {t.bestBadge}
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-xl font-extrabold text-[#1E4D2B] tabular-nums">
+                <div className="mt-1 text-xl font-extrabold text-moss-dark tabular-nums">
                   ₹{fmtDigits(sellNowNet.toLocaleString('en-IN'), language)}
                 </div>
               </div>
 
-              <div className="rounded-[12px] border border-border bg-bg p-3.5">
-                <div className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-muted">
+              <div className="p-3.5">
+                <div className="flex items-center justify-between gap-2 text-xs font-medium text-ink-muted">
                   <span>
                     {t.storeThenSellCol} ({fmtDigits(holdDays, language)}d)
                   </span>
                   {bestIsStore && !storeBlocked && (
-                    <span className="rounded-full bg-[#2D6A3E] px-2 py-0.5 text-[11px] font-bold text-surface">
+                    <span className="rounded-[6px] bg-moss px-2 py-0.5 text-[10px] font-bold text-surface">
                       {t.bestBadge}
                     </span>
                   )}
                 </div>
-                <div className="mt-1 text-xl font-extrabold text-[#1E4D2B] tabular-nums">
+                <div className="mt-1 text-xl font-extrabold text-moss-dark tabular-nums">
                   ₹{fmtDigits(storeNet.toLocaleString('en-IN'), language)}
                 </div>
               </div>
@@ -795,16 +872,16 @@ export const FarmerSellBuyView: React.FC = () => {
                   type="button"
                   disabled={savingPlan || !selectedBuyer || sellNowBlocked}
                   onClick={() => void handleProceed('sell_now')}
-                  className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-5 text-base font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[10px] px-5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
                     !bestIsStore && !sellNowBlocked
-                      ? 'bg-[#2D6A3E] text-surface hover:bg-[#1E4D2B]'
-                      : 'border-2 border-[#2D6A3E] bg-surface text-[#1E4D2B] hover:bg-moss-tint'
+                      ? 'bg-moss text-surface shadow-xs hover:bg-moss-dark'
+                      : 'border border-moss/60 bg-surface text-moss-dark hover:bg-moss-tint'
                   }`}
                 >
                   <Icon name="truck" className="h-5 w-5" />
                   <span>{t.sellNowArrangeTransportBtn}</span>
                   {!bestIsStore && !sellNowBlocked && (
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-[#1E4D2B]">
+                    <span className="rounded-[6px] bg-surface/95 px-2 py-0.5 text-xs font-bold text-moss-dark">
                       {t.bestBadge}
                     </span>
                   )}
@@ -821,16 +898,16 @@ export const FarmerSellBuyView: React.FC = () => {
                   type="button"
                   disabled={savingPlan || !selectedBuyer || storeBlocked}
                   onClick={() => void handleProceed('store_then_sell')}
-                  className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-full px-5 text-base font-extrabold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                  className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[10px] px-5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
                     bestIsStore && !storeBlocked
-                      ? 'bg-[#2D6A3E] text-surface hover:bg-[#1E4D2B]'
-                      : 'border-2 border-[#2D6A3E] bg-surface text-[#1E4D2B] hover:bg-moss-tint'
+                      ? 'bg-moss text-surface shadow-xs hover:bg-moss-dark'
+                      : 'border border-moss/60 bg-surface text-moss-dark hover:bg-moss-tint'
                   }`}
                 >
                   <Icon name="warehouse" className="h-5 w-5" />
                   <span>{t.storeFirstFindStorageBtn}</span>
                   {bestIsStore && !storeBlocked && (
-                    <span className="rounded-full bg-surface px-2 py-0.5 text-xs font-bold text-[#1E4D2B]">
+                    <span className="rounded-[6px] bg-surface/95 px-2 py-0.5 text-xs font-bold text-moss-dark">
                       {t.bestBadge}
                     </span>
                   )}

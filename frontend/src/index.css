@@ -4,22 +4,69 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-theme='light'] {
+  --sz-bg: 248 247 242;
+  --sz-surface: 255 255 255;
+  --sz-surface-elevated: 255 255 255;
+  --sz-border: 226 229 221;
+  --sz-ink: 20 31 22;
+  --sz-ink-muted: 86 100 88;
+  --sz-moss: 29 94 53;
+  --sz-moss-dark: 19 68 38;
+  --sz-moss-tint: 232 245 236;
+  --sz-soil: 43 66 47;
+  --sz-soil-dark: 25 43 29;
+  --sz-soil-tint: 241 242 235;
+  --sz-sand: 130 163 114;
+  --sz-ochre: 180 105 14;
+  --sz-ochre-tint: 254 246 227;
+  --sz-brick: 196 56 44;
+  --sz-brick-tint: 254 238 235;
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  --sz-bg: 9 16 12;
+  --sz-surface: 15 26 20;
+  --sz-surface-elevated: 21 36 27;
+  --sz-border: 34 56 44;
+  --sz-ink: 238 246 240;
+  --sz-ink-muted: 148 173 156;
+  --sz-moss: 52 211 153;
+  --sz-moss-dark: 16 185 129;
+  --sz-moss-tint: 16 44 31;
+  --sz-soil: 205 231 213;
+  --sz-soil-dark: 238 246 240;
+  --sz-soil-tint: 20 35 27;
+  --sz-sand: 110 231 183;
+  --sz-ochre: 245 158 11;
+  --sz-ochre-tint: 48 33 10;
+  --sz-brick: 248 113 113;
+  --sz-brick-tint: 51 21 21;
+  color-scheme: dark;
+}
+
 @layer base {
   html {
-    background-color: #F7F5E9;
-    color: #232B1E;
-    font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+    background-color: rgb(var(--sz-bg));
+    color: rgb(var(--sz-ink));
+    font-family: 'Inter', 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
   }
 
   body {
-    font-size: 18px;
-    line-height: 1.6;
+    font-size: 15px;
+    line-height: 1.55;
+    background-color: rgb(var(--sz-bg));
+    color: rgb(var(--sz-ink));
+    -webkit-font-smoothing: antialiased;
   }
 
   h1,
   h2,
   h3 {
-    font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif;
+    font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
+    letter-spacing: -0.015em;
   }
 
   button:focus-visible,
@@ -27,7 +74,7 @@
   input:focus-visible,
   select:focus-visible,
   textarea:focus-visible {
-    outline: 2px solid #3F5531;
+    outline: 2px solid rgb(var(--sz-moss));
     outline-offset: 2px;
   }
 
@@ -36,52 +83,121 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #F7F5E9;
+    background: rgb(var(--sz-bg));
   }
   ::-webkit-scrollbar-thumb {
-    background: #C5C8B8;
+    background: rgb(var(--sz-border));
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #3F5531;
+    background: rgb(var(--sz-moss));
   }
 }
 
-/* Warm Olive-Cream Leaflet Styling */
+/* Semantic Leaflet Theme Styling (Light + Operator Dark) */
 .leaflet-container {
-  background: #EFECE0 !important;
+  background: rgb(var(--sz-soil-tint)) !important;
   font-family: 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+}
+
+[data-theme='dark'] .leaflet-tile-pane {
+  filter: brightness(0.76) contrast(1.08) hue-rotate(155deg) invert(0.92) saturate(0.65);
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #FCFBF7 !important;
-  color: #232B1E !important;
-  border: 1px solid #E4E2D5;
-  box-shadow: none !important;
+  background: rgb(var(--sz-surface)) !important;
+  color: rgb(var(--sz-ink)) !important;
+  border: 1px solid rgb(var(--sz-border));
+  box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.25) !important;
   border-radius: 14px !important;
 }
 
 .leaflet-control-zoom a {
-  background-color: #FCFBF7 !important;
-  color: #232B1E !important;
-  border-color: #E4E2D5 !important;
+  background-color: rgb(var(--sz-surface)) !important;
+  color: rgb(var(--sz-ink)) !important;
+  border-color: rgb(var(--sz-border)) !important;
 }
 .leaflet-control-zoom a:hover {
-  background-color: #EFECE0 !important;
+  background-color: rgb(var(--sz-soil-tint)) !important;
 }
 
 .leaflet-control-attribution {
-  background: rgba(247, 245, 233, 0.92) !important;
-  color: #5E6656 !important;
-  font-size: 12px !important;
+  background: rgb(var(--sz-surface) / 0.9) !important;
+  color: rgb(var(--sz-ink-muted)) !important;
+  font-size: 11px !important;
 }
 .leaflet-control-attribution a {
-  color: #3F5531 !important;
+  color: rgb(var(--sz-moss)) !important;
+}
+
+/* Purposeful Motion System */
+@keyframes sz-fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes sz-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes sz-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sz-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes sz-route-flow {
+  from {
+    stroke-dashoffset: 28;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.sz-animate-enter {
+  animation: sz-fade-up 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sz-animate-modal {
+  animation: sz-modal-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.sz-animate-drawer {
+  animation: sz-drawer-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .sz-animated-route {
   stroke-dasharray: 8 6;
+  animation: sz-route-flow 1.8s linear infinite;
 }
 
 .sz-pulse-red {
@@ -89,7 +205,14 @@
 }
 
 .skeleton-bar {
-  background-color: #E4E2D5;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--sz-border) / 0.55) 25%,
+    rgb(var(--sz-soil-tint)) 50%,
+    rgb(var(--sz-border) / 0.55) 75%
+  );
+  background-size: 200% 100%;
+  animation: sz-shimmer 1.6s ease-in-out infinite;
   border-radius: 10px;
 }
 

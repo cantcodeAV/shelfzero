@@ -1,67 +1,206 @@
-import React from 'react';
-import { NavLink } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { FARMER_T } from '../../utils/farmerTranslations';
 import { Icon, type IconName } from '../ui/Icon';
+import type { FarmerLanguage } from '../../types/shelfzero';
 
 interface FarmerSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
 }
 
+interface NavEntry {
+  to: string;
+  icon: IconName;
+  labels: Record<FarmerLanguage, string>;
+  shortLabels?: Record<FarmerLanguage, string>;
+}
+
+const PRIMARY_FARMER_NAV: NavEntry[] = [
+  {
+    to: '/',
+    icon: 'home',
+    labels: { en: 'Home', mr: 'मुख्य पान', hi: 'होम' },
+    shortLabels: { en: 'Home', mr: 'मुख्य', hi: 'होम' },
+  },
+  {
+    to: '/decisions',
+    icon: 'store',
+    labels: { en: 'Sell My Crop', mr: 'पीक विक्री', hi: 'फसल बेचें' },
+    shortLabels: { en: 'Sell', mr: 'विक्री', hi: 'बेचें' },
+  },
+  {
+    to: '/storage',
+    icon: 'warehouse',
+    labels: { en: 'Storage', mr: 'साठवणूक', hi: 'भंडारण' },
+    shortLabels: { en: 'Storage', mr: 'साठा', hi: 'भंडार' },
+  },
+  {
+    to: '/dispatch',
+    icon: 'truck',
+    labels: { en: 'Transport', mr: 'वाहतूक', hi: 'परिवहन' },
+    shortLabels: { en: 'Transport', mr: 'वाहतूक', hi: 'परिवहन' },
+  },
+  {
+    to: '/passport',
+    icon: 'shield',
+    labels: { en: 'Payments & Record', mr: 'पैसे व नोंद', hi: 'भुगतान व रिकॉर्ड' },
+    shortLabels: { en: 'Record', mr: 'नोंद', hi: 'रिकॉर्ड' },
+  },
+];
+
+const MORE_HELP_NAV: NavEntry[] = [
+  {
+    to: '/advisor',
+    icon: 'bot',
+    labels: { en: 'Ask Advisor', mr: 'मदत विचारा', hi: 'सलाह पूछें' },
+  },
+  {
+    to: '/weather',
+    icon: 'globe',
+    labels: { en: 'Weather Alerts', mr: 'हवामान इशारे', hi: 'मौसम चेतावनी' },
+  },
+  {
+    to: '/collectives',
+    icon: 'sprout',
+    labels: { en: 'Group Selling', mr: 'गट विक्री', hi: 'समूह बिक्री' },
+  },
+  {
+    to: '/intelligence',
+    icon: 'eye',
+    labels: { en: 'Batch Health', mr: 'बॅच आरोग्य', hi: 'फसल स्थिति' },
+  },
+  {
+    to: '/rescue',
+    icon: 'alert',
+    labels: { en: 'Quick Crop Rescue', mr: 'तातडीची विक्री', hi: 'आपात बिक्री' },
+  },
+  {
+    to: '/notifications',
+    icon: 'bell',
+    labels: { en: 'Alerts & Privacy', mr: 'सूचना व गोपनीयता', hi: 'सूचना व गोपनीयता' },
+  },
+  {
+    to: '/simulator',
+    icon: 'sliders',
+    labels: { en: 'Try What-If Options', mr: 'पर्याय तपासा', hi: 'विकल्प जांचें' },
+  },
+];
+
+const MORE_HELP_LABEL: Record<FarmerLanguage, string> = {
+  en: 'More Help',
+  mr: 'इतर मदत',
+  hi: 'अन्य मदद',
+};
+
 export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
   mobileOpen,
   onCloseMobile,
 }) => {
   const { language } = useSiteLanguage();
-  const t = FARMER_T[language];
+  const location = useLocation();
+  const isSecondaryActive = MORE_HELP_NAV.some((item) => location.pathname.startsWith(item.to));
+  const [moreOpen, setMoreOpen] = useState<boolean>(isSecondaryActive);
 
-  const items: { to: string; label: string; icon: IconName }[] = [
-    { to: '/', label: t.navHome, icon: 'home' },
-    { to: '/decisions', label: t.navSellBuy, icon: 'store' },
-    { to: '/storage', label: t.navStorage, icon: 'warehouse' },
-    { to: '/dispatch', label: t.navTransport, icon: 'truck' },
-  ];
+  useEffect(() => {
+    if (isSecondaryActive) setMoreOpen(true);
+  }, [isSecondaryActive]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseMobile();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen, onCloseMobile]);
 
   const navContent = (
     <div
       data-no-translate="true"
-      className="relative flex h-full w-60 flex-col justify-between overflow-hidden bg-gradient-to-b from-[#1E4D2B] via-[#1B4526] to-[#14371D] px-3 py-5 text-[#F4F8F4]"
+      className="relative flex h-full w-64 flex-col justify-between overflow-y-auto bg-gradient-to-b from-[#1E4D2B] via-[#1B4526] to-[#14371D] px-3.5 py-5 text-[#F4F8F4]"
     >
-      <nav aria-label="Farmer navigation" className="relative z-10 space-y-1.5">
-        {items.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
-            end={item.to === '/'}
-            onClick={onCloseMobile}
-            className={({ isActive }) =>
-              `flex min-h-[48px] items-center gap-3 rounded-[12px] px-3.5 py-2.5 text-base font-medium transition-colors ${
-                isActive
-                  ? 'bg-surface font-bold text-[#1B4A2A] shadow-sm'
-                  : 'text-[#E8F2E8] hover:bg-white/10'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <Icon
-                  name={item.icon}
-                  className={`h-5 w-5 shrink-0 ${isActive ? 'text-[#2D6A3E]' : 'text-[#CFE3D1]'}`}
-                />
-                <span className="truncate">{item.label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
+      <div className="relative z-10 space-y-5">
+        <nav aria-label="Farmer primary navigation" className="space-y-1.5">
+          {PRIMARY_FARMER_NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              end={item.to === '/'}
+              onClick={onCloseMobile}
+              className={({ isActive }) =>
+                `flex min-h-[48px] items-center gap-3 rounded-[12px] px-3.5 py-2.5 text-base font-medium transition-colors ${
+                  isActive
+                    ? 'bg-surface font-bold text-[#1B4A2A] shadow-sm'
+                    : 'text-[#E8F2E8] hover:bg-white/10'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon
+                    name={item.icon}
+                    className={`h-5 w-5 shrink-0 ${isActive ? 'text-[#2D6A3E]' : 'text-[#CFE3D1]'}`}
+                  />
+                  <span>{item.labels[language]}</span>
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
 
-      {/* Subtle farm horizon silhouette at bottom of sidebar */}
+        {/* Collapsible Progressive Disclosure: More Help */}
+        <div className="border-t border-white/15 pt-3">
+          <button
+            type="button"
+            aria-expanded={moreOpen}
+            onClick={() => setMoreOpen((v) => !v)}
+            className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] px-3.5 py-2 text-sm font-semibold text-[#CFE3D1] hover:bg-white/10 hover:text-white"
+          >
+            <span>{MORE_HELP_LABEL[language]}</span>
+            <Icon
+              name="chevron-down"
+              className={`h-4 w-4 transition-transform duration-150 ${moreOpen ? 'rotate-180' : ''}`}
+            />
+          </button>
+
+          {moreOpen && (
+            <nav aria-label="More farmer help" className="mt-1.5 space-y-1">
+              {MORE_HELP_NAV.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  onClick={onCloseMobile}
+                  className={({ isActive }) =>
+                    `flex min-h-[44px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-sm font-medium transition-colors ${
+                      isActive
+                        ? 'bg-surface font-bold text-[#1B4A2A]'
+                        : 'text-[#DCECDC] hover:bg-white/10'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      <Icon
+                        name={item.icon}
+                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#2D6A3E]' : 'text-[#B8D7BA]'}`}
+                      />
+                      <span>{item.labels[language]}</span>
+                    </>
+                  )}
+                </NavLink>
+              ))}
+            </nav>
+          )}
+        </div>
+      </div>
+
+      {/* Subtle farm horizon silhouette */}
       <svg
         viewBox="0 0 240 120"
         fill="none"
         aria-hidden="true"
-        className="pointer-events-none absolute bottom-0 left-0 w-full opacity-20"
+        className="pointer-events-none mt-4 w-full opacity-20"
       >
         <path d="M0 95 Q60 55 130 85 T240 72 L240 120 L0 120 Z" fill="#8CC084" />
         <path d="M0 108 Q90 78 175 102 T240 94 L240 120 L0 120 Z" fill="#5A965E" />
@@ -76,21 +215,46 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
 
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-ink/40" onClick={onCloseMobile} />
+        <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Farmer navigation menu">
+          <div className="fixed inset-0 bg-ink/40" aria-hidden="true" onClick={onCloseMobile} />
           <div className="relative z-10 flex h-full">
             {navContent}
             <button
               type="button"
               onClick={onCloseMobile}
               aria-label="Close menu"
-              className="m-3 flex h-10 w-10 items-center justify-center rounded-full bg-surface text-ink shadow"
+              className="m-3 flex h-11 w-11 items-center justify-center rounded-full bg-surface text-ink shadow"
             >
               <Icon name="close" className="h-5 w-5" />
             </button>
           </div>
         </div>
       )}
+
+      {/* Mobile Bottom Navigation Dock (Quick 1-thumb Farmer Access) */}
+      <nav
+        data-no-translate="true"
+        aria-label="Farmer quick mobile navigation"
+        className="fixed bottom-0 left-0 right-0 z-30 flex items-center justify-around border-t border-border bg-surface/95 px-1 py-1 backdrop-blur-sm lg:hidden"
+      >
+        {PRIMARY_FARMER_NAV.map((item) => (
+          <NavLink
+            key={item.to}
+            to={item.to}
+            end={item.to === '/'}
+            className={({ isActive }) =>
+              `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[11px] font-semibold transition-colors ${
+                isActive ? 'bg-moss-tint font-bold text-moss-dark' : 'text-ink-muted hover:text-ink'
+              }`
+            }
+          >
+            <Icon name={item.icon} className="h-5 w-5" />
+            <span className="max-w-[70px] truncate leading-tight">
+              {item.shortLabels?.[language] ?? item.labels[language]}
+            </span>
+          </NavLink>
+        ))}
+      </nav>
     </>
   );
 };

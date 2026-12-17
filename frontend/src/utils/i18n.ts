@@ -3,7 +3,28 @@ import type { FarmerLanguage } from '../types/shelfzero';
 const DEVANAGARI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
 
 export function toDevanagariDigits(input: string): string {
-  return input.replace(/[0-9]/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
+  // Preserve technical uppercase-hyphenated identifiers like LOT-DEMO-101, APMC-PUNE, TRP-01, NH-160.
+  // Use Private-Use Unicode codepoints with NO ASCII digits so the digit replacer never corrupts placeholders.
+  const saved: string[] = [];
+  const masked = input.replace(/\b[A-Z]{2,8}(?:-[A-Z0-9]+)+\b/g, (m) => {
+    const idx = saved.length;
+    saved.push(m);
+    const encoded = idx
+      .toString(26)
+      .split('')
+      .map((ch) => String.fromCharCode(0xe200 + ch.charCodeAt(0)))
+      .join('');
+    return `\ue000${encoded}\ue001`;
+  });
+  const converted = masked.replace(/[0-9]/g, (d) => DEVANAGARI_DIGITS[Number(d)]);
+  return converted.replace(/\ue000([^\ue001]+)\ue001/g, (_, encoded: string) => {
+    const b26 = encoded
+      .split('')
+      .map((ch) => String.fromCharCode(ch.charCodeAt(0) - 0xe200))
+      .join('');
+    const idx = Number.parseInt(b26, 26);
+    return saved[idx] ?? '';
+  });
 }
 
 /**
@@ -512,6 +533,41 @@ const PHRASE_DICT: Record<string, { mr: string; hi: string }> = {
   'Falling': { mr: 'घटते भाव', hi: 'गिरते भाव' },
   'Steady': { mr: 'स्थिर भाव', hi: 'स्थिर भाव' },
   'Tomorrow': { mr: 'उद्या', hi: 'कल' },
+
+  // P2 & P3 Flagship Pages & Controls (Genuine Marathi & Hindi Coverage)
+  'Unified Corridor Control Tower': { mr: 'एकात्मिक कॉरिडॉर नियंत्रण कक्ष', hi: 'एकीकृत कॉरिडोर नियंत्रण कक्ष' },
+  'Lot Intelligence': { mr: 'बॅच आरोग्य व बुद्धिमत्ता', hi: 'बैच स्वास्थ्य व विश्लेषण' },
+  'Intelligent Market Matching': { mr: 'स्मार्ट बाजार व खरेदीदार जुळणी', hi: 'स्मार्ट मंडी व खरीदार मिलान' },
+  'Collective Transport & Selling Engine': { mr: 'सामुदायिक वाहतूक व विक्री प्रणाली', hi: 'सामूहिक परिवहन व बिक्री प्रणाली' },
+  'Surplus Rescue Network': { mr: 'अतिरिक्त पीक बचाव नेटवर्क', hi: 'अधिशेष फसल बचाव नेटवर्क' },
+  'Live Agricultural Digital Twin': { mr: 'थेट कृषी डिजिटल ट्विन नकाशा', hi: 'लाइव कृषि डिजिटल ट्विन नक्शा' },
+  'Weather Intelligence & Early Warnings': { mr: 'हवामान अंदाज व पूर्वसूचना', hi: 'मौसम विश्लेषण व पूर्व चेतावनी' },
+  'Notifications & Governance Center': { mr: 'सूचना व नियमपालन केंद्र', hi: 'सूचना व प्रशासन केंद्र' },
+  'What-If & Crisis Simulation Sandbox': { mr: 'परिस्थिती व संकट चाचणी सँडबॉक्स', hi: 'परिस्थिति व संकट परीक्षण सैंडबॉक्स' },
+  'Operational Analytics & Ledger KPIs': { mr: 'कार्यप्रणाली व खातेवाहिनी विश्लेषण', hi: 'परिचालन विश्लेषण व खाता KPIs' },
+  'Explainable AI Decision Support': { mr: 'स्पष्टीकरणासह AI निर्णय मदत', hi: 'तर्कसंगत AI निर्णय सहायता' },
+  'Ask a Post-Harvest Decision Question': { mr: 'काढणीोत्तर निर्णयाबद्दल प्रश्न विचारा', hi: 'कटाई के बाद निर्णय के बारे में पूछें' },
+  'Which lots need attention first?': { mr: 'कोणत्या बॅचकडे प्रथम लक्ष द्यावे?', hi: 'किस बैच पर सबसे पहले ध्यान देना चाहिए?' },
+  'Which buyer is suitable for this lot?': { mr: 'या बॅचसाठी कोणता खरेदीदार योग्य आहे?', hi: 'इस बैच के लिए कौन सा खरीदार उपयुक्त है?' },
+  'Should the farmer sell or store?': { mr: 'शेतकऱ्याने आज विकावे की साठवून ठेवावे?', hi: 'किसान को आज बेचना चाहिए या स्टोर करना चाहिए?' },
+  'Can nearby farmers share a vehicle?': { mr: 'जवळचे शेतकरी मिळून गाडी शेअर करू शकतात का?', hi: 'क्या आस-पास के किसान वाहन साझा कर सकते हैं?' },
+  'What happens if the highway closes?': { mr: 'महामार्ग बंद राहिल्यास काय परिणाम होईल?', hi: 'यदि राजमार्ग बंद हो जाए तो क्या होगा?' },
+  'Which storage facilities are compatible?': { mr: 'कोणती गोदामे या पिकासाठी योग्य आहेत?', hi: 'इस फसल के लिए कौन से गोदाम उपयुक्त हैं?' },
+  'What recovery options exist for surplus?': { mr: 'अतिरिक्त माल वाचवण्यासाठी कोणते पर्याय आहेत?', hi: 'अधिशेष फसल बचाने के क्या विकल्प हैं?' },
+  'Get Explainable Advice': { mr: 'स्पष्टीकरणासह सल्ला मिळवा', hi: 'तर्क सहित सलाह पाएं' },
+  'Decision Support Explanation': { mr: 'निर्णय सल्ल्याचे स्पष्टीकरण', hi: 'निर्णय सहायता स्पष्टीकरण' },
+  'Supporting Evidence': { mr: 'आधारभूत पुरावे', hi: 'सहायक प्रमाण' },
+  'No severe weather hazards detected': { mr: 'तीव्र हवामान धोक्याची नोंद नाही', hi: 'कोई गंभीर मौसम खतरा नहीं मिला' },
+  'Refresh Weather': { mr: 'हवामान अद्ययावत करा', hi: 'मौसम रीफ़्रेश करें' },
+  'Refresh Metrics': { mr: 'आकडेवारी अद्ययावत करा', hi: 'आंकड़े रीफ़्रेश करें' },
+  'Refresh Rescue Queue': { mr: 'बचाव यादी अद्ययावत करा', hi: 'बचाव सूची रीफ़्रेश करें' },
+  'Refresh Twin': { mr: 'नकाशा अद्ययावत करा', hi: 'ट्विन रीफ़्रेश करें' },
+  'Sell Now vs Store & Sell Later': { mr: 'आता विका विरुद्ध साठवून नंतर विका', hi: 'अभी बेचें बनाम स्टोर करके बाद में बेचें' },
+  'Active Early Warnings': { mr: 'सक्रिय हवामान इशारे', hi: 'सक्रिय मौसम चेतावनियां' },
+  'Notification Category Preferences': { mr: 'सूचना प्राधान्य सेटिंग्ज', hi: 'सूचना श्रेणी प्राथमिकताएं' },
+  'Verify Record': { mr: 'नोंद तपासा', hi: 'रिकॉर्ड जांचें' },
+  'Online': { mr: 'ऑनलाइन', hi: 'ऑनलाइन' },
+  'Back to ShelfZero': { mr: 'शेल्फझिरोवर परत जा', hi: 'शेल्फ़ज़ीरो पर वापस जाएं' },
 };
 
 // Pre-sorted longest keys first for safe replacement without partial overlaps
