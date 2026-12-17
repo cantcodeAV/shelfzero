@@ -31,6 +31,8 @@ import { StorageDetailsPage } from './pages/provider/StorageDetailsPage';
 import { TransporterBookingsPage } from './pages/provider/TransporterBookingsPage';
 import { TransporterTripsPage } from './pages/provider/TransporterTripsPage';
 import { PublicVerifyPage } from './pages/PublicVerifyPage';
+import { PublicHomePage } from './pages/PublicHomePage';
+import { getRoleHomeRoute } from './components/auth/DemoExplorerPanel';
 import { QrPassportPage } from './pages/QrPassportPage';
 import { RescueNetworkPage } from './pages/RescueNetworkPage';
 import { SimulatorSandboxPage } from './pages/SimulatorSandboxPage';
@@ -51,21 +53,6 @@ const ShelfZeroShell: React.FC = () => {
     productRole === 'transport';
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
-  const roleHomeElement =
-    productRole === 'farmer' ? (
-      <FarmerHomePage />
-    ) : productRole === 'aggregator' ? (
-      <AggregatorListingsPage />
-    ) : productRole === 'buyer' ? (
-      <BuyerPortalPage />
-    ) : productRole === 'storage' ? (
-      <StorageDetailsPage />
-    ) : productRole === 'transport' ? (
-      <TransporterTripsPage />
-    ) : (
-      <CommandCenter />
-    );
-
   const isPublicVerifyRoute = location.pathname.startsWith('/public/verify');
   if (isPublicVerifyRoute) {
     return (
@@ -74,6 +61,22 @@ const ShelfZeroShell: React.FC = () => {
           <Route path="/public/verify" element={<PublicVerifyPage />} />
           <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
         </Routes>
+      </div>
+    );
+  }
+
+  if (location.pathname === '/') {
+    return (
+      <div data-theme="light" className="min-h-screen bg-bg text-ink">
+        <PublicHomePage />
+      </div>
+    );
+  }
+
+  if (location.pathname === '/login') {
+    return (
+      <div data-theme="light" className="min-h-screen bg-bg text-ink">
+        <FarmerLoginPage />
       </div>
     );
   }
@@ -133,8 +136,8 @@ const ShelfZeroShell: React.FC = () => {
         )}
         <main key={`${productRole}-${location.pathname}`} className={`sz-animate-enter min-w-0 flex-1 overflow-x-hidden ${isFarmerMode ? 'pb-24 lg:pb-12' : 'pb-12'}`}>
           <Routes>
-            {/* Role-specific Home on '/' while preserving all direct routes */}
-            <Route path="/" element={roleHomeElement} />
+            <Route path="/" element={<PublicHomePage />} />
+            <Route path="/farmer" element={isFarmerMode ? <FarmerHomePage /> : <FarmerLitePage />} />
             <Route path="/aggregator" element={<AggregatorPage />} />
             <Route path="/agg/listings" element={<AggregatorListingsPage />} />
             <Route path="/agg/stock" element={<AggregatorStockPage />} />
@@ -145,10 +148,9 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/transport/trips" element={<TransporterTripsPage />} />
             <Route path="/transport/bookings" element={<TransporterBookingsPage />} />
             <Route path="/command" element={<CommandCenter />} />
-            <Route path="/farmer" element={isFarmerMode ? <Navigate to="/" replace /> : <FarmerLitePage />} />
-            <Route path="/dispatch" element={<DispatchPage />} />
             <Route path="/decisions" element={<DecisionsPage />} />
             <Route path="/storage" element={<StoragePage />} />
+            <Route path="/dispatch" element={<DispatchPage />} />
             <Route path="/impact" element={<VerifyPage />} />
             <Route path="/verify" element={<VerifyPage />} />
             <Route path="/passport" element={<QrPassportPage />} />
@@ -166,7 +168,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/advisor" element={<AiAdvisorPage />} />
             <Route path="/public/verify" element={<PublicVerifyPage />} />
             <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
+            <Route path="*" element={<Navigate to={authSession ? getRoleHomeRoute(productRole) : '/'} replace />} />
           </Routes>
         </main>
       </div>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { DemoExplorerPanel, getRoleHomeRoute } from '../components/auth/DemoExplorerPanel';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { Icon } from '../components/ui/Icon';
@@ -52,7 +52,7 @@ export const FarmerLoginPage: React.FC = () => {
           setInfoMsg(t.confirmEmailNotice);
           setTab('login');
         } else if (res.access_token) {
-          navigate('/');
+          navigate('/farmer');
         }
       }
     } catch (err: unknown) {
@@ -69,22 +69,31 @@ export const FarmerLoginPage: React.FC = () => {
       data-no-translate="true"
       className="relative flex min-h-screen flex-col items-center justify-center bg-bg px-4 py-8 text-ink"
     >
-      {/* Top Language Selector */}
-      <div className="mb-6 flex items-center gap-1 rounded-[12px] border border-border/80 bg-surface p-1 shadow-xs">
-        {LANG_CHOICES.map((l) => (
-          <button
-            key={l.code}
-            type="button"
-            onClick={() => setLanguage(l.code)}
-            className={`rounded-[9px] px-4 py-1.5 text-sm font-semibold transition-colors ${
-              language === l.code
-                ? 'bg-moss text-surface shadow-xs'
-                : 'text-ink-muted hover:text-ink'
-            }`}
-          >
-            {l.label}
-          </button>
-        ))}
+      {/* Top Back to Home + Language Selector */}
+      <div className="mb-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-3">
+        <Link
+          to="/"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-border/80 bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-moss hover:text-moss"
+        >
+          <span>←</span>
+          <span>ShelfZero Overview</span>
+        </Link>
+        <div className="flex items-center gap-1 rounded-[12px] border border-border/80 bg-surface p-1 shadow-xs">
+          {LANG_CHOICES.map((l) => (
+            <button
+              key={l.code}
+              type="button"
+              onClick={() => setLanguage(l.code)}
+              className={`rounded-[9px] px-4 py-1.5 text-sm font-semibold transition-colors ${
+                language === l.code
+                  ? 'bg-moss text-surface shadow-xs'
+                  : 'text-ink-muted hover:text-ink'
+              }`}
+            >
+              {l.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       <div
