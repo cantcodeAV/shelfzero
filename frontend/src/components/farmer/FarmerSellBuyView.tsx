@@ -157,10 +157,57 @@ export const FarmerSellBuyView: React.FC = () => {
   }, [secondaryBuyers, crop, buyerFilter]);
 
   const buyerRatePerQ = selectedBuyer?.offer_inr_per_q ?? quotes[0]?.modal_price_inr_q ?? 1800;
+  const baseModalRateQ = quotes[0]?.modal_price_inr_q ?? buyerRatePerQ;
+  const buyerDeltaInr = Math.round((buyerRatePerQ - baseModalRateQ) * effectiveQtyQ);
   const estimatedNetInr = Math.max(
     0,
     Math.round((buyerRatePerQ - 200) * effectiveQtyQ),
   );
+
+  const strategyComparison = useMemo(() => {
+    const opts = report?.options ?? [];
+    const sellNowOpt =
+      opts.find((o) => o.action === 'SELL_NOW' && !o.blocked) ??
+      opts.find((o) => o.action === 'SELL_NOW') ??
+      null;
+    const storeSellOpt =
+      opts.find((o) => o.action === 'STORE_THEN_SELL' && !o.blocked) ??
+      opts.find((o) => o.action === 'STORE_THEN_SELL') ??
+      null;
+    const tierInfo = report?.storage_tiers?.find(
+      (st) => st.tier_id === report?.recommended_storage_tier,
+    );
+    const estStorageCost = tierInfo
+      ? Math.round(tierInfo.cost_inr_per_q_day * holdDays * effectiveQtyQ)
+      : Math.round(8.5 * holdDays * effectiveQtyQ);
+    const estTransportCost = Math.round(200 * effectiveQtyQ);
+
+    const sellNet = sellNowOpt
+      ? Math.max(0, Math.round(sellNowOpt.net_value_median_inr + buyerDeltaInr))
+      : estimatedNetInr;
+    const storeNet = storeSellOpt
+      ? Math.max(0, Math.round(storeSellOpt.net_value_median_inr + buyerDeltaInr))
+      : Math.max(0, estimatedNetInr - estStorageCost);
+    const diff = storeNet - sellNet;
+    const sellBlocked = Boolean(sellNowOpt?.blocked);
+    const storeBlocked = Boolean(storeSellOpt?.blocked);
+    const storeWins =
+      !storeBlocked &&
+      (recommendedOpt?.action === 'STORE_THEN_SELL' || diff > 0);
+    return {
+      sellNowOpt,
+      storeSellOpt,
+      estStorageCost,
+      estTransportCost,
+      sellNet,
+      storeNet,
+      diff,
+      sellBlocked,
+      storeBlocked,
+      storeWins,
+      bestReason: recommendedOpt?.reason_code ?? storeSellOpt?.reason_code ?? '',
+    };
+  }, [report, holdDays, effectiveQtyQ, buyerDeltaInr, estimatedNetInr, recommendedOpt]);
 
   const buyerTypeLabel = (tier: number) => {
     if (tier === 2) return t.filterLocalBuyers;
@@ -197,7 +244,7 @@ export const FarmerSellBuyView: React.FC = () => {
         buyer_type: selectedBuyer.buyer_type,
         offer_inr_per_q: selectedBuyer.offer_inr_per_q,
         intent,
-        hold_days: intent === 'store_then_sell' ? holdDays : 0,
+        ...(intent === 'store_then_sell' ? { hold_days: holdDays } : {}),
       });
 
       await refreshState();
@@ -654,31 +701,16 @@ export const FarmerSellBuyView: React.FC = () => {
       </section>
 
       {/* SIDE-BY-SIDE COMPARE: Sell now vs Store N days then sell */}
-      {(() => {
-        const opts = report?.options ?? [];
-        const sellNowOpt =
-          opts.find((o) => o.action === 'SELL_NOW' && !o.blocked) ??
-          opts.find((o) => o.action === 'SELL_NOW') ??
-          null;
-        const storeSellOpt =
-          opts.find((o) => o.action === 'STORE_THEN_SELL' && !o.blocked) ??
-          opts.find((o) => o.action === 'STORE_THEN_SELL') ??
-          null;
-
-        if (!sellNowOpt || !storeSellOpt) return null;
-
-        const sellNet = Math.round(sellNowOpt.net_value_median_inr);
-        const storeNet = Math.round(storeSellOpt.net_value_median_inr);
-        const diff = storeNet - sellNet;
-        const storeWins = !storeSellOpt.blocked && (recommendedOpt?.action === 'STORE_THEN_SELL' || diff > 0);
-        const bestReason = recommendedOpt?.reason_code ?? storeSellOpt.reason_code;
-        const tierInfo = report?.storage_tiers?.find(
-          (st) => st.tier_id === report?.recommended_storage_tier,
-        );
-        const estStorageCost = tierInfo
-          ? Math.round(tierInfo.cost_inr_per_q_day * holdDays * effectiveQtyQ)
-          : Math.round(8.5 * holdDays * effectiveQtyQ);
-        const estTransportCost = Math.round(200 * effectiveQtyQ);
+      {strategyComparison.sellNowOpt && strategyComparison.storeSellOpt && (() => {
+        const {
+          estStorageCost,
+          estTransportCost,
+          sellNet,
+          storeNet,
+          diff,
+          storeWins,
+          bestReason,
+        } = strategyComparison;
 
         return (
           <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
@@ -781,29 +813,15 @@ export const FarmerSellBuyView: React.FC = () => {
 
       {/* WHAT NEXT? REDIRECT FLOW */}
       {(() => {
-        const opts = report?.options ?? [];
-        const sellNowOpt =
-          opts.find((o) => o.action === 'SELL_NOW' && !o.blocked) ??
-          opts.find((o) => o.action === 'SELL_NOW') ??
-          null;
-        const storeSellOpt =
-          opts.find((o) => o.action === 'STORE_THEN_SELL' && !o.blocked) ??
-          opts.find((o) => o.action === 'STORE_THEN_SELL') ??
-          null;
-        const sellNowBlocked = Boolean(sellNowOpt?.blocked);
-        const storeBlocked = Boolean(storeSellOpt?.blocked);
-        const bestIsStore =
-          !storeBlocked &&
-          (recommendedOpt?.action === 'STORE_THEN_SELL' ||
-            (storeSellOpt && sellNowOpt
-              ? storeSellOpt.net_value_median_inr > sellNowOpt.net_value_median_inr
-              : false));
-        const sellNowNet = sellNowOpt
-          ? Math.round(sellNowOpt.net_value_median_inr)
-          : estimatedNetInr;
-        const storeNet = storeSellOpt
-          ? Math.round(storeSellOpt.net_value_median_inr)
-          : estimatedNetInr;
+        const {
+          sellNowOpt,
+          storeSellOpt,
+          sellBlocked: sellNowBlocked,
+          storeBlocked,
+          storeWins: bestIsStore,
+          sellNet: sellNowNet,
+          storeNet,
+        } = strategyComparison;
 
         return (
           <section className="rounded-[16px] border border-moss/40 bg-surface p-5 shadow-sm sm:p-6">

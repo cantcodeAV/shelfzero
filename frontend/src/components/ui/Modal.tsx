@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 
 interface BaseOverlayProps {
@@ -32,7 +33,7 @@ export const Modal: React.FC<BaseOverlayProps> = ({
   useEscapeClose(open, onClose);
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-ink/50 p-4 backdrop-blur-[2px]"
       role="dialog"
@@ -43,11 +44,12 @@ export const Modal: React.FC<BaseOverlayProps> = ({
       }}
     >
       <div
-        className={`sz-animate-modal relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-lg border border-border bg-surface text-ink shadow-xl ${maxWidthClass}`}
+        className={`sz-animate-modal relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[18px] border border-border bg-surface text-ink shadow-xl ${maxWidthClass}`}
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 
@@ -61,7 +63,7 @@ export const Drawer: React.FC<BaseOverlayProps> = ({
   useEscapeClose(open, onClose);
   if (!open) return null;
 
-  return (
+  return createPortal(
     <div
       className="fixed inset-0 z-50 flex justify-end bg-ink/45 backdrop-blur-[2px]"
       role="dialog"
@@ -76,7 +78,8 @@ export const Drawer: React.FC<BaseOverlayProps> = ({
       >
         {children}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 };
 

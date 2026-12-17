@@ -4,6 +4,7 @@ import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '..
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, TransporterInfo } from '../../types/shelfzero';
+import { friendlyStatus } from '../../utils/friendlyNames';
 
 export const TransporterBookingsPage: React.FC = () => {
   const { authSession, providerIds, setProviderId, refreshState, tickCount } = useShelfZeroState();
@@ -148,7 +149,7 @@ export const TransporterBookingsPage: React.FC = () => {
                               ? 'AMBER'
                               : 'GREEN'
                         }
-                        label={b.status}
+                        label={friendlyStatus(b.status)}
                       />
                     </div>
                     <p className="mt-1 text-xs text-ink-muted">

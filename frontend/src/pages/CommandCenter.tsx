@@ -2,10 +2,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
-import { StatusPill, ProvenanceBadge } from '../components/ui';
+import { StatusPill, ProvenanceBadge, CropVisual } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
-import { friendlyDateTime, friendlyPlace } from '../utils/friendlyNames';
+import { friendlyDateTime, friendlyPlace, friendlyStage, friendlyStatus } from '../utils/friendlyNames';
 import type {
   CropType,
   OperatorIncidentRecord,
@@ -14,7 +14,7 @@ import type {
 } from '../types/shelfzero';
 
 const ROLE_WORKSPACE_ROUTE: Record<string, string> = {
-  farmer: '/',
+  farmer: '/farmer',
   aggregator: '/aggregator',
   buyer: '/buyer',
   storage: '/store/bookings',
@@ -303,13 +303,16 @@ export const CommandCenter: React.FC = () => {
                       }`}
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-sm font-bold text-ink group-hover:text-moss">
-                            {lot.farmer_name}
-                          </span>
-                          <span className="rounded-[6px] border border-border bg-surface px-2 py-0.5 text-[11px] font-medium capitalize text-soil">
-                            {lot.crop}, {lot.quantity_q}q
-                          </span>
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <CropVisual crop={lot.crop} size="sm" />
+                          <div>
+                            <div className="text-sm font-bold text-ink group-hover:text-moss">
+                              {lot.farmer_name}
+                            </div>
+                            <div className="text-[11px] font-medium capitalize text-ink-muted">
+                              {lot.crop} · {lot.quantity_q}q · <span className="font-mono">{lot.lot_id}</span>
+                            </div>
+                          </div>
                         </div>
                         <StatusPill status={lot.risk_status} />
                       </div>
@@ -387,7 +390,7 @@ export const CommandCenter: React.FC = () => {
                             inc.status === 'RESOLVED' ? 'bg-moss-tint text-moss' : 'bg-brick-tint text-brick'
                           }`}
                         >
-                          {inc.status}
+                          {friendlyStatus(inc.status)}
                         </span>
                       </div>
                       <p className="mt-1 text-xs text-ink-muted">
@@ -440,7 +443,7 @@ export const CommandCenter: React.FC = () => {
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
-                        {ev.actor_role} · {ev.event_type}
+                        {ev.actor_role} · {friendlyStage(ev.event_type)}
                       </span>
                       <span className="text-ink-muted">{friendlyDateTime(ev.ts)}</span>
                     </div>

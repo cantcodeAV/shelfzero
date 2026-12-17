@@ -1054,6 +1054,7 @@ export interface FarmerActivityItem {
   label: string;
   status: string;
   updated_ts: string;
+  ref_id?: string | null;
 }
 
 export interface BuyerDemandRecord {

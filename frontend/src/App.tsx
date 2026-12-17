@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
@@ -9,37 +9,47 @@ import { FarmerSidebar } from './components/layout/FarmerSidebar';
 import { ProviderSidebar } from './components/layout/ProviderSidebar';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
-import { AiAdvisorPage } from './pages/AiAdvisorPage';
-import { AggregatorPage } from './pages/AggregatorPage';
-import { CollectivesPage } from './pages/CollectivesPage';
-import { CommandCenter } from './pages/CommandCenter';
-import { DecisionsPage } from './pages/DecisionsPage';
-import { DigitalTwinPage } from './pages/DigitalTwinPage';
-import { DispatchPage } from './pages/DispatchPage';
-import { FarmerHomePage } from './pages/FarmerHomePage';
-import { FarmerLitePage } from './pages/FarmerLitePage';
-import { FarmerLoginPage } from './pages/FarmerLoginPage';
-import { LotIntelligencePage } from './pages/LotIntelligencePage';
-import { MarketMatchingPage } from './pages/MarketMatchingPage';
-import { NotificationsGovernancePage } from './pages/NotificationsGovernancePage';
-import { OperationalAnalyticsPage } from './pages/OperationalAnalyticsPage';
-import { AggregatorListingsPage } from './pages/provider/AggregatorListingsPage';
-import { AggregatorStockPage } from './pages/provider/AggregatorStockPage';
-import { BuyerPortalPage } from './pages/provider/BuyerPortalPage';
-import { StorageBookingsPage } from './pages/provider/StorageBookingsPage';
-import { StorageDetailsPage } from './pages/provider/StorageDetailsPage';
-import { TransporterBookingsPage } from './pages/provider/TransporterBookingsPage';
-import { TransporterTripsPage } from './pages/provider/TransporterTripsPage';
-import { PublicVerifyPage } from './pages/PublicVerifyPage';
-import { PublicHomePage } from './pages/PublicHomePage';
 import { getRoleHomeRoute } from './components/auth/DemoExplorerPanel';
-import { QrPassportPage } from './pages/QrPassportPage';
-import { RescueNetworkPage } from './pages/RescueNetworkPage';
-import { SimulatorSandboxPage } from './pages/SimulatorSandboxPage';
-import { StoragePage } from './pages/StoragePage';
-import { TransportPage } from './pages/TransportPage';
-import { VerifyPage } from './pages/VerifyPage';
-import { WeatherIntelligencePage } from './pages/WeatherIntelligencePage';
+import { PublicHomePage } from './pages/PublicHomePage';
+import { FarmerLoginPage } from './pages/FarmerLoginPage';
+
+// Lazy-loaded workspaces so public landing & initial auth paint stay ultra-fast
+const AiAdvisorPage = lazy(() => import('./pages/AiAdvisorPage').then((m) => ({ default: m.AiAdvisorPage })));
+const AggregatorPage = lazy(() => import('./pages/AggregatorPage').then((m) => ({ default: m.AggregatorPage })));
+const CollectivesPage = lazy(() => import('./pages/CollectivesPage').then((m) => ({ default: m.CollectivesPage })));
+const CommandCenter = lazy(() => import('./pages/CommandCenter').then((m) => ({ default: m.CommandCenter })));
+const DecisionsPage = lazy(() => import('./pages/DecisionsPage').then((m) => ({ default: m.DecisionsPage })));
+const DigitalTwinPage = lazy(() => import('./pages/DigitalTwinPage').then((m) => ({ default: m.DigitalTwinPage })));
+const DispatchPage = lazy(() => import('./pages/DispatchPage').then((m) => ({ default: m.DispatchPage })));
+const FarmerHomePage = lazy(() => import('./pages/FarmerHomePage').then((m) => ({ default: m.FarmerHomePage })));
+const FarmerLitePage = lazy(() => import('./pages/FarmerLitePage').then((m) => ({ default: m.FarmerLitePage })));
+const LotIntelligencePage = lazy(() => import('./pages/LotIntelligencePage').then((m) => ({ default: m.LotIntelligencePage })));
+const MarketMatchingPage = lazy(() => import('./pages/MarketMatchingPage').then((m) => ({ default: m.MarketMatchingPage })));
+const NotificationsGovernancePage = lazy(() => import('./pages/NotificationsGovernancePage').then((m) => ({ default: m.NotificationsGovernancePage })));
+const OperationalAnalyticsPage = lazy(() => import('./pages/OperationalAnalyticsPage').then((m) => ({ default: m.OperationalAnalyticsPage })));
+const AggregatorListingsPage = lazy(() => import('./pages/provider/AggregatorListingsPage').then((m) => ({ default: m.AggregatorListingsPage })));
+const AggregatorStockPage = lazy(() => import('./pages/provider/AggregatorStockPage').then((m) => ({ default: m.AggregatorStockPage })));
+const BuyerPortalPage = lazy(() => import('./pages/provider/BuyerPortalPage').then((m) => ({ default: m.BuyerPortalPage })));
+const StorageBookingsPage = lazy(() => import('./pages/provider/StorageBookingsPage').then((m) => ({ default: m.StorageBookingsPage })));
+const StorageDetailsPage = lazy(() => import('./pages/provider/StorageDetailsPage').then((m) => ({ default: m.StorageDetailsPage })));
+const TransporterBookingsPage = lazy(() => import('./pages/provider/TransporterBookingsPage').then((m) => ({ default: m.TransporterBookingsPage })));
+const TransporterTripsPage = lazy(() => import('./pages/provider/TransporterTripsPage').then((m) => ({ default: m.TransporterTripsPage })));
+const PublicVerifyPage = lazy(() => import('./pages/PublicVerifyPage').then((m) => ({ default: m.PublicVerifyPage })));
+const QrPassportPage = lazy(() => import('./pages/QrPassportPage').then((m) => ({ default: m.QrPassportPage })));
+const RescueNetworkPage = lazy(() => import('./pages/RescueNetworkPage').then((m) => ({ default: m.RescueNetworkPage })));
+const SimulatorSandboxPage = lazy(() => import('./pages/SimulatorSandboxPage').then((m) => ({ default: m.SimulatorSandboxPage })));
+const StoragePage = lazy(() => import('./pages/StoragePage').then((m) => ({ default: m.StoragePage })));
+const TransportPage = lazy(() => import('./pages/TransportPage').then((m) => ({ default: m.TransportPage })));
+const VerifyPage = lazy(() => import('./pages/VerifyPage').then((m) => ({ default: m.VerifyPage })));
+const WeatherIntelligencePage = lazy(() => import('./pages/WeatherIntelligencePage').then((m) => ({ default: m.WeatherIntelligencePage })));
+
+const RouteFallback: React.FC = () => (
+  <div className="w-full space-y-4 p-6">
+    <div className="skeleton-bar h-8 w-56" />
+    <div className="skeleton-bar h-4 w-80" />
+    <div className="skeleton-bar h-48 w-full" />
+  </div>
+);
 
 const ShelfZeroShell: React.FC = () => {
   const location = useLocation();
@@ -57,10 +67,12 @@ const ShelfZeroShell: React.FC = () => {
   if (isPublicVerifyRoute) {
     return (
       <div data-theme="light" className="min-h-screen bg-bg text-ink">
-        <Routes>
-          <Route path="/public/verify" element={<PublicVerifyPage />} />
-          <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/public/verify" element={<PublicVerifyPage />} />
+            <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
+          </Routes>
+        </Suspense>
       </div>
     );
   }
@@ -135,6 +147,7 @@ const ShelfZeroShell: React.FC = () => {
           />
         )}
         <main key={`${productRole}-${location.pathname}`} className={`sz-animate-enter min-w-0 flex-1 overflow-x-hidden ${isFarmerMode ? 'pb-24 lg:pb-12' : 'pb-12'}`}>
+          <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<PublicHomePage />} />
             <Route path="/farmer" element={isFarmerMode ? <FarmerHomePage /> : <FarmerLitePage />} />
@@ -170,6 +183,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
             <Route path="*" element={<Navigate to={authSession ? getRoleHomeRoute(productRole) : '/'} replace />} />
           </Routes>
+          </Suspense>
         </main>
       </div>
 

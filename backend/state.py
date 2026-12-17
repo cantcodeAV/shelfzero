@@ -3086,6 +3086,7 @@ class ShelfZeroStateManager:
                     label=f"{bkg.quantity_q}q {bkg.crop} · {bkg.provider_name or bkg.provider_id}",
                     status=bkg.status,
                     updated_ts=bkg.created_ts,
+                    ref_id=bkg.booking_id,
                 )
             )
         for col in wf_store.list_collection_requests(farmer_id=farmer_id):

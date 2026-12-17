@@ -3,7 +3,7 @@ import { Button, Card, EmptyState, PageHeader, SkeletonCard, StatusPill } from '
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { BuyerDemandRecord, CollectiveRecord, TransportVehicleRecord } from '../types/shelfzero';
-import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
+import { friendlyCrop, friendlyPlace, friendlyStatus } from '../utils/friendlyNames';
 
 export const CollectivesPage: React.FC = () => {
   const { productRole, activeFarmerId, markets, refreshState, tickCount } = useShelfZeroState();
@@ -280,7 +280,7 @@ export const CollectivesPage: React.FC = () => {
                       <span className="font-heading text-base font-bold text-ink">
                         {colv.title} ({colv.collective_id})
                       </span>
-                      <StatusPill status={colv.status === 'COMMITTED' ? 'GREEN' : 'AMBER'} label={colv.status} />
+                      <StatusPill status={colv.status === 'COMMITTED' ? 'GREEN' : 'AMBER'} label={friendlyStatus(colv.status)} />
                     </div>
                     <p className="mt-0.5 text-xs text-ink-muted">
                       Crop: <strong className="capitalize">{colv.crop}</strong> · Destination: {friendlyPlace(colv.destination_id)} · Total Proposed: {colv.target_qty_q}q
@@ -340,7 +340,7 @@ export const CollectivesPage: React.FC = () => {
                                   ? 'AMBER'
                                   : 'RED'
                             }
-                            label={m.consent_status}
+                            label={friendlyStatus(m.consent_status)}
                           />
                           {canConsent && m.consent_status !== 'CONSENTED' && (
                             <Button

@@ -6,7 +6,7 @@ import { shelfZeroApi } from '../../services/api';
 import type { SharedTripView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
-import { CropVisual, EmptyState, PageHeader, SkeletonCard } from '../ui';
+import { CropVisual, EmptyState, Modal, PageHeader, SkeletonCard } from '../ui';
 import { MyActivity } from './MyActivity';
 
 export const FarmerTransportView: React.FC = () => {
@@ -32,6 +32,7 @@ export const FarmerTransportView: React.FC = () => {
   const [trips, setTrips] = useState<SharedTripView[]>([]);
   const [loading, setLoading] = useState(false);
   const [bookingBusy, setBookingBusy] = useState<string | null>(null);
+  const [confirmTrip, setConfirmTrip] = useState<SharedTripView | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [activityKey, setActivityKey] = useState(0);
@@ -78,6 +79,7 @@ export const FarmerTransportView: React.FC = () => {
         lot_id: selectedBatch.lot_id,
         provider_id: tripId,
       });
+      setConfirmTrip(null);
       setMessage(t.truckBookedMsg);
       setActivityKey((k) => k + 1);
       await Promise.all([loadTrips(), refreshState()]);
@@ -300,7 +302,7 @@ export const FarmerTransportView: React.FC = () => {
                         <button
                           type="button"
                           disabled={!hasSpace || bookingBusy === trip.trip_id}
-                          onClick={() => void handleBookTrip(trip.trip_id)}
+                          onClick={() => setConfirmTrip(trip)}
                           className="min-h-[44px] rounded-[10px] bg-moss px-5 py-2 text-sm font-semibold text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-50"
                         >
                           {bookingBusy === trip.trip_id ? '...' : t.bookSharedTruckBtn}
@@ -322,6 +324,72 @@ export const FarmerTransportView: React.FC = () => {
       )}
 
       <MyActivity refreshKey={activityKey} />
+
+      {confirmTrip && selectedBatch && (
+        <Modal
+          open={Boolean(confirmTrip)}
+          onClose={() => setConfirmTrip(null)}
+          title={t.bookSharedTruckBtn}
+        >
+          <div data-no-translate="true" className="space-y-4 p-5 sm:p-6">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-ink">
+                {language === 'mr'
+                  ? 'वाहतूक जागा पक्की करा'
+                  : language === 'hi'
+                    ? 'ट्रक बुकिंग की पुष्टि करें'
+                    : 'Confirm Shared Transport Booking'}
+              </h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                {confirmTrip.origin_village} → {friendlyPlace(confirmTrip.destination_id)} · {confirmTrip.driver_name}
+              </p>
+            </div>
+
+            <div className="space-y-2 rounded-[12px] border border-border bg-bg p-4 text-sm">
+              <div className="flex justify-between">
+                <span className="text-ink-muted">{t.selectBatchLabel}:</span>
+                <strong>{cropName(selectedBatch.crop, language)} · {fmtDigits(selectedBatch.quantity_q, language)} {t.quintalsUnit}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-ink-muted">{t.departureLabel}:</span>
+                <strong>{friendlyDateTime(confirmTrip.departure_ts)}</strong>
+              </div>
+              <div className="flex justify-between border-t border-border pt-2">
+                <span className="font-semibold text-ink">
+                  {language === 'mr' ? 'अंदाजे वाहतूक खर्च' : language === 'hi' ? 'अनुमानित परिवहन खर्च' : 'Est. Freight Cost'}:
+                </span>
+                <strong className="text-lg text-moss-dark tabular-nums">
+                  ₹{fmtDigits(Math.round(confirmTrip.price_inr_per_q * selectedBatch.quantity_q), language)}
+                </strong>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmTrip(null)}
+                className="min-h-[44px] rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+              >
+                {language === 'mr' ? 'मागे जा' : language === 'hi' ? 'वापस जाएं' : 'Cancel'}
+              </button>
+              <button
+                type="button"
+                disabled={bookingBusy === confirmTrip.trip_id}
+                onClick={() => void handleBookTrip(confirmTrip.trip_id)}
+                className="min-h-[44px] rounded-[10px] bg-moss px-5 text-sm font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+              >
+                {bookingBusy === confirmTrip.trip_id
+                  ? '...'
+                  : language === 'mr'
+                    ? 'जागा पक्की करा'
+                    : language === 'hi'
+                      ? 'बुकिंग कन्फर्म करें'
+                      : 'Confirm Space'}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };
