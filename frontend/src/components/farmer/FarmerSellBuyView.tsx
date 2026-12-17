@@ -306,7 +306,7 @@ export const FarmerSellBuyView: React.FC = () => {
           )}
         </div>
 
-        <div className="mt-4 grid grid-cols-3 gap-2.5 sm:max-w-lg">
+        <div className="mt-4 grid grid-cols-1 gap-2.5 sm:max-w-xl sm:grid-cols-3">
           {(['tomato', 'onion', 'potato'] as CropType[]).map((c) => {
             const active = crop === c;
             return (
@@ -319,13 +319,13 @@ export const FarmerSellBuyView: React.FC = () => {
                   setSelectedLotId(firstOfCrop?.lot_id ?? '');
                   setSelectedBuyer(null);
                 }}
-                className={`flex min-h-[56px] items-center gap-2.5 rounded-[12px] border px-3 py-2 text-left transition-all ${
+                className={`flex min-h-[56px] items-center gap-3 rounded-[12px] border px-3 py-2 text-left transition-all ${
                   active
                     ? 'border-moss bg-moss-tint/70 shadow-xs ring-1 ring-moss/30'
                     : 'border-border/80 bg-bg/70 hover:border-moss/50 hover:bg-surface'
                 }`}
               >
-                <CropVisual crop={c} size="sm" />
+                <CropVisual crop={c} size="sm" className="shrink-0" />
                 <span className={`text-sm font-bold ${active ? 'text-moss-dark' : 'text-ink'}`}>
                   {cropName(c, language)}
                 </span>

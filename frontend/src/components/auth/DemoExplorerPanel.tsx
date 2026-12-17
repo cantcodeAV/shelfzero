@@ -19,7 +19,7 @@ export const DEMO_ROLE_CARDS: {
     subtitle: 'Log harvests, check freshness & join collectives',
     countLabel: '3 accounts',
     icon: 'sprout',
-    homeRoute: '/',
+    homeRoute: '/farmer',
   },
   {
     role: 'aggregator',
@@ -64,7 +64,7 @@ export const DEMO_ROLE_CARDS: {
 ];
 
 export const getRoleHomeRoute = (role: ProductRole): string => {
-  return DEMO_ROLE_CARDS.find((c) => c.role === role)?.homeRoute ?? '/';
+  return DEMO_ROLE_CARDS.find((c) => c.role === role)?.homeRoute ?? '/farmer';
 };
 
 interface DemoExplorerPanelProps {
@@ -137,7 +137,7 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
     try {
       await continueAsDemo();
       onSuccess?.();
-      navigate('/');
+      navigate('/farmer');
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to start demo session');
     } finally {

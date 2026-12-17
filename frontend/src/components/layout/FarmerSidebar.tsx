@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import { Icon, type IconName } from '../ui/Icon';
 import type { FarmerLanguage } from '../../types/shelfzero';
@@ -18,7 +18,7 @@ interface NavEntry {
 
 const PRIMARY_FARMER_NAV: NavEntry[] = [
   {
-    to: '/',
+    to: '/farmer',
     icon: 'home',
     labels: { en: 'Home', mr: 'मुख्य पान', hi: 'होम' },
     shortLabels: { en: 'Home', mr: 'मुख्य', hi: 'होम' },
@@ -118,21 +118,21 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
   const navContent = (
     <div
       data-no-translate="true"
-      className="relative flex h-full w-64 flex-col justify-between overflow-y-auto bg-gradient-to-b from-[#1E4D2B] via-[#1B4526] to-[#14371D] px-3.5 py-5 text-[#F4F8F4]"
+      className="relative flex h-full w-64 flex-col justify-between overflow-y-auto border-r border-border/80 bg-surface px-3.5 py-5 text-ink"
     >
       <div className="relative z-10 space-y-5">
-        <nav aria-label="Farmer primary navigation" className="space-y-1.5">
+        <nav aria-label="Farmer primary navigation" className="space-y-1">
           {PRIMARY_FARMER_NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
-              end={item.to === '/'}
+              end={item.to === '/farmer'}
               onClick={onCloseMobile}
               className={({ isActive }) =>
-                `flex min-h-[48px] items-center gap-3 rounded-[12px] px-3.5 py-2.5 text-base font-medium transition-colors ${
+                `flex min-h-[46px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-[15px] font-medium transition-colors ${
                   isActive
-                    ? 'bg-surface font-bold text-[#1B4A2A] shadow-sm'
-                    : 'text-[#E8F2E8] hover:bg-white/10'
+                    ? 'border border-moss/15 bg-moss-tint font-bold text-moss'
+                    : 'text-ink-muted hover:bg-bg hover:text-ink'
                 }`
               }
             >
@@ -140,7 +140,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
                 <>
                   <Icon
                     name={item.icon}
-                    className={`h-5 w-5 shrink-0 ${isActive ? 'text-[#2D6A3E]' : 'text-[#CFE3D1]'}`}
+                    className={`h-5 w-5 shrink-0 ${isActive ? 'text-moss' : 'text-ink-muted'}`}
                   />
                   <span>{item.labels[language]}</span>
                 </>
@@ -150,12 +150,12 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
         </nav>
 
         {/* Collapsible Progressive Disclosure: More Help */}
-        <div className="border-t border-white/15 pt-3">
+        <div className="border-t border-border/70 pt-3">
           <button
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className="flex min-h-[44px] w-full items-center justify-between rounded-[12px] px-3.5 py-2 text-sm font-semibold text-[#CFE3D1] hover:bg-white/10 hover:text-white"
+            className="flex min-h-[42px] w-full items-center justify-between rounded-[10px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted hover:bg-bg hover:text-ink"
           >
             <span>{MORE_HELP_LABEL[language]}</span>
             <Icon
@@ -172,10 +172,10 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
                   to={item.to}
                   onClick={onCloseMobile}
                   className={({ isActive }) =>
-                    `flex min-h-[44px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-sm font-medium transition-colors ${
+                    `flex min-h-[42px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-surface font-bold text-[#1B4A2A]'
-                        : 'text-[#DCECDC] hover:bg-white/10'
+                        ? 'border border-moss/15 bg-moss-tint font-bold text-moss'
+                        : 'text-ink-muted hover:bg-bg hover:text-ink'
                     }`
                   }
                 >
@@ -183,7 +183,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
                     <>
                       <Icon
                         name={item.icon}
-                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-[#2D6A3E]' : 'text-[#B8D7BA]'}`}
+                        className={`h-4 w-4 shrink-0 ${isActive ? 'text-moss' : 'text-ink-muted'}`}
                       />
                       <span>{item.labels[language]}</span>
                     </>
@@ -195,16 +195,19 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
         </div>
       </div>
 
-      {/* Subtle farm horizon silhouette */}
-      <svg
-        viewBox="0 0 240 120"
-        fill="none"
-        aria-hidden="true"
-        className="pointer-events-none mt-4 w-full opacity-20"
-      >
-        <path d="M0 95 Q60 55 130 85 T240 72 L240 120 L0 120 Z" fill="#8CC084" />
-        <path d="M0 108 Q90 78 175 102 T240 94 L240 120 L0 120 Z" fill="#5A965E" />
-      </svg>
+      {/* Clean Public Site Return Link */}
+      <div className="border-t border-border/70 pt-3">
+        <Link
+          to="/"
+          onClick={onCloseMobile}
+          className="flex min-h-[40px] items-center gap-2 rounded-[10px] px-3 text-xs font-semibold text-ink-muted transition-colors hover:bg-bg hover:text-moss"
+        >
+          <span>←</span>
+          <span>
+            {language === 'mr' ? 'ShelfZero मुख्य पृष्ठ' : language === 'hi' ? 'ShelfZero मुख्य पृष्ठ' : 'ShelfZero Overview'}
+          </span>
+        </Link>
+      </div>
     </div>
   );
 
@@ -241,7 +244,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
           <NavLink
             key={item.to}
             to={item.to}
-            end={item.to === '/'}
+            end={item.to === '/farmer'}
             className={({ isActive }) =>
               `flex min-h-[48px] flex-1 flex-col items-center justify-center gap-0.5 rounded-[10px] px-1 text-[11px] font-semibold transition-colors ${
                 isActive ? 'bg-moss-tint font-bold text-moss-dark' : 'text-ink-muted hover:text-ink'
