@@ -1,4 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Button, PageHeader, SkeletonCard } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type {
@@ -241,59 +243,85 @@ export const AggregatorPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold text-soil">
-            Aggregator Workspace — Collection, Consignments &amp; Settlements
-          </h1>
-          <p className="text-sm text-ink-muted">
-            Accept farmer harvests without altering their original Crop IDs, group compatible lots, match bulk buyers, and track transparent payouts.
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadAll()}
-          className="min-h-[42px] rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-semibold text-soil hover:bg-soil-tint"
+      <PageHeader
+        eyebrow="FPO & Aggregator Network"
+        title="Consignments & Payouts"
+        subtitle="Pool graded farmer lots into commercial consignments, lock buyer orders, and settle farmer payouts transparently."
+        action={
+          <Button variant="secondary" onClick={() => void loadAll()}>
+            {loading ? 'Refreshing...' : 'Refresh'}
+          </Button>
+        }
+      />
+
+      {/* Pipeline Navigation Strip */}
+      <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <Link
+          to="/agg/listings"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
         >
-          {loading ? 'Refreshing...' : 'Refresh'}
-        </button>
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
+          </div>
+          <span className="text-xs font-semibold text-moss">Open →</span>
+        </Link>
+        <Link
+          to="/agg/stock"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+        >
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">2. Collected Stock</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Manage stock &amp; rates</div>
+          </div>
+          <span className="text-xs font-semibold text-moss">Open →</span>
+        </Link>
+        <div className="flex items-center justify-between bg-moss-tint/50 px-4 py-3.5">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">3. Consignments &amp; Payouts</div>
+            <div className="mt-0.5 text-sm font-bold text-ink">Pool lots &amp; settle payouts</div>
+          </div>
+          <span className="rounded-[8px] bg-moss px-2 py-0.5 text-[11px] font-bold text-surface">Active</span>
+        </div>
       </div>
 
+      {loading && collections.length === 0 && consignments.length === 0 && <SkeletonCard rows={5} />}
+
       {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint px-4 py-3 text-sm font-medium text-brick">
+        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-medium text-brick">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-sm border border-moss bg-moss-tint px-4 py-3 text-sm font-medium text-moss">
+        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-medium text-moss-dark">
           {notice}
         </div>
       )}
 
       {/* Summary Strip */}
-      <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-sm border border-border bg-surface sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
         <div className="p-4">
-          <div className="text-sm text-ink-muted">Awaiting Collection Action</div>
-          <div className="mt-1 tabular-nums text-2xl font-bold text-ochre">{pendingReqCount}</div>
+          <div className="text-xs font-medium text-ink-muted">Awaiting Collection Action</div>
+          <div className="mt-1 tabular-nums text-2xl font-extrabold text-ochre">{pendingReqCount}</div>
         </div>
         <div className="p-4">
-          <div className="text-sm text-ink-muted">Accepted / Collected Qty</div>
-          <div className="mt-1 tabular-nums text-2xl font-bold text-moss">{acceptedQty.toFixed(1)}q</div>
+          <div className="text-xs font-medium text-ink-muted">Accepted / Collected Qty</div>
+          <div className="mt-1 tabular-nums text-2xl font-extrabold text-moss-dark">{acceptedQty.toFixed(1)}q</div>
         </div>
         <div className="p-4">
-          <div className="text-sm text-ink-muted">Active Consignments</div>
-          <div className="mt-1 tabular-nums text-2xl font-bold text-ink">{consignments.length}</div>
+          <div className="text-xs font-medium text-ink-muted">Active Consignments</div>
+          <div className="mt-1 tabular-nums text-2xl font-extrabold text-ink">{consignments.length}</div>
         </div>
         <div className="p-4">
-          <div className="text-sm text-ink-muted">Settlements Tracked</div>
-          <div className="mt-1 tabular-nums text-2xl font-bold text-soil">{settlements.length}</div>
+          <div className="text-xs font-medium text-ink-muted">Settlements Tracked</div>
+          <div className="mt-1 tabular-nums text-2xl font-extrabold text-soil">{settlements.length}</div>
         </div>
       </div>
 
       {/* FEATURE 3A: Collection Requests Inbox */}
-      <section className="rounded-sm border border-border bg-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <h2 className="font-heading text-lg font-semibold text-soil">
+      <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-3">
+          <h2 className="font-heading text-lg font-bold text-ink">
             1. Farmer Collection Requests ({filteredCollections.length})
           </h2>
           <div className="flex flex-wrap gap-2">
@@ -301,7 +329,7 @@ export const AggregatorPage: React.FC = () => {
               aria-label="Filter by crop"
               value={cropFilter}
               onChange={(e) => setCropFilter(e.target.value)}
-              className="min-h-[40px] rounded-full border border-border bg-bg px-3.5 text-sm text-ink"
+              className="min-h-[40px] rounded-[10px] border border-border bg-bg px-3.5 text-sm text-ink"
             >
               <option value="all">All crops</option>
               <option value="tomato">Tomato</option>
@@ -460,13 +488,15 @@ export const AggregatorPage: React.FC = () => {
         </div>
 
         <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2 lg:grid-cols-3">
-          {consolidatableLots.slice(0, 9).map((lot) => {
+          {consolidatableLots.map((lot) => {
             const checked = selectedAllocations[lot.lot_id] !== undefined;
             return (
-              <div
+              <button
                 key={lot.lot_id}
+                type="button"
+                aria-pressed={checked}
                 onClick={() => toggleLotAllocation(lot.lot_id, lot.quantity_q)}
-                className={`cursor-pointer rounded-sm border p-3.5 text-sm ${
+                className={`cursor-pointer rounded-sm border p-3.5 text-left text-sm transition-colors ${
                   checked ? 'border-moss bg-moss-tint' : 'border-border bg-bg hover:border-soil'
                 }`}
               >
@@ -477,7 +507,7 @@ export const AggregatorPage: React.FC = () => {
                 <div className="mt-1 text-ink-muted">
                   {lot.lot_id} · {friendlyCrop(lot.crop)} (Grade {lot.grade}) · {lot.rsl_hours.toFixed(0)}h fresh
                 </div>
-              </div>
+              </button>
             );
           })}
         </div>

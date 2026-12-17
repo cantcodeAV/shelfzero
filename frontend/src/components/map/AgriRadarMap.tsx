@@ -259,7 +259,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
       </MapContainer>
 
       {/* Map Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-2 text-sm font-medium text-ink">
+      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-2 text-xs font-medium text-ink shadow-sm sm:text-sm">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-moss" /> Safe
         </span>
@@ -269,8 +269,24 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-brick" /> Spoiling
         </span>
-        <span className="text-soil">■ Storage Hub</span>
-        <span className="text-soil">● Market</span>
+        <span className="flex items-center gap-1.5 text-soil">
+          <span className="inline-block rounded border border-[#3F5531] bg-[#FCFBF7] px-1 text-[9px] font-bold text-[#3F5531]">
+            HUB
+          </span>{' '}
+          Storage
+        </span>
+        <span className="flex items-center gap-1.5 text-soil">
+          <span className="inline-block rounded bg-[#3B4D2E] px-1 text-[9px] font-bold text-[#FCFBF7]">
+            APMC
+          </span>{' '}
+          Market
+        </span>
+        <span className="flex items-center gap-1.5 text-soil">
+          <span className="inline-block rounded border border-[#3F5531] bg-[#E3F2DE] px-1 text-[9px] font-bold text-[#232B1E]">
+            B
+          </span>{' '}
+          Rescue Buyer
+        </span>
       </div>
     </div>
   );

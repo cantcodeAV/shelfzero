@@ -3,6 +3,7 @@ import {
   Area,
   ComposedChart,
   CartesianGrid,
+  Legend,
   Line,
   ReferenceLine,
   ResponsiveContainer,
@@ -10,13 +11,14 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { EmptyState, SkeletonCard } from '../ui';
 import { useForecast, useShelfZeroState } from '../../hooks';
 import type { CropType } from '../../types/shelfzero';
 
 export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const [selectedCrop, setSelectedCrop] = useState<CropType>('tomato');
   const { lots } = useShelfZeroState();
-  const { forecast, refetch } = useForecast('all');
+  const { forecast, loading, error, refetch } = useForecast('all');
   const cropData = forecast?.crops?.[selectedCrop];
 
   // Refresh availability forecast whenever harvest count changes (new lot logged or demo reset)
@@ -66,83 +68,109 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
         </div>
       )}
 
-      <div className={`mt-4 w-full ${compact ? 'h-48' : 'h-64'}`}>
-        <ResponsiveContainer width="100%" height="100%">
-          <ComposedChart data={chartRows}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#E1D8C5" />
-            <XAxis dataKey="date" stroke="#6B5B4B" fontSize={13} />
-            <YAxis
-              yAxisId="left"
-              stroke="#6B5B4B"
-              fontSize={13}
-              tickFormatter={(v: number) => `${v}q`}
-            />
-            <YAxis
-              yAxisId="right"
-              orientation="right"
-              stroke="#3F5D3A"
-              fontSize={13}
-              tickFormatter={(v: number) => `₹${v}`}
-            />
-            <Tooltip
-              contentStyle={{
-                backgroundColor: '#FFFDF8',
-                borderColor: '#E1D8C5',
-                color: '#2B2118',
-                fontSize: '14px',
-                borderRadius: '4px',
-              }}
-            />
-            {cropData && (
-              <ReferenceLine
+      {error && (
+        <div className="mt-3 rounded-sm border border-brick bg-brick-tint px-4 py-2 text-xs font-semibold text-brick">
+          {error}
+        </div>
+      )}
+
+      {loading && chartRows.length === 0 ? (
+        <div className="mt-4">
+          <SkeletonCard rows={3} />
+        </div>
+      ) : chartRows.length === 0 ? (
+        <div className="mt-4">
+          <EmptyState
+            title="Forecast outlook unavailable"
+            description="Select another crop or click refresh to query the 7-day corridor outlook."
+          />
+        </div>
+      ) : (
+        <div className={`mt-4 w-full ${compact ? 'h-48' : 'h-64'}`}>
+          <ResponsiveContainer width="100%" height="100%">
+            <ComposedChart data={chartRows}>
+              <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
+              <XAxis dataKey="date" stroke="rgb(var(--sz-ink-muted))" fontSize={12} />
+              <YAxis
                 yAxisId="left"
-                y={cropData.glut_threshold_q}
-                stroke="#A56A1B"
-                strokeDasharray="4 4"
+                stroke="rgb(var(--sz-soil))"
+                fontSize={12}
+                tickFormatter={(v: number) => `${v}q`}
               />
-            )}
-            <Area
-              yAxisId="left"
-              type="monotone"
-              dataKey="supply_q"
-              name="Incoming Supply (q)"
-              stroke="#6B4A2F"
-              fill="#F0E4D3"
-              fillOpacity={0.7}
-              strokeWidth={2}
-            />
-            <Line
-              yAxisId="right"
-              type="monotone"
-              dataKey="p50"
-              name="Likely Price (₹/q)"
-              stroke="#3F5D3A"
-              strokeWidth={2.5}
-              dot={{ r: 3 }}
-            />
-            <Line
-              yAxisId="right"
-              type="monotone"
-              dataKey="p90"
-              name="High Price (₹/q)"
-              stroke="#C9A97A"
-              strokeDasharray="3 3"
-              strokeWidth={1.8}
-              dot={false}
-            />
-            <Line
-              yAxisId="right"
-              type="monotone"
-              dataKey="p10"
-              name="Low Price (₹/q)"
-              stroke="#A56A1B"
-              strokeDasharray="3 3"
-              strokeWidth={1.5}
-              dot={false}
-            />
-          </ComposedChart>
-        </ResponsiveContainer>
-      </div>
+              <YAxis
+                yAxisId="right"
+                orientation="right"
+                stroke="rgb(var(--sz-moss))"
+                fontSize={12}
+                tickFormatter={(v: number) => `₹${v}`}
+              />
+              <Tooltip
+                contentStyle={{
+                  backgroundColor: 'rgb(var(--sz-surface))',
+                  borderColor: 'rgb(var(--sz-border))',
+                  color: 'rgb(var(--sz-ink))',
+                  fontSize: '13px',
+                  borderRadius: '4px',
+                }}
+              />
+              <Legend wrapperStyle={{ fontSize: '12px', color: 'rgb(var(--sz-ink))' }} />
+              {cropData && (
+                <ReferenceLine
+                  yAxisId="left"
+                  y={cropData.glut_threshold_q}
+                  stroke="#A56A1B"
+                  strokeDasharray="4 4"
+                  label={{
+                    value: `Glut (${cropData.glut_threshold_q}q)`,
+                    position: 'insideTopLeft',
+                    fill: '#A56A1B',
+                    fontSize: 11,
+                  }}
+                />
+              )}
+              <Area
+                yAxisId="left"
+                type="monotone"
+                dataKey="supply_q"
+                name="Incoming Supply (q)"
+                stroke="rgb(var(--sz-soil))"
+                fill="rgb(var(--sz-soil-tint))"
+                fillOpacity={0.65}
+                strokeWidth={2}
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="p50"
+                name="Likely Price (₹/q)"
+                stroke="rgb(var(--sz-moss))"
+                strokeWidth={2.5}
+                dot={{ r: 3 }}
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="p90"
+                name="High Price (₹/q)"
+                stroke="#C9A97A"
+                strokeDasharray="3 3"
+                strokeWidth={1.8}
+                dot={false}
+              />
+              <Line
+                yAxisId="right"
+                type="monotone"
+                dataKey="p10"
+                name="Low Price (₹/q)"
+                stroke="#A56A1B"
+                strokeDasharray="3 3"
+                strokeWidth={1.5}
+                dot={false}
+              />
+            </ComposedChart>
+          </ResponsiveContainer>
+        </div>
+      )}
     </div>
   );
 };

@@ -6,6 +6,7 @@ import { shelfZeroApi } from '../../services/api';
 import type { SharedTripView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
+import { CropVisual, EmptyState, PageHeader, SkeletonCard } from '../ui';
 import { MyActivity } from './MyActivity';
 
 export const FarmerTransportView: React.FC = () => {
@@ -51,11 +52,13 @@ export const FarmerTransportView: React.FC = () => {
       return;
     }
     setLoading(true);
+    setError(null);
     try {
       const list = await shelfZeroApi.getSharedTrips(destinationFilter, selectedBatch.crop);
       setTrips(list);
-    } catch {
+    } catch (e) {
       setTrips([]);
+      setError(e instanceof Error ? e.message : 'Unable to load shared transport vehicles.');
     } finally {
       setLoading(false);
     }
@@ -100,16 +103,15 @@ export const FarmerTransportView: React.FC = () => {
   };
 
   return (
-    <div data-no-translate="true" className="w-full space-y-5 p-4 sm:p-6">
-      <div className="border-b border-border pb-3">
-        <h1 className="font-heading text-2xl font-semibold text-soil">
-          {t.transportViewTitle}
-        </h1>
-        <p className="text-sm text-ink-muted">{t.transportViewSub}</p>
-      </div>
+    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+      <PageHeader
+        eyebrow={language === 'mr' ? 'वाहतूक आणि शेअरिंग' : language === 'hi' ? 'परिवहन और साझा ट्रक' : 'Transport & Pooling'}
+        title={t.transportViewTitle}
+        subtitle={t.transportViewSub}
+      />
 
       {intentParam && selectedBatch && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
           <span className="font-semibold text-ink">
             {t.planningForBanner}: {fmtDigits(selectedBatch.quantity_q, language)}q{' '}
             {cropName(selectedBatch.crop, language)}
@@ -117,7 +119,7 @@ export const FarmerTransportView: React.FC = () => {
           </span>
           <Link
             to="/decisions"
-            className="inline-flex min-h-[36px] items-center font-bold text-moss underline"
+            className="inline-flex min-h-[36px] items-center font-semibold text-moss underline"
           >
             {t.backToSellLink}
           </Link>
@@ -125,35 +127,39 @@ export const FarmerTransportView: React.FC = () => {
       )}
 
       {myBatches.length === 0 ? (
-        <div className="rounded-[14px] border border-border bg-surface p-5 text-base text-ink-muted">
-          {t.noFarmerBatchesMsg}
-        </div>
+        <EmptyState
+          title={t.noFarmerBatchesMsg}
+          description={language === 'mr' ? 'प्रथम मुख्य पानावर पीक नोंदवा.' : language === 'hi' ? 'पहले होम पेज पर अपनी फसल दर्ज करें।' : 'Log a harvest on Home first to join a pooled truck or estimate transport.'}
+        />
       ) : (
         <>
           {/* Batch Selector + Solo / Shared Toggle */}
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-border bg-surface p-4">
-            <label className="flex flex-col gap-1 text-sm font-semibold text-soil">
-              <span>{t.selectBatchLabel}</span>
-              <select
-                value={selectedLotId}
-                onChange={(e) => setSelectedLotId(e.target.value)}
-                className="min-h-[44px] rounded-[14px] border border-border bg-bg px-3.5 text-base text-ink"
-              >
-                {myBatches.map((b) => (
-                  <option key={b.lot_id} value={b.lot_id}>
-                    {cropName(b.crop, language)} · {fmtDigits(b.quantity_q, language)}{' '}
-                    {t.quintalsUnit} ({b.lot_id})
-                  </option>
-                ))}
-              </select>
-            </label>
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[16px] border border-border/75 bg-surface p-4 shadow-xs sm:p-5">
+            <div className="flex flex-1 items-center gap-3">
+              {selectedBatch && <CropVisual crop={selectedBatch.crop} size="sm" />}
+              <label className="flex min-w-[200px] flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                <span>{t.selectBatchLabel}</span>
+                <select
+                  value={selectedLotId}
+                  onChange={(e) => setSelectedLotId(e.target.value)}
+                  className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink"
+                >
+                  {myBatches.map((b) => (
+                    <option key={b.lot_id} value={b.lot_id}>
+                      {cropName(b.crop, language)} · {fmtDigits(b.quantity_q, language)}{' '}
+                      {t.quintalsUnit} ({b.lot_id})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
 
-            <div className="flex rounded-full border border-border bg-bg p-1 text-sm font-semibold">
+            <div className="flex gap-1 rounded-[12px] border border-border/80 bg-bg p-1 text-sm font-semibold">
               <button
                 type="button"
                 onClick={() => setMode('shared')}
-                className={`min-h-[44px] rounded-full px-5 ${
-                  mode === 'shared' ? 'bg-moss text-surface' : 'text-soil hover:bg-soil-tint'
+                className={`min-h-[40px] rounded-[8px] px-4 transition-colors ${
+                  mode === 'shared' ? 'bg-moss text-surface shadow-xs' : 'text-soil hover:bg-soil-tint/50'
                 }`}
               >
                 {t.sharedTabLabel}
@@ -161,8 +167,8 @@ export const FarmerTransportView: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMode('solo')}
-                className={`min-h-[44px] rounded-full px-5 ${
-                  mode === 'solo' ? 'bg-moss text-surface' : 'text-soil hover:bg-soil-tint'
+                className={`min-h-[40px] rounded-[8px] px-4 transition-colors ${
+                  mode === 'solo' ? 'bg-moss text-surface shadow-xs' : 'text-soil hover:bg-soil-tint/50'
                 }`}
               >
                 {t.soloTabLabel}
@@ -171,22 +177,22 @@ export const FarmerTransportView: React.FC = () => {
           </div>
 
           {error && (
-            <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+            <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
               {error}
             </div>
           )}
           {message && (
-            <div className="rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
+            <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
               {message}
             </div>
           )}
 
           {mode === 'solo' && selectedBatch ? (
-            <section className="rounded-[14px] border border-border bg-surface p-5">
-              <div className="text-sm font-semibold text-ink-muted">
+            <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+              <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 {t.estimatedSoloCostLabel}
               </div>
-              <div className="mt-1 tabular-nums text-3xl font-bold text-soil">
+              <div className="mt-1 tabular-nums text-3xl font-extrabold text-soil">
                 ₹{fmtDigits(soloCostInr, language)}
               </div>
               <p className="mt-1 text-sm text-ink-muted">{t.transportSoloDesc}</p>
@@ -194,14 +200,38 @@ export const FarmerTransportView: React.FC = () => {
           ) : (
             selectedBatch && (
               <section className="space-y-3">
-                {loading && <p className="text-sm text-ink-muted">...</p>}
+                {loading && trips.length === 0 && (
+                  <div className="space-y-3">
+                    <SkeletonCard rows={4} />
+                    <SkeletonCard rows={4} />
+                  </div>
+                )}
+                {!loading && trips.length === 0 && (
+                  <EmptyState
+                    title={
+                      language === 'mr'
+                        ? 'सध्या सामायिक ट्रक उपलब्ध नाहीत'
+                        : language === 'hi'
+                          ? 'अभी कोई साझा ट्रक उपलब्ध नहीं है'
+                          : 'No shared trucks available for this route yet'
+                    }
+                    description={
+                      language === 'mr'
+                        ? 'वेगळा बॅच निवडा किंवा स्वतंत्र वाहतूक खर्च पहा.'
+                        : language === 'hi'
+                          ? 'दूसरा बैच चुनें या सिंगल ट्रक का खर्च देखें।'
+                          : 'Switch to Single Truck estimate or select a different harvest batch.'
+                    }
+                  />
+                )}
                 {trips.map((trip) => {
                   const badge = compatBadge(trip.compatibility);
                   const hasSpace = trip.free_q >= selectedBatch.quantity_q;
+                  const freePct = Math.min(100, Math.max(5, Math.round((trip.free_q / Math.max(1, trip.capacity_q)) * 100)));
                   return (
                     <div
                       key={trip.trip_id}
-                      className="rounded-[14px] border border-border bg-surface p-5"
+                      className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs transition-shadow hover:shadow-sm"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
@@ -210,7 +240,7 @@ export const FarmerTransportView: React.FC = () => {
                               {trip.origin_village} → {friendlyPlace(trip.destination_id)}
                             </span>
                             <span
-                              className={`rounded-full px-3 py-0.5 text-xs font-semibold ${badge.cls}`}
+                              className={`rounded-[8px] px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
                             >
                               {badge.label}
                             </span>
@@ -219,7 +249,7 @@ export const FarmerTransportView: React.FC = () => {
                         </div>
 
                         <div className="text-left sm:text-right">
-                          <div className="tabular-nums text-xl font-bold text-moss">
+                          <div className="tabular-nums text-xl font-extrabold text-moss-dark">
                             ₹{fmtDigits(trip.price_inr_per_q, language)} / {t.quintalsUnit}
                           </div>
                           <div className="text-xs text-ink-muted">
@@ -228,29 +258,32 @@ export const FarmerTransportView: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="mt-3 grid grid-cols-2 gap-2 rounded-[14px] border border-border bg-bg p-3 text-sm sm:grid-cols-4">
-                        <div>
+                      <div className="mt-4 grid grid-cols-2 divide-y divide-border/60 rounded-[12px] border border-border/70 bg-bg/50 text-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                        <div className="p-3">
                           <div className="text-xs text-ink-muted">{t.departureLabel}</div>
-                          <div className="font-semibold text-ink">
+                          <div className="mt-0.5 font-semibold text-ink">
                             {friendlyDateTime(trip.departure_ts)}
                           </div>
                         </div>
-                        <div>
+                        <div className="p-3">
                           <div className="text-xs text-ink-muted">{t.arrivalLabel}</div>
-                          <div className="font-semibold text-ink">
+                          <div className="mt-0.5 font-semibold text-ink">
                             {friendlyDateTime(trip.arrival_ts)}
                           </div>
                         </div>
-                        <div>
+                        <div className="p-3">
                           <div className="text-xs text-ink-muted">{t.spaceLeftLabel}</div>
-                          <div className="font-bold text-moss">
+                          <div className="mt-0.5 font-bold text-moss tabular-nums">
                             {fmtDigits(trip.free_q, language)} / {fmtDigits(trip.capacity_q, language)}{' '}
                             {t.quintalsUnit}
                           </div>
+                          <div className="mt-1.5 h-1.5 w-24 overflow-hidden rounded-full bg-border/60">
+                            <div className="h-full rounded-full bg-moss transition-all" style={{ width: `${freePct}%` }} />
+                          </div>
                         </div>
-                        <div>
+                        <div className="p-3">
                           <div className="text-xs text-ink-muted">{t.loadedCargoLabel}</div>
-                          <div className="font-semibold text-ink">
+                          <div className="mt-0.5 font-semibold text-ink">
                             {trip.loaded_cargo.length === 0
                               ? t.emptyTruckLabel
                               : trip.loaded_cargo
@@ -268,13 +301,13 @@ export const FarmerTransportView: React.FC = () => {
                           type="button"
                           disabled={!hasSpace || bookingBusy === trip.trip_id}
                           onClick={() => void handleBookTrip(trip.trip_id)}
-                          className="min-h-[44px] rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+                          className="min-h-[44px] rounded-[10px] bg-moss px-5 py-2 text-sm font-semibold text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-50"
                         >
                           {bookingBusy === trip.trip_id ? '...' : t.bookSharedTruckBtn}
                         </button>
                         <a
                           href={`tel:${trip.driver_phone.replace(/[^+\d]/g, '')}`}
-                          className="inline-flex min-h-[44px] items-center rounded-full border border-soil bg-surface px-4 py-2 text-sm font-semibold text-soil hover:bg-soil-tint"
+                          className="inline-flex min-h-[44px] items-center rounded-[10px] border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink hover:border-moss hover:bg-bg"
                         >
                           {t.callDriverBtn}: {trip.driver_name}
                         </a>

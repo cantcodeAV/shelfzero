@@ -6,6 +6,8 @@ import { shelfZeroApi } from '../../services/api';
 import type { StorageOptionView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import { friendlyPlace } from '../../utils/friendlyNames';
+import { EmptyState, SkeletonCard } from '../ui';
+import { CropVisual, PageHeader } from '../ui';
 import { MyActivity } from './MyActivity';
 
 export const FarmerStorageView: React.FC = () => {
@@ -64,14 +66,16 @@ export const FarmerStorageView: React.FC = () => {
       return;
     }
     setLoading(true);
+    setError(null);
     try {
       const res = await shelfZeroApi.getStorageOptions(
         selectedBatch.crop,
         selectedBatch.quantity_q,
       );
       setOptions(res);
-    } catch {
+    } catch (e) {
       setOptions([]);
+      setError(e instanceof Error ? e.message : 'Unable to load storage facilities right now.');
     } finally {
       setLoading(false);
     }
@@ -109,16 +113,15 @@ export const FarmerStorageView: React.FC = () => {
     unit === 'week' ? t.perWeekLabel : t.perMonthLabel;
 
   return (
-    <div data-no-translate="true" className="w-full space-y-5 p-4 sm:p-6">
-      <div className="border-b border-border pb-3">
-        <h1 className="font-heading text-2xl font-semibold text-soil">
-          {t.storageViewTitle}
-        </h1>
-        <p className="text-sm text-ink-muted">{t.storageViewSub}</p>
-      </div>
+    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+      <PageHeader
+        eyebrow={language === 'mr' ? 'सुरक्षित साठवणूक' : language === 'hi' ? 'सुरक्षित भंडारण' : 'Cold & Cool Storage'}
+        title={t.storageViewTitle}
+        subtitle={t.storageViewSub}
+      />
 
       {intentParam && selectedBatch && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
           <span className="font-semibold text-ink">
             {t.planningForBanner}: {fmtDigits(selectedBatch.quantity_q, language)}q{' '}
             {cropName(selectedBatch.crop, language)}
@@ -126,7 +129,7 @@ export const FarmerStorageView: React.FC = () => {
           </span>
           <Link
             to="/decisions"
-            className="inline-flex min-h-[36px] items-center font-bold text-moss underline"
+            className="inline-flex min-h-[36px] items-center font-semibold text-moss underline"
           >
             {t.backToSellLink}
           </Link>
@@ -134,19 +137,21 @@ export const FarmerStorageView: React.FC = () => {
       )}
 
       {myBatches.length === 0 ? (
-        <div className="rounded-[14px] border border-border bg-surface p-5 text-base text-ink-muted">
-          {t.noFarmerBatchesMsg}
-        </div>
+        <EmptyState
+          title={t.noFarmerBatchesMsg}
+          description={language === 'mr' ? 'प्रथम मुख्य पानावर पीक नोंदवा.' : language === 'hi' ? 'पहले होम पेज पर अपनी फसल दर्ज करें।' : 'Log a harvest on Home first to compare nearby cooling chambers.'}
+        />
       ) : (
         <>
           {/* Batch & Duration Selector */}
-          <div className="flex flex-wrap items-center gap-4 rounded-[14px] border border-border bg-surface p-4">
-            <label className="flex flex-col gap-1 text-sm font-semibold text-soil">
+          <div className="flex flex-wrap items-center gap-4 rounded-[16px] border border-border/75 bg-surface p-4 shadow-xs sm:p-5">
+            {selectedBatch && <CropVisual crop={selectedBatch.crop} size="sm" />}
+            <label className="flex min-w-[220px] flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
               <span>{t.selectBatchLabel}</span>
               <select
                 value={selectedLotId}
                 onChange={(e) => setSelectedLotId(e.target.value)}
-                className="min-h-[44px] rounded-[14px] border border-border bg-bg px-3.5 text-base text-ink"
+                className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink"
               >
                 {myBatches.map((b) => (
                   <option key={b.lot_id} value={b.lot_id}>
@@ -157,12 +162,12 @@ export const FarmerStorageView: React.FC = () => {
               </select>
             </label>
 
-            <label className="flex flex-col gap-1 text-sm font-semibold text-soil">
+            <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
               <span>{t.durationDaysLabel}</span>
               <select
                 value={durationDays}
                 onChange={(e) => setDurationDays(Number(e.target.value))}
-                className="min-h-[44px] rounded-[14px] border border-border bg-bg px-3.5 text-base text-ink"
+                className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink"
               >
                 {dayChoices.map((d) => (
                   <option key={d} value={d}>
@@ -174,12 +179,12 @@ export const FarmerStorageView: React.FC = () => {
           </div>
 
           {error && (
-            <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+            <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
               {error}
             </div>
           )}
           {message && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
               <span>{message}</span>
               {intentParam === 'store_then_sell' && selectedBatch && (
                 <Link
@@ -193,34 +198,51 @@ export const FarmerStorageView: React.FC = () => {
           )}
 
           {/* Recommended Storage Card */}
+          {loading && options.length === 0 && (
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+              <SkeletonCard rows={4} />
+              <SkeletonCard rows={4} />
+            </div>
+          )}
           {recommendedOpt && selectedBatch && (
-            <section className="rounded-[14px] border border-moss bg-moss-tint p-5">
+            <section className="rounded-[16px] border border-moss/50 bg-moss-tint/55 p-5 shadow-xs sm:p-6">
               <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-semibold text-moss">
+                <span className="text-xs font-bold uppercase tracking-wider text-moss-dark">
                   {t.recommendedStorageLabel}
                 </span>
-                <span className="rounded-full bg-moss px-3 py-0.5 text-xs font-semibold text-surface">
+                <span className="rounded-[8px] bg-moss px-2.5 py-0.5 text-xs font-bold text-surface">
                   {t.bestBadge}
                 </span>
               </div>
 
               <div className="flex flex-wrap items-center justify-between gap-4">
-                <div className="space-y-1">
+                <div className="space-y-1.5">
                   <h2 className="font-heading text-xl font-bold text-ink">
                     {recommendedOpt.hub_name} — {recommendedOpt.chamber_name}
                   </h2>
                   <p className="text-sm text-ink-muted">{recommendedOpt.reason}</p>
-                  <div className="flex flex-wrap gap-4 pt-1 text-sm font-medium text-ink">
+                  <div className="flex flex-wrap items-center gap-3 pt-1 text-sm font-medium text-ink">
                     <span>
                       {t.distanceLabel}:{' '}
                       <strong>{fmtDigits(recommendedOpt.distance_km, language)} km</strong>
                     </span>
                     <span>
                       {t.freeSpaceLabel}:{' '}
-                      <strong>
-                        {fmtDigits(recommendedOpt.free_q, language)} {t.quintalsUnit}
+                      <strong className="tabular-nums">
+                        {fmtDigits(recommendedOpt.free_q, language)} / {fmtDigits(recommendedOpt.capacity_q, language)} {t.quintalsUnit}
                       </strong>
                     </span>
+                    <span className="rounded-[8px] border border-border bg-surface px-2.5 py-0.5 text-xs font-semibold text-ink tabular-nums">
+                      {fmtDigits(recommendedOpt.temp_c, language)}°C · {fmtDigits(recommendedOpt.rh_pct, language)}% RH
+                    </span>
+                  </div>
+                  <div className="mt-2 h-2 w-full max-w-xs overflow-hidden rounded-full bg-surface">
+                    <div
+                      className="h-full rounded-full bg-moss transition-all"
+                      style={{
+                        width: `${Math.min(100, Math.max(6, Math.round((recommendedOpt.free_q / Math.max(1, recommendedOpt.capacity_q)) * 100)))}%`,
+                      }}
+                    />
                   </div>
                 </div>
 
@@ -229,7 +251,7 @@ export const FarmerStorageView: React.FC = () => {
                     ₹{fmtDigits(recommendedOpt.price, language)} /{' '}
                     {unitLabel(recommendedOpt.price_unit)} / {t.quintalsUnit}
                   </div>
-                  <div className="tabular-nums text-2xl font-bold text-moss">
+                  <div className="tabular-nums text-2xl font-extrabold text-moss-dark">
                     ₹{fmtDigits(recommendedOpt.total_batch_price, language)}
                   </div>
                   <div className="text-xs text-ink-muted">
@@ -243,7 +265,7 @@ export const FarmerStorageView: React.FC = () => {
                       bookingBusy === recommendedOpt.chamber_id
                     }
                     onClick={() => void handleBook(recommendedOpt.chamber_id)}
-                    className="mt-3 min-h-[44px] rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark disabled:opacity-50"
+                    className="mt-3 min-h-[44px] rounded-[10px] bg-moss px-5 py-2 text-sm font-semibold text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-50"
                   >
                     {bookingBusy === recommendedOpt.chamber_id ? '...' : t.bookStorageBtn}
                   </button>
@@ -254,32 +276,32 @@ export const FarmerStorageView: React.FC = () => {
 
           {/* Other Storage Options */}
           {otherOptions.length > 0 && selectedBatch && (
-            <section className="rounded-[14px] border border-border bg-surface p-5">
-              <h2 className="mb-3 font-heading text-lg font-semibold text-soil">
+            <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+              <h2 className="mb-3 font-heading text-lg font-bold tracking-tight text-ink">
                 {t.otherStorageLabel} {loading ? '...' : ''}
               </h2>
-              <div className="space-y-3">
+              <div className="space-y-2.5">
                 {otherOptions.map((opt) => {
                   const fits = opt.free_q >= selectedBatch.quantity_q;
                   return (
                     <div
                       key={opt.chamber_id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-bg p-4"
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border/80 bg-bg/50 p-4 transition-colors hover:border-moss/50 hover:bg-surface"
                     >
                       <div className="space-y-1">
                         <div className="text-base font-bold text-ink">
                           {opt.hub_name} — {opt.chamber_name}
                         </div>
                         <div className="text-sm text-ink-muted">{opt.reason}</div>
-                        <div className="text-sm text-ink">
+                        <div className="text-xs font-medium text-ink tabular-nums">
                           {t.distanceLabel}: {fmtDigits(opt.distance_km, language)} km ·{' '}
                           {t.freeSpaceLabel}: {fmtDigits(opt.free_q, language)} {t.quintalsUnit}
                         </div>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-3">
-                        <div className="text-right">
-                          <div className="tabular-nums text-lg font-bold text-ink">
+                        <div className="text-right tabular-nums">
+                          <div className="text-lg font-bold text-ink">
                             ₹{fmtDigits(opt.total_batch_price, language)}
                           </div>
                           <div className="text-xs text-ink-muted">
@@ -290,7 +312,7 @@ export const FarmerStorageView: React.FC = () => {
                           type="button"
                           disabled={!fits || bookingBusy === opt.chamber_id}
                           onClick={() => void handleBook(opt.chamber_id)}
-                          className="min-h-[44px] rounded-full border border-moss bg-surface px-4 text-sm font-semibold text-moss hover:bg-moss-tint disabled:opacity-40"
+                          className="min-h-[44px] rounded-[10px] border border-moss bg-surface px-4 text-sm font-semibold text-moss-dark transition-colors hover:bg-moss-tint disabled:opacity-40"
                         >
                           {bookingBusy === opt.chamber_id ? '...' : t.bookStorageBtn}
                         </button>
