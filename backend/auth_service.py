@@ -16,7 +16,12 @@ from dotenv import load_dotenv
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
-AUTH_SECRET_PATH = Path(__file__).resolve().parent / "data" / ".auth_secret.json"
+_DEFAULT_AUTH_SECRET_PATH = Path(__file__).resolve().parent / "data" / ".auth_secret.json"
+AUTH_SECRET_PATH = (
+    Path(os.environ["SHELFZERO_AUTH_SECRET_PATH"])
+    if os.environ.get("SHELFZERO_AUTH_SECRET_PATH")
+    else _DEFAULT_AUTH_SECRET_PATH
+)
 TOKEN_TTL_SECONDS = 7 * 24 * 3600
 _SCRYPT_N = 16384
 _SCRYPT_R = 8
@@ -48,6 +53,11 @@ def is_supabase_configured() -> bool:
 
 def auth_provider_name() -> str:
     return "supabase" if is_supabase_configured() else "local_sqlite"
+
+
+def is_demo_mode_enabled() -> bool:
+    """Explicit opt-in flag required for passwordless demo / guest session endpoints."""
+    return os.environ.get("SHELFZERO_DEMO_MODE", "0").strip().lower() in ("1", "true", "yes")
 
 
 def _get_signing_secret() -> bytes:
@@ -114,16 +124,82 @@ def _b64url_decode(encoded: str) -> bytes:
     return base64.urlsafe_b64decode((encoded + pad).encode("ascii"))
 
 
+_ALLOWED_ROLES = {"farmer", "aggregator", "buyer", "storage", "transport", "operator"}
+
+DEMO_ROLE_PROFILES: Dict[str, Dict[str, str]] = {
+    "farmer": {
+        "farmer_id": "FRM-DEMO-01",
+        "farmer_name": "Ramesh Patil (Demo)",
+        "village": "Pimpalgaon Baswant",
+        "email": "farmer.demo1@shelfzero.local",
+        "role": "farmer",
+        "org_id": "FRM-DEMO-01",
+    },
+    "aggregator": {
+        "farmer_id": "AGG-DEMO-01",
+        "farmer_name": "Sahyadri FPO Collective",
+        "village": "Pimpalgaon Baswant",
+        "email": "aggregator.demo1@shelfzero.local",
+        "role": "aggregator",
+        "org_id": "AGG-DEMO-01",
+    },
+    "buyer": {
+        "farmer_id": "BUY-DEMO-01",
+        "farmer_name": "Pune FreshMart & Hospitality",
+        "village": "Pune",
+        "email": "buyer.demo1@shelfzero.local",
+        "role": "buyer",
+        "org_id": "BUY-DEMO-01",
+    },
+    "storage": {
+        "farmer_id": "HUB-DEMO-01",
+        "farmer_name": "Pimpalgaon Cool & Evaporative Hub",
+        "village": "Niphad",
+        "email": "storage.demo1@shelfzero.local",
+        "role": "storage",
+        "org_id": "HUB-DEMO-01",
+    },
+    "transport": {
+        "farmer_id": "TRN-DEMO-01",
+        "farmer_name": "Sahyadri Reefer Freight",
+        "village": "Nashik",
+        "email": "transporter.demo1@shelfzero.local",
+        "role": "transport",
+        "org_id": "TRN-DEMO-01",
+    },
+    "operator": {
+        "farmer_id": "OPR-DEMO-01",
+        "farmer_name": "Ananya Kulkarni (Corridor Lead)",
+        "village": "Nashik",
+        "email": "operator.demo1@shelfzero.local",
+        "role": "operator",
+        "org_id": "OPR-DEMO-01",
+    },
+}
+
+
+def is_demo_password_configured() -> bool:
+    return bool(os.environ.get("SHELFZERO_DEMO_ACCOUNT_PASSWORD", "").strip())
+
+
 def issue_local_token(farmer: Dict[str, Any], ttl_seconds: int = TOKEN_TTL_SECONDS) -> str:
-    """Create a signed HS256 JWT token for an authenticated local farmer."""
+    """Create a signed HS256 JWT token carrying verified role and org claims."""
     now = int(time.time())
+    role = str(farmer.get("role") or "farmer").strip().lower()
+    if role not in _ALLOWED_ROLES:
+        role = "farmer"
+    sub_id = str(farmer["farmer_id"])
+    org_id = str(farmer.get("org_id") or sub_id)
     header = {"alg": "HS256", "typ": "JWT"}
     payload = {
-        "sub": farmer["farmer_id"],
+        "sub": sub_id,
         "email": farmer.get("email", ""),
         "farmer_name": farmer.get("farmer_name", ""),
         "village": farmer.get("village", ""),
-        "provider": "local_sqlite",
+        "role": role,
+        "org_id": org_id,
+        "is_demo": bool(farmer.get("is_demo", False)),
+        "provider": str(farmer.get("provider") or "local_sqlite"),
         "iat": now,
         "exp": now + ttl_seconds,
     }
@@ -133,6 +209,46 @@ def issue_local_token(farmer: Dict[str, Any], ttl_seconds: int = TOKEN_TTL_SECON
     )
     sig = hmac.new(_get_signing_secret(), signing_input.encode("ascii"), hashlib.sha256).digest()
     return f"{signing_input}.{_b64url_encode(sig)}"
+
+
+def issue_demo_token(role: str, org_id: str = "") -> Dict[str, Any]:
+    """Mint a server-signed demo JWT ONLY when SHELFZERO_DEMO_MODE is explicitly enabled."""
+    if not is_demo_mode_enabled():
+        raise PermissionError("Demo access is disabled (set SHELFZERO_DEMO_MODE=1 to enable demo mode).")
+    clean_role = role.strip().lower()
+    if clean_role not in _ALLOWED_ROLES:
+        raise ValueError(f"Unsupported demo role '{role}'.")
+    base = dict(DEMO_ROLE_PROFILES[clean_role])
+    clean_org = org_id.strip()
+    if clean_org:
+        from db_store import get_farmer
+
+        existing = get_farmer(clean_org)
+        if existing:
+            existing_role = str(existing.get("role") or "farmer").strip().lower()
+            if clean_role == existing_role or clean_role == "farmer":
+                base["farmer_id"] = str(existing["farmer_id"])
+                base["farmer_name"] = str(existing.get("farmer_name") or base["farmer_name"])
+                base["village"] = str(existing.get("village") or base.get("village") or "")
+                base["email"] = str(existing.get("email") or base.get("email") or "")
+                base["org_id"] = str(existing.get("org_id") or existing["farmer_id"])
+                clean_role = existing_role if existing_role in _ALLOWED_ROLES else clean_role
+                base["role"] = clean_role
+            else:
+                base["org_id"] = clean_org
+                base["farmer_id"] = clean_org
+        else:
+            base["org_id"] = clean_org
+            base["farmer_id"] = clean_org
+    base["is_demo"] = True
+    base["provider"] = "demo_session"
+    token = issue_local_token(base)
+    return {**base, "access_token": token, "requires_email_confirmation": False}
+
+
+def issue_demo_continue_token() -> Dict[str, Any]:
+    """Issue a signed demo JWT strictly for the primary farmer demo identity (farmer.demo1@shelfzero.local)."""
+    return issue_demo_token("farmer", "FRM-DEMO-01")
 
 
 def verify_local_token(token: str) -> Optional[Dict[str, Any]]:
@@ -154,12 +270,20 @@ def verify_local_token(token: str) -> Optional[Dict[str, Any]]:
         farmer_id = str(payload.get("sub", "")).strip()
         if not farmer_id:
             return None
+        raw_role = str(payload.get("role") or "farmer").strip().lower()
+        role = raw_role if raw_role in _ALLOWED_ROLES else "farmer"
+        is_demo = bool(payload.get("is_demo", False))
+        if is_demo and not is_demo_mode_enabled():
+            return None
         return {
             "farmer_id": farmer_id,
             "email": str(payload.get("email", "")),
             "farmer_name": str(payload.get("farmer_name", "")),
             "village": str(payload.get("village", "")),
-            "provider": "local_sqlite",
+            "role": role,
+            "org_id": str(payload.get("org_id") or farmer_id),
+            "is_demo": is_demo,
+            "provider": str(payload.get("provider") or "local_sqlite"),
         }
     except Exception:
         return None
@@ -222,12 +346,11 @@ def supabase_register(
             village=village,
             access_token=access_token,
         )
-        _cache_supabase_user(access_token, profile)
+        enriched = _cache_supabase_user(access_token, profile)
         return {
-            **profile,
+            **enriched,
             "access_token": access_token,
             "requires_email_confirmation": False,
-            "provider": "supabase",
         }
 
 
@@ -260,12 +383,11 @@ def supabase_login(email: str, password: str) -> Dict[str, Any]:
             village=str(meta.get("village") or ""),
             access_token=access_token,
         )
-        _cache_supabase_user(access_token, profile)
+        enriched = _cache_supabase_user(access_token, profile)
         return {
-            **profile,
+            **enriched,
             "access_token": access_token,
             "requires_email_confirmation": False,
-            "provider": "supabase",
         }
 
 
@@ -335,16 +457,29 @@ def _supabase_get_or_create_profile(
     return _supabase_upsert_profile(client, uid, email, farmer_name, village, access_token)
 
 
-def _cache_supabase_user(token: str, profile: Dict[str, Any]) -> None:
+def _enrich_supabase_profile(profile: Dict[str, Any]) -> Dict[str, Any]:
+    fid = str(profile.get("farmer_id") or "")
+    return {
+        **profile,
+        "role": str(profile.get("role") or "farmer"),
+        "org_id": str(profile.get("org_id") or fid),
+        "is_demo": False,
+        "provider": "supabase",
+    }
+
+
+def _cache_supabase_user(token: str, profile: Dict[str, Any]) -> Dict[str, Any]:
     key = hashlib.sha256(token.encode("utf-8")).hexdigest()
-    _SUPABASE_TOKEN_CACHE[key] = (time.monotonic() + 60.0, {**profile, "provider": "supabase"})
+    enriched = _enrich_supabase_profile(profile)
+    _SUPABASE_TOKEN_CACHE[key] = (time.monotonic() + 60.0, enriched)
+    return enriched
 
 
 def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
     key = hashlib.sha256(token.encode("utf-8")).hexdigest()
     cached = _SUPABASE_TOKEN_CACHE.get(key)
     if cached and cached[0] > time.monotonic():
-        return cached[1]
+        return _enrich_supabase_profile(cached[1])
 
     url = _supabase_url()
     try:
@@ -368,7 +503,6 @@ def verify_supabase_token(token: str) -> Optional[Dict[str, Any]]:
                 village=str(meta.get("village") or ""),
                 access_token=token,
             )
-            _cache_supabase_user(token, profile)
-            return {**profile, "provider": "supabase"}
+            return _cache_supabase_user(token, profile)
     except Exception:
         return None

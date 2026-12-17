@@ -8,6 +8,14 @@ import type { StorageBookingRecord } from '../types/shelfzero';
 import { friendlyCrop, friendlyDateTime, friendlyWarning } from '../utils/friendlyNames';
 
 export const StoragePage: React.FC = () => {
+  const { productRole } = useShelfZeroState();
+  if (productRole === 'farmer') {
+    return <FarmerStorageView />;
+  }
+  return <StorageOperationsView />;
+};
+
+const StorageOperationsView: React.FC = () => {
   const {
     hubs,
     lots,
@@ -17,10 +25,6 @@ export const StoragePage: React.FC = () => {
     refreshState,
     setSelectedLotId,
   } = useShelfZeroState();
-
-  if (productRole === 'farmer') {
-    return <FarmerStorageView />;
-  }
 
   const [selectedHubId, setSelectedHubId] = useState<string>(
     hubs[0]?.hub_id ?? 'HUB-PMP-01',

@@ -2,19 +2,28 @@
 from __future__ import annotations
 
 import json
+import os
 import sqlite3
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from demo_context import is_demo_db_active, resolve_demo_db_path
 from workflow_models import (
+    BuyerCapacityRecord,
+    BuyerDemandRecord,
     BuyerOrderRecord,
     CollectionRequestRecord,
+    CollectiveMemberRecord,
+    CollectiveRecord,
     ConsignmentItemRecord,
     ConsignmentRecord,
     FarmerPlanRecord,
+    LotInspectionRecord,
     OperatorIncidentRecord,
+    PassportConsentRecord,
+    RescueOperationRecord,
     SettlementFarmerShareRecord,
     SettlementPaymentRecord,
     SettlementRecord,
@@ -24,7 +33,14 @@ from workflow_models import (
     WorkflowEventRecord,
 )
 
-DB_PATH = Path(__file__).resolve().parent / "data" / "shelfzero.db"
+_DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "shelfzero.db"
+DB_PATH = Path(os.environ["SHELFZERO_DB_PATH"]) if os.environ.get("SHELFZERO_DB_PATH") else _DEFAULT_DB_PATH
+
+
+def active_db_path() -> Path:
+    if is_demo_db_active():
+        return resolve_demo_db_path(DB_PATH)
+    return DB_PATH
 
 
 def _now_iso() -> str:
@@ -36,8 +52,9 @@ def _uid(prefix: str) -> str:
 
 
 def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=15.0)
+    db_file = active_db_path()
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_file), timeout=15.0)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     _init_schema(conn)
@@ -269,8 +286,201 @@ def _init_schema(conn: sqlite3.Connection) -> None:
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
+
+        CREATE TABLE IF NOT EXISTS buyer_demands (
+            demand_id TEXT PRIMARY KEY,
+            buyer_id TEXT NOT NULL,
+            buyer_name TEXT NOT NULL,
+            crop TEXT NOT NULL,
+            grade TEXT NOT NULL DEFAULT 'A',
+            qty_q REAL NOT NULL,
+            max_price_inr_q REAL NOT NULL,
+            destination_id TEXT NOT NULL DEFAULT 'APMC-PUNE',
+            needed_by TEXT NOT NULL DEFAULT 'Within 48h',
+            notes TEXT NOT NULL DEFAULT '',
+            status TEXT NOT NULL DEFAULT 'OPEN',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_buyer_demands_buyer ON buyer_demands(buyer_id, status);
+
+        CREATE TABLE IF NOT EXISTS lot_inspections (
+            inspection_id TEXT PRIMARY KEY,
+            lot_id TEXT NOT NULL,
+            inspector_id TEXT NOT NULL,
+            inspector_role TEXT NOT NULL,
+            grade TEXT NOT NULL DEFAULT 'A',
+            defects_json TEXT NOT NULL DEFAULT '[]',
+            edible_ok INTEGER NOT NULL DEFAULT 1,
+            processing_ok INTEGER NOT NULL DEFAULT 1,
+            feed_ok INTEGER NOT NULL DEFAULT 1,
+            temp_c REAL,
+            rh_pct REAL,
+            notes TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'field_inspection',
+            evidence_ref TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_lot_inspections_lot ON lot_inspections(lot_id, created_at);
+
+        CREATE TABLE IF NOT EXISTS passport_consents (
+            lot_id TEXT PRIMARY KEY,
+            share_farmer_name INTEGER NOT NULL DEFAULT 0,
+            share_village INTEGER NOT NULL DEFAULT 0,
+            updated_by TEXT NOT NULL DEFAULT '',
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS collectives (
+            collective_id TEXT PRIMARY KEY,
+            organizer_id TEXT NOT NULL,
+            organizer_role TEXT NOT NULL,
+            title TEXT NOT NULL,
+            crop TEXT NOT NULL,
+            destination_id TEXT NOT NULL,
+            buyer_demand_id TEXT,
+            buyer_id TEXT,
+            target_qty_q REAL NOT NULL DEFAULT 0,
+            vehicle_id TEXT,
+            status TEXT NOT NULL DEFAULT 'OPEN',
+            route_plan_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS collective_members (
+            member_id TEXT PRIMARY KEY,
+            collective_id TEXT NOT NULL REFERENCES collectives(collective_id) ON DELETE CASCADE,
+            lot_id TEXT NOT NULL,
+            farmer_id TEXT NOT NULL,
+            farmer_name TEXT NOT NULL,
+            village TEXT NOT NULL DEFAULT '',
+            contributed_qty_q REAL NOT NULL,
+            consent_status TEXT NOT NULL DEFAULT 'PENDING',
+            consent_ts TEXT,
+            expected_gross_inr REAL NOT NULL DEFAULT 0,
+            expected_transport_inr REAL NOT NULL DEFAULT 0,
+            expected_other_fees_inr REAL NOT NULL DEFAULT 0,
+            expected_net_inr REAL NOT NULL DEFAULT 0,
+            consignment_id TEXT,
+            settlement_id TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_col_members_lot ON collective_members(lot_id);
+
+        CREATE TABLE IF NOT EXISTS buyer_capacities (
+            buyer_id TEXT PRIMARY KEY,
+            total_capacity_q REAL NOT NULL,
+            used_capacity_q REAL NOT NULL DEFAULT 0,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS rescue_operations (
+            rescue_id TEXT PRIMARY KEY,
+            lot_id TEXT NOT NULL,
+            tier INTEGER NOT NULL,
+            target_id TEXT NOT NULL,
+            target_name TEXT NOT NULL,
+            target_category TEXT NOT NULL,
+            quantity_q REAL NOT NULL,
+            unit_price_inr_q REAL NOT NULL DEFAULT 0,
+            salvage_value_inr REAL NOT NULL DEFAULT 0,
+            loss_avoided_inr REAL NOT NULL DEFAULT 0,
+            food_saved_kg REAL NOT NULL DEFAULT 0,
+            edibility_class TEXT NOT NULL DEFAULT 'HUMAN_EDIBLE',
+            status TEXT NOT NULL DEFAULT 'APPROVED',
+            spoilage_loss_q REAL NOT NULL DEFAULT 0,
+            actor_id TEXT NOT NULL DEFAULT 'system',
+            notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_rescue_ops_lot ON rescue_operations(lot_id, status);
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            notification_id TEXT PRIMARY KEY,
+            category TEXT NOT NULL,
+            recipient_role TEXT NOT NULL,
+            recipient_org_id TEXT NOT NULL DEFAULT '',
+            recipient_actor_id TEXT NOT NULL DEFAULT '',
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            message_mr TEXT NOT NULL DEFAULT '',
+            message_hi TEXT NOT NULL DEFAULT '',
+            priority TEXT NOT NULL DEFAULT 'MEDIUM',
+            entity_type TEXT NOT NULL DEFAULT '',
+            entity_id TEXT NOT NULL DEFAULT '',
+            event_ref TEXT NOT NULL DEFAULT '',
+            dedupe_key TEXT NOT NULL UNIQUE,
+            read_at TEXT,
+            archived INTEGER NOT NULL DEFAULT 0,
+            expires_at TEXT,
+            delivery_channel TEXT NOT NULL DEFAULT 'in_app',
+            external_status TEXT NOT NULL DEFAULT 'not_configured',
+            created_at TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_notif_target ON notifications(recipient_role, recipient_org_id, archived, created_at);
+
+        CREATE TABLE IF NOT EXISTS notification_preferences (
+            actor_id TEXT NOT NULL,
+            category TEXT NOT NULL,
+            in_app_enabled INTEGER NOT NULL DEFAULT 1,
+            min_priority TEXT NOT NULL DEFAULT 'LOW',
+            external_opt_in INTEGER NOT NULL DEFAULT 0,
+            preferred_language TEXT NOT NULL DEFAULT 'en',
+            updated_at TEXT NOT NULL,
+            PRIMARY KEY (actor_id, category)
+        );
+
+        CREATE TABLE IF NOT EXISTS audit_logs (
+            audit_id TEXT PRIMARY KEY,
+            actor_id TEXT NOT NULL,
+            actor_role TEXT NOT NULL,
+            org_id TEXT NOT NULL DEFAULT '',
+            action TEXT NOT NULL,
+            resource_type TEXT NOT NULL DEFAULT '',
+            resource_id TEXT NOT NULL DEFAULT '',
+            outcome TEXT NOT NULL DEFAULT 'ALLOWED',
+            details_json TEXT NOT NULL DEFAULT '{}',
+            ts TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_audit_org_ts ON audit_logs(org_id, ts);
+
+        CREATE TABLE IF NOT EXISTS disputes (
+            dispute_id TEXT PRIMARY KEY,
+            order_id TEXT NOT NULL DEFAULT '',
+            consignment_id TEXT NOT NULL DEFAULT '',
+            raised_by TEXT NOT NULL,
+            raised_role TEXT NOT NULL,
+            against_org_id TEXT NOT NULL DEFAULT '',
+            reason TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'OPEN',
+            resolution_notes TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS iot_readings (
+            reading_id TEXT PRIMARY KEY,
+            node_id TEXT NOT NULL,
+            lot_id TEXT NOT NULL DEFAULT '',
+            temp_c REAL NOT NULL,
+            rh_pct REAL NOT NULL,
+            ethylene_ppm REAL NOT NULL DEFAULT 0.0,
+            door_open_sec INTEGER NOT NULL DEFAULT 0,
+            reading_ts TEXT NOT NULL,
+            ingested_at TEXT NOT NULL,
+            idempotency_key TEXT NOT NULL UNIQUE,
+            device_id TEXT NOT NULL DEFAULT '',
+            is_live INTEGER NOT NULL DEFAULT 1,
+            source TEXT NOT NULL DEFAULT 'device_telemetry'
+        );
+        CREATE INDEX IF NOT EXISTS idx_iot_node_ts ON iot_readings(node_id, reading_ts);
         """
     )
+    for tbl in ("transport_vehicles", "transport_trips"):
+        cols = {row[1] for row in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
+        if "owner_id" not in cols:
+            conn.execute(f"ALTER TABLE {tbl} ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'TRN-01'")
     conn.commit()
 
 
@@ -280,14 +490,14 @@ def seed_default_vehicles_if_empty() -> None:
         if count == 0:
             now = _now_iso()
             vehicles = [
-                ("VEH-NSK-01", "Nashik Kisan Tempo #1", "Insulated Mini-Truck", 20.0, "ambient", "Sanjay Shinde", "+91-98231-10101", 1, "Demo fleet vehicle — clean crate racks", now),
-                ("VEH-NSK-02", "Pimpalgaon Cool Van #2", "Ventilated Pickup", 15.0, "evaporative", "Vikram Pawar", "+91-98231-10102", 1, "Demo fleet vehicle — onion/potato racks", now),
-                ("VEH-NSK-03", "Sahyadri Reefer #3", "Reefer Truck", 30.0, "cold", "Mahesh Jadhav", "+91-98231-10103", 1, "Demo fleet vehicle — chilled tomato transport", now),
+                ("VEH-NSK-01", "TRN-01", "Nashik Kisan Tempo #1", "Insulated Mini-Truck", 20.0, "ambient", "Sanjay Shinde", "+91-98231-10101", 1, "Demo fleet vehicle — clean crate racks", now),
+                ("VEH-NSK-02", "TRN-01", "Pimpalgaon Cool Van #2", "Ventilated Pickup", 15.0, "evaporative", "Vikram Pawar", "+91-98231-10102", 1, "Demo fleet vehicle — onion/potato racks", now),
+                ("VEH-NSK-03", "TRN-02", "Sahyadri Reefer #3", "Reefer Truck", 30.0, "cold", "Mahesh Jadhav", "+91-98231-10103", 1, "Demo fleet vehicle — chilled tomato transport", now),
             ]
             conn.executemany(
                 """
-                INSERT INTO transport_vehicles (vehicle_id, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, available, condition_note, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                INSERT INTO transport_vehicles (vehicle_id, owner_id, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, available, condition_note, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 vehicles,
             )
@@ -301,6 +511,7 @@ def reset_workflow_tables() -> None:
             "settlement_farmer_shares",
             "settlements",
             "buyer_orders",
+            "buyer_demands",
             "consignment_items",
             "consignments",
             "collection_requests",
@@ -489,6 +700,7 @@ def create_collection_request(
     requested_qty_q: float,
     proposed_pickup_ts: str,
     destination_id: str,
+    aggregator_id: str = "AGG-PMP-01",
 ) -> CollectionRequestRecord:
     now = _now_iso()
     with _connect() as conn:
@@ -503,7 +715,7 @@ def create_collection_request(
             lot_id=lot_id,
             farmer_id=farmer_id,
             farmer_name=farmer_name,
-            aggregator_id="AGG-NSK-01",
+            aggregator_id=aggregator_id,
             crop=crop,
             grade=grade,
             village=village,
@@ -601,9 +813,10 @@ def create_consignment(
     target_window: str,
     buyer_id: Optional[str],
     items: List[Dict[str, Any]],
+    consignment_id: Optional[str] = None,
 ) -> ConsignmentRecord:
     now = _now_iso()
-    cid = _uid("CON")
+    cid = consignment_id or _uid("CON")
     total_qty = round(sum(float(i["allocated_qty_q"]) for i in items), 2)
     status = "ORDER_PENDING" if buyer_id else "READY_FOR_BUYER"
 
@@ -745,13 +958,101 @@ def create_buyer_order(
     return BuyerOrderRecord(**dict(r))
 
 
-def list_buyer_orders(consignment_id: Optional[str] = None) -> List[BuyerOrderRecord]:
+def get_buyer_order(order_id: str) -> Optional[BuyerOrderRecord]:
     with _connect() as conn:
-        if consignment_id:
-            rows = conn.execute("SELECT * FROM buyer_orders WHERE consignment_id = ? ORDER BY created_at DESC", (consignment_id,)).fetchall()
-        else:
-            rows = conn.execute("SELECT * FROM buyer_orders ORDER BY created_at DESC").fetchall()
+        r = conn.execute("SELECT * FROM buyer_orders WHERE order_id = ?", (order_id,)).fetchone()
+    return BuyerOrderRecord(**dict(r)) if r else None
+
+
+def list_buyer_orders(
+    consignment_id: Optional[str] = None,
+    buyer_id: Optional[str] = None,
+) -> List[BuyerOrderRecord]:
+    clauses: List[str] = []
+    params: List[Any] = []
+    if consignment_id:
+        clauses.append("consignment_id = ?")
+        params.append(consignment_id)
+    if buyer_id:
+        clauses.append("buyer_id = ?")
+        params.append(buyer_id)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with _connect() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM buyer_orders {where} ORDER BY created_at DESC",
+            tuple(params),
+        ).fetchall()
     return [BuyerOrderRecord(**dict(r)) for r in rows]
+
+
+def create_buyer_demand(
+    buyer_id: str,
+    buyer_name: str,
+    crop: str,
+    grade: str,
+    qty_q: float,
+    max_price_inr_q: float,
+    destination_id: str,
+    needed_by: str,
+    notes: str = "",
+) -> BuyerDemandRecord:
+    now = _now_iso()
+    did = _uid("DEM")
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO buyer_demands (
+                demand_id, buyer_id, buyer_name, crop, grade, qty_q, max_price_inr_q,
+                destination_id, needed_by, notes, status, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
+            """,
+            (
+                did, buyer_id, buyer_name, crop, grade, round(qty_q, 2), round(max_price_inr_q, 2),
+                destination_id, needed_by, notes, now, now,
+            ),
+        )
+        conn.commit()
+        r = conn.execute("SELECT * FROM buyer_demands WHERE demand_id = ?", (did,)).fetchone()
+    return BuyerDemandRecord(**dict(r))
+
+
+def list_buyer_demands(buyer_id: Optional[str] = None, status: Optional[str] = None) -> List[BuyerDemandRecord]:
+    clauses: List[str] = []
+    params: List[Any] = []
+    if buyer_id:
+        clauses.append("buyer_id = ?")
+        params.append(buyer_id)
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with _connect() as conn:
+        rows = conn.execute(
+            f"SELECT * FROM buyer_demands {where} ORDER BY created_at DESC",
+            tuple(params),
+        ).fetchall()
+    return [BuyerDemandRecord(**dict(r)) for r in rows]
+
+
+def get_buyer_demand(demand_id: str) -> Optional[BuyerDemandRecord]:
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM buyer_demands WHERE demand_id = ?", (demand_id,)).fetchone()
+    return BuyerDemandRecord(**dict(r)) if r else None
+
+
+def update_buyer_demand(demand_id: str, status: str, notes: str = "") -> BuyerDemandRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM buyer_demands WHERE demand_id = ?", (demand_id,)).fetchone()
+        if not r:
+            raise KeyError(f"Buyer demand {demand_id} not found")
+        conn.execute(
+            "UPDATE buyer_demands SET status = ?, notes = ?, updated_at = ? WHERE demand_id = ?",
+            (status, notes or r["notes"], now, demand_id),
+        )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM buyer_demands WHERE demand_id = ?", (demand_id,)).fetchone()
+    return BuyerDemandRecord(**dict(updated))
 
 
 def update_buyer_order(
@@ -968,6 +1269,38 @@ def record_settlement_payment(
 
 def get_reserved_qty_for_chamber(chamber_id: str) -> float:
     with _connect() as conn:
+        has_res_tbl = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reservations'"
+        ).fetchone()
+        if has_res_tbl:
+            res_q = float(
+                conn.execute(
+                    """
+                    SELECT COALESCE(SUM(quantity_q), 0.0)
+                    FROM reservations
+                    WHERE resource_type = 'storage_chamber' AND resource_id = ?
+                      AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED')
+                    """,
+                    (chamber_id,),
+                ).fetchone()[0]
+                or 0.0
+            )
+            unbacked_sb_q = float(
+                conn.execute(
+                    """
+                    SELECT COALESCE(SUM(sb.requested_qty_q), 0.0)
+                    FROM storage_bookings sb
+                    WHERE sb.chamber_id = ? AND sb.status IN ('REQUESTED', 'APPROVED')
+                      AND NOT EXISTS (
+                          SELECT 1 FROM reservations r
+                          WHERE r.external_ref_id = sb.booking_id AND r.resource_type = 'storage_chamber'
+                      )
+                    """,
+                    (chamber_id,),
+                ).fetchone()[0]
+                or 0.0
+            )
+            return round(res_q + unbacked_sb_q, 2)
         row = conn.execute(
             """
             SELECT COALESCE(SUM(requested_qty_q), 0.0)
@@ -1121,16 +1454,17 @@ def create_vehicle(
     driver_name: str,
     driver_phone: str,
     condition_note: str,
+    owner_id: str = "TRN-01",
 ) -> TransportVehicleRecord:
     now = _now_iso()
     vid = _uid("VEH")
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO transport_vehicles (vehicle_id, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, available, condition_note, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+            INSERT INTO transport_vehicles (vehicle_id, owner_id, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, available, condition_note, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
             """,
-            (vid, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, condition_note, now),
+            (vid, owner_id, name, vehicle_type, capacity_q, cooling_type, driver_name, driver_phone, condition_note, now),
         )
         conn.commit()
         r = conn.execute("SELECT * FROM transport_vehicles WHERE vehicle_id = ?", (vid,)).fetchone()
@@ -1147,6 +1481,7 @@ def create_trip(
     total_qty_q: float,
     freight_total_inr: float,
     eta_ts: Optional[str],
+    owner_id: str = "TRN-01",
 ) -> TransportTripRecord:
     now = _now_iso()
     tid = _uid("TRP")
@@ -1155,12 +1490,12 @@ def create_trip(
         conn.execute(
             """
             INSERT INTO transport_trips (
-                trip_id, vehicle_id, driver_name, consignment_id, lot_ids_json, origin_id, destination_id,
+                trip_id, owner_id, vehicle_id, driver_name, consignment_id, lot_ids_json, origin_id, destination_id,
                 total_qty_q, freight_total_inr, freight_per_q_inr, status, eta_ts, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ASSIGNED', ?, ?, ?)
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ASSIGNED', ?, ?, ?)
             """,
             (
-                tid, vehicle_id, driver_name, consignment_id, json.dumps(lot_ids),
+                tid, owner_id, vehicle_id, driver_name, consignment_id, json.dumps(lot_ids),
                 origin_id, destination_id, round(total_qty_q, 2), round(freight_total_inr, 2),
                 freight_per_q, eta_ts, now, now,
             ),
@@ -1318,3 +1653,383 @@ def update_incident(
         conn.commit()
         updated = conn.execute("SELECT * FROM operator_incidents WHERE incident_id = ?", (incident_id,)).fetchone()
     return _row_to_incident(updated)
+
+
+# ---------------------------------------------------------------------------
+# P2 Inspections, Passport Consent, Collectives, Buyer Capacities & Rescue Ops
+# ---------------------------------------------------------------------------
+
+def _row_to_inspection(r: sqlite3.Row) -> LotInspectionRecord:
+    d = dict(r)
+    defects = json.loads(d.pop("defects_json") or "[]")
+    edible_ok = bool(d.pop("edible_ok"))
+    processing_ok = bool(d.pop("processing_ok"))
+    feed_ok = bool(d.pop("feed_ok"))
+    return LotInspectionRecord(
+        **d,
+        defects=defects,
+        edible_ok=edible_ok,
+        processing_ok=processing_ok,
+        feed_ok=feed_ok,
+    )
+
+
+def create_lot_inspection(
+    lot_id: str,
+    inspector_id: str,
+    inspector_role: str,
+    grade: str,
+    defects: List[str],
+    edible_ok: bool,
+    processing_ok: bool,
+    feed_ok: bool,
+    temp_c: Optional[float],
+    rh_pct: Optional[float],
+    notes: str = "",
+    source: str = "field_inspection",
+    evidence_ref: str = "",
+) -> LotInspectionRecord:
+    now = _now_iso()
+    iid = _uid("INSP")
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO lot_inspections (
+                inspection_id, lot_id, inspector_id, inspector_role, grade, defects_json,
+                edible_ok, processing_ok, feed_ok, temp_c, rh_pct, notes, source, evidence_ref, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                iid, lot_id, inspector_id, inspector_role, grade, json.dumps(defects),
+                1 if edible_ok else 0, 1 if processing_ok else 0, 1 if feed_ok else 0,
+                temp_c, rh_pct, notes, source, evidence_ref, now,
+            ),
+        )
+        conn.commit()
+        r = conn.execute("SELECT * FROM lot_inspections WHERE inspection_id = ?", (iid,)).fetchone()
+    return _row_to_inspection(r)
+
+
+def list_lot_inspections(lot_id: str) -> List[LotInspectionRecord]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT * FROM lot_inspections WHERE lot_id = ? ORDER BY created_at DESC",
+            (lot_id,),
+        ).fetchall()
+    return [_row_to_inspection(r) for r in rows]
+
+
+def get_passport_consent(lot_id: str) -> PassportConsentRecord:
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM passport_consents WHERE lot_id = ?", (lot_id,)).fetchone()
+    if r is None:
+        return PassportConsentRecord(
+            lot_id=lot_id,
+            share_farmer_name=False,
+            share_village=False,
+            updated_by="default_private",
+            updated_at="",
+        )
+    return PassportConsentRecord(
+        lot_id=r["lot_id"],
+        share_farmer_name=bool(r["share_farmer_name"]),
+        share_village=bool(r["share_village"]),
+        updated_by=r["updated_by"],
+        updated_at=r["updated_at"],
+    )
+
+
+def set_passport_consent(
+    lot_id: str, share_farmer_name: bool, share_village: bool, updated_by: str
+) -> PassportConsentRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO passport_consents (lot_id, share_farmer_name, share_village, updated_by, updated_at)
+            VALUES (?, ?, ?, ?, ?)
+            ON CONFLICT(lot_id) DO UPDATE SET
+                share_farmer_name = excluded.share_farmer_name,
+                share_village = excluded.share_village,
+                updated_by = excluded.updated_by,
+                updated_at = excluded.updated_at
+            """,
+            (lot_id, 1 if share_farmer_name else 0, 1 if share_village else 0, updated_by, now),
+        )
+        conn.commit()
+    return get_passport_consent(lot_id)
+
+
+def _row_to_collective(conn: sqlite3.Connection, r: sqlite3.Row) -> CollectiveRecord:
+    m_rows = conn.execute(
+        "SELECT * FROM collective_members WHERE collective_id = ? ORDER BY member_id ASC",
+        (r["collective_id"],),
+    ).fetchall()
+    members = [CollectiveMemberRecord(**dict(m)) for m in m_rows]
+    d = dict(r)
+    route_plan = json.loads(d.pop("route_plan_json") or "{}")
+    return CollectiveRecord(**d, route_plan=route_plan, members=members)
+
+
+def create_collective(
+    organizer_id: str,
+    organizer_role: str,
+    title: str,
+    crop: str,
+    destination_id: str,
+    buyer_demand_id: Optional[str],
+    buyer_id: Optional[str],
+    vehicle_id: Optional[str],
+    members: List[Dict[str, Any]],
+) -> CollectiveRecord:
+    now = _now_iso()
+    cid = _uid("COLV")
+    target_qty = round(sum(float(m["contributed_qty_q"]) for m in members), 2)
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO collectives (
+                collective_id, organizer_id, organizer_role, title, crop, destination_id,
+                buyer_demand_id, buyer_id, target_qty_q, vehicle_id, status, route_plan_json, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', '{}', ?, ?)
+            """,
+            (cid, organizer_id, organizer_role, title, crop, destination_id, buyer_demand_id, buyer_id, target_qty, vehicle_id, now, now),
+        )
+        for m in members:
+            mid = _uid("CMEM")
+            cons_status = m.get("consent_status", "PENDING")
+            cons_ts = now if cons_status == "CONSENTED" else None
+            conn.execute(
+                """
+                INSERT INTO collective_members (
+                    member_id, collective_id, lot_id, farmer_id, farmer_name, village,
+                    contributed_qty_q, consent_status, consent_ts
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    mid, cid, m["lot_id"], m["farmer_id"], m["farmer_name"],
+                    m.get("village", ""), round(float(m["contributed_qty_q"]), 2),
+                    cons_status, cons_ts,
+                ),
+            )
+        conn.commit()
+        row = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (cid,)).fetchone()
+        return _row_to_collective(conn, row)
+
+
+def list_collectives(farmer_id: Optional[str] = None) -> List[CollectiveRecord]:
+    with _connect() as conn:
+        rows = conn.execute("SELECT * FROM collectives ORDER BY created_at DESC").fetchall()
+        res = [_row_to_collective(conn, r) for r in rows]
+    if farmer_id:
+        res = [c for c in res if any(m.farmer_id == farmer_id for m in c.members) or c.organizer_id == farmer_id]
+    return res
+
+
+def get_collective(collective_id: str) -> Optional[CollectiveRecord]:
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+        return _row_to_collective(conn, r) if r else None
+
+
+def update_collective_member_consent(
+    collective_id: str, lot_id: str, consent_status: str
+) -> CollectiveRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        m = conn.execute(
+            "SELECT * FROM collective_members WHERE collective_id = ? AND lot_id = ?",
+            (collective_id, lot_id),
+        ).fetchone()
+        if not m:
+            raise KeyError(f"Lot '{lot_id}' is not a member of collective '{collective_id}'.")
+        conn.execute(
+            "UPDATE collective_members SET consent_status = ?, consent_ts = ? WHERE member_id = ?",
+            (consent_status, now, m["member_id"]),
+        )
+        conn.execute("UPDATE collectives SET updated_at = ? WHERE collective_id = ?", (now, collective_id))
+        conn.commit()
+        r = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+        return _row_to_collective(conn, r)
+
+
+def update_collective_plan_and_economics(
+    collective_id: str,
+    vehicle_id: Optional[str],
+    route_plan: Dict[str, Any],
+    member_economics: Dict[str, Dict[str, float]],
+    status: Optional[str] = None,
+    consignment_id: Optional[str] = None,
+) -> CollectiveRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+        if not r:
+            raise KeyError(f"Collective '{collective_id}' not found.")
+        eff_status = status or r["status"]
+        conn.execute(
+            """
+            UPDATE collectives
+            SET vehicle_id = COALESCE(?, vehicle_id), route_plan_json = ?, status = ?, updated_at = ?
+            WHERE collective_id = ?
+            """,
+            (vehicle_id, json.dumps(route_plan), eff_status, now, collective_id),
+        )
+        for lot_id, econ in member_economics.items():
+            conn.execute(
+                """
+                UPDATE collective_members
+                SET expected_gross_inr = ?, expected_transport_inr = ?,
+                    expected_other_fees_inr = ?, expected_net_inr = ?,
+                    consignment_id = COALESCE(?, consignment_id)
+                WHERE collective_id = ? AND lot_id = ?
+                """,
+                (
+                    round(float(econ.get("expected_gross_inr", 0.0)), 2),
+                    round(float(econ.get("expected_transport_inr", 0.0)), 2),
+                    round(float(econ.get("expected_other_fees_inr", 0.0)), 2),
+                    round(float(econ.get("expected_net_inr", 0.0)), 2),
+                    consignment_id,
+                    collective_id,
+                    lot_id,
+                ),
+            )
+        conn.commit()
+        updated = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+        return _row_to_collective(conn, updated)
+
+
+def sync_buyer_capacities_from_seeds(buyers: List[Any], reset_used: bool = False) -> None:
+    now = _now_iso()
+    with _connect() as conn:
+        for b in buyers:
+            bid = str(getattr(b, "buyer_id", ""))
+            tot = float(getattr(b, "intake_capacity_q", 0.0))
+            if not bid:
+                continue
+            existing = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (bid,)).fetchone()
+            if existing is None:
+                conn.execute(
+                    "INSERT INTO buyer_capacities (buyer_id, total_capacity_q, used_capacity_q, updated_at) VALUES (?, ?, 0.0, ?)",
+                    (bid, tot, now),
+                )
+            elif reset_used:
+                conn.execute(
+                    "UPDATE buyer_capacities SET total_capacity_q = ?, used_capacity_q = 0.0, updated_at = ? WHERE buyer_id = ?",
+                    (tot, now, bid),
+                )
+        conn.commit()
+
+
+def list_buyer_capacities() -> List[BuyerCapacityRecord]:
+    with _connect() as conn:
+        rows = conn.execute("SELECT * FROM buyer_capacities ORDER BY buyer_id ASC").fetchall()
+    return [
+        BuyerCapacityRecord(
+            buyer_id=r["buyer_id"],
+            total_capacity_q=round(float(r["total_capacity_q"]), 2),
+            used_capacity_q=round(float(r["used_capacity_q"]), 2),
+            remaining_capacity_q=round(max(0.0, float(r["total_capacity_q"]) - float(r["used_capacity_q"])), 2),
+            updated_at=r["updated_at"],
+        )
+        for r in rows
+    ]
+
+
+def adjust_buyer_capacity(buyer_id: str, delta_used_q: float) -> BuyerCapacityRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
+        if r is None:
+            raise KeyError(f"Buyer capacity record '{buyer_id}' not found.")
+        tot = float(r["total_capacity_q"])
+        cur_used = float(r["used_capacity_q"])
+        nxt = round(cur_used + float(delta_used_q), 4)
+        if nxt < -1e-6:
+            nxt = 0.0
+        if nxt > tot + 1e-6:
+            rem = max(0.0, tot - cur_used)
+            raise ValueError(f"Insufficient capacity at {buyer_id}: {rem:.1f}q remaining < {delta_used_q:.1f}q requested.")
+        conn.execute(
+            "UPDATE buyer_capacities SET used_capacity_q = ?, updated_at = ? WHERE buyer_id = ?",
+            (round(nxt, 4), now, buyer_id),
+        )
+        conn.commit()
+        upd = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
+    return BuyerCapacityRecord(
+        buyer_id=upd["buyer_id"],
+        total_capacity_q=round(float(upd["total_capacity_q"]), 2),
+        used_capacity_q=round(float(upd["used_capacity_q"]), 2),
+        remaining_capacity_q=round(max(0.0, float(upd["total_capacity_q"]) - float(upd["used_capacity_q"])), 2),
+        updated_at=upd["updated_at"],
+    )
+
+
+def create_rescue_operation(
+    lot_id: str,
+    tier: int,
+    target_id: str,
+    target_name: str,
+    target_category: str,
+    quantity_q: float,
+    unit_price_inr_q: float,
+    salvage_value_inr: float,
+    loss_avoided_inr: float,
+    food_saved_kg: float,
+    edibility_class: str,
+    status: str,
+    spoilage_loss_q: float,
+    actor_id: str,
+    notes: str = "",
+) -> RescueOperationRecord:
+    now = _now_iso()
+    rid = _uid("RSC")
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO rescue_operations (
+                rescue_id, lot_id, tier, target_id, target_name, target_category,
+                quantity_q, unit_price_inr_q, salvage_value_inr, loss_avoided_inr,
+                food_saved_kg, edibility_class, status, spoilage_loss_q, actor_id, notes,
+                created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                rid, lot_id, tier, target_id, target_name, target_category,
+                round(quantity_q, 2), round(unit_price_inr_q, 2), round(salvage_value_inr, 2),
+                round(loss_avoided_inr, 2), round(food_saved_kg, 1), edibility_class,
+                status, round(spoilage_loss_q, 2), actor_id, notes, now, now,
+            ),
+        )
+        conn.commit()
+        r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rid,)).fetchone()
+    return RescueOperationRecord(**dict(r))
+
+
+def list_rescue_operations(lot_id: Optional[str] = None) -> List[RescueOperationRecord]:
+    with _connect() as conn:
+        if lot_id:
+            rows = conn.execute(
+                "SELECT * FROM rescue_operations WHERE lot_id = ? ORDER BY created_at DESC",
+                (lot_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute("SELECT * FROM rescue_operations ORDER BY created_at DESC").fetchall()
+    return [RescueOperationRecord(**dict(r)) for r in rows]
+
+
+def update_rescue_operation_status(
+    rescue_id: str, status: str, notes: str = ""
+) -> RescueOperationRecord:
+    now = _now_iso()
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
+        if not r:
+            raise KeyError(f"Rescue operation '{rescue_id}' not found.")
+        conn.execute(
+            "UPDATE rescue_operations SET status = ?, notes = COALESCE(NULLIF(?, ''), notes), updated_at = ? WHERE rescue_id = ?",
+            (status, notes, now, rescue_id),
+        )
+        conn.commit()
+        upd = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
+    return RescueOperationRecord(**dict(upd))

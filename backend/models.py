@@ -70,6 +70,8 @@ class Lot(BaseModel):
     is_real_batch: bool = False
     expected_price_inr_q: Optional[float] = None
     village: str = ""
+    parent_lot_id: Optional[str] = None
+    root_lot_id: Optional[str] = None
     telemetry_history: List[TelemetryPoint] = Field(default_factory=list)
 
 
@@ -104,6 +106,8 @@ class StorageChamber(BaseModel):
     storage_tier: StorageTierType
     capacity_q: float
     occupied_q: float
+    reserved_q: float = 0.0
+    available_q: Optional[float] = None
     temp_c: float
     rh_pct: float
     door_open_sec: int = 0
@@ -524,10 +528,15 @@ class RescueTierBody(BaseModel):
 
 
 class IotTelemetryRequest(BaseModel):
-    node_id: str
-    temp_c: float
-    rh_pct: float
-    door_open_sec: int = 0
+    node_id: str = Field(..., min_length=1, max_length=64)
+    temp_c: float = Field(..., ge=-40.0, le=70.0)
+    rh_pct: float = Field(..., ge=0.0, le=100.0)
+    door_open_sec: int = Field(default=0, ge=0, le=86400)
+    ethylene_ppm: float = Field(default=0.0, ge=0.0, le=500.0)
+    reading_ts: Optional[str] = None
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
+    device_id: Optional[str] = Field(default=None, max_length=64)
+    is_historical_replay: bool = False
     force: bool = False
 
 
@@ -545,6 +554,9 @@ class FarmerProfile(BaseModel):
     farmer_name: str
     village: str = ""
     email: str = ""
+    role: str = "farmer"
+    org_id: str = ""
+    is_demo: bool = False
 
 
 class FarmerCreateRequest(BaseModel):
@@ -564,11 +576,19 @@ class FarmerLoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class DemoSessionRequest(BaseModel):
+    role: Literal["farmer", "aggregator", "buyer", "storage", "transport", "operator"] = "farmer"
+    org_id: str = Field(default="", max_length=64)
+
+
 class FarmerAuthResponse(BaseModel):
     farmer_id: str = ""
     farmer_name: str = ""
     email: str
     village: str = ""
+    role: str = "farmer"
+    org_id: str = ""
+    is_demo: bool = False
     access_token: Optional[str] = None
     provider: str = "local_sqlite"
     requires_email_confirmation: bool = False
@@ -578,6 +598,8 @@ class AuthConfigResponse(BaseModel):
     provider: str
     supabase_configured: bool
     demo_accounts_enabled: bool
+    demo_mode_enabled: bool = False
+    demo_password_configured: bool = False
 
 
 class FarmerPlanRequest(BaseModel):
@@ -785,7 +807,17 @@ class StorageOptionView(BaseModel):
 
 
 class FarmerActivityItem(BaseModel):
-    kind: Literal["plan", "listing", "storage", "transport"]
+    kind: Literal[
+        "plan",
+        "listing",
+        "collection",
+        "consignment",
+        "storage",
+        "transport",
+        "settlement",
+        "buyer_order",
+        "inventory",
+    ]
     lot_id: str
     label: str
     status: str

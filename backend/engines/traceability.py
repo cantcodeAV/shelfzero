@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import hashlib
-from typing import Dict, List, Optional, Tuple
+from typing import Callable, Dict, List, Optional, Tuple
 
 from models import (
     CounterfactualRow,
@@ -27,25 +27,34 @@ def compute_payload_hash(
 
 
 class TraceabilityLedger:
-    """In-memory SHA-256 hash-chained per-lot provenance ledger."""
+    """SHA-256 hash-chained per-lot provenance ledger with optional SQLite write-through hook."""
 
-    def __init__(self) -> None:
+    def __init__(self, on_append: Optional[Callable[[int, TraceabilityBlock], None]] = None) -> None:
         self._chains: Dict[str, List[TraceabilityBlock]] = {}
         self._seq: int = 9000
+        self._on_append: Optional[Callable[[int, TraceabilityBlock], None]] = on_append
 
     def reset(self) -> None:
         self._chains.clear()
         self._seq = 9000
 
+    def restore_chains(self, chains: Dict[str, List[TraceabilityBlock]], max_seq: int) -> None:
+        for lot_id, blocks in chains.items():
+            if blocks:
+                self._chains[lot_id] = list(blocks)
+        if max_seq > self._seq:
+            self._seq = max_seq
+
     def append_event(
         self, lot_id: str, stage: str, details: str, ts: str
     ) -> TraceabilityBlock:
         self._seq += 1
+        seq = self._seq
         chain = self._chains.setdefault(lot_id, [])
         prev_hash = chain[-1].payload_hash if chain else GENESIS_HASH
         payload_hash = compute_payload_hash(prev_hash, lot_id, stage, ts, details)
         block = TraceabilityBlock(
-            event_id=f"EVT-{self._seq}",
+            event_id=f"EVT-{seq}",
             lot_id=lot_id,
             ts=ts,
             stage=stage,
@@ -54,6 +63,8 @@ class TraceabilityLedger:
             payload_hash=payload_hash,
         )
         chain.append(block)
+        if self._on_append is not None:
+            self._on_append(seq, block)
         return block
 
     def get_chain(self, lot_id: str) -> List[TraceabilityBlock]:

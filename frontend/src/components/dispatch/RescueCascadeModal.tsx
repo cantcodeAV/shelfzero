@@ -1,18 +1,22 @@
 import React from 'react';
-import { Icon } from '../ui/Icon';
+import { Modal, ModalCloseButton } from '../ui';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 
 export const RescueCascadeModal: React.FC = () => {
   const { lots } = useShelfZeroState();
-  const { activeCrisis, busy, approveTier, dismissActiveCrisis } = useCrisisRescue();
+  const { activeCrisis, busy, error, approveTier, dismissActiveCrisis } = useCrisisRescue();
 
   if (!activeCrisis) return null;
 
   const primaryLot = lots.find((l) => l.lot_id === activeCrisis.primary_lot_id);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-      <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-sm border border-border bg-surface">
+    <Modal
+      open={Boolean(activeCrisis)}
+      onClose={dismissActiveCrisis}
+      title={`Save my crop: ${activeCrisis.primary_lot_id}`}
+      maxWidthClass="max-w-4xl"
+    >
         {/* Crisis Banner Header */}
         <div className="flex items-start justify-between border-b border-brick bg-brick-tint px-6 py-4">
           <div>
@@ -41,16 +45,14 @@ export const RescueCascadeModal: React.FC = () => {
             )}
           </div>
 
-          <button
-            type="button"
-            aria-label="Close save crop dialog"
-            onClick={dismissActiveCrisis}
-            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
-            title="Minimize dialog"
-          >
-            <Icon name="close" className="h-5 w-5" />
-          </button>
+          <ModalCloseButton onClick={dismissActiveCrisis} label="Close save crop dialog" />
         </div>
+
+        {error && (
+          <div className="border-b border-brick bg-brick-tint px-6 py-2.5 text-sm font-semibold text-brick">
+            {error}
+          </div>
+        )}
 
         {/* 4-Tier Options */}
         <div className="grid flex-1 grid-cols-1 gap-4 overflow-y-auto bg-bg p-6 md:grid-cols-2">
@@ -151,15 +153,14 @@ export const RescueCascadeModal: React.FC = () => {
           <span>
             Confirming updates the safe crop record, route map, and sends a Marathi/Hindi message.
           </span>
-          <button
+            <button
             type="button"
             onClick={dismissActiveCrisis}
-            className="font-semibold text-soil hover:underline"
+            className="min-h-[44px] font-semibold text-soil hover:underline"
           >
             View map first
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

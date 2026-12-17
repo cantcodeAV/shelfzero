@@ -1,14 +1,16 @@
 import React from 'react';
-import { Icon } from '../ui/Icon';
+import { Modal, ModalCloseButton } from '../ui';
 import { useShelfZeroState } from '../../hooks';
 
 export const AssumptionsModal: React.FC = () => {
   const { assumptions, assumptionsOpen, setAssumptionsOpen } = useShelfZeroState();
-  if (!assumptionsOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-      <div className="flex max-h-[88vh] w-full max-w-3xl flex-col overflow-hidden rounded-sm border border-border bg-surface">
+    <Modal
+      open={assumptionsOpen}
+      onClose={() => setAssumptionsOpen(false)}
+      title="Data Sources, Freshness Guide & Notes"
+    >
         <div className="flex items-center justify-between border-b border-border px-6 py-4">
           <div>
             <h2 className="font-heading text-lg font-semibold text-soil">
@@ -18,14 +20,7 @@ export const AssumptionsModal: React.FC = () => {
               Verified agricultural data sources and calibration settings
             </p>
           </div>
-          <button
-            type="button"
-            aria-label="Close modal"
-            onClick={() => setAssumptionsOpen(false)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
-          >
-            <Icon name="close" className="h-5 w-5" />
-          </button>
+          <ModalCloseButton onClick={() => setAssumptionsOpen(false)} label="Close data notes" />
         </div>
 
         <div className="space-y-5 overflow-y-auto bg-bg p-6 text-base leading-relaxed text-ink">
@@ -109,7 +104,6 @@ export const AssumptionsModal: React.FC = () => {
             </ul>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
