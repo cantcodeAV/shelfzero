@@ -72,20 +72,19 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
   const last = series.days[series.days.length - 1];
 
   return (
-    <div className="rounded-sm border border-border bg-surface p-4" data-testid="market-risk-card">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="rounded-[16px] bg-moss-tint/55 p-5" data-testid="market-risk-card">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="text-base font-semibold text-soil">Safe Price Range &amp; Risk This Week</h3>
-          <p className="mt-0.5 text-sm text-ink-muted">
-            Price was {inr(series.price_today_inr_q)}/q on {friendlyDate(series.as_of)}. In 7 days it will most likely be
-            between <span className="font-semibold text-ink tabular-nums">{inr(last.p10)}</span> and{' '}
-            <span className="font-semibold text-ink tabular-nums">{inr(last.p90)}</span> per quintal.
+          <h3 className="font-heading text-base font-bold text-ink">Price &amp; Risk Guide (Next 7 Days)</h3>
+          <p className="mt-0.5 text-xs text-ink-muted">
+            Observed {inr(series.price_today_inr_q)}/q on {friendlyDate(series.as_of)} · Expected week range:{' '}
+            <strong className="text-ink tabular-nums">{inr(last.p10)} – {inr(last.p90)}/q</strong>
           </p>
         </div>
         <select
           value={seriesId}
           onChange={(e) => setSeriesId(e.target.value)}
-          className="min-h-[44px] rounded-full border border-border bg-bg px-4 text-sm font-semibold text-soil"
+          className="min-h-[40px] rounded-[10px] border border-border/80 bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs"
           aria-label="Choose market"
         >
           {(data.series ?? []).map((s) => (
@@ -96,32 +95,37 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
         </select>
       </div>
 
-      <div className="mb-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <div className="flex items-center justify-between rounded-sm border border-border bg-bg px-4 py-3">
-          <span className="text-sm font-semibold text-soil">Chance of a big price drop (15% or more)</span>
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${crash.cls}`}>{crash.label}</span>
-        </div>
-        <div className="flex items-center justify-between rounded-sm border border-border bg-bg px-4 py-3">
-          <span className="text-sm font-semibold text-soil">Chance of too much crop arriving at market</span>
-          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${glut.cls}`}>{glut.label}</span>
-        </div>
+      {/* Quiet Horizontal Risk Strip */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
+        <span className="inline-flex items-center gap-2 rounded-[8px] bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
+          <span>Price Drop Risk (15%+):</span>
+          <strong className={`rounded-[6px] px-2 py-0.5 ${crash.cls}`}>{crash.label}</strong>
+        </span>
+        <span className="inline-flex items-center gap-2 rounded-[8px] bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
+          <span>Heavy Arrival Risk:</span>
+          <strong className={`rounded-[6px] px-2 py-0.5 ${glut.cls}`}>{glut.label}</strong>
+        </span>
       </div>
 
-      <div className="grid grid-cols-2 divide-y divide-border overflow-hidden rounded-sm border border-border bg-bg sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
-        {series.days.map((d) => (
-          <div key={d.date} className="flex flex-col p-3">
-            <span className="text-sm font-semibold text-soil">{shortDate(d.date)}</span>
-            <span className="mt-1 tabular-nums text-sm font-semibold text-ink">
-              {inr(d.p10)} to {inr(d.p90)}
-            </span>
-          </div>
-        ))}
-      </div>
-
-      <p className="mt-3 text-xs text-ink-muted">
-        Based on market records up to {friendlyDate(series.as_of)}. These ranges were right about 8 times in 10 on past
-        data. Use them as a guide, not a promise.
-      </p>
+      {/* Progressive Disclosure: 7-Day Daily Breakdown */}
+      <details className="mt-3 text-xs">
+        <summary className="cursor-pointer font-semibold text-moss hover:text-moss-dark">
+          View 7-day expected price range breakdown ▼
+        </summary>
+        <div className="mt-2.5 grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-[12px] border border-border/75 bg-surface sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
+          {series.days.map((d) => (
+            <div key={d.date} className="flex flex-col p-2.5">
+              <span className="font-semibold text-soil">{shortDate(d.date)}</span>
+              <span className="mt-0.5 tabular-nums font-semibold text-ink">
+                {inr(d.p10)}–{inr(d.p90)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-2 text-[11px] text-ink-muted">
+          Based on historical market records up to {friendlyDate(series.as_of)} (modeled CQR estimate ~80% historical coverage — guide only, not a guarantee).
+        </p>
+      </details>
     </div>
   );
 };

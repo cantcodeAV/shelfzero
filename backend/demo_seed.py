@@ -896,6 +896,16 @@ def _seed_demo_workflows_idempotent() -> None:
         condition_note="Dry ventilated onion deck",
         owner_id="TRN-DEMO-02",
     )
+    wf_store.create_vehicle(
+        name="Sahyadri Pooled Express MH-15-TR-103",
+        vehicle_type="Covered Multi-Drop Truck",
+        capacity_q=30.0,
+        cooling_type="ambient",
+        driver_name="Kiran Shinde",
+        driver_phone="+91-91111-50003",
+        condition_note="Ready for collective farm-gate pickups",
+        owner_id="TRN-DEMO-01",
+    )
 
     wf_store.create_trip(
         vehicle_id=v1.vehicle_id,

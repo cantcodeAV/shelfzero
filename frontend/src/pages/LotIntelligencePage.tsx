@@ -14,7 +14,7 @@ import { Button, Card, CropVisual, EmptyState, PageHeader, SkeletonCard, StatusP
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { LotIntelligenceProfile } from '../types/shelfzero';
-import { friendlyCrop, friendlyDateTime, friendlyPlace } from '../utils/friendlyNames';
+import { friendlyCrop, friendlyDateTime, friendlyPlace, friendlyStatus } from '../utils/friendlyNames';
 
 export const LotIntelligencePage: React.FC = () => {
   const { lotId: routeLotId } = useParams<{ lotId?: string }>();
@@ -199,7 +199,7 @@ export const LotIntelligencePage: React.FC = () => {
               </div>
               <p className="mt-1.5 text-ink">{profile.freshness.deterioration_explanation}</p>
               <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-muted">
-                <span>Food Safety: <strong className="text-ink">{profile.safety_eligibility.safety_tier}</strong></span>
+                <span>Food Safety: <strong className="text-ink">{friendlyStatus(profile.safety_eligibility.safety_tier)}</strong></span>
                 <span>Human Edible: <strong>{profile.safety_eligibility.human_edible_eligible ? 'Yes' : 'No'}</strong></span>
                 <span>Processing Eligible: <strong>{profile.safety_eligibility.processing_eligible ? 'Yes' : 'No'}</strong></span>
               </div>

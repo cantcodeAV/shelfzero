@@ -2857,6 +2857,13 @@ def public_verify_passport_api(lot_id: str) -> Dict[str, Any]:
     try:
         return wsvc.build_enriched_passport_view(state_manager, lot_id, public_mode=True)
     except KeyError as exc:
+        if is_demo_mode_enabled():
+            with use_demo_db(True):
+                try:
+                    demo_mgr = _get_demo_state_manager()
+                    return wsvc.build_enriched_passport_view(demo_mgr, lot_id, public_mode=True)
+                except KeyError:
+                    pass
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 

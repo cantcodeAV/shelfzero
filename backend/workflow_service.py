@@ -670,7 +670,7 @@ def act_on_buyer_order(
             for item in con.items:
                 item_inv = inv.get_inventory_lot(item.lot_id)
                 if item_inv and (item_inv.allocated_qty_q > 0 or item_inv.dispatched_qty_q > 0):
-                    inv.record_dispatch_and_delivery(
+                    updated_inv = inv.record_dispatch_and_delivery(
                         lot_id=item.lot_id,
                         phase="DELIVERED",
                         qty_q=item.allocated_qty_q,
@@ -680,6 +680,19 @@ def act_on_buyer_order(
                         received_qty_q=round(item.allocated_qty_q * ratio, 2),
                         reason=f"Buyer {order.buyer_name} confirmed {order.received_qty_q}q received",
                     )
+                    lot_obj = state_mgr.lots.get(item.lot_id)
+                    if lot_obj:
+                        remaining_unsettled = (
+                            updated_inv.available_qty_q
+                            + updated_inv.reserved_qty_q
+                            + updated_inv.allocated_qty_q
+                            + updated_inv.dispatched_qty_q
+                        )
+                        if order.status == "COMPLETED" and remaining_unsettled <= 1e-6:
+                            lot_obj.status = "SOLD"
+                        elif order.status == "PARTIALLY_FULFILLED":
+                            lot_obj.status = "PARTIALLY_SOLD"
+                        _persist_lot(lot_obj)
             if order.discrepancy_qty_q > 0 or order.status == "DISPUTED":
                 ws.create_incident(
                     crisis_type="quality_or_quantity_dispute",

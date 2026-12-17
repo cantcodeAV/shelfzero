@@ -3,7 +3,7 @@ import { MyActivity } from '../components/farmer/MyActivity';
 import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
-import { CropVisual, Modal, ModalCloseButton } from '../components/ui';
+import { CropVisual, Drawer, Modal, ModalCloseButton } from '../components/ui';
 import { Icon } from '../components/ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -81,6 +81,7 @@ export const FarmerHomePage: React.FC = () => {
   const [showPhotoHelper, setShowPhotoHelper] = useState<boolean>(false);
   const [showAdviceDetails, setShowAdviceDetails] = useState<boolean>(false);
   const [harvestModalOpen, setHarvestModalOpen] = useState<boolean>(false);
+  const [assistantDrawerOpen, setAssistantDrawerOpen] = useState<boolean>(false);
   const [showActivitySection, setShowActivitySection] = useState<boolean>(false);
 
   // Voice, Search & Offline Draft State
@@ -462,19 +463,10 @@ export const FarmerHomePage: React.FC = () => {
 
   return (
     <div data-no-translate="true" className="mx-auto w-full max-w-[1360px] space-y-6 p-4 sm:p-6">
-      {/* A. WELCOME AREA & SUMMARY */}
-      <section className="relative overflow-hidden rounded-[20px] bg-surface p-5 shadow-sm ring-1 ring-inset ring-border/70 sm:p-7">
-        <div className="pointer-events-none absolute inset-y-0 right-0 hidden w-2/5 overflow-hidden md:block">
-          <img
-            src="/images/farm-sunrise.jpg"
-            alt=""
-            className="h-full w-full object-cover opacity-25"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-surface via-surface/75 to-transparent" />
-        </div>
-
-        <div className="relative z-10 flex flex-col justify-between gap-5 md:flex-row md:items-center">
-          <div className="space-y-2">
+      {/* A. WELCOME AREA & STOCK SUMMARY */}
+      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <div className="grid grid-cols-1 items-center md:grid-cols-12">
+          <div className="space-y-3 p-6 sm:p-8 md:col-span-8">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="font-mono text-xs font-semibold uppercase tracking-wider text-moss">
                 {t.farmerIdLabel}: {activeFarmerId}
@@ -503,56 +495,153 @@ export const FarmerHomePage: React.FC = () => {
               </span>
             </div>
 
-            <h1 className="font-heading text-2xl font-bold tracking-tight text-ink sm:text-3xl">
+            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
               {t.greetingPrefix}, {activeFarmer?.farmer_name ?? t.farmerProfileName}
             </h1>
             <p className="text-sm text-ink-muted sm:text-base">{t.greetingSub}</p>
 
-            <div className="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 text-sm">
+            {/* Borderless Inline Summary */}
+            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pt-1 text-sm">
               <div>
-                <span className="text-ink-muted">
-                  {language === 'mr' ? 'आजचा साठा' : language === 'hi' ? 'आज का स्टॉक' : 'Harvest Stock'}:{' '}
-                </span>
-                <strong className="tabular-nums font-bold text-ink">
+                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  {language === 'mr' ? 'आजचा साठा' : language === 'hi' ? 'आज का स्टॉक' : 'Today’s Stock'}
+                </div>
+                <div className="mt-0.5 tabular-nums text-lg font-extrabold text-ink">
                   {fmtDigits(sortedBatches.length, language)} {language === 'mr' ? 'बॅचेस' : language === 'hi' ? 'बैच' : 'batches'} ·{' '}
                   {fmtDigits(totalQtyQ.toFixed(1), language)} {t.quintalsUnit}
-                </strong>
+                </div>
               </div>
               {totalEstInr > 0 && (
                 <div>
-                  <span className="text-ink-muted">
-                    {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Return'}:{' '}
-                  </span>
-                  <strong className="tabular-nums font-bold text-moss-dark">
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Return'}
+                  </div>
+                  <div className="mt-0.5 tabular-nums text-lg font-extrabold text-moss">
                     ₹{fmtDigits(Math.round(totalEstInr).toLocaleString('en-IN'), language)}
-                  </strong>
+                  </div>
                 </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setStep(1);
+                  setHarvestModalOpen(true);
+                }}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-moss px-5 text-sm font-bold text-surface shadow-sm transition-all hover:bg-moss-dark sm:text-base"
+              >
+                <Icon name="plus" className="h-5 w-5" />
+                <span>{t.cardLogHarvest}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setAssistantDrawerOpen(true)}
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-border bg-bg px-4 text-sm font-semibold text-ink transition-colors hover:border-moss hover:text-moss"
+              >
+                <Icon name="mic" className="h-4 w-4 text-moss" />
+                <span>
+                  {language === 'mr' ? 'मदत / बोलून सांगा' : language === 'hi' ? 'मदद / बोलकर पूछें' : 'Ask / Speak'}
+                </span>
+              </button>
+              {savedNotice && (
+                <span className="rounded-[8px] bg-moss-tint px-3 py-1.5 text-xs font-bold text-moss-dark">
+                  {t.savedToast}
+                </span>
               )}
             </div>
           </div>
 
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {savedNotice && (
-              <span className="rounded-[8px] bg-moss-tint px-3 py-1.5 text-xs font-bold text-moss-dark">
-                {t.savedToast}
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                setStep(1);
-                setHarvestModalOpen(true);
-              }}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-moss px-5 text-sm font-bold text-surface shadow-sm transition-all hover:-translate-y-0.5 hover:bg-moss-dark sm:text-base"
-            >
-              <Icon name="plus" className="h-5 w-5" />
-              <span>{t.cardLogHarvest}</span>
-            </button>
+          {/* Crisp Framed Farmland Sunrise Photography (Unobstructed) */}
+          <div className="hidden h-full p-3 md:col-span-4 md:block">
+            <div className="h-full min-h-[210px] overflow-hidden rounded-[16px]">
+              <img
+                src="/images/farm-sunrise.jpg"
+                alt="Maharashtra agricultural terraced fields"
+                className="h-full w-full object-cover object-center"
+              />
+            </div>
           </div>
         </div>
       </section>
 
-      {/* B. PRIMARY FARMER ACTIONS (4 Clean Destinations) */}
+      {/* B. SINGLE PRIORITY RECOMMENDATION BANNER (When a crop needs guidance or action) */}
+      {adviceLot && (() => {
+        const isRed = adviceLot.risk_status === 'RED';
+        const isGreen = adviceLot.risk_status === 'GREEN';
+        const recAct = adviceReport?.recommended_action?.action ?? adviceLot.recommended_action?.action ?? 'SELL_NOW';
+        const plainFarmerReason =
+          isGreen && pricesRising
+            ? t.adviceReasonWait
+            : recAct === 'STORE_THEN_SELL'
+              ? language === 'mr'
+                ? 'थंड गोदामात काही वेळ साठवणूक करा — बाजारभाव चांगला मिळू शकतो.'
+                : language === 'hi'
+                  ? 'ठंडे गोदाम में कुछ समय रखें — आगे बेहतर भाव मिल सकता है।'
+                  : 'Keep cool in nearby storage briefly to preserve freshness and fetch a better price.'
+              : isRed
+                ? language === 'mr'
+                  ? 'ही बॅच सर्वात आधी विका किंवा थंड गोदामात हलवा — गरमीमुळे नुकसान होऊ शकते.'
+                  : language === 'hi'
+                    ? 'यह बैच सबसे पहले बेचें या कोल्ड स्टोरेज में रखें — गर्मी से नुकसान हो सकता है।'
+                    : 'Your tomatoes are getting less fresh — sell this batch first or cool today.'
+                : language === 'mr'
+                  ? `विक्रीसाठी चांगली वेळ आहे (अंदाजे ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)}).`
+                  : language === 'hi'
+                    ? `बिक्री का अच्छा समय है (अनुमानित ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)})।`
+                    : `Good condition to sell or schedule pickup (est. ₹${Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN')}).`;
+
+        return (
+          <section
+            className={`flex flex-col gap-4 rounded-[16px] px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+              isRed ? 'border border-brick/30 bg-brick-tint/65' : 'bg-moss-tint/85'
+            }`}
+          >
+            <div className="flex min-w-0 items-start gap-3 sm:flex-1">
+              <span
+                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
+                  isRed ? 'bg-brick text-surface' : 'bg-moss text-surface'
+                }`}
+              >
+                <Icon name={isRed ? 'alert' : 'sprout'} className="h-4 w-4" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  <span>{t.assistantTitle}</span>
+                  <span>·</span>
+                  <span className="text-ink">
+                    {cropName(adviceLot.crop, language)} · {fmtDigits(adviceLot.quantity_q, language)} {t.quintalsUnit}
+                  </span>
+                </div>
+                <p className="mt-0.5 text-sm font-bold leading-snug text-ink sm:text-base">{plainFarmerReason}</p>
+              </div>
+            </div>
+
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => (isRed ? void openRescueModalForLot(adviceLot.lot_id) : navigate('/decisions'))}
+                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] px-4 text-sm font-bold text-surface shadow-xs ${
+                  isRed ? 'bg-brick hover:bg-brick/90' : 'bg-moss hover:bg-moss-dark'
+                }`}
+              >
+                <Icon name="store" className="h-4 w-4" />
+                <span>{isRed ? t.sellNowBtn : t.cardFindBuyers}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/storage')}
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:border-moss"
+              >
+                <span>{t.cardFindStorage}</span>
+              </button>
+            </div>
+          </section>
+        );
+      })()}
+
+      {/* C. PRIMARY FARMER ACTIONS (4 Clear Destinations) */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <button
           type="button"
@@ -613,10 +702,9 @@ export const FarmerHomePage: React.FC = () => {
         </button>
       </section>
 
-      {/* 3. MAIN 2-COLUMN WORKSPACE */}
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        {/* LEFT COLUMN: Visual Crop Cards */}
-        <div className="space-y-5 xl:col-span-7">
+      {/* 3. FULL-WIDTH VISUAL CROP STORY CANVAS */}
+      <div className="space-y-6">
+        <div className="space-y-6">
           {/* Focused Guided Harvest Modal (opens cleanly on demand) */}
           <Modal
             open={harvestModalOpen}
@@ -1079,7 +1167,7 @@ export const FarmerHomePage: React.FC = () => {
                 </button>
               </div>
             ) : (
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleBatches.map((lot) => {
                   const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
                   const pct = Math.max(6, Math.min(100, Math.round((lot.effective_rsl_hours / baseRsl) * 100)));
@@ -1123,8 +1211,8 @@ export const FarmerHomePage: React.FC = () => {
                       }`}
                     >
                       <div>
-                        <div className="relative h-32 w-full overflow-hidden bg-[#F4F1E8]">
-                          <CropVisual crop={lot.crop} size="lg" className="h-32 w-full rounded-none ring-0" />
+                        <div className="relative h-40 w-full overflow-hidden bg-surface">
+                          <CropVisual crop={lot.crop} size="lg" className="h-40 w-full rounded-none ring-0" />
                           <span
                             className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-xs font-bold shadow-xs ${badgeCls}`}
                           >
@@ -1168,22 +1256,23 @@ export const FarmerHomePage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2 border-t border-border/60 bg-bg/50 px-4 py-3">
+                      <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-bg/40 px-4 py-3">
                         <button
                           type="button"
                           onClick={() => navigate('/decisions')}
-                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-moss px-3 text-sm font-bold text-surface transition-colors hover:bg-moss-dark"
+                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-moss px-4 text-sm font-bold text-surface transition-colors hover:bg-moss-dark"
                         >
-                          <Icon name="store" className="h-4 w-4" />
                           <span>{lot.risk_status === 'RED' ? t.sellNowBtn : t.cardFindBuyers}</span>
+                          <span>→</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => {
                             setSelectedAdviceLotId(lot.lot_id);
                             setSelectedLotId(lot.lot_id);
+                            setAssistantDrawerOpen(true);
                           }}
-                          className="inline-flex min-h-[42px] items-center justify-center rounded-[10px] border border-border bg-surface px-3 text-xs font-bold text-ink hover:border-moss"
+                          className="inline-flex min-h-[42px] items-center justify-center rounded-[10px] px-3 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
                         >
                           {t.viewBtn}
                         </button>
@@ -1239,9 +1328,14 @@ export const FarmerHomePage: React.FC = () => {
           </div>
         </div>
 
-        {/* D. RIGHT COLUMN: HELPFUL SINGLE RECOMMENDATION + VOICE */}
-        <div className="xl:col-span-5">
-          <section className="overflow-hidden rounded-[20px] bg-surface shadow-sm ring-1 ring-inset ring-border/70">
+        {/* D. ON-DEMAND ASSISTANT & VOICE DRAWER (No permanent box cluttering crop cards) */}
+        <Drawer
+          open={assistantDrawerOpen || Boolean(pendingVoiceConfirm) || Boolean(pendingWa)}
+          onClose={() => setAssistantDrawerOpen(false)}
+          title={t.assistantTitle}
+          maxWidthClass="max-w-lg"
+        >
+          <section className="flex h-full flex-col overflow-y-auto bg-surface">
             <div className="flex items-center justify-between border-b border-border/60 px-5 py-4">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-moss text-surface">
@@ -1254,14 +1348,11 @@ export const FarmerHomePage: React.FC = () => {
                       ? 'सध्याचा एक स्पष्ट सल्ला'
                       : language === 'hi'
                         ? 'इस समय की एक आसान सलाह'
-                        : 'One clear suggestion for your crop'}
+                        : 'One clear suggestion & voice helper'}
                   </p>
                 </div>
               </div>
-              <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-moss">
-                <span className="h-2 w-2 rounded-full bg-moss" />
-                <span>{t.onlineBadge}</span>
-              </span>
+              <ModalCloseButton onClick={() => setAssistantDrawerOpen(false)} label="Close assistant" />
             </div>
 
             <div className="space-y-4 p-5">
@@ -1549,7 +1640,7 @@ export const FarmerHomePage: React.FC = () => {
               </div>
             </div>
           </section>
-        </div>
+        </Drawer>
       </div>
     </div>
   );

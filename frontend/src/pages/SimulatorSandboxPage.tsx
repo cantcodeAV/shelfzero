@@ -69,7 +69,7 @@ export const SimulatorSandboxPage: React.FC = () => {
         subtitle="Test non-mutating post-harvest decisions and disruption stress scenarios safely without touching real inventory or bookings."
       />
 
-      <div className="rounded-sm border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-bold text-soil">
+      <div className="rounded-[12px] border border-ochre/70 bg-ochre-tint/45 px-4 py-3 text-xs font-bold text-ink">
         HYPOTHETICAL SANDBOX ONLY: Simulations run against isolated in-memory copies and NEVER modify real lots, reservations, bookings, or settlements.
       </div>
 
@@ -146,10 +146,10 @@ export const SimulatorSandboxPage: React.FC = () => {
                 {(whatIfRes.scenarios ?? []).map((sc: Record<string, any>) => (
                   <div
                     key={sc.scenario_id}
-                    className={`rounded-sm border p-3.5 ${
+                    className={`rounded-[14px] border p-4 ${
                       sc.scenario_id === whatIfRes.recommended_scenario_id
                         ? 'border-moss bg-moss-tint/30'
-                        : 'border-border bg-bg'
+                        : 'border-border/80 bg-bg/60'
                     }`}
                   >
                     <div className="flex items-start justify-between gap-2">

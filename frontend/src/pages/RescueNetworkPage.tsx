@@ -3,7 +3,7 @@ import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '..
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { SurplusOverviewResponse } from '../types/shelfzero';
-import { friendlyCrop, friendlyDateTime } from '../utils/friendlyNames';
+import { friendlyCrop, friendlyDateTime, friendlyStatus } from '../utils/friendlyNames';
 
 export const RescueNetworkPage: React.FC = () => {
   const { productRole, refreshState, tickCount } = useShelfZeroState();
@@ -267,7 +267,7 @@ export const RescueNetworkPage: React.FC = () => {
                     <div className="flex items-center gap-2">
                       <StatusPill
                         status={op.status === 'COMPLETED' ? 'GREEN' : op.status === 'CANCELLED' || op.status === 'DISPOSED' ? 'RED' : 'AMBER'}
-                        label={op.status}
+                        label={friendlyStatus(op.status)}
                       />
                       {canUpdateStatus && op.status === 'APPROVED' && (
                         <>
