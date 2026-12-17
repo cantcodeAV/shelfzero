@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import {
   CartesianGrid,
+  Legend,
   Line,
   LineChart,
   ResponsiveContainer,
@@ -11,61 +12,55 @@ import {
   YAxis,
 } from 'recharts';
 import { useLotDecisions, useShelfZeroState } from '../../hooks';
-import { StatusPill } from '../ui';
+import { Drawer, ModalCloseButton, StatusPill } from '../ui';
 import { Icon } from '../ui/Icon';
 
 export const LotDigitalTwinDrawer: React.FC = () => {
   const { lots, selectedLotId, setSelectedLotId, openRescueModalForLot } = useShelfZeroState();
   const navigate = useNavigate();
   const lot = lots.find((l) => l.lot_id === selectedLotId) ?? null;
-  const { report, loading } = useLotDecisions(lot?.lot_id ?? null, lot && lot.rsl_hours >= 90 ? 3 : 2);
+  const { report, loading, error } = useLotDecisions(lot?.lot_id ?? null, lot && lot.rsl_hours >= 90 ? 3 : 2);
 
   if (!lot) return null;
 
   const margin = lot.effective_rsl_hours - lot.eta_hours;
+  const hasRealSeries = lot.telemetry_history.length > 1;
 
-  const chartData =
-    lot.telemetry_history.length > 1
-      ? lot.telemetry_history.map((pt, idx) => ({
-          tick: `T-${lot.telemetry_history.length - idx}`,
-          temp: pt.temp_c,
-          rh: pt.rh_pct,
-          rsl: pt.rsl_hours,
-        }))
-      : [
-          { tick: 'T-3', temp: lot.temp_c - 0.3, rh: lot.rh_pct + 0.5, rsl: lot.rsl_hours + 0.6 },
-          { tick: 'T-2', temp: lot.temp_c - 0.1, rh: lot.rh_pct + 0.2, rsl: lot.rsl_hours + 0.3 },
-          { tick: 'Now', temp: lot.temp_c, rh: lot.rh_pct, rsl: lot.rsl_hours },
-        ];
+  const chartData = hasRealSeries
+    ? lot.telemetry_history.map((pt, idx) => ({
+        tick: `T-${lot.telemetry_history.length - idx}`,
+        temp: pt.temp_c,
+        rh: pt.rh_pct,
+        rsl: pt.rsl_hours,
+      }))
+    : [
+        { tick: 'Logged', temp: lot.temp_c, rh: lot.rh_pct, rsl: lot.rsl_hours },
+      ];
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-ink/40">
-      <div className="flex h-full w-full max-w-lg flex-col border-l border-border bg-surface">
-        {/* Drawer Header */}
-        <div className="flex items-start justify-between border-b border-border px-5 py-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="tabular-nums text-lg font-semibold text-soil">{lot.lot_id}</span>
-              <StatusPill status={lot.risk_status} />
-              <span className="rounded-sm border border-border bg-soil-tint px-2.5 py-0.5 text-sm font-medium text-soil">
-                Grade {lot.grade}
-              </span>
-            </div>
-            <p className="mt-1 text-sm text-ink-muted">
-              {lot.farmer_name} • <span className="capitalize text-ink">{lot.crop}</span> •{' '}
-              <strong className="text-ink">{lot.quantity_q} q</strong> ({lot.quantity_q * 100} kg) •{' '}
-              <span className="tabular-nums text-moss">{lot.location.node_id}</span>
-            </p>
+    <Drawer
+      open={Boolean(lot)}
+      onClose={() => setSelectedLotId(null)}
+      title={`Lot ${lot.lot_id} details`}
+    >
+      {/* Drawer Header */}
+      <div className="flex items-start justify-between border-b border-border px-5 py-4">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="tabular-nums text-lg font-semibold text-soil">{lot.lot_id}</span>
+            <StatusPill status={lot.risk_status} />
+            <span className="rounded-sm border border-border bg-soil-tint px-2.5 py-0.5 text-sm font-medium text-soil">
+              Grade {lot.grade}
+            </span>
           </div>
-          <button
-            type="button"
-            aria-label="Close crop details"
-            onClick={() => setSelectedLotId(null)}
-            className="inline-flex h-11 w-11 items-center justify-center rounded-sm border border-soil bg-surface text-soil hover:bg-soil-tint"
-          >
-            <Icon name="close" className="h-5 w-5" />
-          </button>
+          <p className="mt-1 text-sm text-ink-muted">
+            {lot.farmer_name} • <span className="capitalize text-ink">{lot.crop}</span> •{' '}
+            <strong className="text-ink">{lot.quantity_q} q</strong> ({lot.quantity_q * 100} kg) •{' '}
+            <span className="tabular-nums text-moss">{lot.location.node_id}</span>
+          </p>
         </div>
+        <ModalCloseButton onClick={() => setSelectedLotId(null)} label="Close crop details" />
+      </div>
 
         {/* Scrollable Body */}
         <div className="flex-1 space-y-4 overflow-y-auto bg-bg p-5">
@@ -153,43 +148,47 @@ export const LotDigitalTwinDrawer: React.FC = () => {
 
           {/* Telemetry Curve */}
           <div className="rounded-sm border border-border bg-surface p-4">
-            <div className="mb-2 flex items-center justify-between">
+            <div className="mb-2 flex items-center justify-between gap-2">
               <span className="text-base font-semibold text-soil">
                 Temperature &amp; Freshness Trend
               </span>
-              <span className="tabular-nums text-sm text-ink-muted">Storage: {lot.storage_tier}</span>
+              <span className="tabular-nums text-xs text-ink-muted">
+                {hasRealSeries ? `Storage: ${lot.storage_tier}` : `Single reading · ${lot.storage_tier}`}
+              </span>
             </div>
             <div className="h-44 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={chartData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#E4E2D5" />
-                  <XAxis dataKey="tick" stroke="#5E6656" fontSize={12} />
-                  <YAxis yAxisId="left" stroke="#5E6656" fontSize={12} />
-                  <YAxis yAxisId="right" orientation="right" stroke="#3F5531" fontSize={12} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
+                  <XAxis dataKey="tick" stroke="rgb(var(--sz-ink-muted))" fontSize={12} />
+                  <YAxis yAxisId="left" stroke="rgb(var(--sz-sand))" fontSize={12} unit="°C" />
+                  <YAxis yAxisId="right" orientation="right" stroke="rgb(var(--sz-moss))" fontSize={12} unit="h" />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: '#FCFBF7',
-                      borderColor: '#E4E2D5',
+                      backgroundColor: 'rgb(var(--sz-surface))',
+                      borderColor: 'rgb(var(--sz-border))',
+                      color: 'rgb(var(--sz-ink))',
                       fontSize: '13px',
                     }}
                   />
+                  <Legend wrapperStyle={{ fontSize: '12px' }} />
                   <Line
                     yAxisId="left"
                     type="monotone"
                     dataKey="temp"
                     name="Temp (°C)"
-                    stroke="#7E9A68"
+                    stroke="rgb(var(--sz-sand))"
                     strokeWidth={2}
-                    dot={false}
+                    dot={!hasRealSeries}
                   />
                   <Line
                     yAxisId="right"
                     type="monotone"
                     dataKey="rsl"
                     name="Freshness (h)"
-                    stroke="#3F5531"
+                    stroke="rgb(var(--sz-moss))"
                     strokeWidth={2.5}
-                    dot={false}
+                    dot={!hasRealSeries}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -253,24 +252,41 @@ export const LotDigitalTwinDrawer: React.FC = () => {
               <p className="mt-1 text-sm text-ink-muted">
                 Scan or open the verified record for buyer and transporter check.
               </p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedLotId(null);
-                  navigate(`/passport/${lot.lot_id}`);
-                }}
-                className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
-              >
-                <span>Open full crop record</span>
-                <Icon name="arrow-right" className="h-4 w-4" />
-              </button>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLotId(null);
+                    navigate(`/intelligence/${lot.lot_id}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-soil hover:underline"
+                >
+                  <span>Full lot intelligence</span>
+                  <Icon name="eye" className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedLotId(null);
+                    navigate(`/passport/${lot.lot_id}`);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-moss hover:underline"
+                >
+                  <span>Open full crop record</span>
+                  <Icon name="arrow-right" className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-            <div className="rounded-sm border border-border bg-surface p-2">
-              <QRCodeSVG value={`${window.location.origin}/passport/${lot.lot_id}`} size={76} />
+          {error && (
+            <div className="rounded-sm border border-brick bg-brick-tint px-3.5 py-2 text-xs font-semibold text-brick">
+              {error}
             </div>
+          )}
+          <div className="rounded-sm border border-border bg-surface p-2">
+            <QRCodeSVG value={`${window.location.origin}/public/verify/${lot.lot_id}`} size={76} />
           </div>
         </div>
       </div>
-    </div>
+    </Drawer>
   );
 };

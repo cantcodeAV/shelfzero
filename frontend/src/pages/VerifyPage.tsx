@@ -79,31 +79,32 @@ export const VerifyPage: React.FC = () => {
           <div className="mt-4 h-72 w-full rounded-sm border border-border bg-bg p-3">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={horizonData.timeline}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E4E2D5" />
-                <XAxis dataKey="label" stroke="#5E6656" fontSize={13} />
+                <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
+                <XAxis dataKey="label" stroke="rgb(var(--sz-ink-muted))" fontSize={13} />
                 <YAxis
-                  stroke="#5E6656"
+                  stroke="rgb(var(--sz-ink-muted))"
                   fontSize={12}
                   tickFormatter={(v: number) => `₹${(v / 1000).toFixed(0)}k`}
                 />
                 <Tooltip
                   contentStyle={{
-                    backgroundColor: '#FCFBF7',
-                    borderColor: '#E4E2D5',
+                    backgroundColor: 'rgb(var(--sz-surface))',
+                    borderColor: 'rgb(var(--sz-border))',
+                    color: 'rgb(var(--sz-ink))',
                     fontSize: '13px',
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: '13px' }} />
+                <Legend wrapperStyle={{ fontSize: '13px', color: 'rgb(var(--sz-ink))' }} />
                 <Bar
                   dataKey="naive_net_inr"
                   name="Usual Baseline (₹)"
-                  fill="#7E9A68"
+                  fill="rgb(var(--sz-ink-muted))"
                   radius={[4, 4, 0, 0]}
                 />
                 <Bar
                   dataKey="shelfzero_net_inr"
                   name="With ShelfZero (₹)"
-                  fill="#3F5531"
+                  fill="rgb(var(--sz-moss))"
                   radius={[4, 4, 0, 0]}
                 />
               </BarChart>

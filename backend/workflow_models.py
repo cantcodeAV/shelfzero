@@ -3,7 +3,7 @@ from __future__ import annotations
 from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
-ProductRole = Literal["farmer", "aggregator", "storage", "transport", "operator"]
+ProductRole = Literal["farmer", "aggregator", "buyer", "storage", "transport", "operator"]
 
 CollectionStatus = Literal[
     "REQUESTED",
@@ -34,6 +34,7 @@ BuyerOrderStatus = Literal[
     "REJECTED",
     "PARTIALLY_FULFILLED",
     "COMPLETED",
+    "DISPUTED",
     "CANCELLED",
 ]
 
@@ -174,6 +175,37 @@ class ConsignmentRecord(BaseModel):
     updated_at: str
 
 
+class BuyerDemandCreateRequest(BaseModel):
+    crop: str
+    grade: str = "A"
+    qty_q: float = Field(..., gt=0.0)
+    max_price_inr_q: float = Field(..., gt=0.0)
+    destination_id: str = "APMC-PUNE"
+    needed_by: str = "Within 48h"
+    notes: str = ""
+
+
+class BuyerDemandUpdateRequest(BaseModel):
+    status: Literal["OPEN", "FULFILLED", "CANCELLED"]
+    notes: str = ""
+
+
+class BuyerDemandRecord(BaseModel):
+    demand_id: str
+    buyer_id: str
+    buyer_name: str
+    crop: str
+    grade: str = "A"
+    qty_q: float
+    max_price_inr_q: float
+    destination_id: str
+    needed_by: str
+    notes: str = ""
+    status: str = "OPEN"
+    created_at: str
+    updated_at: str
+
+
 class BuyerOrderCreateRequest(BaseModel):
     buyer_id: str
     agreed_rate_inr_q: float
@@ -257,6 +289,7 @@ class TransportVehicleCreateRequest(BaseModel):
 
 class TransportVehicleRecord(BaseModel):
     vehicle_id: str
+    owner_id: str = "TRN-01"
     name: str
     vehicle_type: str
     capacity_q: float
@@ -290,6 +323,7 @@ class TransportTripUpdateRequest(BaseModel):
 
 class TransportTripRecord(BaseModel):
     trip_id: str
+    owner_id: str = "TRN-01"
     vehicle_id: str
     driver_name: str
     consignment_id: Optional[str] = None
@@ -414,4 +448,150 @@ class IncidentActionRequest(BaseModel):
     assigned_action: str = ""
     rescue_tier: Optional[int] = None
     outcome: str = ""
+
+
+# ---------------------------------------------------------------------------
+# P2 Flagship Schemas (Inspections, Consent, Collectives, Rescue Operations)
+# ---------------------------------------------------------------------------
+
+class LotInspectionCreateRequest(BaseModel):
+    grade: Optional[Literal["A", "B", "C"]] = None
+    defects: List[str] = Field(default_factory=list)
+    edible_ok: bool = True
+    processing_ok: bool = True
+    feed_ok: bool = True
+    temp_c: Optional[float] = None
+    rh_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    notes: str = ""
+    source: str = "field_inspection"
+    evidence_ref: str = ""
+
+
+class LotInspectionRecord(BaseModel):
+    inspection_id: str
+    lot_id: str
+    inspector_id: str
+    inspector_role: str
+    grade: str
+    defects: List[str] = Field(default_factory=list)
+    edible_ok: bool
+    processing_ok: bool
+    feed_ok: bool
+    temp_c: Optional[float] = None
+    rh_pct: Optional[float] = None
+    notes: str = ""
+    source: str = "field_inspection"
+    evidence_ref: str = ""
+    created_at: str
+
+
+class PassportConsentUpdateRequest(BaseModel):
+    share_farmer_name: bool = False
+    share_village: bool = False
+
+
+class PassportConsentRecord(BaseModel):
+    lot_id: str
+    share_farmer_name: bool = False
+    share_village: bool = False
+    updated_by: str = ""
+    updated_at: str
+
+
+class CollectiveMemberInput(BaseModel):
+    lot_id: str
+    contributed_qty_q: Optional[float] = Field(default=None, gt=0.0)
+
+
+class CollectiveCreateRequest(BaseModel):
+    title: str = Field(..., min_length=2, max_length=120)
+    destination_id: str = "APMC-PUNE"
+    buyer_demand_id: Optional[str] = None
+    buyer_id: Optional[str] = None
+    vehicle_id: Optional[str] = None
+    members: List[CollectiveMemberInput] = Field(default_factory=list)
+
+
+class CollectiveConsentRequest(BaseModel):
+    lot_id: str
+    consent_status: Literal["CONSENTED", "DECLINED", "WITHDRAWN"]
+
+
+class CollectivePlanTransportRequest(BaseModel):
+    vehicle_id: Optional[str] = None
+    handling_fee_inr_q: float = 40.0
+    agreed_rate_inr_q: Optional[float] = None
+
+
+class CollectiveMemberRecord(BaseModel):
+    member_id: str
+    collective_id: str
+    lot_id: str
+    farmer_id: str
+    farmer_name: str
+    village: str
+    contributed_qty_q: float
+    consent_status: Literal["PENDING", "CONSENTED", "DECLINED", "WITHDRAWN"]
+    consent_ts: Optional[str] = None
+    expected_gross_inr: float = 0.0
+    expected_transport_inr: float = 0.0
+    expected_other_fees_inr: float = 0.0
+    expected_net_inr: float = 0.0
+    consignment_id: Optional[str] = None
+    settlement_id: Optional[str] = None
+
+
+class CollectiveRecord(BaseModel):
+    collective_id: str
+    organizer_id: str
+    organizer_role: str
+    title: str
+    crop: str
+    destination_id: str
+    buyer_demand_id: Optional[str] = None
+    buyer_id: Optional[str] = None
+    target_qty_q: float
+    vehicle_id: Optional[str] = None
+    status: Literal["DRAFT", "OPEN", "PLANNED", "COMMITTED", "SETTLED", "CANCELLED"]
+    route_plan: Dict[str, Any] = Field(default_factory=dict)
+    members: List[CollectiveMemberRecord] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+
+
+class RescueExecuteRequest(BaseModel):
+    tier: Literal[1, 2, 3, 4, 5]
+    target_id: Optional[str] = None
+    quantity_q: Optional[float] = Field(default=None, gt=0.0)
+    action: Literal["APPROVE", "COMPLETE", "DISPOSE"] = "APPROVE"
+    notes: str = ""
+
+
+class RescueOperationRecord(BaseModel):
+    rescue_id: str
+    lot_id: str
+    tier: int
+    target_id: str
+    target_name: str
+    target_category: str
+    quantity_q: float
+    unit_price_inr_q: float
+    salvage_value_inr: float
+    loss_avoided_inr: float
+    food_saved_kg: float
+    edibility_class: str
+    status: Literal["OFFERED", "APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED", "CANCELLED"]
+    spoilage_loss_q: float = 0.0
+    actor_id: str
+    notes: str = ""
+    created_at: str
+    updated_at: str
+
+
+class BuyerCapacityRecord(BaseModel):
+    buyer_id: str
+    total_capacity_q: float
+    used_capacity_q: float
+    remaining_capacity_q: float
+    updated_at: str
 

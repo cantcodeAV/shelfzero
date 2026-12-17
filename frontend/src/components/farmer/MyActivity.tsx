@@ -23,7 +23,15 @@ const STATUS_CLASS: Record<string, string> = {
   BOOKED: 'bg-moss-tint text-moss',
   IN_TRANSIT: 'bg-soil-tint text-soil',
   DELIVERED: 'bg-moss-tint text-moss',
+  PARTIALLY_ACCEPTED: 'bg-ochre-tint text-ochre',
+  PARTIALLY_PAID: 'bg-ochre-tint text-ochre',
+  PAID: 'bg-moss-tint text-moss',
+  PENDING: 'bg-ochre-tint text-ochre',
+  APPROVED: 'bg-moss-tint text-moss',
+  RECEIVED_IN_STORAGE: 'bg-moss-tint text-moss',
+  RELEASED: 'bg-soil-tint text-soil',
   REJECTED: 'bg-brick-tint text-brick',
+  CANCELLED: 'bg-brick-tint text-brick',
 };
 
 export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
@@ -47,6 +55,13 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
       BOOKED: t.statusBooked,
       IN_TRANSIT: t.statusInTransit,
       DELIVERED: t.statusDelivered,
+      PARTIALLY_ACCEPTED: t.statusAccepted,
+      APPROVED: t.statusAccepted,
+      RECEIVED_IN_STORAGE: t.statusStored,
+      RELEASED: t.statusTakenOut,
+      PAID: 'Paid',
+      PARTIALLY_PAID: 'Partially Paid',
+      PENDING: 'Pending',
     };
     return map[raw] ?? raw;
   };
@@ -74,8 +89,10 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
 
   const groups: { kind: FarmerActivityItem['kind']; title: string }[] = [
     { kind: 'listing', title: t.activityGroupListing },
+    { kind: 'collection', title: 'Collection Requests' },
     { kind: 'storage', title: t.activityGroupStorage },
     { kind: 'transport', title: t.activityGroupTransport },
+    { kind: 'settlement', title: 'Settlements & Payouts' },
     { kind: 'plan', title: t.activityGroupPlan },
   ];
 

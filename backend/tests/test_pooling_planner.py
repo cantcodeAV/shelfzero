@@ -3,7 +3,13 @@ import math
 from state import ShelfZeroStateManager
 
 
-def test_pooled_dispatch_ortools_smallholder_savings_and_rules():
+def test_pooled_dispatch_ortools_smallholder_savings_and_rules(tmp_path, monkeypatch):
+    import db_store
+    import workflow_store
+
+    isolated_db = tmp_path / "pooling_test.db"
+    monkeypatch.setattr(db_store, "DB_PATH", isolated_db)
+    monkeypatch.setattr(workflow_store, "DB_PATH", isolated_db)
     sm = ShelfZeroStateManager()
     res = sm.pool_dispatch(apply=True)
 

@@ -3,22 +3,32 @@ import { Icon } from '../ui/Icon';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 
 export const DemoFooterBar: React.FC = () => {
-  const { virtualMode, toggleSensorMode } = useShelfZeroState();
+  const { virtualMode, toggleSensorMode, setAssumptionsOpen } = useShelfZeroState();
   const { busy, triggerCrisis, reset } = useCrisisRescue();
   const [open, setOpen] = useState(false);
 
   return (
-    <footer className="border-t border-border bg-bg px-5 py-3 text-sm text-ink-muted sm:px-7">
+    <footer className="border-t border-border/70 bg-surface/60 px-5 py-2.5 text-xs text-ink-muted sm:px-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span>ShelfZero: Nashik Corridor Farmer Advisory</span>
+        <span className="font-medium tracking-tight">ShelfZero · Maharashtra Post-Harvest Corridor</span>
 
-        <div className="relative">
+        <div className="relative flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setOpen((prev) => !prev)}
-            className="inline-flex min-h-[38px] items-center gap-2 rounded-full border border-border bg-surface px-3.5 py-1 text-sm font-medium text-ink-muted hover:border-soil hover:text-ink"
+            onClick={() => setAssumptionsOpen(true)}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-soil/40 hover:text-ink"
           >
-            <Icon name="sliders" className="h-4 w-4 text-soil" />
+            <Icon name="info" className="h-3.5 w-3.5 text-moss" />
+            <span>Data &amp; Freshness Notes</span>
+          </button>
+
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => setOpen((prev) => !prev)}
+            className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-soil/40 hover:text-ink"
+          >
+            <Icon name="sliders" className="h-3.5 w-3.5 text-soil" />
             <span>Demo Simulator</span>
           </button>
 

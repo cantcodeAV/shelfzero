@@ -215,11 +215,25 @@ def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
     }
 
 
-def parse_farmer_voice(text: str) -> Dict[str, Any]:
+def parse_farmer_voice(text: str, language: Optional[str] = None) -> Dict[str, Any]:
+    slots = parse_voice_utterance(text)
+    crop = slots.get("crop")
+    qty_q = slots.get("quantity_q")
+    mandi = slots.get("destination_id") or slots.get("mandi")
+    has_actionable = bool(crop and qty_q)
+    confirm = {
+        "en": f"Detected {qty_q or '?'}q {crop or 'produce'}" + (f" for {mandi}" if mandi else "") + ". Please verify and confirm before saving.",
+        "mr": f"ओळखलेले पीक: {qty_q or '?'} क्विंटल {crop or 'पीक'}" + (f" ({mandi})" if mandi else "") + ". जतन करण्यापूर्वी कृपया तपासून पुष्टी करा.",
+        "hi": f"पहचानी गई फसल: {qty_q or '?'} क्विंटल {crop or 'फसल'}" + (f" ({mandi})" if mandi else "") + "। सेव करने से पहले कृपया जांच कर पुष्टि करें।",
+    }
     return {
         "model": "speech-r7-deterministic-parser",
         "text": text,
-        "slots": parse_voice_utterance(text),
+        "detected_language": language if language in ("mr", "hi", "en") else "auto",
+        "slots": slots,
+        "requires_confirmation": True,
+        "ready_for_confirmation": has_actionable,
+        "confirmation_prompt": confirm,
     }
 
 
@@ -335,8 +349,85 @@ _WHISPER_PROMPTS = {
 }
 
 
-def transcribe_and_parse_voice(audio_bytes: bytes, language: Optional[str] = None) -> Dict[str, Any]:
-    """Transcribe farmer audio using local OpenAI Whisper and extract crop/qty/mandi slots."""
+def is_bhashini_configured() -> bool:
+    return bool(
+        os.environ.get("BHASHINI_USER_ID", "").strip()
+        and os.environ.get("BHASHINI_ULCA_API_KEY", "").strip()
+    )
+
+
+def get_voice_status() -> Dict[str, Any]:
+    """Truthfully evaluate ASR model availability, BHASHINI config, and WER disclosures."""
+    asr_dir = _find_asr_dir()
+    bhashini_ready = is_bhashini_configured()
+    return {
+        "supported_languages": ["mr", "hi", "en"],
+        "deterministic_parser_ready": True,
+        "fine_tuned_asr_ready": asr_dir is not None,
+        "artifact_tag": ASR_TAG,
+        "bhashini_configured": bhashini_ready,
+        "bhashini_evaluation": (
+            "Configured for ULCA pipeline"
+            if bhashini_ready
+            else "Not configured (BHASHINI_USER_ID / BHASHINI_ULCA_API_KEY missing in environment)."
+        ),
+        "whisper_en_ready": True,
+        "language_readiness": {
+            "en": {
+                "asr_ready": True,
+                "engine": "openai-whisper",
+                "typed_fallback_available": True,
+            },
+            "mr": {
+                "asr_ready": bool(asr_dir is not None or bhashini_ready),
+                "engine": (
+                    f"shelfzero-{ASR_TAG}-whisper-small-ft"
+                    if asr_dir is not None
+                    else ("bhashini-asr" if bhashini_ready else "UNAVAILABLE_REQUIRES_TYPED_OR_FINETUNED_ASR")
+                ),
+                "disclosed_zero_shot_wer": 1.091,
+                "fine_tuned_test_wer": 0.187,
+                "typed_fallback_available": True,
+            },
+            "hi": {
+                "asr_ready": bool(asr_dir is not None or bhashini_ready),
+                "engine": (
+                    f"shelfzero-{ASR_TAG}-whisper-small-ft"
+                    if asr_dir is not None
+                    else ("bhashini-asr" if bhashini_ready else "UNAVAILABLE_REQUIRES_TYPED_OR_FINETUNED_ASR")
+                ),
+                "disclosed_zero_shot_wer": 1.091,
+                "fine_tuned_test_wer": 0.170,
+                "typed_fallback_available": True,
+            },
+        },
+        "silent_bad_fallback_disabled": True,
+    }
+
+
+def transcribe_and_parse_voice(
+    audio_bytes: bytes, language: Optional[str] = None
+) -> Dict[str, Any]:
+    """Transcribe farmer audio ONLY when an accurate model is available; never silently fall back to 109%-WER zero-shot Whisper for mr/hi."""
+    lang_code = language if language in ("mr", "hi", "en") else None
+    asr_dir = _find_asr_dir()
+
+    if lang_code in ("mr", "hi") and asr_dir is None and not is_bhashini_configured():
+        localized_msg = {
+            "mr": "मराठी व्हॉइस ASR मॉडेल (asr-r7-v1) किंवा BHASHINI की उपलब्ध नाही. चुकीच्या ओळखीऐवजी कृपया खाली टाइप करून नोंदणी करा किंवा इंग्रजी बोला.",
+            "hi": "हिंदी वॉइस ASR मॉडल (asr-r7-v1) या BHASHINI कुंजी उपलब्ध नहीं है। गलत पहचान से बचने के लिए कृपया नीचे टाइप करें या अंग्रेज़ी चुनें।",
+        }[lang_code]
+        return {
+            "model": "none (asr-r7-v1 absent; zero-shot blocked for mr/hi)",
+            "transcript": "",
+            "detected_language": lang_code,
+            "requires_typed_input": True,
+            "requires_confirmation": True,
+            "accuracy_guard_triggered": True,
+            "error_message": localized_msg,
+            "slots": parse_voice_utterance(""),
+        }
+
     audio_np = _decode_audio_to_float32_16k(audio_bytes)
     rms = float(np.sqrt(np.mean(audio_np ** 2))) if len(audio_np) > 0 else 0.0
     if len(audio_np) < 1600 or rms < 0.003:
@@ -344,6 +435,8 @@ def transcribe_and_parse_voice(audio_bytes: bytes, language: Optional[str] = Non
             "model": "openai-whisper",
             "transcript": "",
             "detected_language": language or "en",
+            "requires_typed_input": True,
+            "requires_confirmation": True,
             "slots": parse_voice_utterance(""),
         }
 
@@ -352,19 +445,28 @@ def transcribe_and_parse_voice(audio_bytes: bytes, language: Optional[str] = Non
     if 0.0 < peak < 0.6:
         audio_np = (audio_np / peak) * 0.6
 
-    lang_code = language if language in ("mr", "hi", "en") else None
-    if lang_code in _ASR_LANG:
+    if lang_code in _ASR_LANG and asr_dir is not None:
         text = _transcribe_finetuned(audio_np, lang_code)
         if text is not None:
             return {
                 "model": f"shelfzero-{ASR_TAG}-whisper-small-ft",
                 "transcript": text,
                 "detected_language": lang_code,
+                "requires_typed_input": False,
+                "requires_confirmation": True,
                 "slots": parse_voice_utterance(text),
             }
+        return {
+            "model": f"shelfzero-{ASR_TAG}-unavailable",
+            "transcript": "",
+            "detected_language": lang_code,
+            "requires_typed_input": True,
+            "requires_confirmation": True,
+            "slots": parse_voice_utterance(""),
+        }
 
     model, model_name = _load_whisper_model()
-    prompt = _WHISPER_PROMPTS.get(lang_code or "mr", _WHISPER_PROMPTS["en"])
+    prompt = _WHISPER_PROMPTS.get(lang_code or "en", _WHISPER_PROMPTS["en"])
 
     result = model.transcribe(
         audio_np,
@@ -394,5 +496,7 @@ def transcribe_and_parse_voice(audio_bytes: bytes, language: Optional[str] = Non
         "model": f"openai-whisper-{model_name}",
         "transcript": transcript,
         "detected_language": detected,
+        "requires_typed_input": not bool(transcript),
+        "requires_confirmation": True,
         "slots": slots,
     }

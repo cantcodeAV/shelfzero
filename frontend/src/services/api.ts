@@ -26,10 +26,22 @@ import type {
   TomatoPhotoAssessResponse,
   VoiceParseResponse,
   VoiceTranscribeResponse,
+  BuyerDemandRecord,
   BuyerOrderRecord,
   CollectionRequestRecord,
+  CollectiveRecord,
   ConsignmentRecord,
+  DigitalTwinSnapshot,
+  EnrichedPassportView,
+  InventoryLotDetailResponse,
+  InventoryLotRecord,
+  LotInspectionRecord,
+  LotIntelligenceProfile,
   LotJourneyResponse,
+  MarketMatchingReport,
+  ReservationRecord,
+  RescueOperationRecord,
+  SurplusOverviewResponse,
   OperatorIncidentRecord,
   OperatorOverviewResponse,
   OperatorQueueItem,
@@ -56,18 +68,10 @@ let _authToken: string | null =
     ? window.localStorage.getItem('shelfzero_auth_token')
     : null;
 
-let _activeRole: ProductRole = 'farmer';
-let _activeActorId = 'demo-farmer';
-
 let _onUnauthorizedHandler: (() => void) | null = null;
 
 export function setApiAuthToken(token: string | null): void {
   _authToken = token;
-}
-
-export function setApiRoleContext(role: ProductRole, actorId?: string): void {
-  _activeRole = role;
-  _activeActorId = actorId || `demo-${role}`;
 }
 
 export function setOnUnauthorized(handler: (() => void) | null): void {
@@ -81,8 +85,6 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       'Content-Type': 'application/json',
-      'X-ShelfZero-Role': _activeRole,
-      'X-ShelfZero-Actor': _activeActorId,
       ...authHeader,
       ...(init?.headers ?? {}),
     },
@@ -140,6 +142,21 @@ export const shelfZeroApi = {
 
   guestSession: (): Promise<FarmerAuthResponse> =>
     request<FarmerAuthResponse>('/api/auth/guest', { method: 'POST' }),
+
+  continueAsDemo: (): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/demo-continue', { method: 'POST' }),
+
+  resetDemoOnly: (): Promise<StateSnapshot> =>
+    request<StateSnapshot>('/api/demo/reset', { method: 'POST' }),
+
+  startDemoSession: (role: ProductRole, org_id?: string): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/demo-session', {
+      method: 'POST',
+      body: JSON.stringify({ role, org_id }),
+    }),
+
+  getDemoAccounts: (): Promise<FarmerProfile[]> =>
+    request<FarmerProfile[]>('/api/auth/demo-accounts'),
 
   getFarmers: (): Promise<FarmerProfile[]> => request<FarmerProfile[]>('/api/farmers'),
 
@@ -289,10 +306,10 @@ export const shelfZeroApi = {
   refreshRealData: (): Promise<{ refreshed: boolean; count: number; fetched_at?: string; reason?: string }> =>
     request('/api/real-data/refresh', { method: 'POST' }),
 
-  parseVoiceUtterance: (text: string): Promise<VoiceParseResponse> =>
+  parseVoiceUtterance: (text: string, language?: string): Promise<VoiceParseResponse> =>
     request<VoiceParseResponse>('/api/ml/voice/parse', {
       method: 'POST',
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, language }),
     }),
 
   getMarketOutlook: (crop?: CropType, market?: string): Promise<MarketOutlookResponse> => {
@@ -317,6 +334,7 @@ export const shelfZeroApi = {
     if (language) fd.append('language', language);
     const res = await fetch(`${API_BASE}/api/ml/voice/transcribe`, {
       method: 'POST',
+      headers: _authToken ? { Authorization: `Bearer ${_authToken}` } : undefined,
       body: fd,
     });
     if (!res.ok) {
@@ -733,10 +751,359 @@ export const shelfZeroApi = {
     }),
 
   getOwnerTrips: (ownerId: string): Promise<SharedTripView[]> =>
-    request<SharedTripView[]>(`/api/transport/trips?owner_id=${encodeURIComponent(ownerId)}`),
+    request<SharedTripView[]>(
+      `/api/transport/owner-trips?owner_id=${encodeURIComponent(ownerId)}`,
+    ),
 
   getOwnerTransportBookings: (ownerId: string): Promise<FarmerBookingRecord[]> =>
     request<FarmerBookingRecord[]>(
       `/api/transport/bookings?owner_id=${encodeURIComponent(ownerId)}`,
     ),
+
+  // -------------------------------------------------------------------------
+  // Unified P1 Inventory, Buyer Portal & Cross-Role Activity
+  // -------------------------------------------------------------------------
+
+  splitLot: (
+    lotId: string,
+    payload: { split_qty_q: number; reason?: string; destination_id?: string },
+  ): Promise<{ parent_lot: Lot; child_lot: Lot; parent_inventory: InventoryLotRecord; child_inventory: InventoryLotRecord }> =>
+    request(`/api/lots/${encodeURIComponent(lotId)}/split`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listInventoryLots: (): Promise<InventoryLotRecord[]> =>
+    request<InventoryLotRecord[]>('/api/inventory/lots'),
+
+  getInventoryLotDetail: (lotId: string): Promise<InventoryLotDetailResponse> =>
+    request<InventoryLotDetailResponse>(`/api/inventory/lots/${encodeURIComponent(lotId)}`),
+
+  adjustInventoryLot: (
+    lotId: string,
+    payload: {
+      adjustment_type: 'spoilage_loss' | 'returned' | 'quantity_correction';
+      qty_q: number;
+      reason: string;
+      location?: string;
+    },
+  ): Promise<InventoryLotRecord> =>
+    request<InventoryLotRecord>(`/api/inventory/lots/${encodeURIComponent(lotId)}/adjust`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listReservations: (params?: {
+    lot_id?: string;
+    resource_type?: string;
+    active_only?: boolean;
+  }): Promise<ReservationRecord[]> => {
+    const q = new URLSearchParams();
+    if (params?.lot_id) q.set('lot_id', params.lot_id);
+    if (params?.resource_type) q.set('resource_type', params.resource_type);
+    if (params?.active_only) q.set('active_only', 'true');
+    const qs = q.toString();
+    return request<ReservationRecord[]>(qs ? `/api/inventory/reservations?${qs}` : '/api/inventory/reservations');
+  },
+
+  listBuyerDemands: (status?: string): Promise<BuyerDemandRecord[]> =>
+    request<BuyerDemandRecord[]>(
+      status ? `/api/buyer/demands?status=${encodeURIComponent(status)}` : '/api/buyer/demands',
+    ),
+
+  createBuyerDemand: (payload: {
+    crop: CropType;
+    grade?: string;
+    qty_q: number;
+    max_price_inr_q: number;
+    destination_id?: string;
+    needed_by?: string;
+    notes?: string;
+  }): Promise<BuyerDemandRecord> =>
+    request<BuyerDemandRecord>('/api/buyer/demands', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateBuyerDemand: (
+    demandId: string,
+    payload: { status: string; notes?: string },
+  ): Promise<BuyerDemandRecord> =>
+    request<BuyerDemandRecord>(`/api/buyer/demands/${encodeURIComponent(demandId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  listUnifiedActivity: (limit = 60): Promise<WorkflowEventRecord[]> =>
+    request<WorkflowEventRecord[]>(`/api/activity?limit=${encodeURIComponent(String(limit))}`),
+
+  // -------------------------------------------------------------------------
+  // P2 Flagship Intelligence & Coordination APIs (P2.1 - P2.6)
+  // -------------------------------------------------------------------------
+
+  listLotIntelligenceOverview: (): Promise<LotIntelligenceProfile[]> =>
+    request<LotIntelligenceProfile[]>('/api/intelligence/lots'),
+
+  getLotIntelligence: (lotId: string): Promise<LotIntelligenceProfile> =>
+    request<LotIntelligenceProfile>(`/api/intelligence/lots/${encodeURIComponent(lotId)}`),
+
+  recordLotInspection: (
+    lotId: string,
+    payload: {
+      grade?: 'A' | 'B' | 'C';
+      defects?: string[];
+      edible_ok: boolean;
+      processing_ok: boolean;
+      feed_ok: boolean;
+      notes?: string;
+    },
+  ): Promise<LotInspectionRecord> =>
+    request<LotInspectionRecord>(`/api/lots/${encodeURIComponent(lotId)}/inspections`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getMarketMatchesForLot: (lotId: string): Promise<MarketMatchingReport> =>
+    request<MarketMatchingReport>(`/api/matching/lots/${encodeURIComponent(lotId)}`),
+
+  listMatchingOpportunities: (crop?: string): Promise<MarketMatchingReport[]> =>
+    request<MarketMatchingReport[]>(
+      crop ? `/api/matching/opportunities?crop=${encodeURIComponent(crop)}` : '/api/matching/opportunities',
+    ),
+
+  confirmMarketOffer: (
+    lotId: string,
+    payload: { demand_id: string; quantity_q?: number },
+  ): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>(`/api/matching/lots/${encodeURIComponent(lotId)}/confirm-offer`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  discoverCollectives: (crop?: string): Promise<{
+    compatible_groups: {
+      crop: string;
+      lot_count: number;
+      total_available_q: number;
+      lots: {
+        lot_id: string;
+        farmer_id: string;
+        farmer_name: string;
+        village: string;
+        crop: string;
+        grade: string;
+        available_qty_q: number;
+        destination_id: string;
+        effective_rsl_hours: number;
+        risk_status: string;
+      }[];
+    }[];
+    open_buyer_demands: BuyerDemandRecord[];
+    available_vehicles: TransportVehicleRecord[];
+  }> =>
+    request(crop ? `/api/collectives/discover?crop=${encodeURIComponent(crop)}` : '/api/collectives/discover'),
+
+  listCollectives: (): Promise<CollectiveRecord[]> =>
+    request<CollectiveRecord[]>('/api/collectives'),
+
+  createCollective: (payload: {
+    title: string;
+    destination_id: string;
+    buyer_demand_id?: string;
+    buyer_id?: string;
+    vehicle_id?: string;
+    members: { lot_id: string; contributed_qty_q?: number }[];
+  }): Promise<CollectiveRecord> =>
+    request<CollectiveRecord>('/api/collectives', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  consentCollective: (
+    collectiveId: string,
+    payload: { lot_id: string; consent_status: 'CONSENTED' | 'DECLINED' | 'WITHDRAWN' },
+  ): Promise<CollectiveRecord> =>
+    request<CollectiveRecord>(`/api/collectives/${encodeURIComponent(collectiveId)}/consent`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  planCollectiveTransport: (
+    collectiveId: string,
+    payload: { vehicle_id?: string; handling_fee_inr_q?: number; agreed_rate_inr_q?: number },
+  ): Promise<CollectiveRecord> =>
+    request<CollectiveRecord>(`/api/collectives/${encodeURIComponent(collectiveId)}/plan-transport`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  convertCollectiveToConsignment: (collectiveId: string): Promise<Record<string, unknown>> =>
+    request<Record<string, unknown>>(`/api/collectives/${encodeURIComponent(collectiveId)}/convert-consignment`, {
+      method: 'POST',
+    }),
+
+  getEnrichedPassport: (lotId: string): Promise<EnrichedPassportView> =>
+    request<EnrichedPassportView>(`/api/lots/${encodeURIComponent(lotId)}/passport-full`),
+
+  updatePassportConsent: (
+    lotId: string,
+    payload: { share_farmer_name: boolean; share_village: boolean },
+  ): Promise<{ lot_id: string; share_farmer_name: boolean; share_village: boolean }> =>
+    request(`/api/lots/${encodeURIComponent(lotId)}/passport-consent`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getPublicVerifyPassport: (lotId: string): Promise<EnrichedPassportView> =>
+    request<EnrichedPassportView>(`/api/public/verify/${encodeURIComponent(lotId)}`),
+
+  getRescueSurplusOverview: (): Promise<SurplusOverviewResponse> =>
+    request<SurplusOverviewResponse>('/api/rescue/surplus'),
+
+  executeRescueOperation: (
+    lotId: string,
+    payload: {
+      tier: 1 | 2 | 3 | 4 | 5;
+      target_id?: string;
+      quantity_q?: number;
+      action?: 'APPROVE' | 'COMPLETE' | 'DISPOSE';
+      notes?: string;
+    },
+  ): Promise<RescueOperationRecord> =>
+    request<RescueOperationRecord>(`/api/rescue/lots/${encodeURIComponent(lotId)}/execute`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateRescueOperation: (
+    rescueId: string,
+    payload: { status: string; notes?: string },
+  ): Promise<RescueOperationRecord> =>
+    request<RescueOperationRecord>(`/api/rescue/operations/${encodeURIComponent(rescueId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getDigitalTwinSnapshot: (filters?: {
+    crop?: string;
+    location?: string;
+    risk?: string;
+    status?: string;
+  }): Promise<DigitalTwinSnapshot> => {
+    const q = new URLSearchParams();
+    if (filters?.crop) q.set('crop', filters.crop);
+    if (filters?.location) q.set('location', filters.location);
+    if (filters?.risk) q.set('risk', filters.risk);
+    if (filters?.status) q.set('status', filters.status);
+    const qs = q.toString();
+    return request<DigitalTwinSnapshot>(qs ? `/api/digital-twin/snapshot?${qs}` : '/api/digital-twin/snapshot');
+  },
+
+  // --- P3.1–P3.9 Intelligence, Automation, Simulation & Governance APIs ---
+
+  getWeatherIntelligence: (): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/weather/intelligence'),
+
+  getWeatherWarnings: (): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/weather/warnings'),
+
+  getVoiceStatus: (): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/ml/voice/status'),
+
+  voiceSearch: (query: string, language?: string): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/ml/voice/search', {
+      method: 'POST',
+      body: JSON.stringify({ query, language }),
+    }),
+
+  getNotifications: (params?: { category?: string; unread_only?: boolean; include_archived?: boolean }): Promise<{
+    notifications: Record<string, any>[];
+    unread_count: number;
+    delivery_channels: Record<string, any>;
+  }> => {
+    const q = new URLSearchParams();
+    if (params?.category) q.set('category', params.category);
+    if (params?.unread_only) q.set('unread_only', 'true');
+    if (params?.include_archived) q.set('include_archived', 'true');
+    const qs = q.toString();
+    return request(qs ? `/api/notifications?${qs}` : '/api/notifications');
+  },
+
+  updateNotification: (notificationId: string, body: { read?: boolean; archive?: boolean }): Promise<Record<string, any>> =>
+    request<Record<string, any>>(`/api/notifications/${encodeURIComponent(notificationId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  getNotificationPreferences: (): Promise<Record<string, any>[]> =>
+    request<Record<string, any>[]>('/api/notifications/preferences'),
+
+  updateNotificationPreference: (body: {
+    category: string;
+    in_app_enabled: boolean;
+    min_priority: string;
+    external_opt_in: boolean;
+    preferred_language: string;
+  }): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/notifications/preferences', {
+      method: 'PUT',
+      body: JSON.stringify(body),
+    }),
+
+  simulateWhatIf: (body: {
+    lot_id: string;
+    hold_days?: number;
+    target_market_id?: string;
+    storage_tier?: string;
+    include_weather_disruption?: boolean;
+  }): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/simulations/what-if', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  simulateCrisisSandbox: (body: { scenario: string; target_id?: string }): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/simulations/crisis-sandbox', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getOperationalAnalytics: (params?: { days?: number; crop?: string; location?: string }): Promise<Record<string, any>> => {
+    const q = new URLSearchParams();
+    if (params?.days) q.set('days', String(params.days));
+    if (params?.crop) q.set('crop', params.crop);
+    if (params?.location) q.set('location', params.location);
+    const qs = q.toString();
+    return request<Record<string, any>>(qs ? `/api/analytics/operations?${qs}` : '/api/analytics/operations');
+  },
+
+  queryAiAdvisor: (body: { question?: string; question_type?: string; lot_id?: string }): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/advisor/query', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getIntegrationsAudit: (): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/data/integrations-audit'),
+
+  getGovernanceAuditLogs: (limit = 100): Promise<Record<string, any>[]> =>
+    request<Record<string, any>[]>(`/api/governance/audit-logs?limit=${limit}`),
+
+  listDisputes: (): Promise<Record<string, any>[]> =>
+    request<Record<string, any>[]>('/api/governance/disputes'),
+
+  createDispute: (body: { order_id?: string; consignment_id?: string; against_org_id?: string; reason: string }): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/governance/disputes', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  resolveDispute: (disputeId: string, body: { status: 'UNDER_REVIEW' | 'RESOLVED' | 'ESCALATED'; resolution_notes?: string }): Promise<Record<string, any>> =>
+    request<Record<string, any>>(`/api/governance/disputes/${encodeURIComponent(disputeId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+
+  getGovernanceConsents: (): Promise<Record<string, any>> =>
+    request<Record<string, any>>('/api/governance/consents'),
 };

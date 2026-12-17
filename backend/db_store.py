@@ -6,15 +6,23 @@ import os
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import httpx
 
 from auth_service import hash_password, is_supabase_configured, verify_password
-from models import FarmerBookingRecord, ListingRecord, Lot, StorageCropSetting
+from demo_context import is_demo_db_active, resolve_demo_db_path
+from models import FarmerBookingRecord, ListingRecord, Lot, StorageCropSetting, TraceabilityBlock
 
-DB_PATH = Path(__file__).resolve().parent / "data" / "shelfzero.db"
+_DEFAULT_DB_PATH = Path(__file__).resolve().parent / "data" / "shelfzero.db"
+DB_PATH = Path(os.environ["SHELFZERO_DB_PATH"]) if os.environ.get("SHELFZERO_DB_PATH") else _DEFAULT_DB_PATH
 LEGACY_JSON_PATH = Path(__file__).resolve().parent / "data" / "farmer_batches.json"
+
+
+def active_db_path() -> Path:
+    if is_demo_db_active():
+        return resolve_demo_db_path(DB_PATH)
+    return DB_PATH
 
 DEFAULT_FARMERS = [
     {
@@ -24,6 +32,8 @@ DEFAULT_FARMERS = [
         "email": "ramesh@shelfzero.in",
         "phone": "+91-90000-20001",
         "default_password": "farmer123",
+        "role": "farmer",
+        "org_id": "FRM-1001",
     },
     {
         "farmer_id": "FRM-1002",
@@ -32,13 +42,76 @@ DEFAULT_FARMERS = [
         "email": "sunita@shelfzero.in",
         "phone": "+91-90000-20002",
         "default_password": "farmer123",
+        "role": "farmer",
+        "org_id": "FRM-1002",
+    },
+    {
+        "farmer_id": "AGG-PMP-01",
+        "farmer_name": "Pimpalgaon Agro Aggregators",
+        "village": "Pimpalgaon",
+        "email": "aggregator@shelfzero.in",
+        "phone": "+91-90000-11001",
+        "default_password": "provider123",
+        "role": "aggregator",
+        "org_id": "AGG-PMP-01",
+    },
+    {
+        "farmer_id": "BUY-HOT-01",
+        "farmer_name": "Pune Hotel & Retail Buyer",
+        "village": "Pune",
+        "email": "buyer@shelfzero.in",
+        "phone": "+91-90000-66001",
+        "default_password": "provider123",
+        "role": "buyer",
+        "org_id": "BUY-HOT-01",
+    },
+    {
+        "farmer_id": "BUY-T2-01",
+        "farmer_name": "Igatpuri Hospitality & Hotel Collective",
+        "village": "Igatpuri",
+        "email": "buyer2@shelfzero.in",
+        "phone": "+91-90000-66002",
+        "default_password": "provider123",
+        "role": "buyer",
+        "org_id": "BUY-T2-01",
+    },
+    {
+        "farmer_id": "HUB-PMP-01",
+        "farmer_name": "Pimpalgaon Evaporative & ZECC Hub",
+        "village": "Niphad",
+        "email": "storage@shelfzero.in",
+        "phone": "+91-90000-33001",
+        "default_password": "provider123",
+        "role": "storage",
+        "org_id": "HUB-PMP-01",
+    },
+    {
+        "farmer_id": "TRN-01",
+        "farmer_name": "Sahyadri Freight Line",
+        "village": "Nashik",
+        "email": "transport@shelfzero.in",
+        "phone": "+91-90000-44001",
+        "default_password": "provider123",
+        "role": "transport",
+        "org_id": "TRN-01",
+    },
+    {
+        "farmer_id": "OPR-01",
+        "farmer_name": "Corridor Operator",
+        "village": "Nashik",
+        "email": "operator@shelfzero.in",
+        "phone": "+91-90000-55001",
+        "default_password": "operator123",
+        "role": "operator",
+        "org_id": "OPR-01",
     },
 ]
 
 
 def _connect() -> sqlite3.Connection:
-    DB_PATH.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(str(DB_PATH), timeout=10.0)
+    db_file = active_db_path()
+    db_file.parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(str(db_file), timeout=10.0)
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS farmers (
@@ -59,6 +132,9 @@ def _connect() -> sqlite3.Connection:
         ("password_hash", "TEXT NOT NULL DEFAULT ''"),
         ("supabase_uid", "TEXT NOT NULL DEFAULT ''"),
         ("created_at", "TEXT NOT NULL DEFAULT ''"),
+        ("role", "TEXT NOT NULL DEFAULT 'farmer'"),
+        ("org_id", "TEXT NOT NULL DEFAULT ''"),
+        ("is_demo", "INTEGER NOT NULL DEFAULT 0"),
     ]:
         if col_name not in farmer_cols:
             conn.execute(f"ALTER TABLE farmers ADD COLUMN {col_name} {col_def}")
@@ -175,63 +251,124 @@ def _connect() -> sqlite3.Connection:
         """
     )
 
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS shared_trips (
+            trip_id TEXT PRIMARY KEY,
+            owner_id TEXT NOT NULL DEFAULT 'TRN-01',
+            payload_json TEXT NOT NULL,
+            updated_ts TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_shared_trips_owner ON shared_trips(owner_id)")
+
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS traceability_blocks (
+            event_id TEXT PRIMARY KEY,
+            lot_id TEXT NOT NULL,
+            seq INTEGER NOT NULL,
+            ts TEXT NOT NULL,
+            stage TEXT NOT NULL,
+            details TEXT NOT NULL,
+            prev_hash TEXT NOT NULL,
+            payload_hash TEXT NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_traceability_blocks_lot_seq ON traceability_blocks(lot_id, seq ASC)"
+    )
+
     now_iso = datetime.now(timezone.utc).isoformat()
-    for f in DEFAULT_FARMERS:
-        existing = conn.execute(
-            "SELECT farmer_id, email, password_hash FROM farmers WHERE farmer_id = ?",
-            (f["farmer_id"],),
-        ).fetchone()
-        if existing is None:
-            conn.execute(
-                """
-                INSERT INTO farmers (farmer_id, farmer_name, village, email, phone, password_hash, created_at)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    f["farmer_id"],
-                    f["farmer_name"],
-                    f["village"],
-                    f["email"],
-                    f.get("phone", ""),
-                    hash_password(f["default_password"]),
-                    now_iso,
-                ),
-            )
-        elif not existing[1] or not existing[2]:
-            conn.execute(
-                """
-                UPDATE farmers
-                SET email = COALESCE(NULLIF(email, ''), ?),
-                    phone = COALESCE(NULLIF(phone, ''), ?),
-                    password_hash = COALESCE(NULLIF(password_hash, ''), ?)
-                WHERE farmer_id = ?
-                """,
-                (f["email"], f.get("phone", ""), hash_password(f["default_password"]), f["farmer_id"]),
-            )
-        else:
-            conn.execute(
-                "UPDATE farmers SET phone = COALESCE(NULLIF(phone, ''), ?) WHERE farmer_id = ?",
-                (f.get("phone", ""), f["farmer_id"]),
-            )
+    if not is_demo_db_active():
+        for f in DEFAULT_FARMERS:
+            existing = conn.execute(
+                "SELECT farmer_id, email, password_hash, role FROM farmers WHERE farmer_id = ?",
+                (f["farmer_id"],),
+            ).fetchone()
+            if existing is None:
+                conn.execute(
+                    """
+                    INSERT INTO farmers (farmer_id, farmer_name, village, email, phone, password_hash, role, org_id, created_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f["farmer_id"],
+                        f["farmer_name"],
+                        f["village"],
+                        f["email"],
+                        f.get("phone", ""),
+                        hash_password(f["default_password"]),
+                        f.get("role", "farmer"),
+                        f.get("org_id", f["farmer_id"]),
+                        now_iso,
+                    ),
+                )
+            elif not existing[1] or not existing[2]:
+                conn.execute(
+                    """
+                    UPDATE farmers
+                    SET email = COALESCE(NULLIF(email, ''), ?),
+                        phone = COALESCE(NULLIF(phone, ''), ?),
+                        password_hash = COALESCE(NULLIF(password_hash, ''), ?),
+                        role = COALESCE(NULLIF(role, ''), ?),
+                        org_id = COALESCE(NULLIF(org_id, ''), ?)
+                    WHERE farmer_id = ?
+                    """,
+                    (
+                        f["email"],
+                        f.get("phone", ""),
+                        hash_password(f["default_password"]),
+                        f.get("role", "farmer"),
+                        f.get("org_id", f["farmer_id"]),
+                        f["farmer_id"],
+                    ),
+                )
+            else:
+                conn.execute(
+                    """
+                    UPDATE farmers
+                    SET phone = COALESCE(NULLIF(phone, ''), ?),
+                        role = COALESCE(NULLIF(role, ''), ?),
+                        org_id = COALESCE(NULLIF(org_id, ''), ?)
+                    WHERE farmer_id = ?
+                    """,
+                    (
+                        f.get("phone", ""),
+                        f.get("role", "farmer"),
+                        f.get("org_id", f["farmer_id"]),
+                        f["farmer_id"],
+                    ),
+                )
     conn.commit()
     return conn
 
 
-def list_farmers() -> List[Dict[str, str]]:
+def list_farmers() -> List[Dict[str, Any]]:
     with _connect() as conn:
         rows = conn.execute(
-            "SELECT farmer_id, farmer_name, village, email FROM farmers ORDER BY farmer_id ASC"
+            "SELECT farmer_id, farmer_name, village, email, role, org_id, is_demo FROM farmers ORDER BY farmer_id ASC"
         ).fetchall()
     return [
-        {"farmer_id": r[0], "farmer_name": r[1], "village": r[2], "email": r[3]}
+        {
+            "farmer_id": r[0],
+            "farmer_name": r[1],
+            "village": r[2],
+            "email": r[3],
+            "role": r[4] or "farmer",
+            "org_id": r[5] or r[0],
+            "is_demo": bool(r[6]),
+        }
         for r in rows
     ]
 
 
-def get_farmer(farmer_id: str) -> Optional[Dict[str, str]]:
+def get_farmer(farmer_id: str) -> Optional[Dict[str, Any]]:
     with _connect() as conn:
         row = conn.execute(
-            "SELECT farmer_id, farmer_name, village, email, phone FROM farmers WHERE farmer_id = ?",
+            "SELECT farmer_id, farmer_name, village, email, phone, role, org_id, is_demo FROM farmers WHERE farmer_id = ?",
             (farmer_id,),
         ).fetchone()
     if not row:
@@ -242,7 +379,60 @@ def get_farmer(farmer_id: str) -> Optional[Dict[str, str]]:
         "village": row[2],
         "email": row[3],
         "phone": row[4] or "+91-90000-20001",
+        "role": row[5] or "farmer",
+        "org_id": row[6] or row[0],
+        "is_demo": bool(row[7]),
     }
+
+
+def upsert_demo_farmer_account(
+    *,
+    farmer_id: str,
+    farmer_name: str,
+    village: str,
+    email: str,
+    phone: str,
+    role: str,
+    org_id: str,
+    password: str,
+) -> None:
+    """Idempotently seed/update a demo account into the currently active DB storing only scrypt hash."""
+    clean_email = email.strip().lower()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        existing = conn.execute(
+            "SELECT password_hash FROM farmers WHERE farmer_id = ?", (farmer_id,)
+        ).fetchone()
+        if existing is None:
+            pw_hash = hash_password(password) if password else ""
+            conn.execute(
+                """
+                INSERT INTO farmers (
+                    farmer_id, farmer_name, village, email, phone, password_hash, role, org_id, is_demo, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+                """,
+                (farmer_id, farmer_name, village, clean_email, phone, pw_hash, role, org_id, now_iso),
+            )
+        else:
+            stored_hash = existing[0] or ""
+            need_rehash = bool(password and (not stored_hash or not verify_password(password, stored_hash)))
+            pw_hash = hash_password(password) if need_rehash else stored_hash
+            conn.execute(
+                """
+                UPDATE farmers
+                SET farmer_name = ?,
+                    village = ?,
+                    email = ?,
+                    phone = ?,
+                    password_hash = ?,
+                    role = ?,
+                    org_id = ?,
+                    is_demo = 1
+                WHERE farmer_id = ?
+                """,
+                (farmer_name, village, clean_email, phone, pw_hash, role, org_id, farmer_id),
+            )
+        conn.commit()
 
 
 def register_local_farmer(
@@ -293,14 +483,14 @@ def register_local_farmer(
     }
 
 
-def authenticate_local_farmer(email: str, password: str) -> Dict[str, str]:
+def authenticate_local_farmer(email: str, password: str) -> Dict[str, Any]:
     clean_email = email.strip().lower()
     if not clean_email or not password:
         raise PermissionError("Email and password are required.")
     with _connect() as conn:
         row = conn.execute(
             """
-            SELECT farmer_id, farmer_name, village, email, password_hash
+            SELECT farmer_id, farmer_name, village, email, password_hash, role, org_id, is_demo
             FROM farmers
             WHERE lower(email) = ?
             """,
@@ -308,12 +498,16 @@ def authenticate_local_farmer(email: str, password: str) -> Dict[str, str]:
         ).fetchone()
     if not row or not row[4] or not verify_password(password, row[4]):
         raise PermissionError("Invalid email or password.")
+    is_demo_flag = bool(row[7]) or is_demo_db_active()
     return {
         "farmer_id": row[0],
         "farmer_name": row[1],
         "village": row[2],
         "email": row[3],
-        "provider": "local_sqlite",
+        "role": row[5] or "farmer",
+        "org_id": row[6] or row[0],
+        "is_demo": is_demo_flag,
+        "provider": "demo_session" if is_demo_flag else "local_sqlite",
     }
 
 
@@ -329,15 +523,17 @@ def ensure_local_profile_mirror(
     with _connect() as conn:
         conn.execute(
             """
-            INSERT INTO farmers (farmer_id, farmer_name, village, email, password_hash, supabase_uid, created_at)
-            VALUES (?, ?, ?, ?, '', ?, ?)
+            INSERT INTO farmers (farmer_id, farmer_name, village, email, password_hash, supabase_uid, role, org_id, created_at)
+            VALUES (?, ?, ?, ?, '', ?, 'farmer', ?, ?)
             ON CONFLICT(farmer_id) DO UPDATE SET
                 farmer_name = excluded.farmer_name,
                 village = excluded.village,
                 email = excluded.email,
-                supabase_uid = excluded.supabase_uid
+                supabase_uid = excluded.supabase_uid,
+                role = CASE WHEN TRIM(COALESCE(farmers.role, '')) = '' THEN 'farmer' ELSE farmers.role END,
+                org_id = CASE WHEN TRIM(COALESCE(farmers.org_id, '')) = '' THEN excluded.org_id ELSE farmers.org_id END
             """,
-            (farmer_id, farmer_name, village, email.strip().lower(), supabase_uid, now_iso),
+            (farmer_id, farmer_name, village, email.strip().lower(), supabase_uid, farmer_id, now_iso),
         )
         conn.commit()
 
@@ -605,3 +801,120 @@ def load_storage_crop_settings() -> List[StorageCropSetting]:
         conn.row_factory = sqlite3.Row
         rows = conn.execute("SELECT * FROM storage_crop_settings").fetchall()
     return [StorageCropSetting(**{**dict(r), "accepted": bool(r["accepted"])}) for r in rows]
+
+
+def save_shared_trip(raw: Dict[str, object]) -> None:
+    trip_id = str(raw["trip_id"])
+    owner_id = str(raw.get("owner_id") or "TRN-01")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT INTO shared_trips (trip_id, owner_id, payload_json, updated_ts)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(trip_id) DO UPDATE SET
+                owner_id = excluded.owner_id,
+                payload_json = excluded.payload_json,
+                updated_ts = excluded.updated_ts
+            """,
+            (trip_id, owner_id, json.dumps(raw), now_iso),
+        )
+        conn.commit()
+
+
+def seed_shared_trips_if_empty(seed_trips: List[Dict[str, object]]) -> None:
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with _connect() as conn:
+        cnt = conn.execute("SELECT COUNT(*) FROM shared_trips").fetchone()[0]
+        if cnt > 0:
+            return
+        for raw in seed_trips:
+            trip_id = str(raw["trip_id"])
+            owner_id = str(raw.get("owner_id") or "TRN-01")
+            conn.execute(
+                """
+                INSERT OR IGNORE INTO shared_trips (trip_id, owner_id, payload_json, updated_ts)
+                VALUES (?, ?, ?, ?)
+                """,
+                (trip_id, owner_id, json.dumps(raw), now_iso),
+            )
+        conn.commit()
+
+
+def load_shared_trips() -> List[Dict[str, object]]:
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT payload_json FROM shared_trips ORDER BY rowid DESC"
+        ).fetchall()
+    out: List[Dict[str, object]] = []
+    for (payload_json,) in rows:
+        try:
+            out.append(json.loads(payload_json))
+        except Exception:
+            continue
+    return out
+
+
+def save_traceability_block(seq: int, block: TraceabilityBlock) -> None:
+    with _connect() as conn:
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO traceability_blocks (
+                event_id, lot_id, seq, ts, stage, details, prev_hash, payload_hash
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                block.event_id,
+                block.lot_id,
+                seq,
+                block.ts,
+                block.stage,
+                block.details,
+                block.prev_hash,
+                block.payload_hash,
+            ),
+        )
+        conn.commit()
+
+
+def get_max_traceability_seq() -> int:
+    with _connect() as conn:
+        row = conn.execute("SELECT COALESCE(MAX(seq), 9000) FROM traceability_blocks").fetchone()
+    return int(row[0]) if row and row[0] is not None else 9000
+
+
+def clear_traceability_for_lots(lot_ids: List[str]) -> None:
+    if not lot_ids:
+        return
+    placeholders = ",".join("?" for _ in lot_ids)
+    with _connect() as conn:
+        conn.execute(
+            f"DELETE FROM traceability_blocks WHERE lot_id IN ({placeholders})",
+            tuple(lot_ids),
+        )
+        conn.commit()
+
+
+def load_traceability_blocks() -> tuple[Dict[str, List[TraceabilityBlock]], int]:
+    chains: Dict[str, List[TraceabilityBlock]] = {}
+    max_seq = 9000
+    with _connect() as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT event_id, lot_id, seq, ts, stage, details, prev_hash, payload_hash FROM traceability_blocks ORDER BY seq ASC"
+        ).fetchall()
+    for r in rows:
+        seq = int(r["seq"])
+        if seq > max_seq:
+            max_seq = seq
+        blk = TraceabilityBlock(
+            event_id=r["event_id"],
+            lot_id=r["lot_id"],
+            ts=r["ts"],
+            stage=r["stage"],
+            details=r["details"],
+            prev_hash=r["prev_hash"],
+            payload_hash=r["payload_hash"],
+        )
+        chains.setdefault(blk.lot_id, []).append(blk)
+    return chains, max_seq

@@ -6,18 +6,21 @@ interface StatusPillProps {
   label?: string;
 }
 
-const STATUS_MAP: Record<RiskStatusType, { text: string; classes: string }> = {
+const STATUS_MAP: Record<RiskStatusType, { text: string; dot: string; classes: string }> = {
   GREEN: {
     text: 'Safe',
-    classes: 'border-moss bg-moss-tint text-moss',
+    dot: 'bg-moss',
+    classes: 'bg-moss-tint text-moss-dark',
   },
   AMBER: {
     text: 'Watch',
-    classes: 'border-ochre bg-ochre-tint text-ochre',
+    dot: 'bg-ochre',
+    classes: 'bg-ochre-tint text-ochre',
   },
   RED: {
-    text: 'Spoiling',
-    classes: 'border-brick bg-brick-tint text-brick',
+    text: 'Urgent',
+    dot: 'bg-brick',
+    classes: 'bg-brick-tint text-brick',
   },
 };
 
@@ -25,9 +28,10 @@ export const StatusPill: React.FC<StatusPillProps> = ({ status, label }) => {
   const cfg = STATUS_MAP[status] ?? STATUS_MAP.GREEN;
   return (
     <span
-      className={`inline-flex items-center rounded-full border px-3 py-0.5 text-sm font-semibold ${cfg.classes}`}
+      className={`inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-xs font-semibold ${cfg.classes}`}
     >
-      {label ?? cfg.text}
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${cfg.dot}`} />
+      <span>{label ?? cfg.text}</span>
     </span>
   );
 };

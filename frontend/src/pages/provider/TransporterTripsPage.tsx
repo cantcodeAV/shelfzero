@@ -1,16 +1,27 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, StatusPill } from '../../components/ui';
+import { Link } from 'react-router-dom';
+import { Button, Card, EmptyState, Modal, ModalCloseButton, PageHeader, StatusPill } from '../../components/ui';
+
+function formatLocalDatetimeOffset(hoursAhead: number): string {
+  const dt = new Date(Date.now() + hoursAhead * 3600_000);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
+}
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { CropType, SharedTripView, TransporterInfo } from '../../types/shelfzero';
 import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
 
 export const TransporterTripsPage: React.FC = () => {
-  const { providerIds, setProviderId, tickCount } = useShelfZeroState();
-  const activeOwnerId = providerIds.transporterId;
+  const { authSession, markets, providerIds, setProviderId, tickCount } = useShelfZeroState();
+  const isLockedOrg = Boolean(authSession?.role === 'transport' && authSession?.org_id);
+  const activeOwnerId = isLockedOrg && authSession?.org_id ? authSession.org_id : providerIds.transporterId;
 
   const [transporters, setTransporters] = useState<TransporterInfo[]>([]);
+  const activeTrObj = transporters.find((tr) => tr.owner_id === activeOwnerId);
   const [trips, setTrips] = useState<SharedTripView[]>([]);
+  const [creatingTrip, setCreatingTrip] = useState<boolean>(false);
+  const [addModalOpen, setAddModalOpen] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editCap, setEditCap] = useState<string>('');
   const [editPriceQ, setEditPriceQ] = useState<string>('');
@@ -20,8 +31,8 @@ export const TransporterTripsPage: React.FC = () => {
   // Add trip form
   const [originVillage, setOriginVillage] = useState('Pimpalgaon Baswant');
   const [destId, setDestId] = useState('APMC-PUNE');
-  const [departureTs, setDepartureTs] = useState('2026-12-17T07:00');
-  const [arrivalTs, setArrivalTs] = useState('2026-12-17T12:30');
+  const [departureTs, setDepartureTs] = useState(() => formatLocalDatetimeOffset(1));
+  const [arrivalTs, setArrivalTs] = useState(() => formatLocalDatetimeOffset(6));
   const [capacityQ, setCapacityQ] = useState('20');
   const [priceQ, setPriceQ] = useState('200');
   const [priceCrate, setPriceCrate] = useState('50');
@@ -55,8 +66,10 @@ export const TransporterTripsPage: React.FC = () => {
 
   const handleCreateTrip = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (creatingTrip) return;
     setError(null);
     setNotice(null);
+    setCreatingTrip(true);
     const loadedQty = Number(cargoQty) || 0;
     try {
       const created = await shelfZeroApi.createSharedTrip({
@@ -74,9 +87,12 @@ export const TransporterTripsPage: React.FC = () => {
         loaded_cargo: loadedQty > 0 ? [{ crop: cargoCrop, quantity_q: loadedQty }] : [],
       });
       setNotice(`Trip ${created.trip_id} added (${created.free_q}q available).`);
+      setAddModalOpen(false);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add trip');
+    } finally {
+      setCreatingTrip(false);
     }
   };
 
@@ -97,42 +113,95 @@ export const TransporterTripsPage: React.FC = () => {
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
       <PageHeader
+        eyebrow="Fleet & Route Operations"
         title="My Trips"
-        subtitle="Add truck trips with route, timings, capacity and rates, and track live available space."
+        subtitle="Manage scheduled corridor trips, track live free capacity, and pool partial farmer loads."
         action={
-          <label className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-            <span>Viewing as:</span>
-            <select
-              aria-label="Viewing as transporter"
-              value={activeOwnerId}
-              onChange={(e) => setProviderId('transporterId', e.target.value)}
-              className="bg-transparent text-ink outline-none"
-            >
-              {transporters.map((tr) => (
-                <option key={tr.owner_id} value={tr.owner_id}>
-                  {tr.name} ({tr.village})
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="flex flex-wrap items-center gap-2.5">
+            {isLockedOrg ? (
+              <span className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+                {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
+              </span>
+            ) : (
+              <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+                <span className="text-ink-muted">Fleet:</span>
+                <select
+                  aria-label="Viewing as transporter"
+                  value={activeOwnerId}
+                  onChange={(e) => setProviderId('transporterId', e.target.value)}
+                  className="bg-transparent text-ink outline-none"
+                >
+                  {transporters.map((tr) => (
+                    <option key={tr.owner_id} value={tr.owner_id}>
+                      {tr.name} ({tr.village})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            <Button variant="primary" onClick={() => setAddModalOpen(true)}>
+              + Schedule New Trip
+            </Button>
+          </div>
         }
       />
 
       {error && (
-        <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
       {notice && (
-        <div className="rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
+        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
           {notice}
         </div>
       )}
 
-      {/* Add Trip Form */}
-      <Card>
-        <h2 className="mb-3 font-heading text-lg font-semibold text-soil">Add Trip</h2>
-        <form onSubmit={(e) => void handleCreateTrip(e)} className="grid grid-cols-1 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+      {/* Fleet Summary Strip */}
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/75 bg-surface px-5 py-4 shadow-xs">
+        <div className="flex flex-wrap items-center gap-6 text-sm">
+          <div>
+            <span className="text-ink-muted">Active Trips: </span>
+            <strong className="tabular-nums text-ink">{trips.length}</strong>
+          </div>
+          <div>
+            <span className="text-ink-muted">Total Free Capacity: </span>
+            <strong className="tabular-nums text-moss-dark">
+              {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
+            </strong>
+          </div>
+          <div>
+            <span className="text-ink-muted">Fleet Utilized: </span>
+            <strong className="tabular-nums text-ink">
+              {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
+              {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
+            </strong>
+          </div>
+        </div>
+        <Link
+          to="/transport/bookings"
+          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
+        >
+          Booking Requests →
+        </Link>
+      </div>
+
+      {/* Add Trip Modal */}
+      <Modal
+        open={addModalOpen}
+        onClose={() => setAddModalOpen(false)}
+        title="Schedule New Corridor Trip"
+        maxWidthClass="max-w-3xl"
+      >
+        <div className="overflow-y-auto p-5">
+          <div className="flex items-center justify-between border-b border-border/60 pb-3">
+            <div>
+              <h2 className="font-heading text-lg font-bold text-ink">Schedule New Corridor Trip</h2>
+              <p className="text-xs text-ink-muted">Publish available truck space, timings, and freight rate.</p>
+            </div>
+            <ModalCloseButton onClick={() => setAddModalOpen(false)} />
+          </div>
+          <form onSubmit={(e) => void handleCreateTrip(e)} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           <label className="text-xs font-semibold text-ink-muted">
             Starting village
             <input
@@ -150,10 +219,20 @@ export const TransporterTripsPage: React.FC = () => {
               onChange={(e) => setDestId(e.target.value)}
               className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
             >
-              <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
-              <option value="APMC-MUM">Mumbai Vashi Mandi</option>
-              <option value="APMC-NSK">Nashik Mandi</option>
-              <option value="APMC-LSG">Lasalgaon Mandi</option>
+              {markets.length > 0 ? (
+                markets.map((m) => (
+                  <option key={m.market_id} value={m.market_id}>
+                    {m.name}
+                  </option>
+                ))
+              ) : (
+                <>
+                  <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
+                  <option value="APMC-MUM">Mumbai Vashi Mandi</option>
+                  <option value="APMC-NSK">Nashik Mandi</option>
+                  <option value="APMC-LSG">Lasalgaon Mandi</option>
+                </>
+              )}
             </select>
           </label>
           <label className="text-xs font-semibold text-ink-muted">
@@ -265,20 +344,27 @@ export const TransporterTripsPage: React.FC = () => {
               />
             </div>
           </label>
-          <div className="flex items-end">
-            <Button variant="primary" type="submit" className="w-full">
-              Add trip
+          <div className="flex items-end gap-2">
+            <Button variant="secondary" type="button" onClick={() => setAddModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button variant="primary" type="submit" loading={creatingTrip} className="flex-1">
+              Publish Trip
             </Button>
           </div>
         </form>
-      </Card>
+        </div>
+      </Modal>
 
       {/* Trip Cards */}
       {trips.length === 0 ? (
-        <EmptyState title="No trips yet" description="Use the form above to add your first trip." />
+        <EmptyState title="No trips yet" description="Click Schedule New Trip above to add your first trip." />
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {trips.map((tr) => (
+          {trips.map((tr) => {
+            const usedQ = Math.max(0, tr.capacity_q - tr.free_q);
+            const loadPct = Math.min(100, Math.round((usedQ / Math.max(1, tr.capacity_q)) * 100));
+            return (
             <Card key={tr.trip_id}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div>
@@ -297,6 +383,19 @@ export const TransporterTripsPage: React.FC = () => {
                   <div className="tabular-nums text-xl font-bold text-moss">
                     {tr.free_q} / {tr.capacity_q} q
                   </div>
+                </div>
+              </div>
+
+              <div className="mt-2.5">
+                <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted">
+                  <span>Load utilization ({loadPct}%)</span>
+                  <span>{usedQ.toFixed(1)} q loaded</span>
+                </div>
+                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-border/60">
+                  <div
+                    className={`h-full rounded-full ${loadPct > 85 ? 'bg-brick' : loadPct > 55 ? 'bg-ochre' : 'bg-moss'}`}
+                    style={{ width: `${Math.max(4, loadPct)}%` }}
+                  />
                 </div>
               </div>
 
@@ -358,7 +457,8 @@ export const TransporterTripsPage: React.FC = () => {
                 </div>
               )}
             </Card>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

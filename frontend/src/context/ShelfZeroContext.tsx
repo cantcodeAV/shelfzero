@@ -10,7 +10,6 @@ import React, {
 import {
   getLiveWebSocketUrl,
   setApiAuthToken,
-  setApiRoleContext,
   setOnUnauthorized,
   shelfZeroApi,
 } from '../services/api';
@@ -43,7 +42,7 @@ import type {
 } from '../types/shelfzero';
 
 export function normalizeProductRole(r: UserRole): ProductRole {
-  if (r === 'farmer' || r === 'aggregator' || r === 'storage' || r === 'transport' || r === 'operator') {
+  if (r === 'farmer' || r === 'aggregator' || r === 'buyer' || r === 'storage' || r === 'transport' || r === 'operator') {
     return r;
   }
   if (r === 'storage_owner' || r === 'hub_manager') return 'storage';
@@ -97,6 +96,8 @@ export interface ShelfZeroContextValue {
   loginModalOpen: boolean;
   setLoginModalOpen: (open: boolean) => void;
   startGuestSession: () => Promise<void>;
+  continueAsDemo: () => Promise<FarmerAuthResponse>;
+  loginWithDemoAccount: (role: ProductRole, orgId: string) => Promise<FarmerAuthResponse>;
   loginFarmer: (email: string, password: string) => Promise<FarmerAuthResponse>;
   registerFarmerAccount: (
     farmerName: string,
@@ -134,14 +135,6 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [role, setRole] = useState<UserRole>('farmer');
-  const [authConfig, setAuthConfig] = useState<AuthConfigResponse | null>(null);
-  const [authToken, setAuthToken] = useState<string | null>(() => {
-    if (typeof window !== 'undefined') {
-      return window.localStorage.getItem('shelfzero_auth_token');
-    }
-    return null;
-  });
   const [authSession, setAuthSession] = useState<FarmerProfile | null>(() => {
     if (typeof window !== 'undefined') {
       const raw = window.localStorage.getItem('shelfzero_auth_profile');
@@ -155,7 +148,15 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     }
     return null;
   });
-  const [authChecking, setAuthChecking] = useState<boolean>(() => Boolean(authToken));
+  const [role, setRole] = useState<UserRole>(() => (authSession?.role as UserRole) || 'farmer');
+  const [authConfig, setAuthConfig] = useState<AuthConfigResponse | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    if (typeof window !== 'undefined') {
+      return window.localStorage.getItem('shelfzero_auth_token');
+    }
+    return null;
+  });
+  const [authChecking, setAuthChecking] = useState<boolean>(true);
   const [loginModalOpen, setLoginModalOpen] = useState<boolean>(false);
   const [isGuestSession, setIsGuestSession] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
@@ -192,39 +193,81 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     });
   }, []);
 
-  const productRole = normalizeProductRole(role);
-  const scopedToken = productRole === 'farmer' ? authToken : null;
+  const productRole = normalizeProductRole(authSession?.role ?? role);
+  const scopedToken = authToken;
   setApiAuthToken(scopedToken);
 
   const activeFarmer = productRole === 'farmer' ? authSession : null;
   const activeFarmerId = activeFarmer?.farmer_id ?? '';
-  setApiRoleContext(productRole, activeFarmerId || `demo-${productRole}`);
   const farmers = useMemo<FarmerProfile[]>(
     () => (authSession ? [authSession] : []),
     [authSession],
   );
 
-  const persistSession = useCallback((token: string | null, profile: FarmerProfile | null, guest = false) => {
-    setApiAuthToken(role === 'farmer' ? token : null);
-    if (typeof window !== 'undefined') {
-      if (token && profile) {
-        window.localStorage.setItem('shelfzero_auth_token', token);
-        window.localStorage.setItem('shelfzero_auth_profile', JSON.stringify(profile));
-        window.localStorage.setItem('shelfzero_is_guest', guest ? '1' : '0');
-      } else {
-        window.localStorage.removeItem('shelfzero_auth_token');
-        window.localStorage.removeItem('shelfzero_auth_profile');
-        window.localStorage.removeItem('shelfzero_is_guest');
+  const persistSession = useCallback(
+    (token: string | null, profile: FarmerProfile | null, guest = false) => {
+      setApiAuthToken(token);
+      if (typeof window !== 'undefined') {
+        if (token && profile) {
+          window.localStorage.setItem('shelfzero_auth_token', token);
+          window.localStorage.setItem('shelfzero_auth_profile', JSON.stringify(profile));
+          window.localStorage.setItem('shelfzero_is_guest', guest ? '1' : '0');
+        } else {
+          window.localStorage.removeItem('shelfzero_auth_token');
+          window.localStorage.removeItem('shelfzero_auth_profile');
+          window.localStorage.removeItem('shelfzero_is_guest');
+        }
       }
+      if (profile?.role === 'aggregator' && profile.org_id) {
+        setProviderId('aggregatorId', profile.org_id);
+      } else if (profile?.role === 'storage' && profile.org_id) {
+        setProviderId('hubId', profile.org_id);
+      } else if (profile?.role === 'transport' && profile.org_id) {
+        setProviderId('transporterId', profile.org_id);
+      }
+      setIsGuestSession(guest || !token);
+      setAuthToken(token);
+      setAuthSession(profile);
+      setRole((profile?.role as UserRole) || 'farmer');
+    },
+    [setProviderId],
+  );
+
+  const continueAsDemo = useCallback(async () => {
+    const res = await shelfZeroApi.continueAsDemo();
+    if (res.access_token && res.farmer_id) {
+      persistSession(
+        res.access_token,
+        {
+          farmer_id: res.farmer_id,
+          farmer_name: res.farmer_name,
+          village: res.village,
+          email: res.email,
+          role: res.role ?? 'farmer',
+          org_id: res.org_id ?? res.farmer_id,
+          is_demo: true,
+        },
+        true,
+      );
+      setSelectedLotId(null);
+      setManualCrisis(null);
+      setDismissedCrisisKey(null);
+      setLoginModalOpen(false);
     }
-    setIsGuestSession(guest || !token);
-    setAuthToken(token);
-    setAuthSession(profile);
-  }, [role]);
+    return res;
+  }, [persistSession]);
 
   const startGuestSession = useCallback(async () => {
     try {
-      const res = await shelfZeroApi.guestSession();
+      await continueAsDemo();
+    } catch {
+      // ignore if demo mode disabled
+    }
+  }, [continueAsDemo]);
+
+  const loginWithDemoAccount = useCallback(
+    async (demoRole: ProductRole, orgId: string) => {
+      const res = await shelfZeroApi.startDemoSession(demoRole, orgId);
       if (res.access_token && res.farmer_id) {
         persistSession(
           res.access_token,
@@ -233,16 +276,22 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
             farmer_name: res.farmer_name,
             village: res.village,
             email: res.email,
+            role: res.role ?? demoRole,
+            org_id: res.org_id ?? orgId,
+            is_demo: true,
           },
           true,
         );
+        setRole(res.role ?? demoRole);
+        setSelectedLotId(null);
+        setManualCrisis(null);
+        setDismissedCrisisKey(null);
+        setLoginModalOpen(false);
       }
-    } catch {
-      // ignore if backend temporarily booting
-    } finally {
-      setLoginModalOpen(false);
-    }
-  }, [persistSession]);
+      return res;
+    },
+    [persistSession],
+  );
 
   const logoutFarmer = useCallback(() => {
     persistSession(null, null, false);
@@ -263,7 +312,10 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           farmer_name: res.farmer_name,
           village: res.village,
           email: res.email,
-        }, false);
+          role: res.role ?? 'farmer',
+          org_id: res.org_id ?? res.farmer_id,
+          is_demo: res.is_demo,
+        }, Boolean(res.is_demo));
         setSelectedLotId(null);
         setManualCrisis(null);
         setDismissedCrisisKey(null);
@@ -327,43 +379,51 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   useEffect(() => {
     setOnUnauthorized(() => {
-      if (role === 'farmer') {
-        logoutFarmer();
-      }
+      logoutFarmer();
     });
     return () => setOnUnauthorized(null);
-  }, [logoutFarmer, role]);
+  }, [logoutFarmer]);
 
   useEffect(() => {
+    let active = true;
     void shelfZeroApi
       .getAuthConfig()
-      .then((cfg) => setAuthConfig(cfg))
-      .catch(() => {
-        // ignore if backend starting up
-      });
-  }, []);
-
-  useEffect(() => {
-    if (!authToken) {
-      setAuthChecking(true);
-      void startGuestSession().finally(() => setAuthChecking(false));
-      return;
-    }
-    setAuthChecking(true);
-    setApiAuthToken(authToken);
-    void shelfZeroApi
-      .getAuthMe()
-      .then((profile) => {
-        const storedGuest =
-          typeof window !== 'undefined' && window.localStorage.getItem('shelfzero_is_guest') === '1';
-        persistSession(authToken, profile, storedGuest && !profile.email);
+      .then((cfg) => {
+        if (!active) return;
+        setAuthConfig(cfg);
+        if (!authToken) {
+          setLoginModalOpen(true);
+          setAuthChecking(false);
+          return;
+        }
+        setAuthChecking(true);
+        setApiAuthToken(authToken);
+        void shelfZeroApi
+          .getAuthMe()
+          .then((profile) => {
+            if (!active) return;
+            const storedGuest =
+              typeof window !== 'undefined' && window.localStorage.getItem('shelfzero_is_guest') === '1';
+            persistSession(authToken, profile, Boolean(profile.is_demo) || (storedGuest && !profile.email));
+            if (profile.role && profile.role !== 'farmer') {
+              setRole(profile.role);
+            }
+          })
+          .catch(() => {
+            if (!active) return;
+            persistSession(null, null, false);
+            setLoginModalOpen(true);
+          })
+          .finally(() => {
+            if (active) setAuthChecking(false);
+          });
       })
       .catch(() => {
-        void startGuestSession();
-      })
-      .finally(() => {
-        setAuthChecking(false);
+        if (active) setAuthChecking(false);
       });
+    return () => {
+      active = false;
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Initial HTTP hydration + auto-reconnecting WebSocket /ws/live with HTTP polling fallback
@@ -371,7 +431,7 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     unmountedRef.current = false;
     setApiAuthToken(scopedToken);
 
-    if (role === 'farmer' && !authToken) {
+    if (!scopedToken) {
       setLoading(false);
       return;
     }
@@ -452,7 +512,7 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       }
       wsRef.current?.close();
     };
-  }, [applySnapshot, refreshState, scopedToken, role, authToken]);
+  }, [applySnapshot, refreshState, scopedToken]);
 
   const createLot = useCallback(
     async (payload: LotCreateRequest) => {
@@ -522,13 +582,15 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
   );
 
   const resetDemo = useCallback(async () => {
-    const next = await shelfZeroApi.resetCrisis();
+    const next = authSession?.is_demo
+      ? await shelfZeroApi.resetDemoOnly()
+      : await shelfZeroApi.resetCrisis();
     setManualCrisis(null);
     setDismissedCrisisKey(null);
     setSelectedLotId(null);
     applySnapshot(next);
     return next;
-  }, [applySnapshot]);
+  }, [applySnapshot, authSession?.is_demo]);
 
   const toggleSensorMode = useCallback(
     async (nextVirtual?: boolean) => {
@@ -594,6 +656,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       loginModalOpen,
       setLoginModalOpen,
       startGuestSession,
+      continueAsDemo,
+      loginWithDemoAccount,
       loginFarmer,
       registerFarmerAccount,
       logoutFarmer,
@@ -631,6 +695,8 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       isGuestSession,
       loginModalOpen,
       startGuestSession,
+      continueAsDemo,
+      loginWithDemoAccount,
       loginFarmer,
       registerFarmerAccount,
       logoutFarmer,
