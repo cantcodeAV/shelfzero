@@ -113,3 +113,43 @@ export function friendlyMessage(raw: string): string {
     .replace(/\s{2,}/g, ' ')
     .trim();
 }
+
+const STATUS_MAP: Record<string, string> = {
+  REQUESTED: 'Requested',
+  PENDING: 'Pending Approval',
+  OFFER_PENDING: 'Offer Pending',
+  ORDER_PENDING: 'Order Pending',
+  ACCEPTED: 'Accepted',
+  PARTIALLY_ACCEPTED: 'Partially Accepted',
+  CONFIRMED: 'Confirmed',
+  COLLECTED: 'Collected',
+  IN_STOCK: 'In Stock',
+  IN_STORAGE: 'Stored in Chamber',
+  CONSOLIDATED: 'Pooled Consignment',
+  IN_TRANSIT: 'In Transit',
+  SCHEDULED: 'Scheduled',
+  EN_ROUTE: 'En Route',
+  DELIVERED: 'Delivered',
+  COMPLETED: 'Completed',
+  PARTIALLY_FULFILLED: 'Partial Delivery',
+  DISPUTED: 'Quality Disputed',
+  CANCELLED: 'Cancelled',
+  REJECTED: 'Declined',
+  SOLD: 'Sold',
+  SETTLED: 'Settled',
+  PAID: 'Paid Out',
+  OPEN: 'Open',
+  CLOSED: 'Closed',
+  CHECKED_IN: 'Checked In',
+  CHECKED_OUT: 'Taken Out',
+};
+
+export function friendlyStatus(status?: string | null): string {
+  if (!status) return '';
+  const key = status.toUpperCase();
+  if (STATUS_MAP[key]) return STATUS_MAP[key];
+  return status
+    .replace(/_/g, ' ')
+    .toLowerCase()
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+}

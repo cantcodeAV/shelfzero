@@ -4,6 +4,7 @@ import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '..
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, StorageBookingRecord } from '../../types/shelfzero';
+import { friendlyStatus } from '../../utils/friendlyNames';
 
 export const StorageBookingsPage: React.FC = () => {
   const { authSession, hubs, providerIds, setProviderId, refreshState, tickCount } = useShelfZeroState();
@@ -13,6 +14,7 @@ export const StorageBookingsPage: React.FC = () => {
 
   const [bookings, setBookings] = useState<FarmerBookingRecord[]>([]);
   const [wfBookings, setWfBookings] = useState<StorageBookingRecord[]>([]);
+  const [chamberChoices, setChamberChoices] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -30,11 +32,11 @@ export const StorageBookingsPage: React.FC = () => {
     }
   }, [hub]);
 
-  const handleWfStatus = async (bookingId: string, status: string) => {
+  const handleWfStatus = async (bookingId: string, status: string, chamberId?: string) => {
     setBusyId(bookingId);
     setError(null);
     try {
-      await shelfZeroApi.updateStorageBooking(bookingId, { status });
+      await shelfZeroApi.updateStorageBooking(bookingId, { status, ...(chamberId ? { chamber_id: chamberId } : {}) });
       await Promise.all([loadBookings(), refreshState()]);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not update consignment booking');
@@ -244,7 +246,7 @@ export const StorageBookingsPage: React.FC = () => {
                             ? 'AMBER'
                             : 'GREEN'
                       }
-                      label={wb.status}
+                      label={friendlyStatus(wb.status)}
                     />
                   </div>
                   <p className="mt-1 text-sm text-ink-muted">
@@ -255,10 +257,27 @@ export const StorageBookingsPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   {wb.status === 'REQUESTED' && (
                     <>
+                      <select
+                        aria-label={`Assign chamber for ${wb.booking_id}`}
+                        value={chamberChoices[wb.booking_id] ?? wb.chamber_id}
+                        onChange={(e) =>
+                          setChamberChoices((prev) => ({ ...prev, [wb.booking_id]: e.target.value }))
+                        }
+                        className="min-h-[38px] rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink"
+                      >
+                        {hub.chambers.map((c) => {
+                          const free = Math.max(0, c.capacity_q - c.occupied_q - (c.reserved_q ?? 0));
+                          return (
+                            <option key={c.chamber_id} value={c.chamber_id}>
+                              {c.name} ({c.temp_c}°C • {free.toFixed(0)}q free)
+                            </option>
+                          );
+                        })}
+                      </select>
                       <Button
                         variant="primary"
                         disabled={busyId === wb.booking_id}
-                        onClick={() => void handleWfStatus(wb.booking_id, 'APPROVED')}
+                        onClick={() => void handleWfStatus(wb.booking_id, 'APPROVED', chamberChoices[wb.booking_id] ?? wb.chamber_id)}
                       >
                         Approve
                       </Button>

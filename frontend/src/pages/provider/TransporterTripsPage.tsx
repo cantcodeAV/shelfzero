@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, Modal, ModalCloseButton, PageHeader, StatusPill } from '../../components/ui';
+import { Button, Card, CropVisual, EmptyState, Modal, ModalCloseButton, PageHeader, StatusPill } from '../../components/ui';
 
 function formatLocalDatetimeOffset(hoursAhead: number): string {
   const dt = new Date(Date.now() + hoursAhead * 3600_000);
@@ -360,33 +360,55 @@ export const TransporterTripsPage: React.FC = () => {
       {trips.length === 0 ? (
         <EmptyState title="No trips yet" description="Click Schedule New Trip above to add your first trip." />
       ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <div className={`grid grid-cols-1 gap-5 ${trips.length > 1 ? 'md:grid-cols-2' : ''}`}>
           {trips.map((tr) => {
             const usedQ = Math.max(0, tr.capacity_q - tr.free_q);
             const loadPct = Math.min(100, Math.round((usedQ / Math.max(1, tr.capacity_q)) * 100));
+            const estFreightEarnings = Math.round(usedQ * tr.price_inr_per_q);
             return (
             <Card key={tr.trip_id}>
-              <div className="flex flex-wrap items-start justify-between gap-2">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <h3 className="font-heading text-lg font-bold text-ink">
                       {tr.origin_village} → {friendlyPlace(tr.destination_id)}
                     </h3>
                     <StatusPill status="GREEN" label={tr.trip_mode} />
                   </div>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    {tr.trip_id} · Driver: {tr.driver_name} ({tr.driver_phone})
+                  <p className="mt-1 text-xs text-ink-muted">
+                    <span className="font-mono">{tr.trip_id}</span> · Driver: <strong className="text-ink">{tr.driver_name}</strong> ({tr.driver_phone})
                   </p>
                 </div>
-                <div className="text-right">
-                  <div className="text-xs text-ink-muted">Space left</div>
-                  <div className="tabular-nums text-xl font-bold text-moss">
-                    {tr.free_q} / {tr.capacity_q} q
+                <div className="flex items-center gap-5 text-right">
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked Freight</div>
+                    <div className="tabular-nums text-lg font-bold text-ink">
+                      ₹{estFreightEarnings.toLocaleString('en-IN')}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Space Left</div>
+                    <div className="tabular-nums text-xl font-bold text-moss">
+                      {tr.free_q} / {tr.capacity_q} q
+                    </div>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-2.5">
+              {/* Route Progress Corridor Ribbon */}
+              <div className="mt-3.5 flex items-center gap-2 rounded-[12px] bg-moss-tint/40 px-3.5 py-2.5 text-xs">
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-moss" />
+                <span className="font-semibold text-ink">{tr.origin_village}</span>
+                <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
+                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-moss-dark">
+                  Pooled Pickup Window
+                </span>
+                <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
+                <span className="font-semibold text-moss-dark">{friendlyPlace(tr.destination_id)}</span>
+                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-moss bg-surface" />
+              </div>
+
+              <div className="mt-3">
                 <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted">
                   <span>Load utilization ({loadPct}%)</span>
                   <span>{usedQ.toFixed(1)} q loaded</span>
@@ -399,23 +421,30 @@ export const TransporterTripsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 rounded-[12px] border border-border bg-bg p-3 text-xs text-ink">
+              <div className="mt-3.5 grid grid-cols-1 gap-3 rounded-[12px] border border-border/75 bg-bg/60 p-3.5 text-xs text-ink sm:grid-cols-3">
                 <div>
-                  Departs: <strong>{friendlyDateTime(tr.departure_ts)}</strong>
+                  <span className="text-ink-muted">Schedule:</span>{' '}
+                  <strong>{friendlyDateTime(tr.departure_ts)}</strong> → <strong>{friendlyDateTime(tr.arrival_ts)}</strong>
                 </div>
                 <div>
-                  Arrives: <strong>{friendlyDateTime(tr.arrival_ts)}</strong>
+                  <span className="text-ink-muted">Tariff:</span>{' '}
+                  <strong>₹{tr.price_inr_per_q}/q</strong> (₹{tr.price_inr_per_crate}/crate)
                 </div>
-                <div>
-                  Rate: <strong>₹{tr.price_inr_per_q}/q</strong> (₹{tr.price_inr_per_crate}/crate)
-                </div>
-                <div>
-                  Loaded:{' '}
-                  <strong>
-                    {tr.loaded_cargo.length === 0
-                      ? 'Empty'
-                      : tr.loaded_cargo.map((c) => `${c.crop} ${c.quantity_q}q`).join(', ')}
-                  </strong>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-ink-muted">Manifest:</span>
+                  {tr.loaded_cargo.length === 0 ? (
+                    <span className="text-ink-muted">No cargo loaded yet</span>
+                  ) : (
+                    tr.loaded_cargo.map((c, idx) => (
+                      <span
+                        key={`${c.crop}-${idx}`}
+                        className="inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface px-2 py-0.5 font-semibold"
+                      >
+                        <CropVisual crop={c.crop} size="sm" />
+                        <span className="capitalize">{c.crop}</span> {c.quantity_q}q
+                      </span>
+                    ))
+                  )}
                 </div>
               </div>
 

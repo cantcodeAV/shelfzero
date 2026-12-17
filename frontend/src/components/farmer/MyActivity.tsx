@@ -35,11 +35,13 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
-  const { tickCount } = useShelfZeroState();
+  const { refreshState, tickCount } = useShelfZeroState();
   const { language } = useSiteLanguage();
   const t = FARMER_T[language];
   const [items, setItems] = useState<FarmerActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [busyCancelId, setBusyCancelId] = useState<string | null>(null);
+  const [cancelErr, setCancelErr] = useState<string | null>(null);
 
   const statusLabel = (raw: string): string => {
     const map: Record<string, string> = {
@@ -87,6 +89,19 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
     return () => window.clearInterval(id);
   }, [load]);
 
+  const handleCancelBooking = async (bookingId: string) => {
+    setBusyCancelId(bookingId);
+    setCancelErr(null);
+    try {
+      await shelfZeroApi.updateBookingStatus(bookingId, 'REJECTED');
+      await Promise.all([load(), refreshState()]);
+    } catch (e) {
+      setCancelErr(e instanceof Error ? e.message : 'Could not cancel booking');
+    } finally {
+      setBusyCancelId(null);
+    }
+  };
+
   const groups: { kind: FarmerActivityItem['kind']; title: string }[] = [
     { kind: 'listing', title: t.activityGroupListing },
     { kind: 'collection', title: 'Collection Requests' },
@@ -117,6 +132,12 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
         </button>
       </div>
 
+      {cancelErr && (
+        <div role="alert" className="mb-3 rounded-[10px] border border-brick bg-brick-tint px-3.5 py-2 text-xs font-semibold text-brick">
+          {cancelErr}
+        </div>
+      )}
+
       {items.length === 0 ? (
         <p className="py-3 text-sm text-ink-muted">{t.activityEmpty}</p>
       ) : (
@@ -142,7 +163,29 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
                           {item.lot_id} · {friendlyDateTime(item.updated_ts)}
                         </div>
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {item.status === 'REQUESTED' &&
+                          item.ref_id &&
+                          (item.kind === 'storage' || item.kind === 'transport') && (
+                            <button
+                              type="button"
+                              disabled={busyCancelId === item.ref_id}
+                              onClick={(e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                void handleCancelBooking(item.ref_id!);
+                              }}
+                              className="min-h-[32px] rounded-[8px] border border-brick/40 bg-brick-tint/60 px-2.5 text-xs font-semibold text-brick transition-colors hover:bg-brick hover:text-surface disabled:opacity-50"
+                            >
+                              {busyCancelId === item.ref_id
+                                ? '...'
+                                : language === 'mr'
+                                  ? 'रद्द करा'
+                                  : language === 'hi'
+                                    ? 'रद्द करें'
+                                    : 'Cancel'}
+                            </button>
+                          )}
                         <span
                           className={`rounded-full px-3 py-0.5 text-xs font-semibold ${
                             STATUS_CLASS[item.status] ?? 'bg-soil-tint text-soil'

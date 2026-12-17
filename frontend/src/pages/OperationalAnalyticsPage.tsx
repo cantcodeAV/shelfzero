@@ -99,60 +99,65 @@ export const OperationalAnalyticsPage: React.FC = () => {
         </div>
       </Card>
 
-      {/* Authoritative Ledger KPIs */}
+      {/* Authoritative Ledger KPIs (Two Clean Hairline Strips) */}
       {!data && !error ? (
         <SkeletonCard rows={5} />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Harvested (ACTUAL)</div>
-          <div className="mt-1 text-2xl font-bold text-ink">{k.harvested_q ?? 0} q</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Available / Unallocated</div>
-          <div className="mt-1 text-2xl font-bold text-moss">{k.available_q ?? 0} q</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Reserved + Allocated</div>
-          <div className="mt-1 text-2xl font-bold text-ochre">{k.reserved_and_allocated_q ?? 0} q</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Sold / Rescued (ACTUAL)</div>
-          <div className="mt-1 text-2xl font-bold text-ink">
-            {k.sold_q ?? 0} q / {k.quantity_rescued_q ?? 0} q
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 divide-y divide-border/70 rounded-[16px] border border-border/75 bg-surface shadow-xs lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Harvested (Actual)</div>
+              <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">{k.harvested_q ?? 0} q</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Available Stock</div>
+              <div className="mt-1 font-heading text-2xl font-bold text-moss tabular-nums">{k.available_q ?? 0} q</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Reserved / Allocated</div>
+              <div className="mt-1 font-heading text-2xl font-bold text-ochre tabular-nums">{k.reserved_and_allocated_q ?? 0} q</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Sold / Rescued</div>
+              <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">
+                {k.sold_q ?? 0} q <span className="text-sm font-semibold text-moss">/ {k.quantity_rescued_q ?? 0} q</span>
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Spoilage / Avg Age</div>
+              <div className="mt-1 font-heading text-2xl font-bold text-brick tabular-nums">
+                {k.spoilage_q ?? 0} q <span className="text-sm font-semibold text-ink-muted">· {k.avg_lot_age_hours ?? 0}h</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 divide-y divide-border/70 rounded-[16px] border border-border/75 bg-surface shadow-xs lg:grid-cols-5 lg:divide-x lg:divide-y-0">
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Storage Utilization</div>
+              <div className="mt-1 font-heading text-xl font-bold text-ink tabular-nums">{k.storage_utilization_pct ?? 0}%</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Transport Utilization</div>
+              <div className="mt-1 font-heading text-xl font-bold text-ink tabular-nums">{k.transport_utilization_pct ?? 0}%</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Demand Fulfilment</div>
+              <div className="mt-1 font-heading text-xl font-bold text-ink tabular-nums">{k.buyer_demand_fulfilment_pct ?? 0}%</div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Farmer Net (Actual)</div>
+              <div className="mt-1 font-heading text-xl font-bold text-moss tabular-nums">
+                ₹{Number(k.farmer_net_realization_inr ?? 0).toLocaleString()}
+              </div>
+            </div>
+            <div className="p-4">
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Value Recovered (Est.)</div>
+              <div className="mt-1 font-heading text-xl font-bold text-ochre tabular-nums">
+                ₹{Number(k.estimated_value_recovered_inr ?? 0).toLocaleString()}
+              </div>
+            </div>
           </div>
         </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Spoilage / Avg Age</div>
-          <div className="mt-1 text-2xl font-bold text-brick">
-            {k.spoilage_q ?? 0} q • {k.avg_lot_age_hours ?? 0}h
-          </div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Storage Utilization</div>
-          <div className="mt-1 text-xl font-bold text-ink">{k.storage_utilization_pct ?? 0}%</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Transport Utilization</div>
-          <div className="mt-1 text-xl font-bold text-ink">{k.transport_utilization_pct ?? 0}%</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Demand Fulfilment</div>
-          <div className="mt-1 text-xl font-bold text-ink">{k.buyer_demand_fulfilment_pct ?? 0}%</div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Farmer Net Realization (ACTUAL)</div>
-          <div className="mt-1 text-xl font-bold text-moss">
-            ₹{Number(k.farmer_net_realization_inr ?? 0).toLocaleString()}
-          </div>
-        </div>
-        <div className="rounded-sm border border-border bg-surface p-3.5">
-          <div className="text-xs text-ink-muted">Est. Value Recovered (ESTIMATED)</div>
-          <div className="mt-1 text-xl font-bold text-ochre">
-            ₹{Number(k.estimated_value_recovered_inr ?? 0).toLocaleString()}
-          </div>
-        </div>
-      </div>
       )}
 
       {/* Charts + Risk */}

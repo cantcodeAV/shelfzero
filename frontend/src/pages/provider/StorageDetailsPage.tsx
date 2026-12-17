@@ -1,8 +1,15 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, PageHeader, StatusPill } from '../../components/ui';
+import { Link } from 'react-router-dom';
+import { Button, Card, CropVisual, PageHeader, StatusPill } from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { StorageCropSetting } from '../../types/shelfzero';
+
+const CROP_BIO_RULES: Record<string, string> = {
+  tomato: 'Keep >= 10°C (chilling injury below 10°C) · Isolate from ethylene producers',
+  onion: 'Keep dry (60–75% RH optimal) · Store separately from odor-sensitive crops',
+  potato: '8–14°C cool ventilated vault · Keep away from ripe tomato ethylene',
+};
 
 export const StorageDetailsPage: React.FC = () => {
   const { authSession, hubs, providerIds, setProviderId, tickCount } = useShelfZeroState();
@@ -91,35 +98,43 @@ export const StorageDetailsPage: React.FC = () => {
         title="Storage Details"
         subtitle="Proportional capacity allocation, simulated chamber conditions, and crop tariff management."
         action={
-          isLockedOrg ? (
-            <span className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
-              <span>{hub.name} ({hub.block})</span>
-              {isDirty && (
-                <span className="rounded-[6px] bg-ochre-tint px-2 py-0.5 text-xs font-bold text-ochre">
-                  Unsaved
-                </span>
-              )}
-            </span>
-          ) : (
-            <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
-              <span className="text-ink-muted">Facility:</span>
-              <select
-                aria-label="Viewing as storage hub"
-                value={hub.hub_id}
-                onChange={(e) => {
-                  setDirtyHubId(null);
-                  setProviderId('hubId', e.target.value);
-                }}
-                className="bg-transparent text-ink outline-none"
-              >
-                {hubs.map((h) => (
-                  <option key={h.hub_id} value={h.hub_id}>
-                    {h.name} ({h.block})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/store/bookings"
+              className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-3.5 text-sm font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
+            >
+              Manage Bookings →
+            </Link>
+            {isLockedOrg ? (
+              <span className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+                <span>{hub.name} ({hub.block})</span>
+                {isDirty && (
+                  <span className="rounded-[6px] bg-ochre-tint px-2 py-0.5 text-xs font-bold text-ochre">
+                    Unsaved
+                  </span>
+                )}
+              </span>
+            ) : (
+              <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+                <span className="text-ink-muted">Facility:</span>
+                <select
+                  aria-label="Viewing as storage hub"
+                  value={hub.hub_id}
+                  onChange={(e) => {
+                    setDirtyHubId(null);
+                    setProviderId('hubId', e.target.value);
+                  }}
+                  className="bg-transparent text-ink outline-none"
+                >
+                  {hubs.map((h) => (
+                    <option key={h.hub_id} value={h.hub_id}>
+                      {h.name} ({h.block})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
         }
       />
 
@@ -215,6 +230,22 @@ export const StorageDetailsPage: React.FC = () => {
                       style={{ width: `${usedPct}%` }}
                     />
                   </div>
+                  <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                    <span
+                      className={`rounded-[6px] px-2 py-0.5 font-semibold ${
+                        ch.temp_c < 10
+                          ? 'bg-ochre-tint/60 text-ochre'
+                          : 'bg-moss-tint text-moss-dark'
+                      }`}
+                    >
+                      {ch.temp_c < 10
+                        ? `Cold room (${ch.temp_c}°C): Tomato restricted`
+                        : `Safe thermal range (${ch.temp_c}°C)`}
+                    </span>
+                    <span className="text-ink-muted">
+                      {ch.rh_pct > 85 ? 'High RH' : 'Balanced RH'}
+                    </span>
+                  </div>
                 </div>
               );
             })}
@@ -260,7 +291,17 @@ export const StorageDetailsPage: React.FC = () => {
             <tbody className="divide-y divide-border bg-surface text-ink">
               {settings.map((s) => (
                 <tr key={s.crop}>
-                  <td className="px-4 py-3 font-bold capitalize">{s.crop}</td>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-2.5">
+                      <CropVisual crop={s.crop} size="sm" />
+                      <div>
+                        <div className="font-bold capitalize text-ink">{s.crop}</div>
+                        <div className="text-[11px] font-normal text-ink-muted">
+                          {CROP_BIO_RULES[s.crop] ?? 'Standard storage conditions'}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
                   <td className="px-4 py-3">
                     <button
                       type="button"

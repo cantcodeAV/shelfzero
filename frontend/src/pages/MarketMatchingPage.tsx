@@ -1,9 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { Button, Card, EmptyState, Modal, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { MarketMatchingReport } from '../types/shelfzero';
+
+type MarketMatchOption = MarketMatchingReport['matches'][number];
 import { friendlyCrop } from '../utils/friendlyNames';
 
 export const MarketMatchingPage: React.FC = () => {
@@ -13,6 +15,7 @@ export const MarketMatchingPage: React.FC = () => {
   const [report, setReport] = useState<MarketMatchingReport | null>(null);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmMatch, setConfirmMatch] = useState<{ opt: MarketMatchOption; qty: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -228,9 +231,9 @@ export const MarketMatchingPage: React.FC = () => {
                           variant="primary"
                           className="mt-2"
                           disabled={busyId === m.demand_id}
-                          onClick={() => void handleConfirmOffer(m.demand_id!, m.matched_qty_q)}
+                          onClick={() => setConfirmMatch({ opt: m, qty: m.matched_qty_q })}
                         >
-                          Confirm Offer
+                          Select &amp; Confirm →
                         </Button>
                       )}
                     </div>
@@ -253,6 +256,82 @@ export const MarketMatchingPage: React.FC = () => {
                 ))}
               </ul>
             </details>
+          )}
+
+          {confirmMatch && (
+            <Modal
+              open={Boolean(confirmMatch)}
+              onClose={() => setConfirmMatch(null)}
+              title="Review & Confirm Buyer Match"
+            >
+              <div className="space-y-4 p-5 sm:p-6">
+                <div>
+                  <h2 className="font-heading text-lg font-bold text-ink">
+                    Confirm Buyer Demand Offer
+                  </h2>
+                  <p className="mt-1 text-xs text-ink-muted">
+                    {confirmMatch.opt.target_name} · Lot <span className="font-mono">{report.lot_id}</span>
+                  </p>
+                </div>
+
+                <label className="block">
+                  <span className="text-xs font-semibold text-ink-muted">
+                    Allocate Quantity (q, max {confirmMatch.opt.matched_qty_q} q)
+                  </span>
+                  <input
+                    type="number"
+                    min="0.5"
+                    step="0.5"
+                    max={confirmMatch.opt.matched_qty_q}
+                    value={confirmMatch.qty}
+                    onChange={(e) =>
+                      setConfirmMatch((prev) =>
+                        prev ? { ...prev, qty: Number(e.target.value) || 0 } : null,
+                      )
+                    }
+                    className="mt-1 min-h-[42px] w-full rounded-[10px] border border-border bg-bg px-3 text-sm font-semibold text-ink"
+                  />
+                </label>
+
+                <div className="space-y-1.5 rounded-[12px] border border-border bg-bg p-3.5 text-xs">
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">Offer Rate:</span>
+                    <strong>₹{confirmMatch.opt.offer_rate_inr_q.toLocaleString('en-IN')}/q</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-ink-muted">Est. Net per Quintal:</span>
+                    <strong>₹{confirmMatch.opt.estimated_net_per_q.toLocaleString('en-IN')}/q</strong>
+                  </div>
+                  <div className="flex justify-between border-t border-border pt-2 text-sm">
+                    <span className="font-semibold text-ink">Estimated Net Realization:</span>
+                    <strong className="text-moss-dark tabular-nums">
+                      ₹{Math.round(confirmMatch.opt.estimated_net_per_q * confirmMatch.qty).toLocaleString('en-IN')}
+                    </strong>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap justify-end gap-2">
+                  <Button variant="secondary" onClick={() => setConfirmMatch(null)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    variant="primary"
+                    disabled={
+                      busyId === confirmMatch.opt.demand_id ||
+                      confirmMatch.qty <= 0 ||
+                      confirmMatch.qty > confirmMatch.opt.matched_qty_q
+                    }
+                    onClick={async () => {
+                      const { opt, qty } = confirmMatch;
+                      setConfirmMatch(null);
+                      await handleConfirmOffer(opt.demand_id!, qty);
+                    }}
+                  >
+                    Confirm &amp; Reserve Supply
+                  </Button>
+                </div>
+              </div>
+            </Modal>
           )}
         </>
       )}

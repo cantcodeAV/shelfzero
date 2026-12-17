@@ -24,7 +24,25 @@ interface TextCacheEntry {
 const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'CODE']);
 
 export const SiteLanguageProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<FarmerLanguage>('en');
+  const [language, setLanguageState] = useState<FarmerLanguage>(() => {
+    try {
+      const saved = window.localStorage.getItem('shelfzero_language');
+      if (saved === 'en' || saved === 'mr' || saved === 'hi') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'en';
+  });
+
+  const setLanguage = (lang: FarmerLanguage) => {
+    setLanguageState(lang);
+    try {
+      window.localStorage.setItem('shelfzero_language', lang);
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   return (
     <SiteLanguageContext.Provider value={{ language, setLanguage }}>
       {children}
