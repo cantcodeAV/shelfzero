@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Breadcrumbs, Button, Card, CropVisual, ErrorState, Input, MetricStrip, PageHeader, Select, StatusBadge, StatusPill, ToastBanner } from '../../components/ui';
+import { Breadcrumbs, Button, Card, CropVisual, ErrorState, Input, PageHeader, Select, StatusBadge, StatusPill, ToastBanner } from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { ChamberHealthResponse, StorageCropSetting } from '../../types/shelfzero';
@@ -167,16 +167,6 @@ export const StorageDetailsPage: React.FC = () => {
       {notice && (
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
-
-      <MetricStrip
-        columns={4}
-        items={[
-          { label: 'Total Capacity', value: `${totalCapacity} q`, sublabel: `${hub.chambers.length} cooling chamber(s)` },
-          { label: 'Occupied', value: `${totalOccupied} q`, sublabel: 'Checked-in stock', tone: 'moss' },
-          { label: 'Reserved', value: `${totalReserved} q`, sublabel: 'Pending intake holds', tone: totalReserved > 0 ? 'ochre' : 'default' },
-          { label: 'Free Capacity', value: `${totalFree} q`, sublabel: `${avgTemp}°C · ${avgRh}% RH avg`, tone: 'moss', provenance: 'REAL_WAVEFORM_REPLAY' },
-        ]}
-      />
 
       {/* Warehouse Twin Architectural Blueprint Stage */}
       <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">

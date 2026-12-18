@@ -18,7 +18,7 @@ const SIZE_MAP = {
  * Editorial crop media tile.
  * Uses studio crop photography for tomato, onion & potato (with graceful SVG fallback).
  */
-export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', className = '', loading = 'lazy' }) => {
+export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', className = '', loading = 'eager' }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const c = crop.toLowerCase();
 
@@ -42,7 +42,7 @@ export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', class
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
           loading={loading}
-          decoding="async"
+          decoding="sync"
         />
       </div>
     );

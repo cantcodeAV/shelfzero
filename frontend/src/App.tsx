@@ -171,7 +171,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/buyer" element={<BuyerPortalPage />} />
             <Route path="/store/details" element={<StorageDetailsPage />} />
             <Route path="/store/bookings" element={<StorageBookingsPage />} />
-            <Route path="/transport" element={<TransportPage />} />
+            <Route path="/transport" element={isFarmerMode ? <Navigate to="/dispatch" replace /> : <TransportPage />} />
             <Route path="/transport/trips" element={<TransporterTripsPage />} />
             <Route path="/transport/bookings" element={<TransporterBookingsPage />} />
             <Route path="/command" element={<CommandCenter />} />

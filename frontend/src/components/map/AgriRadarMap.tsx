@@ -40,15 +40,31 @@ const MapViewportController: React.FC<{
   const lastKeyRef = useRef<string>('');
 
   useEffect(() => {
-    map.invalidateSize();
+    const container = map.getContainer();
+    const ro = new ResizeObserver(() => {
+      map.invalidateSize({ animate: false });
+    });
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [map]);
+
+  useEffect(() => {
+    map.invalidateSize({ animate: false });
     if (points.length === 0) return;
     const compositeKey = `${boundsKey}|${fitNonce}`;
     if (lastKeyRef.current === compositeKey) return;
     lastKeyRef.current = compositeKey;
-    const valid = points.filter(([la, ln]) => Number.isFinite(la) && Number.isFinite(ln) && (Math.abs(la) > 0.1 || Math.abs(ln) > 0.1));
+    const valid = points.filter(
+      ([la, ln]) => Number.isFinite(la) && Number.isFinite(ln) && la >= 14.5 && la <= 23.5 && ln >= 70.0 && ln <= 81.5,
+    );
     if (valid.length === 0) return;
     const bounds = L.latLngBounds(valid.map(([la, ln]) => L.latLng(la, ln)));
-    map.fitBounds(bounds, { padding: [44, 44], maxZoom: 11 });
+    map.fitBounds(bounds, {
+      paddingTopLeft: [28, 28],
+      paddingBottomRight: [28, 62],
+      maxZoom: 11,
+      animate: false,
+    });
   }, [map, points, boundsKey, fitNonce]);
 
   return null;
@@ -92,7 +108,10 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
           l.location &&
           Number.isFinite(l.location.lat) &&
           Number.isFinite(l.location.lng) &&
-          (Math.abs(l.location.lat) > 0.1 || Math.abs(l.location.lng) > 0.1),
+          l.location.lat >= 14.5 &&
+          l.location.lat <= 23.5 &&
+          l.location.lng >= 70.0 &&
+          l.location.lng <= 81.5,
       ),
     [lots, truckLotIds],
   );
@@ -194,8 +213,13 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
   return (
     <div className="relative h-full min-h-[430px] w-full overflow-hidden rounded-sm border border-border bg-surface">
       <MapContainer
-        center={[19.35, 73.72]}
+        center={[19.45, 73.78]}
         zoom={8}
+        minZoom={7}
+        maxBounds={[
+          [15.2, 70.2],
+          [23.2, 80.5],
+        ]}
         scrollWheelZoom={true}
         className="z-0 h-full min-h-[430px] w-full"
       >
@@ -390,14 +414,14 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
           })}
       </MapContainer>
 
-      {/* Fit Corridor Control & Offline Tile Fallback Notice */}
-      <div className="absolute right-3 top-3 z-[400] flex flex-col items-end gap-2">
+      {/* Fit Corridor Control & Offline Tile Fallback Notice (top-left beside zoom to clear Nashik pins) */}
+      <div className="absolute left-14 top-3 z-[400] flex flex-col items-start gap-2">
         <button
           type="button"
           onClick={() => setFitNonce((n) => n + 1)}
-          className="rounded-sm border border-border bg-surface/95 px-2.5 py-1.5 text-xs font-semibold text-ink shadow-sm hover:border-moss hover:text-moss"
+          className="rounded-sm border border-border bg-surface/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-sm backdrop-blur-sm hover:border-moss hover:text-moss"
         >
-          Fit All Pins
+          Fit Corridor
         </button>
         {tileErrorCount > 0 && (
           <div className="max-w-xs rounded-sm border border-ochre bg-ochre-tint/95 px-3 py-2 text-xs text-ink shadow-sm">
@@ -407,8 +431,8 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
         )}
       </div>
 
-      {/* Map Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 z-[400] flex flex-wrap items-center gap-3 rounded-sm border border-border bg-surface/95 px-3 py-2 text-xs font-medium text-ink shadow-sm sm:text-sm">
+      {/* Compact Map Legend */}
+      <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-[400] flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border/80 bg-surface/92 px-3 py-1.5 text-[11px] font-medium text-ink shadow-sm backdrop-blur-sm">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-moss" /> Safe
         </span>
