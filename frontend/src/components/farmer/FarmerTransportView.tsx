@@ -13,8 +13,6 @@ import {
   CropVisual,
   EmptyState,
   ErrorState,
-  MetricStrip,
-  PageHeader,
   Select,
   SkeletonCard,
   Tabs,
@@ -128,14 +126,26 @@ export const FarmerTransportView: React.FC = () => {
   };
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+    <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.transportViewTitle }]} />
 
-      <PageHeader
-        eyebrow={language === 'mr' ? 'वाहतूक आणि शेअरिंग' : language === 'hi' ? 'परिवहन और साझा ट्रक' : 'Transport & Pooling'}
-        title={t.transportViewTitle}
-        subtitle={t.transportViewSub}
-      />
+      <div className="relative overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
+        <img
+          src="/images/reefer-freight-corridor.jpg"
+          alt="Shared refrigerated truck along Sahyadri corridor"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-60 sm:w-3/5"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/92 to-[#103922]/25" />
+        <div className="relative z-10 max-w-xl">
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            {language === 'mr' ? 'वाहतूक आणि शेअरिंग' : language === 'hi' ? 'परिवहन और साझा ट्रक' : 'Transport & Pooling'}
+          </div>
+          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {t.transportViewTitle}
+          </h1>
+          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.transportViewSub}</p>
+        </div>
+      </div>
 
       {intentParam && selectedBatch && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
@@ -194,34 +204,17 @@ export const FarmerTransportView: React.FC = () => {
             const estSharedTotal = lowestPerQ !== null ? Math.round(lowestPerQ * selectedBatch.quantity_q) : null;
             const savings = estSharedTotal !== null ? Math.max(0, soloCostInr - estSharedTotal) : null;
             return (
-              <MetricStrip
-                columns={4}
-                items={[
-                  {
-                    label: t.selectBatchLabel,
-                    value: `${cropName(selectedBatch.crop, language)} · ${fmtDigits(selectedBatch.quantity_q, language)} ${t.quintalsUnit}`,
-                    sublabel: selectedBatch.lot_id,
-                  },
-                  {
-                    label: language === 'mr' ? 'योग्य शेअर ट्रक' : language === 'hi' ? 'उपयुक्त साझा ट्रक' : 'Compatible Trucks',
-                    value: fmtDigits(compatTrips.length, language),
-                    sublabel: `${fmtDigits(trips.length, language)} total on corridor`,
-                    tone: compatTrips.length > 0 ? 'moss' : 'ochre',
-                  },
-                  {
-                    label: language === 'mr' ? 'किमान शेअर दर' : language === 'hi' ? 'न्यूनतम साझा दर' : 'Best Shared Rate',
-                    value: lowestPerQ !== null ? `₹${fmtDigits(lowestPerQ, language)}/q` : '—',
-                    sublabel: estSharedTotal !== null ? `Est. ₹${fmtDigits(estSharedTotal.toLocaleString('en-IN'), language)}` : undefined,
-                    tone: 'moss',
-                  },
-                  {
-                    label: language === 'mr' ? 'सिंगल ट्रकपेक्षा बचत' : language === 'hi' ? 'सिंगल ट्रक से बचत' : 'Est. Savings vs Solo',
-                    value: savings !== null ? `₹${fmtDigits(savings.toLocaleString('en-IN'), language)}` : `Solo ₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)}`,
-                    sublabel: `${t.estimatedSoloCostLabel}: ₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)}`,
-                    tone: savings && savings > 0 ? 'moss' : 'default',
-                  },
-                ]}
-              />
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-wash/75 px-4 py-2.5 text-xs text-ink-muted tabular-nums">
+                <span>
+                  <strong className="text-ink">{compatTrips.length}</strong> compatible shared truck{compatTrips.length === 1 ? '' : 's'}
+                  {lowestPerQ !== null ? ` · Best rate ₹${fmtDigits(lowestPerQ, language)}/q` : ''}
+                </span>
+                <span>
+                  {savings && savings > 0
+                    ? <strong className="text-moss-dark">Save up to ₹{fmtDigits(savings.toLocaleString('en-IN'), language)} vs Solo (₹{fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})</strong>
+                    : <span>{t.estimatedSoloCostLabel}: ₹{fmtDigits(soloCostInr.toLocaleString('en-IN'), language)}</span>}
+                </span>
+              </div>
             );
           })()}
 

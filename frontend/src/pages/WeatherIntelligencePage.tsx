@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Breadcrumbs, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Drawer, EmptyState, ErrorState, Icon, ModalCloseButton, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -11,6 +11,7 @@ export const WeatherIntelligencePage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [techOpen, setTechOpen] = useState(false);
 
   const load = useCallback(async (isRetry = false) => {
     if (isRetry) {
@@ -34,24 +35,19 @@ export const WeatherIntelligencePage: React.FC = () => {
 
   if (loading && !data) {
     return (
-      <div className="w-full space-y-5 p-4 sm:p-6">
-        <PageHeader title="Weather Intelligence & Early Warnings" subtitle="Loading corridor weather observations..." />
+      <div className="sz-shell">
+        <PageHeader title="Corridor Weather" subtitle="Checking Nashik, Niphad & Pune forecasts..." />
         <SkeletonCard rows={3} />
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <SkeletonCard rows={4} />
-          <SkeletonCard rows={4} />
-          <SkeletonCard rows={4} />
-        </div>
       </div>
     );
   }
 
   if (!loading && !data && error) {
     return (
-      <div className="w-full space-y-5 p-4 sm:p-6">
+      <div className="sz-shell">
         <PageHeader
-          title="Weather Intelligence & Early Warnings"
-          subtitle="Real-time Open-Meteo & NASA POWER conditions mapped to farmer lots, hubs, and transport routes."
+          title="Corridor Weather"
+          subtitle="Crop heat & transport disruption outlook along your harvest corridor."
           action={
             <Button variant="primary" disabled={retrying} onClick={() => void load(true)}>
               {retrying ? 'Retrying...' : 'Retry Weather Check'}
@@ -60,10 +56,10 @@ export const WeatherIntelligencePage: React.FC = () => {
         />
         <ErrorState
           variant="card"
-          title="Weather service request failed — hazard status unknown"
-          message={`${error}. No weather observations are currently loaded; do not assume routes or crops are hazard-free until weather connectivity recovers.`}
+          title="Weather check unavailable"
+          message={`${error}. No weather observations are currently loaded; check conditions again before dispatch.`}
           onRetry={() => void load(true)}
-          retryLabel={retrying ? 'Retrying...' : 'Retry Weather Request'}
+          retryLabel={retrying ? 'Retrying...' : 'Retry'}
         />
       </div>
     );
@@ -74,164 +70,150 @@ export const WeatherIntelligencePage: React.FC = () => {
   const lotImpacts: Record<string, any>[] = data?.lot_impacts ?? [];
   const storageImpacts: Record<string, any>[] = data?.storage_impacts ?? [];
   const tripImpacts: Record<string, any>[] = data?.trip_impacts ?? [];
+  const leadWarning = warnings[0];
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Weather Intelligence & Early Warnings' }]} />
+    <div className="sz-shell">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Corridor Weather' }]} />
       <PageHeader
-        title="Weather Intelligence & Early Warnings"
-        subtitle="Real-time Open-Meteo & NASA POWER conditions mapped to farmer lots, hubs, and transport routes."
+        eyebrow={data?.has_live_api_data ? 'Live Weather Feed' : 'Cached Weather Snapshot'}
+        title="Corridor Weather & Early Warnings"
+        subtitle="See heat exposure on your crops, evaporative cooling limits, and rain risks before dispatch."
         action={
-          <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
-            {retrying ? 'Refreshing...' : 'Refresh Weather'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <StatusPill
+              status={data?.has_live_api_data ? 'GREEN' : 'AMBER'}
+              label={data?.has_live_api_data ? 'Live Open-Meteo' : 'Offline Snapshot'}
+            />
+            <button
+              type="button"
+              onClick={() => setTechOpen(true)}
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+            >
+              <Icon name="info" className="h-3.5 w-3.5" />
+              <span>Sources &amp; Timestamps</span>
+            </button>
+            <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
+              {retrying ? 'Refreshing...' : 'Refresh'}
+            </Button>
+          </div>
         }
       />
 
       {error && data && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick"
-        >
-          <span>
-            Live weather refresh failed ({error}) — showing last fetched conditions below.
-          </span>
-          <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
-            {retrying ? 'Retrying...' : 'Retry'}
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-[14px] bg-brick-tint px-4 py-3 text-xs font-semibold text-brick">
+          <span>Live refresh failed ({error}) — showing cached observations below.</span>
+          <Button variant="secondary" size="sm" disabled={retrying} onClick={() => void load(true)}>
+            Retry
           </Button>
         </div>
       )}
 
-      {/* Honest Data Provenance & Live vs Offline Snapshot Banner */}
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <StatusPill
-              status={data?.has_live_api_data ? 'GREEN' : 'AMBER'}
-              label={data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT (2026-12-10 · STALE FALLBACK)'}
-            />
-            <span className="text-xs font-semibold text-ink-muted">
-              Generated: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}
+      {/* ONE FOCAL WEATHER HAZARD STAGE */}
+      {leadWarning ? (
+        <section className="overflow-hidden rounded-[22px] bg-ochre-tint/45 ring-1 ring-inset ring-ochre/45">
+          <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <StatusPill status={leadWarning.severity === 'HIGH' ? 'RED' : 'AMBER'} label={`${leadWarning.severity} RISK · ${leadWarning.location_name}`} />
+                <span className="font-mono text-xs text-ink-muted">{leadWarning.entity_id}</span>
+              </div>
+              <h2 className="font-heading text-lg font-extrabold text-ink sm:text-xl">
+                {language === 'mr' && leadWarning.summary_mr
+                  ? leadWarning.summary_mr
+                  : language === 'hi' && leadWarning.summary_hi
+                    ? leadWarning.summary_hi
+                    : leadWarning.summary}
+              </h2>
+            </div>
+            <span className="shrink-0 font-mono text-xs font-bold text-ink-muted">
+              {warnings.length} active alert{warnings.length === 1 ? '' : 's'}
             </span>
           </div>
-          <p className="text-xs text-ink-muted">{data?.provenance_note}</p>
-        </div>
-      </Card>
-
-      {/* Active Early Warnings */}
-      <Card title={`Active Early Warnings (${warnings.length})`}>
-        {warnings.length === 0 ? (
-          <EmptyState
-            title="No severe weather hazards detected"
-            description="All monitored lots and corridor routes are within nominal temperature, rainfall, and wind thresholds."
-          />
-        ) : (
-          <div className="space-y-3">
-            {warnings.map((w) => (
-              <div
-                key={w.warning_id}
-                className="rounded-[12px] border border-ochre/70 bg-ochre-tint/40 p-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
+          {warnings.length > 1 && (
+            <div className="divide-y divide-ochre/25 border-t border-ochre/25 bg-surface/65">
+              {warnings.slice(1).map((w) => (
+                <div key={w.warning_id} className="flex flex-wrap items-center justify-between gap-2 px-6 py-3 text-xs">
                   <div className="flex items-center gap-2">
-                    <StatusPill
-                      status={w.severity === 'HIGH' ? 'RED' : 'AMBER'}
-                      label={`${w.scope} • ${w.severity}`}
-                    />
-                    <span className="text-sm font-bold text-ink">{w.location_name}</span>
-                    <span className="font-mono text-xs text-ink-muted">{w.entity_id}</span>
+                    <span className="font-bold text-ink">{w.location_name}:</span>
+                    <span className="text-ink-muted">
+                      {language === 'mr' && w.summary_mr ? w.summary_mr : language === 'hi' && w.summary_hi ? w.summary_hi : w.summary}
+                    </span>
                   </div>
-                  <span className="text-xs text-ink-muted">
-                    {w.data_type} • Age: {Math.round((w.freshness_seconds ?? 0) / 60)}m • {w.source}
-                  </span>
+                  <StatusPill status={w.severity === 'HIGH' ? 'RED' : 'AMBER'} label={w.severity} />
                 </div>
-                <p className="mt-1.5 text-sm font-medium text-ink">
-                  {language === 'mr' && w.summary_mr
-                    ? w.summary_mr
-                    : language === 'hi' && w.summary_hi
-                      ? w.summary_hi
-                      : w.summary}
-                </p>
-              </div>
-            ))}
+              ))}
+            </div>
+          )}
+        </section>
+      ) : (
+        <section className="flex items-center justify-between rounded-[20px] bg-moss-tint/50 px-6 py-4 ring-1 ring-inset ring-moss/25">
+          <div>
+            <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">Corridor Outlook Clear</div>
+            <div className="mt-0.5 font-heading text-lg font-bold text-ink">
+              No severe heat, rain, or wind disruptions active along farm routes.
+            </div>
           </div>
-        )}
-      </Card>
+          <StatusPill status="GREEN" label="Clear" />
+        </section>
+      )}
 
-      {/* Corridor Hubs Weather & Wet-Bulb Cooling */}
-      <Card title={`Corridor Weather Stations (${hubs.length})`}>
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {/* CARDLESS HAIRLINE CORRIDOR STATIONS STRIP */}
+      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <div className="flex items-center justify-between border-b border-border/70 px-6 py-4">
+          <h3 className="font-heading text-base font-bold text-ink">Corridor Hubs ({hubs.length})</h3>
+          <span className="text-xs text-ink-muted">Temperature, humidity &amp; 48-hour rainfall</span>
+        </div>
+        <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-3 md:divide-x md:divide-y-0">
           {hubs.map((h) => {
             const c = h.current ?? {};
             const s = h.short_term_summary ?? {};
-            const sol = h.solar_intelligence ?? {};
             return (
-              <div key={h.hub_key} className="space-y-2.5 rounded-[14px] border border-border/80 bg-bg/60 p-4">
+              <div key={h.hub_key} className="space-y-3 p-6">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="font-bold text-ink">{h.name}</div>
-                    <div className="text-xs text-ink-muted">
-                      {h.district} • ({h.lat}, {h.lon})
-                    </div>
+                    <div className="font-heading text-base font-bold text-ink">{h.name}</div>
+                    <div className="text-xs text-ink-muted">{h.district}</div>
                   </div>
-                  <StatusPill
-                    status={h.is_live_api ? 'GREEN' : 'AMBER'}
-                    label={h.is_live_api ? 'OBSERVED LIVE' : 'SNAPSHOT'}
-                  />
+                  <StatusPill status={h.is_live_api ? 'GREEN' : 'AMBER'} label={h.is_live_api ? 'Live' : 'Snapshot'} />
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="rounded bg-surface p-2">
-                    <div className="text-ink-muted">Temp / RH</div>
-                    <div className="font-bold text-ink">
-                      {c.temp_c}°C • {c.rh_pct}%
-                    </div>
-                  </div>
-                  <div className="rounded bg-surface p-2">
-                    <div className="text-ink-muted">Wind / Rain</div>
-                    <div className="font-bold text-ink">
-                      {c.wind_kmh} km/h • {c.precip_mm} mm
-                    </div>
-                  </div>
-                  <div className="rounded bg-surface p-2">
-                    <div className="text-ink-muted">ZECC / Dew Pt</div>
-                    <div className="font-bold text-ink">
-                      {c.zecc_temp_c}°C • {c.dew_point_c}°C
-                    </div>
-                  </div>
-                  <div className="rounded bg-surface p-2">
-                    <div className="text-ink-muted">Solar (NASA POWER)</div>
-                    <div className="font-bold text-ink">
-                      {sol.recent_30d_kwh_m2_day ?? '-'} kWh/m2
-                    </div>
-                  </div>
+
+                <div className="flex items-baseline gap-3">
+                  <span className="sz-num text-4xl font-extrabold text-ink">{c.temp_c}°C</span>
+                  <span className="sz-num text-lg font-bold text-moss-dark">{c.rh_pct}% RH</span>
                 </div>
-                <div className="text-[11px] text-ink-muted">
-                  Observed: {h.observed_at} • Next 48h Rain: {s.next_48h_precip_mm} mm • Source: {h.source}
+
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-ink-muted tabular-nums">
+                  <span>Wind <strong className="text-ink">{c.wind_kmh} km/h</strong></span>
+                  <span>Rain 48h <strong className="text-ink">{s.next_48h_precip_mm} mm</strong></span>
+                  <span>ZECC <strong className="text-ink">{c.zecc_temp_c}°C</strong></span>
                 </div>
-                {h.stale_disclosure && (
-                  <div className="text-[11px] font-medium text-ochre">{h.stale_disclosure}</div>
-                )}
               </div>
             );
           })}
         </div>
-      </Card>
+      </section>
 
-      {/* Lot Impact & Transport / Storage Links */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card title={`Weather Impact on Active Lots (${lotImpacts.length})`}>
+      {/* QUIET 2-COLUMN CROP & ROUTE IMPACTS */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <div className="border-b border-border/70 px-5 py-4">
+            <h3 className="font-heading text-base font-bold text-ink">Impact on Harvest Batches ({lotImpacts.length})</h3>
+          </div>
           {lotImpacts.length === 0 ? (
-            <EmptyState title="No lots in scope" description="Log a batch to see ambient weather impact on freshness." />
+            <div className="p-5">
+              <EmptyState title="No active batches in scope" description="Log a crop batch to see temperature impact." />
+            </div>
           ) : (
-            <div className="space-y-2">
+            <div className="divide-y divide-border/70">
               {lotImpacts.map((l) => (
-                <div key={l.lot_id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-bg p-2.5 text-sm">
+                <div key={l.lot_id} className="flex items-center justify-between gap-3 px-5 py-3.5 text-sm">
                   <div>
                     <span className="font-mono font-bold text-ink">{l.lot_id}</span>
                     <span className="ml-2 text-xs text-ink-muted">{l.location_name}</span>
                   </div>
-                  <div className="text-xs font-semibold">
-                    Exposure {l.effective_exposure_temp_c}°C • Freshness Δ{' '}
+                  <div className="sz-num text-xs font-bold">
+                    <span className="mr-2 text-ink-muted">{l.effective_exposure_temp_c}°C</span>
                     <span className={l.weather_rsl_delta_hours < 0 ? 'text-brick' : 'text-moss'}>
                       {l.weather_rsl_delta_hours > 0 ? `+${l.weather_rsl_delta_hours}` : l.weather_rsl_delta_hours}h
                     </span>
@@ -240,31 +222,59 @@ export const WeatherIntelligencePage: React.FC = () => {
               ))}
             </div>
           )}
-        </Card>
+        </section>
 
-        <Card title={`Facilities (${storageImpacts.length}) & Trips (${tripImpacts.length})`}>
-          <div className="space-y-2 text-xs">
+        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <div className="border-b border-border/70 px-5 py-4">
+            <h3 className="font-heading text-base font-bold text-ink">
+              Cooling Hubs ({storageImpacts.length}) &amp; Dispatch Routes ({tripImpacts.length})
+            </h3>
+          </div>
+          <div className="divide-y divide-border/70 text-xs">
             {storageImpacts.map((s) => (
-              <div key={s.hub_id} className="flex items-center justify-between rounded-sm border border-border bg-bg p-2.5">
+              <div key={s.hub_id} className="flex items-center justify-between px-5 py-3.5">
                 <span className="font-bold text-ink">{s.hub_name}</span>
-                <span className="text-ink-muted">
-                  Ambient {s.ambient_temp_c}°C / {s.ambient_rh_pct}% • ZECC Limit {s.zecc_limit_temp_c}°C
+                <span className="sz-num text-ink-muted">
+                  {s.ambient_temp_c}°C / {s.ambient_rh_pct}% · ZECC limit {s.zecc_limit_temp_c}°C
                 </span>
               </div>
             ))}
             {tripImpacts.map((t) => (
-              <div key={t.truck_id} className="flex items-center justify-between rounded-sm border border-border bg-bg p-2.5">
-                <span className="font-mono font-bold text-ink">
-                  {t.truck_id} → {t.destination_id}
-                </span>
-                <span className="text-ink-muted">
-                  48h Rain: {t.precip_48h_mm}mm • Wind: {t.wind_kmh} km/h
+              <div key={t.truck_id} className="flex items-center justify-between px-5 py-3.5">
+                <span className="font-mono font-bold text-ink">{t.truck_id} → {t.destination_id}</span>
+                <span className="sz-num text-ink-muted">
+                  Rain {t.precip_48h_mm}mm · Wind {t.wind_kmh} km/h
                 </span>
               </div>
             ))}
           </div>
-        </Card>
+        </section>
       </div>
+
+      {/* PROVENANCE & TECHNICAL METADATA DRAWER */}
+      <Drawer open={techOpen} onClose={() => setTechOpen(false)} title="Weather Sources & Station Details" maxWidthClass="max-w-lg">
+        <div className="flex h-full flex-col overflow-y-auto bg-surface p-5 sm:p-6">
+          <div className="flex items-center justify-between border-b border-border/70 pb-3">
+            <h2 className="font-heading text-lg font-bold text-ink">Weather Provenance &amp; Logs</h2>
+            <ModalCloseButton onClick={() => setTechOpen(false)} />
+          </div>
+          <div className="mt-4 space-y-4 text-xs text-ink-muted">
+            <div className="rounded-[12px] bg-wash p-3.5 text-ink">
+              <div className="font-bold">Feed Status: {data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT'}</div>
+              <div className="mt-1">Generated: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}</div>
+              {data?.provenance_note && <div className="mt-1 text-ink-muted">{data.provenance_note}</div>}
+            </div>
+            {hubs.map((h) => (
+              <div key={h.hub_key} className="rounded-[12px] border border-border/75 p-3">
+                <div className="font-bold text-ink">{h.name} ({h.lat}, {h.lon})</div>
+                <div className="mt-1">Observed: {h.observed_at} · Source: {h.source}</div>
+                <div>Dew Pt: {h.current?.dew_point_c}°C · Solar 30d: {h.solar_intelligence?.recent_30d_kwh_m2_day ?? '-'} kWh/m2</div>
+                {h.stale_disclosure && <div className="mt-1 text-ochre">{h.stale_disclosure}</div>}
+              </div>
+            ))}
+          </div>
+        </div>
+      </Drawer>
     </div>
   );
 };

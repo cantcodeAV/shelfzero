@@ -41,7 +41,7 @@ export const StatusBadge: React.FC<StatusBadgeProps> = ({
   const cfg = TONE_MAP[tone] ?? TONE_MAP.neutral;
   return (
     <span
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-sm border px-2.5 py-0.5 text-xs font-semibold leading-snug ${cfg.classes} ${className}`}
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold leading-snug ${cfg.classes} ${className}`}
     >
       {dot && <span aria-hidden="true" className={`h-1.5 w-1.5 shrink-0 rounded-full ${cfg.dot}`} />}
       <span className="truncate">{label}</span>

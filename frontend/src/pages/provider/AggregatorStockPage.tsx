@@ -178,7 +178,7 @@ export const AggregatorStockPage: React.FC = () => {
     stockFilter === 'active' ? activeStock : stockFilter === 'sold' ? soldStock : stockItems;
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'FPO / Aggregator', to: '/agg/listings' }, { label: 'My Stock & Sales' }]} />
       <PageHeader
         eyebrow="FPO & Aggregator Network"
@@ -212,36 +212,36 @@ export const AggregatorStockPage: React.FC = () => {
       {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
       <nav
         aria-label="FPO workflow stages"
-        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         <Link
           to="/agg/listings"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+          className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
             <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
           </div>
-          <span className="text-xs font-bold text-moss">← Back</span>
+          <span className="shrink-0 text-xs font-bold text-moss">← Back</span>
         </Link>
-        <div className="flex items-center justify-between bg-moss-tint/55 px-4 py-3.5">
-          <div>
+        <div className="flex items-center justify-between gap-3 bg-moss-tint/55 px-5 py-4">
+          <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">2. Collected Stock</div>
-            <div className="mt-0.5 font-mono text-sm font-extrabold text-ink tabular-nums">
-              Ready {activeStockQ.toFixed(1)}q ({activeStock.length}) · Sold {soldStockQ.toFixed(1)}q ({soldStock.length})
+            <div className="mt-0.5 sz-num text-sm font-bold text-ink">
+              Ready {activeStockQ.toFixed(1)} q ({activeStock.length}) · Sold {soldStockQ.toFixed(1)} q ({soldStock.length})
             </div>
           </div>
-          <StatusBadge tone="success" label="Active" dot={false} />
+          <StatusBadge tone="success" label="Active" dot={false} className="shrink-0" />
         </div>
         <Link
           to="/aggregator"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+          className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
             <div className="mt-0.5 text-sm font-semibold text-ink">Pool loads &amp; settle buyers</div>
           </div>
-          <span className="text-xs font-bold text-moss">Open →</span>
+          <span className="shrink-0 text-xs font-bold text-moss">Open →</span>
         </Link>
       </nav>
 
@@ -283,8 +283,9 @@ export const AggregatorStockPage: React.FC = () => {
                         <CropVisual crop={rec.crop} size="sm" />
                         <div>
                           <div className="flex items-center gap-2">
-                            <h2 className="font-heading text-base font-bold capitalize text-ink">
-                              {rec.crop} · {qty} q (Grade {rec.grade || 'A'})
+                            <h2 className="font-heading text-base font-bold text-ink">
+                              {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)} ·{' '}
+                              <span className="sz-num">{qty} q</span> (Grade {rec.grade || 'A'})
                             </h2>
                             <StatusPill
                               status={rec.status === 'SOLD' ? 'GREEN' : 'AMBER'}
@@ -315,8 +316,8 @@ export const AggregatorStockPage: React.FC = () => {
                     </div>
 
                     {rec.status === 'SOLD' ? (
-                      <div className="rounded-[10px] border border-moss/40 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
-                        Sold to {rec.buyer_name} at ₹{rec.sale_price_inr_q}/q
+                      <div className="rounded-[12px] border border-moss/35 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
+                        Sold to {rec.buyer_name} at <span className="sz-num font-bold">₹{Number(rec.sale_price_inr_q ?? 0).toLocaleString('en-IN')} / q</span>
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
@@ -365,21 +366,27 @@ export const AggregatorStockPage: React.FC = () => {
                   </div>
 
                   {/* Right: Mandi & Buyer Prices for this Crop */}
-                  <div className="space-y-2 rounded-[14px] border border-border bg-bg p-3.5 text-sm lg:col-span-5">
-                    <div className="font-semibold text-soil">Market &amp; Buyer Prices ({rec.crop})</div>
+                  <div className="space-y-2.5 rounded-[16px] border border-border/75 bg-wash/55 p-4 text-sm lg:col-span-5">
+                    <div className="font-heading text-xs font-bold uppercase tracking-wider text-ink-muted">
+                      Market &amp; Buyer Prices · {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)}
+                    </div>
                     {mandi && (
-                      <div className="flex justify-between">
-                        <span className="text-ink-muted">Mandi ({mandi.market}):</span>
-                        <strong className="text-moss">₹{mandi.price}/q</strong>
+                      <div className="flex items-center justify-between border-b border-border/50 pb-2 text-xs">
+                        <span className="font-medium text-ink-muted">Mandi ({mandi.market})</span>
+                        <strong className="sz-num text-sm font-extrabold text-moss-dark">
+                          ₹{Number(mandi.price).toLocaleString('en-IN')} / q
+                        </strong>
                       </div>
                     )}
                     {buyers.map((b) => {
                       const offer = b.offer_inr_per_q[rec.crop] ?? 0;
                       return (
                         <div key={b.buyer_id} className="flex items-center justify-between gap-2 text-xs">
-                          <span className="truncate text-ink">{b.name}</span>
+                          <span className="truncate font-medium text-ink">{b.name}</span>
                           <div className="flex shrink-0 items-center gap-2">
-                            <strong className="tabular-nums text-ink">₹{offer}/q</strong>
+                            <strong className="sz-num font-bold text-ink">
+                              ₹{Number(offer).toLocaleString('en-IN')} / q
+                            </strong>
                             {rec.status === 'IN_STOCK' && offer > 0 && (
                               <button
                                 type="button"

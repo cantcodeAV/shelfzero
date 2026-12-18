@@ -13,8 +13,6 @@ import {
   CropVisual,
   EmptyState,
   ErrorState,
-  MetricStrip,
-  PageHeader,
   Select,
   SkeletonCard,
   StatusBadge,
@@ -172,14 +170,26 @@ export const FarmerStorageView: React.FC = () => {
     unit === 'week' ? t.perWeekLabel : t.perMonthLabel;
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+    <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.storageViewTitle }]} />
 
-      <PageHeader
-        eyebrow={language === 'mr' ? 'सुरक्षित साठवणूक' : language === 'hi' ? 'सुरक्षित भंडारण' : 'Cold & Cool Storage'}
-        title={t.storageViewTitle}
-        subtitle={t.storageViewSub}
-      />
+      <div className="relative overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
+        <img
+          src="/images/cold-storage-hub.jpg"
+          alt="Cold and evaporative crop cooling facility"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-3/5"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/92 to-[#103922]/30" />
+        <div className="relative z-10 max-w-xl">
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            {language === 'mr' ? 'सुरक्षित साठवणूक' : language === 'hi' ? 'सुरक्षित भंडारण' : 'Cold & Cool Storage'}
+          </div>
+          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {t.storageViewTitle}
+          </h1>
+          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.storageViewSub}</p>
+        </div>
+      </div>
 
       {intentParam && selectedBatch && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
@@ -228,36 +238,6 @@ export const FarmerStorageView: React.FC = () => {
               }))}
             />
           </div>
-
-          {selectedBatch && (
-            <MetricStrip
-              columns={4}
-              items={[
-                {
-                  label: t.selectBatchLabel,
-                  value: `${cropName(selectedBatch.crop, language)} · ${fmtDigits(selectedBatch.quantity_q, language)} ${t.quintalsUnit}`,
-                  sublabel: selectedBatch.lot_id,
-                },
-                {
-                  label: language === 'mr' ? 'सर्वोत्तम सुरक्षित अंतर' : language === 'hi' ? 'सर्वोत्तम सुरक्षित दूरी' : 'Best Safe Distance',
-                  value: recommendedOpt ? `${fmtDigits(recommendedOpt.distance_km, language)} km` : '—',
-                  sublabel: recommendedOpt?.hub_name,
-                  tone: 'moss',
-                },
-                {
-                  label: language === 'mr' ? 'चेंबर तापमान / आर्द्रता' : language === 'hi' ? 'चैंबर तापमान / नमी' : 'Chamber Temp / RH',
-                  value: recommendedOpt ? `${fmtDigits(recommendedOpt.temp_c, language)}°C · ${fmtDigits(recommendedOpt.rh_pct, language)}%` : '—',
-                  sublabel: recommendedOpt ? `${fmtDigits(recommendedOpt.free_q, language)}/${fmtDigits(recommendedOpt.capacity_q, language)} ${t.quintalsUnit} ${t.freeSpaceLabel}` : undefined,
-                },
-                {
-                  label: t.totalForBatchLabel,
-                  value: recommendedOpt ? `₹${fmtDigits(recommendedOpt.total_batch_price, language)}` : '—',
-                  sublabel: `${fmtDigits(durationDays, language)} ${language === 'mr' ? 'दिवस' : language === 'hi' ? 'दिन' : 'days'}`,
-                  tone: 'moss',
-                },
-              ]}
-            />
-          )}
 
           {error && (
             <ErrorState

@@ -123,7 +123,7 @@ export const CommandCenter: React.FC = () => {
   const redLots = lots.filter((l) => l.risk_status === 'RED');
 
   return (
-    <div className="w-full space-y-4 p-4 sm:p-5">
+    <div className="mx-auto w-full max-w-[1440px] space-y-5 px-4 py-5 sm:px-6 lg:px-8">
       <Breadcrumbs items={[{ label: 'Network Operator', to: '/command' }, { label: 'Command Center' }]} />
 
       {/* Unified Obsidian Mission Control Bar (Header + Hairline Telemetry in One Surface) */}
@@ -160,36 +160,36 @@ export const CommandCenter: React.FC = () => {
 
         {overview && productRole === 'operator' && (
           <div className="grid grid-cols-2 divide-x divide-y divide-border/70 border-t border-border/70 bg-bg/35 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Lots</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-ink tabular-nums">{overview.counts.active_lots}</div>
+              <div className="mt-0.5 sz-num text-xl font-extrabold text-ink">{overview.counts.active_lots}</div>
             </div>
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Freshness Alerts</div>
-              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${(overview.counts.freshness_risk_alerts ?? redLots.length) > 0 ? 'text-brick' : 'text-moss'}`}>
+              <div className={`mt-0.5 sz-num text-xl font-extrabold ${(overview.counts.freshness_risk_alerts ?? redLots.length) > 0 ? 'text-brick' : 'text-moss'}`}>
                 {overview.counts.freshness_risk_alerts ?? redLots.length}
                 <span className="ml-1.5 font-sans text-[10px] font-normal text-ink-muted">Q10 red</span>
               </div>
             </div>
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Weather Warnings</div>
-              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${(overview.counts.weather_warnings ?? 0) > 0 ? 'text-ochre' : 'text-ink'}`}>
+              <div className={`mt-0.5 sz-num text-xl font-extrabold ${(overview.counts.weather_warnings ?? 0) > 0 ? 'text-ochre' : 'text-ink'}`}>
                 {overview.counts.weather_warnings ?? 0}
               </div>
             </div>
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Open Incidents</div>
-              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${overview.counts.open_incidents > 0 ? 'text-brick' : 'text-ink'}`}>
+              <div className={`mt-0.5 sz-num text-xl font-extrabold ${overview.counts.open_incidents > 0 ? 'text-brick' : 'text-ink'}`}>
                 {overview.counts.open_incidents}
               </div>
             </div>
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Storage Used</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-moss tabular-nums">{overview.counts.storage_utilization_pct}%</div>
+              <div className="mt-0.5 sz-num text-xl font-extrabold text-moss">{overview.counts.storage_utilization_pct}%</div>
             </div>
-            <div className="px-4 py-2.5">
+            <div className="px-4 py-3">
               <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-sky-400 tabular-nums">{overview.counts.active_trips}</div>
+              <div className="mt-0.5 sz-num text-xl font-extrabold text-sky-400">{overview.counts.active_trips}</div>
             </div>
           </div>
         )}
@@ -205,29 +205,29 @@ export const CommandCenter: React.FC = () => {
           <div className="grid grid-cols-2 divide-y divide-border/60 bg-bg/50 sm:grid-cols-6 sm:divide-x sm:divide-y-0">
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Watch (Amber)</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-ochre">{overview.counts.freshness_watch_lots ?? 0}</div>
+              <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.freshness_watch_lots ?? 0}</div>
             </div>
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Collections Pending</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-ochre">{overview.counts.pending_collections}</div>
+              <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.pending_collections}</div>
             </div>
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Consignments</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-ink">{overview.counts.active_consignments}</div>
+              <div className="mt-0.5 sz-num text-lg font-bold text-ink">{overview.counts.active_consignments}</div>
             </div>
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Storage Pending</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-ochre">{overview.counts.pending_storage_bookings}</div>
+              <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.pending_storage_bookings}</div>
             </div>
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Settlements Due</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-soil">
+              <div className="mt-0.5 sz-num text-lg font-bold text-soil">
                 ₹{overview.counts.pending_settlements_inr.toLocaleString('en-IN')}
               </div>
             </div>
             <div className="px-4 py-2.5">
               <div className="text-[11px] text-ink-muted">Open Buyer Demands</div>
-              <div className="mt-0.5 font-mono text-lg font-bold text-moss">{overview.counts.open_buyer_demands ?? 0}</div>
+              <div className="mt-0.5 sz-num text-lg font-bold text-moss">{overview.counts.open_buyer_demands ?? 0}</div>
             </div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-bg/40 px-4 py-2 text-[11px] text-ink-muted">
@@ -400,8 +400,8 @@ export const CommandCenter: React.FC = () => {
                             <div className="text-sm font-bold text-ink group-hover:text-moss">
                               {lot.farmer_name}
                             </div>
-                            <div className="text-[11px] font-medium capitalize text-ink-muted">
-                              {lot.crop} · {lot.quantity_q}q · <span className="font-mono">{lot.lot_id}</span>
+                            <div className="text-[11px] font-medium text-ink-muted">
+                              <span className="capitalize">{lot.crop}</span> · <span className="sz-num">{lot.quantity_q} q</span> · <span className="font-mono">{lot.lot_id}</span>
                             </div>
                           </div>
                         </div>

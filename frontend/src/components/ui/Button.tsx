@@ -46,7 +46,7 @@ export const Button: React.FC<ButtonProps> = ({
     type={type}
     disabled={disabled || loading}
     aria-busy={loading || undefined}
-    className={`inline-flex items-center justify-center gap-2 rounded-sm font-semibold leading-snug transition-all duration-150 disabled:cursor-not-allowed ${
+    className={`inline-flex items-center justify-center gap-2 rounded-[12px] font-semibold leading-snug transition-all duration-150 disabled:cursor-not-allowed ${
       SIZE_CLASSES[size]
     } ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
     {...rest}

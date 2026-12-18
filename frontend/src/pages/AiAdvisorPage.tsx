@@ -1,17 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Breadcrumbs, Button, Card, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, EmptyState, PageHeader, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 
 const QUICK_QUESTIONS = [
-  { type: 'attention_first', label: 'Which lots need attention first?' },
-  { type: 'suitable_buyer', label: 'Which buyer is suitable for this lot?' },
-  { type: 'sell_or_store', label: 'Should the farmer sell or store?' },
-  { type: 'share_vehicle', label: 'Can nearby farmers share a vehicle?' },
-  { type: 'highway_closure', label: 'What happens if the highway closes?' },
-  { type: 'compatible_storage', label: 'Which storage facilities are compatible?' },
-  { type: 'surplus_recovery', label: 'What recovery options exist for surplus?' },
+  { type: 'attention_first', label: 'Which lot needs attention first?' },
+  { type: 'suitable_buyer', label: 'Best buyer right now?' },
+  { type: 'sell_or_store', label: 'Sell today or store?' },
+  { type: 'share_vehicle', label: 'Share a truck?' },
+  { type: 'compatible_storage', label: 'Safe cold storage nearby?' },
+  { type: 'surplus_recovery', label: 'Rescue options?' },
 ];
 
 export const AiAdvisorPage: React.FC = () => {
@@ -57,174 +56,208 @@ export const AiAdvisorPage: React.FC = () => {
   }, [lots, selectedLotId, ask]);
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Explainable AI Decision Support' }]} />
+    <div className="sz-shell">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Ask Advisor' }]} />
       <PageHeader
-        title="Explainable AI Decision Support"
-        subtitle="Grounded recommendations composed from Q10 biology, Market Matcher, Storage Advisor, Pooling Planner, Weather, and What-If engines."
+        eyebrow="Post-Harvest Advisor"
+        title="Ask ShelfZero"
+        subtitle="Clear answers grounded in freshness, market prices, storage safety, and shared trucks."
       />
 
       {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick">
+        <div className="rounded-[14px] bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
 
-      <Card title="Ask a Post-Harvest Decision Question">
-        <div className="flex flex-wrap gap-2">
+      {/* CLEAN SINGLE PROMPT BAR */}
+      <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75 sm:p-6">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            void ask(undefined, question);
+          }}
+          className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+        >
+          <select
+            aria-label="Select lot context"
+            value={selectedLotId}
+            onChange={(e) => setSelectedLotId(e.target.value)}
+            className="min-h-[46px] rounded-[12px] border border-border bg-bg px-3 text-sm font-semibold text-ink sm:w-64"
+          >
+            <option value="">All open batches</option>
+            {lots.map((l) => (
+              <option key={l.lot_id} value={l.lot_id}>
+                {l.lot_id} · {l.crop} ({l.quantity_q}q)
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            value={question}
+            onChange={(e) => setQuestion(e.target.value)}
+            placeholder="Ask in English, Marathi, or Hindi..."
+            className="min-h-[46px] flex-1 rounded-[12px] border border-border bg-bg px-4 text-sm text-ink"
+          />
+          <Button type="submit" variant="primary" disabled={busy} className="min-h-[46px] px-5">
+            {busy ? 'Thinking...' : 'Ask'}
+          </Button>
+        </form>
+
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {QUICK_QUESTIONS.map((q) => (
             <button
               key={q.type}
               type="button"
               disabled={busy}
               onClick={() => void ask(q.type, q.label)}
-              className="rounded-full border border-border bg-bg px-3.5 py-1.5 text-xs font-bold text-ink hover:border-moss hover:bg-moss-tint"
+              className="rounded-full border border-border/80 bg-bg/70 px-3 py-1 text-xs font-semibold text-ink-muted transition-colors hover:border-moss hover:bg-moss-tint/50 hover:text-ink"
             >
               {q.label}
             </button>
           ))}
         </div>
+      </section>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(undefined, question);
-          }}
-          className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-end"
-        >
-          <label className="block sm:w-64">
-            <span className="text-xs font-bold text-ink-muted">Lot Context (Optional)</span>
-            <select
-              value={selectedLotId}
-              onChange={(e) => setSelectedLotId(e.target.value)}
-              className="mt-1 block min-h-[42px] w-full rounded border border-border bg-bg px-3 text-sm text-ink"
-            >
-              <option value="">Auto-select highest FEFO risk lot</option>
-              {lots.map((l) => (
-                <option key={l.lot_id} value={l.lot_id}>
-                  {l.lot_id} • {l.crop} ({l.quantity_q}q)
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="block flex-1">
-            <span className="text-xs font-bold text-ink-muted">Custom Question (English / Marathi / Hindi)</span>
-            <input
-              type="text"
-              value={question}
-              onChange={(e) => setQuestion(e.target.value)}
-              placeholder="e.g. Should I sell LOT-DEMO-101 today or store in evaporative cooling?"
-              className="mt-1 block min-h-[42px] w-full rounded border border-border bg-bg px-3 text-sm text-ink"
-            />
-          </label>
-          <Button type="submit" disabled={busy}>
-            {busy ? 'Analyzing...' : 'Get Explainable Advice'}
-          </Button>
-        </form>
-      </Card>
-
+      {/* ONE FOCAL ANSWER STAGE */}
       {!answer ? (
         <EmptyState
-          title="Select a question above"
-          description="Every recommendation lists supporting evidence, live data sources, assumptions, uncertainty, and never auto-executes transactions without confirmation."
+          title="Ask a question above"
+          description="ShelfZero recommends clear actions backed by freshness, market, and transport checks."
         />
       ) : (
-        <Card title="Decision Support Explanation">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusPill
-                status={answer.question_type === 'unsupported_query' ? 'AMBER' : 'GREEN'}
-                label={`Type: ${answer.question_type}`}
-              />
-              <span className="text-xs font-semibold text-ink-muted">
-                {answer.model_disclosure}
-              </span>
-            </div>
+        <section className="space-y-5 rounded-[24px] bg-surface p-6 shadow-sm ring-1 ring-inset ring-moss/25 sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <StatusPill
+              status={answer.question_type === 'unsupported_query' ? 'AMBER' : 'GREEN'}
+              label="Advisor Recommendation"
+            />
+            <span className="text-xs text-ink-muted">You review &amp; confirm before any action runs</span>
+          </div>
 
-            <div className="rounded-sm border border-moss bg-moss-tint/30 p-4 text-base font-bold text-ink">
-              {answer.answer_summary}
-            </div>
-            {answer.reasoning && (
-              <p className="text-xs leading-relaxed text-ink-muted">
-                <strong className="text-ink">Reasoning:</strong> {answer.reasoning}
+          {(() => {
+            const raw = String(answer.answer_summary ?? '');
+            const isFefo = /^Priority FEFO order:/i.test(raw);
+            if (isFefo) {
+              const items = raw
+                .replace(/^Priority FEFO order:\s*/i, '')
+                .replace(/\.$/, '')
+                .split(/\s*;\s*/)
+                .map((chunk) => {
+                  const m = chunk.match(/^([A-Z0-9-]+)\s*\(([^,]+),\s*(RED|AMBER|GREEN),\s*est\.\s*([^)]+)\)/i);
+                  if (!m) return { lotId: '', crop: chunk, risk: 'GREEN', rsl: '' };
+                  return {
+                    lotId: m[1],
+                    crop: m[2].charAt(0).toUpperCase() + m[2].slice(1),
+                    risk: m[3].toUpperCase(),
+                    rsl: m[4].replace(/\s*RSL/i, ''),
+                  };
+                });
+              return (
+                <div className="space-y-4">
+                  <p className="font-heading text-xl font-extrabold leading-snug text-ink sm:text-2xl">
+                    Check and sell these harvests in priority order
+                  </p>
+                  <div className="grid gap-2.5 sm:grid-cols-3">
+                    {items.slice(0, 3).map((it, idx) => (
+                      <div
+                        key={it.lotId || idx}
+                        className={`rounded-[16px] p-4 ring-1 ring-inset ${
+                          it.risk === 'RED'
+                            ? 'bg-brick-tint/60 ring-brick/30'
+                            : it.risk === 'AMBER'
+                              ? 'bg-ochre-tint/55 ring-ochre/30'
+                              : 'bg-moss-tint/55 ring-moss/25'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                          <span>Priority #{idx + 1}</span>
+                          {it.lotId && <span className="font-mono">{it.lotId}</span>}
+                        </div>
+                        <div className="mt-1 font-heading text-lg font-extrabold text-ink">{it.crop}</div>
+                        {it.rsl && (
+                          <div className={`mt-0.5 text-xs font-bold ${it.risk === 'RED' ? 'text-brick' : it.risk === 'AMBER' ? 'text-ochre' : 'text-moss-dark'}`}>
+                            ~{it.rsl} fresh left · {it.risk === 'RED' ? 'Act First' : it.risk === 'AMBER' ? 'Watch' : 'Safe'}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            }
+            return (
+              <p className="font-heading text-xl font-extrabold leading-snug text-ink sm:text-2xl">
+                {raw}
               </p>
-            )}
+            );
+          })()}
 
-            <div className="grid gap-4 md:grid-cols-2">
-              <div className="rounded-sm border border-border bg-bg p-3.5">
-                <div className="mb-1.5 text-xs font-bold uppercase text-ink-muted">Supporting Evidence</div>
-                <ul className="list-disc space-y-1 pl-4 text-xs text-ink">
-                  {(answer.evidence ?? []).map((ev: string, i: number) => (
-                    <li key={i}>{ev}</li>
-                  ))}
-                </ul>
-              </div>
-              <div className="rounded-sm border border-border bg-bg p-3.5 space-y-2 text-xs">
-                <div>
-                  <span className="font-bold text-ink-muted">Data Sources:</span>{' '}
-                  {(answer.data_sources ?? []).join(' • ')}
-                </div>
-                <div>
-                  <span className="font-bold text-ink-muted">Assumptions:</span>{' '}
-                  {(answer.assumptions ?? []).join(' ')}
-                </div>
-                <div>
-                  <span className="font-bold text-ochre">Uncertainty:</span> {answer.uncertainty}
-                </div>
-              </div>
-            </div>
+          {answer.reasoning && (
+            <p className="text-sm leading-relaxed text-ink-muted">{answer.reasoning}</p>
+          )}
 
-            {Array.isArray(answer.alternatives) && answer.alternatives.length > 0 && (
-              <div className="rounded-sm border border-border bg-bg p-3 text-xs">
-                <div className="mb-1.5 font-bold uppercase text-ink-muted">Alternatives Evaluated</div>
-                <div className="flex flex-wrap gap-2">
-                  {answer.alternatives.map((alt: Record<string, any>, idx: number) =>
+          {answer.suggested_next_step && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 pt-4">
+              <div className="flex flex-wrap gap-2">
+                {Array.isArray(answer.alternatives) &&
+                  answer.alternatives.slice(0, 3).map((alt: Record<string, any>, idx: number) =>
                     alt.question_type ? (
                       <button
                         key={`${alt.question_type}-${idx}`}
                         type="button"
                         onClick={() => void ask(alt.question_type, alt.label)}
-                        className="rounded-full border border-border bg-surface px-3 py-1 font-semibold text-moss hover:border-moss"
+                        className="rounded-full border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-ink hover:border-moss"
                       >
                         {alt.label}
                       </button>
-                    ) : (
-                      <span key={idx} className="rounded border border-border bg-surface px-2.5 py-1 text-ink">
-                        {alt.title || alt.channel_name || alt.hub_name || alt.name || alt.target_name || alt.action || alt.label}
-                        {alt.net_realization_inr !== undefined ? ` (₹${Number(alt.net_realization_inr).toLocaleString('en-IN')})` : ''}
-                        {alt.estimated_net_inr !== undefined ? ` (₹${Number(alt.estimated_net_inr).toLocaleString('en-IN')})` : ''}
-                      </span>
-                    ),
+                    ) : null,
                   )}
-                </div>
               </div>
-            )}
 
-            {answer.suggested_next_step && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-surface p-3">
-                <span className="text-xs font-semibold text-ink-muted">
-                  Next step requires your explicit review &amp; confirmation:
-                </span>
-                <Link
-                  to={(() => {
-                    const targetLot = answer.suggested_next_step.lot_id || selectedLotId;
-                    const rt = answer.suggested_next_step.route || '/';
-                    if (targetLot && (rt === '/intelligence' || rt === '/passport')) {
-                      return `${rt}/${encodeURIComponent(targetLot)}`;
-                    }
-                    if (targetLot && rt === '/matching') {
-                      return `${rt}?lotId=${encodeURIComponent(targetLot)}`;
-                    }
-                    return rt;
-                  })()}
-                  className="inline-flex min-h-[38px] items-center rounded-full bg-moss px-4 text-xs font-bold text-surface hover:bg-[#1E4D2B]"
-                >
-                  {answer.suggested_next_step.label} →
-                </Link>
+              <Link
+                to={(() => {
+                  const targetLot = answer.suggested_next_step.lot_id || selectedLotId;
+                  const rt = answer.suggested_next_step.route || '/';
+                  if (targetLot && (rt === '/intelligence' || rt === '/passport')) {
+                    return `${rt}/${encodeURIComponent(targetLot)}`;
+                  }
+                  if (targetLot && rt === '/matching') {
+                    return `${rt}?lotId=${encodeURIComponent(targetLot)}`;
+                  }
+                  return rt;
+                })()}
+                className="inline-flex min-h-[44px] items-center rounded-[12px] bg-moss px-5 text-sm font-bold text-surface hover:bg-moss-dark"
+              >
+                {answer.suggested_next_step.label} →
+              </Link>
+            </div>
+          )}
+
+          <details className="rounded-[14px] bg-wash/75 p-4 text-xs">
+            <summary className="cursor-pointer font-bold text-moss-dark">
+              Evidence, Uncertainty &amp; Sources
+            </summary>
+            <div className="mt-3 space-y-2.5 text-ink-muted">
+              {(answer.evidence ?? []).length > 0 && (
+                <ul className="list-disc space-y-1 pl-4 text-ink">
+                  {(answer.evidence ?? []).map((ev: string, i: number) => (
+                    <li key={i}>{ev}</li>
+                  ))}
+                </ul>
+              )}
+              <div>
+                <strong className="text-ink">Sources:</strong> {(answer.data_sources ?? []).join(' • ')}
               </div>
-            )}
-          </div>
-        </Card>
+              {answer.uncertainty && (
+                <div>
+                  <strong className="text-ochre">Uncertainty:</strong> {answer.uncertainty}
+                </div>
+              )}
+              {answer.model_disclosure && <div>{answer.model_disclosure}</div>}
+            </div>
+          </details>
+        </section>
       )}
     </div>
   );

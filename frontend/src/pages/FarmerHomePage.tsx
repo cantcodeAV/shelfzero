@@ -610,9 +610,11 @@ export const FarmerHomePage: React.FC = () => {
   ];
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1360px] space-y-4 p-3 sm:space-y-5 sm:p-6">
+    <div data-no-translate="true" className="sz-shell">
       {/* A. FLAGSHIP EDITORIAL HARVEST HERO */}
-      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0D3820] via-[#134E2E] to-[#195E38] text-white shadow-md">
+      <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0B341D] via-[#124B2B] to-[#1A6339] text-white shadow-lg ring-1 ring-white/10">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 right-1/3 h-44 w-72 rounded-full bg-amber-300/10 blur-3xl" />
         <div className="grid grid-cols-1 items-stretch md:grid-cols-12">
           <div className="relative z-10 flex flex-col justify-between space-y-3.5 p-5 sm:space-y-5 sm:p-8 md:col-span-7 lg:col-span-8">
             <div className="space-y-2 sm:space-y-3">
@@ -653,14 +655,21 @@ export const FarmerHomePage: React.FC = () => {
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
                     {language === 'mr' ? 'आजचा उपलब्ध साठा' : language === 'hi' ? 'आज का उपलब्ध स्टॉक' : 'Today’s Open Stock'}
                   </div>
-                  <div className="mt-0.5 font-mono text-xl font-bold tabular-nums text-white sm:text-2xl">
-                    {fmtDigits(activeBatches.length, language)} {language === 'mr' ? 'बॅचेस' : language === 'hi' ? 'बैच' : 'batches'} ·{' '}
-                    {fmtDigits(openAvailQ.toFixed(1), language)} {t.quintalsUnit}
+                  <div className="mt-0.5 sz-num text-xl font-extrabold text-white sm:text-2xl">
+                    {fmtDigits(activeBatches.length, language)}{' '}
+                    {language === 'mr'
+                      ? 'बॅच'
+                      : language === 'hi'
+                        ? 'बैच'
+                        : activeBatches.length === 1
+                          ? 'batch'
+                          : 'batches'}{' '}
+                    · {fmtDigits(openAvailQ.toFixed(1), language)} {t.quintalsUnit}
                   </div>
                   {committedQtyQ > 0.05 && (
-                    <div className="mt-0.5 font-mono text-[11px] text-emerald-200/85">
-                      {fmtDigits(totalQtyQ.toFixed(1), language)}q {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'harvested'} ·{' '}
-                      {fmtDigits(committedQtyQ.toFixed(1), language)}q {language === 'mr' ? 'विकलेले/पाठवलेले' : language === 'hi' ? 'बिका/भेजा गया' : 'sold/in-progress'}
+                    <div className="mt-0.5 sz-num text-xs text-emerald-200/85">
+                      {fmtDigits(totalQtyQ.toFixed(1), language)} q {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'harvested'} ·{' '}
+                      {fmtDigits(committedQtyQ.toFixed(1), language)} q {language === 'mr' ? 'विकलेले/पाठवलेले' : language === 'hi' ? 'बिका/भेजा गया' : 'sold/in-progress'}
                     </div>
                   )}
                 </div>
@@ -669,7 +678,7 @@ export const FarmerHomePage: React.FC = () => {
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
                       {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Net Return'}
                     </div>
-                    <div className="mt-0.5 font-mono text-xl font-bold tabular-nums text-amber-300 sm:text-2xl">
+                    <div className="mt-0.5 sz-num text-xl font-extrabold text-amber-300 sm:text-2xl">
                       ₹{fmtDigits(Math.round(totalEstInr).toLocaleString('en-IN'), language)}
                     </div>
                   </div>
@@ -683,7 +692,7 @@ export const FarmerHomePage: React.FC = () => {
                     <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
                       {language === 'mr' ? 'पेमेंट्स' : language === 'hi' ? 'भुगतान स्थिति' : 'Settlements'}
                     </div>
-                    <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-white sm:text-lg">
+                    <div className="mt-0.5 sz-num text-lg font-bold text-white sm:text-xl">
                       {language === 'mr' ? 'जमा' : language === 'hi' ? 'प्राप्त' : 'Paid'} ₹{fmtDigits(Math.round(paidPayoutInr).toLocaleString('en-IN'), language)}
                       {pendingPayoutInr > 0 && (
                         <span className="ml-2 text-amber-300">
@@ -1356,7 +1365,7 @@ export const FarmerHomePage: React.FC = () => {
                                 <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                                   {t.colEstValue}
                                 </div>
-                                <div className="font-mono text-xl font-extrabold text-moss">
+                                <div className="sz-num text-2xl font-extrabold text-moss">
                                   ₹{fmtDigits(openEstNetInr(spotlightLot).toLocaleString('en-IN'), language)}
                                 </div>
                               </div>
@@ -1462,10 +1471,10 @@ export const FarmerHomePage: React.FC = () => {
                                   label={`${Math.round(lot.effective_rsl_hours)} ${t.hrsLeft}`}
                                 />
                                 <div className="text-right tabular-nums">
-                                  <div className="text-[11px] font-semibold text-ink-muted">
+                                  <div className="text-xs font-semibold text-ink-muted">
                                     {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft}
                                   </div>
-                                  <div className="font-mono text-base font-bold text-moss">
+                                  <div className="sz-num text-lg font-extrabold text-moss">
                                     ₹{fmtDigits(openEstNetInr(lot).toLocaleString('en-IN'), language)}
                                   </div>
                                 </div>

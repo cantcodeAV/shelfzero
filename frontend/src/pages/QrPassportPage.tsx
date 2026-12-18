@@ -129,7 +129,7 @@ export const QrPassportPage: React.FC = () => {
   const totalStages = journey?.stages.length ?? 10;
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+    <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs
         items={[
           { label: isFarmerView ? t.navHome : 'Workspace', to: isFarmerView ? '/farmer' : '/' },
@@ -246,8 +246,8 @@ export const QrPassportPage: React.FC = () => {
                 </div>
                 <div className="p-3.5">
                   <div className="text-xs text-ink-muted">{language === 'mr' ? 'पीक व दर्जा' : language === 'hi' ? 'फसल व ग्रेड' : 'Crop & Grade'}</div>
-                  <div className="mt-0.5 text-sm font-bold capitalize text-ink">
-                    {passport.crop} · {passport.quantity_q}q ({passport.grade})
+                  <div className="mt-0.5 text-sm font-bold text-ink">
+                    <span className="capitalize">{passport.crop}</span> · <span className="sz-num">{passport.quantity_q} q</span> ({passport.grade})
                   </div>
                 </div>
                 <div className="p-3.5">
@@ -285,8 +285,8 @@ export const QrPassportPage: React.FC = () => {
               <span className="mt-2.5 text-sm font-bold text-ink">
                 {passport.farmer_name}
               </span>
-              <span className="text-xs capitalize text-ink-muted">
-                {passport.crop} · {passport.quantity_q}q
+              <span className="text-xs text-ink-muted">
+                <span className="capitalize">{passport.crop}</span> · <span className="sz-num">{passport.quantity_q} q</span>
               </span>
               <a
                 href={`/public/verify/${encodeURIComponent(passport.lot_id)}`}
@@ -701,19 +701,19 @@ export const QrPassportPage: React.FC = () => {
                 </div>
                 <div className="mt-2 flex justify-between text-sm">
                   <span className="text-ink-muted">Usual selling:</span>
-                  <span className="tabular-nums text-ink">
+                  <span className="sz-num text-ink">
                     ₹{lot.baseline_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
                 <div className="mt-1 flex justify-between text-sm">
                   <span className="text-ink">With ShelfZero:</span>
-                  <span className="tabular-nums font-bold text-ink">
+                  <span className="sz-num font-bold text-ink">
                     ₹{lot.shelfzero_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
                 <div className="mt-2.5 flex justify-between border-t border-moss/25 pt-2 font-bold text-moss-dark">
                   <span>Extra earned:</span>
-                  <span className="tabular-nums">
+                  <span className="sz-num">
                     +₹{Math.max(0, lot.shelfzero_net_inr - lot.baseline_net_inr).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
                   </span>
                 </div>
