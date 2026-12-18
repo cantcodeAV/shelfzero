@@ -251,7 +251,7 @@ export const BuyerPortalPage: React.FC = () => {
   }
 
   return (
-    <div className="w-full space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="sz-shell">
       <Breadcrumbs
         items={[
           { label: 'Commercial Buyer', to: '/buyer' },
@@ -286,35 +286,63 @@ export const BuyerPortalPage: React.FC = () => {
         />
       )}
 
-      {/* Hairline Commercial Procurement Telemetry Bar */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
-        <div className="px-4 py-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Supply Lots</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">{availableConsignments.length}</div>
-          <div className="text-[11px] text-ink-muted">
-            {availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)} q ready to bid
+      {/* Commercial Procurement Hero Strip + Hairline Telemetry Bar */}
+      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0E3621] px-6 py-5 text-white">
+          <img
+            src="/images/wholesale-buyer-crates.jpg"
+            alt="Heirloom red tomatoes, purple Nashik onions, and golden potatoes in procurement crates"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-65 sm:w-2/3"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2B1A] via-[#0E3621]/92 to-[#0E3621]/25" />
+          <div className="relative z-10 max-w-xl">
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+              Verified Nashik Corridor Supply
+            </div>
+            <div className="mt-0.5 sz-editorial-title text-xl font-bold tracking-tight sm:text-2xl">
+              {authSession?.farmer_name ?? buyerProfile?.name ?? 'Commercial Procurement Desk'}
+            </div>
+            <p className="mt-0.5 text-xs text-emerald-100/90">
+              Inspect pooled FPO consignments, post custom contract requirements, and verify digital quality passports.
+            </p>
+          </div>
+          <Link
+            to="/matching"
+            className="relative z-10 inline-flex min-h-[38px] items-center rounded-full border border-white/25 bg-black/25 px-4 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#0E3621]"
+          >
+            Open Supply Matcher →
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-4 sm:divide-y-0">
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Supply Lots</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-moss">{availableConsignments.length}</div>
+            <div className="text-[11px] text-ink-muted">
+              {availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)} q ready to bid
+            </div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Open Requirements</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
+              {demands.filter((d) => d.status === 'OPEN').length}
+            </div>
+            <div className="text-[11px] text-ink-muted">Direct contract specs</div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Orders</div>
+            <div className={`mt-1 sz-num text-2xl font-extrabold ${openOrders.length > 0 ? 'text-ochre' : 'text-ink'}`}>
+              {openOrders.length}
+            </div>
+            <div className="text-[11px] text-ink-muted">Pending acceptance / delivery</div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Confirmed Receipts</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-moss">{completedOrders.length}</div>
+            <div className="text-[11px] text-ink-muted">Completed settlements linked</div>
           </div>
         </div>
-        <div className="px-4 py-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Open Requirements</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">
-            {demands.filter((d) => d.status === 'OPEN').length}
-          </div>
-          <div className="text-[11px] text-ink-muted">Direct contract specs</div>
-        </div>
-        <div className="px-4 py-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Orders</div>
-          <div className={`mt-0.5 font-mono text-xl font-bold tabular-nums ${openOrders.length > 0 ? 'text-ochre' : 'text-ink'}`}>
-            {openOrders.length}
-          </div>
-          <div className="text-[11px] text-ink-muted">Pending acceptance / delivery</div>
-        </div>
-        <div className="px-4 py-3.5">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Confirmed Receipts</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">{completedOrders.length}</div>
-          <div className="text-[11px] text-ink-muted">Completed settlements linked</div>
-        </div>
-      </div>
+      </section>
 
       <Tabs
         variant="underline"
@@ -368,11 +396,35 @@ export const BuyerPortalPage: React.FC = () => {
           </div>
 
           {filteredConsignments.length === 0 ? (
-            <div className="rounded-[18px] bg-wash p-6">
-              <div className="text-base font-bold text-ink">No open consignments match this filter right now</div>
-              <p className="mt-1 text-xs text-ink-muted">
-                Post your direct specification on the right Demand Bench so Nashik corridor FPOs aggregate matching lots, or explore verified individual batches in Supply Matcher.
-              </p>
+            <div className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+              <div className="grid grid-cols-1 items-center sm:grid-cols-12">
+                <div className="relative h-44 w-full overflow-hidden bg-soil-tint sm:col-span-5 sm:h-full">
+                  <img
+                    src="/images/wholesale-buyer-crates.jpg"
+                    alt="Fresh heirloom tomatoes, purple onions, and golden potatoes in procurement crates"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+                <div className="space-y-2.5 p-6 sm:col-span-7">
+                  <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-moss-dark">
+                    Direct FPO Sourcing
+                  </div>
+                  <div className="font-heading text-lg font-extrabold text-ink">
+                    No open pooled lots in this filter right now
+                  </div>
+                  <p className="text-xs leading-relaxed text-ink-muted">
+                    Post your crop specification on the Demand Bench so Nashik FPO collectives aggregate graded lots for you, or browse individual ready batches in Supply Matcher.
+                  </p>
+                  <div className="pt-1">
+                    <Link
+                      to="/matching"
+                      className="inline-flex min-h-[38px] items-center rounded-full bg-moss px-4 text-xs font-bold text-surface transition-colors hover:bg-moss-dark"
+                    >
+                      Explore Individual Batches →
+                    </Link>
+                  </div>
+                </div>
+              </div>
             </div>
           ) : supplyViewMode === 'table' ? (
             <DataTable
@@ -399,7 +451,7 @@ export const BuyerPortalPage: React.FC = () => {
                   align: 'right',
                   sortValue: (c) => c.remaining_qty_q ?? c.total_qty_q,
                   render: (c) => (
-                    <span className="font-mono font-bold tabular-nums text-moss">
+                    <span className="sz-num font-bold text-moss">
                       {c.remaining_qty_q ?? c.total_qty_q} q
                     </span>
                   ),
@@ -466,7 +518,7 @@ export const BuyerPortalPage: React.FC = () => {
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <h3 className="font-heading text-lg font-bold text-ink">
-                                {friendlyCrop(con.crop)} · <span className="font-mono">{remQ} q</span>
+                                {friendlyCrop(con.crop)} · <span className="sz-num">{remQ} q</span>
                               </h3>
                               <StatusPill
                                 status={con.status === 'READY_FOR_BUYER' ? 'GREEN' : 'AMBER'}
@@ -546,11 +598,10 @@ export const BuyerPortalPage: React.FC = () => {
                     <CropVisual crop={ord.crop} size="sm" />
                     <div>
                       <div className="text-sm font-bold text-ink">
-                        {friendlyCrop(ord.crop)} · <span className="font-mono">{ord.agreed_qty_q} q</span> @ ₹
-                        {ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q
+                        {friendlyCrop(ord.crop)} · <span className="sz-num">{ord.agreed_qty_q} q @ ₹{ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q</span>
                       </div>
-                      <div className="font-mono text-[11px] text-ink-muted">
-                        {ord.order_id} · Value ₹{(ord.agreed_qty_q * ord.agreed_rate_inr_q).toLocaleString('en-IN')}
+                      <div className="text-[11px] text-ink-muted">
+                        <span className="font-mono">{ord.order_id}</span> · <span className="sz-num">Value ₹{(ord.agreed_qty_q * ord.agreed_rate_inr_q).toLocaleString('en-IN')}</span>
                       </div>
                     </div>
                   </div>
@@ -669,7 +720,7 @@ export const BuyerPortalPage: React.FC = () => {
                         />
                       </div>
                       <p className="mt-0.5 text-xs text-ink-muted">
-                        {friendlyPlace(d.destination_id)} · {d.needed_by} · {friendlyDateTime(d.created_at)}
+                        {friendlyPlace(d.destination_id)} · Needed by {d.needed_by.includes('T') ? friendlyDateTime(d.needed_by) : d.needed_by}
                       </p>
                     </div>
                     {d.status === 'OPEN' && (

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Breadcrumbs, Button, Card, ConfirmationDialog, CropVisual, EmptyState, ErrorState, MetricStrip, PageHeader, Select, SkeletonCard, StatusPill, Tabs } from '../../components/ui';
+import { Breadcrumbs, Button, Card, ConfirmationDialog, CropVisual, EmptyState, ErrorState, PageHeader, Select, SkeletonCard, StatusPill, Tabs } from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, TransporterInfo } from '../../types/shelfzero';
@@ -59,7 +59,7 @@ export const TransporterBookingsPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'Bookings & Delivery' }]} />
       <PageHeader
         title="Bookings & Delivery"
@@ -94,15 +94,32 @@ export const TransporterBookingsPage: React.FC = () => {
 
       {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
-      <MetricStrip
-        columns={4}
-        items={[
-          { label: 'New Requests', value: bookings.filter((b) => b.status === 'REQUESTED').length, sublabel: 'Awaiting driver acceptance', tone: bookings.some((b) => b.status === 'REQUESTED') ? 'ochre' : 'default' },
-          { label: 'Booked', value: bookings.filter((b) => b.status === 'BOOKED').length, sublabel: 'Ready for pickup' },
-          { label: 'In Transit', value: bookings.filter((b) => b.status === 'IN_TRANSIT').length, sublabel: 'On road to mandi/hub', tone: 'info' },
-          { label: 'Delivered', value: bookings.filter((b) => b.status === 'DELIVERED').length, sublabel: 'Completed drops', tone: 'moss' },
-        ]}
-      />
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">New Requests</div>
+          <div className={`mt-1 sz-num text-2xl font-extrabold ${bookings.some((b) => b.status === 'REQUESTED') ? 'text-ochre' : 'text-ink'}`}>
+            {bookings.filter((b) => b.status === 'REQUESTED').length}
+          </div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
+            {bookings.filter((b) => b.status === 'BOOKED').length}
+          </div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">In Transit</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-sky-700">
+            {bookings.filter((b) => b.status === 'IN_TRANSIT').length}
+          </div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Delivered</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">
+            {bookings.filter((b) => b.status === 'DELIVERED').length}
+          </div>
+        </div>
+      </div>
 
       <Tabs
         variant="segmented"
@@ -143,8 +160,8 @@ export const TransporterBookingsPage: React.FC = () => {
                   <CropVisual crop={b.crop} size="sm" />
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-heading text-base font-bold capitalize text-ink">
-                        {b.crop} · {b.quantity_q} q
+                      <span className="font-heading text-base font-bold text-ink">
+                        <span className="capitalize">{b.crop}</span> · <span className="sz-num">{b.quantity_q} q</span>
                       </span>
                       <StatusPill
                         status={

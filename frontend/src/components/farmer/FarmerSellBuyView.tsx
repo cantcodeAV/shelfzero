@@ -1,9 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MyActivity } from './MyActivity';
 import { MarketRiskCard } from '../ml/MarketRiskCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { Breadcrumbs, CropVisual, ErrorState, PageHeader, Tabs, ToastBanner } from '../ui';
+import { Breadcrumbs, CropVisual, ErrorState, Tabs, ToastBanner } from '../ui';
 import { Icon } from '../ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
@@ -88,6 +88,7 @@ export const FarmerSellBuyView: React.FC = () => {
   const [loadingQuotes, setLoadingQuotes] = useState<boolean>(true);
   const [savingPlan, setSavingPlan] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const autoPickedOpenRef = useRef<boolean>(false);
 
   useEffect(() => {
     shelfZeroApi
@@ -96,9 +97,20 @@ export const FarmerSellBuyView: React.FC = () => {
         const m: Record<string, InventoryLotRecord> = {};
         for (const r of list) m[r.lot_id] = r;
         setInvLotsMap(m);
+        if (!paramBatch && !autoPickedOpenRef.current && myBatches.length > 0) {
+          autoPickedOpenRef.current = true;
+          const openBatch = myBatches.find((b) => {
+            const rec = m[b.lot_id];
+            return (rec ? rec.available_qty_q : b.quantity_q) > 0.05;
+          });
+          if (openBatch) {
+            setSelectedLotId(openBatch.lot_id);
+            setCrop(openBatch.crop);
+          }
+        }
       })
       .catch(() => undefined);
-  }, [lots, activityRefreshKey]);
+  }, [lots, activityRefreshKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selectedBatch = useMemo(
     () => myBatches.find((b) => b.lot_id === selectedLotId) ?? null,
@@ -367,25 +379,35 @@ export const FarmerSellBuyView: React.FC = () => {
   };
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+    <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.sellBuyTitle }]} />
 
-      {/* Header */}
-      <PageHeader
-        eyebrow={language === 'mr' ? 'विक्री आणि भाव' : language === 'hi' ? 'बिक्री और मंडी भाव' : 'Market & Sales'}
-        title={t.sellBuyTitle}
-        subtitle={t.sellBuySubtitle}
-        action={
-          <button
-            type="button"
-            onClick={handleReadSummary}
-            className="inline-flex min-h-[44px] items-center gap-2 rounded-[10px] border border-border bg-surface px-4 py-2 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-moss hover:bg-moss-tint/40"
-          >
-            <Icon name="speaker" className="h-4 w-4 text-moss" />
-            <span>{t.readAloud}</span>
-          </button>
-        }
-      />
+      {/* Editorial Market Corridor Banner */}
+      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
+        <img
+          src="/images/mandi-market-corridor.jpg"
+          alt="Morning Maharashtra agricultural wholesale market with fresh tomato, onion, and potato crates"
+          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-3/5"
+        />
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/93 to-[#103922]/30" />
+        <div className="relative z-10 max-w-xl">
+          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            {language === 'mr' ? 'विक्री आणि भाव' : language === 'hi' ? 'बिक्री और मंडी भाव' : 'Market & Sales'}
+          </div>
+          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold tracking-tight sm:text-3xl">
+            {t.sellBuyTitle}
+          </h1>
+          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.sellBuySubtitle}</p>
+        </div>
+        <button
+          type="button"
+          onClick={handleReadSummary}
+          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922]"
+        >
+          <Icon name="speaker" className="h-4 w-4" />
+          <span>{t.readAloud}</span>
+        </button>
+      </div>
 
       {/* COMPACT BATCH SELECTOR BAR */}
       <section className="rounded-[18px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75 sm:p-5">
@@ -493,7 +515,7 @@ export const FarmerSellBuyView: React.FC = () => {
           <section className="rounded-[18px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-heading text-base font-bold tracking-tight text-ink sm:text-lg">
-                {t.step2ChooseBuyerTitle}
+                {t.step2ChooseBuyerTitle.replace(/^[0-9२]+\.\s*/, '')}
               </h2>
 
               <Tabs
@@ -542,8 +564,8 @@ export const FarmerSellBuyView: React.FC = () => {
                         </div>
                         <div className="flex items-center justify-between gap-3 sm:justify-end">
                           <div className="text-right tabular-nums">
-                            <span className="font-mono text-lg font-extrabold text-moss-dark">
-                              ₹{fmtDigits(offer, language)}
+                            <span className="sz-num text-lg font-extrabold text-moss-dark">
+                              ₹{fmtDigits(offer.toLocaleString('en-IN'), language)}
                             </span>
                             <span className="ml-1 text-xs text-ink-muted">{t.perQuintal}</span>
                           </div>
@@ -608,7 +630,7 @@ export const FarmerSellBuyView: React.FC = () => {
 
                           <div className="flex items-center justify-between gap-4 sm:justify-end">
                             <div className="text-right tabular-nums">
-                              <div className="font-mono text-lg font-extrabold text-moss-dark">
+                              <div className="sz-num text-lg font-extrabold text-moss-dark">
                                 ₹{fmtDigits(Math.round(q.modal_price_inr_q).toLocaleString('en-IN'), language)}
                                 <span className="ml-1 font-sans text-xs font-medium text-ink-muted">
                                   {t.perQuintal}
@@ -702,8 +724,8 @@ export const FarmerSellBuyView: React.FC = () => {
                           </div>
                           <div className="flex items-center justify-between gap-4 sm:justify-end">
                             <div className="text-right tabular-nums">
-                              <div className="font-mono text-lg font-extrabold text-moss-dark">
-                                ₹{fmtDigits(offerPrice, language)}
+                              <div className="sz-num text-lg font-extrabold text-moss-dark">
+                                ₹{fmtDigits(offerPrice.toLocaleString('en-IN'), language)}
                                 <span className="ml-1 font-sans text-xs font-medium text-ink-muted">
                                   {t.perQuintal}
                                 </span>
@@ -761,7 +783,7 @@ export const FarmerSellBuyView: React.FC = () => {
               <section className="rounded-[18px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75 sm:p-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h2 className="font-heading text-base font-bold tracking-tight text-ink sm:text-lg">
-                    {t.step3CompareTitle} ({fmtDigits(holdDays, language)}d)
+                    {t.step3CompareTitle.replace(/^3\.\s*/, '')} ({fmtDigits(holdDays, language)}d)
                   </h2>
                   <div className="flex flex-wrap items-center gap-2.5">
                     <label className="flex items-center gap-1.5 text-xs font-semibold text-ink">
@@ -778,7 +800,7 @@ export const FarmerSellBuyView: React.FC = () => {
                         ))}
                       </select>
                     </label>
-                    <span className="rounded-full bg-moss-tint px-2.5 py-1 font-mono text-xs font-bold text-moss-dark tabular-nums">
+                    <span className="rounded-full bg-moss-tint px-2.5 py-1 sz-num text-xs font-bold text-moss-dark">
                       {diff >= 0 ? '+' : '-'}₹{fmtDigits(Math.abs(diff).toLocaleString('en-IN'), language)}
                     </span>
                   </div>
@@ -796,7 +818,7 @@ export const FarmerSellBuyView: React.FC = () => {
                           </span>
                         )}
                       </span>
-                      <span className="font-mono text-sm font-extrabold text-moss-dark tabular-nums">
+                      <span className="sz-num text-sm font-extrabold text-moss-dark">
                         ₹{fmtDigits(sellNet.toLocaleString('en-IN'), language)}
                       </span>
                     </div>
@@ -822,7 +844,7 @@ export const FarmerSellBuyView: React.FC = () => {
                           </span>
                         )}
                       </span>
-                      <span className={`font-mono text-sm font-extrabold tabular-nums ${storeBlocked || storeNet <= 0 ? 'text-brick' : 'text-moss-dark'}`}>
+                      <span className={`sz-num text-sm font-extrabold ${storeBlocked || storeNet <= 0 ? 'text-brick' : 'text-moss-dark'}`}>
                         ₹{fmtDigits(storeNet.toLocaleString('en-IN'), language)}
                       </span>
                     </div>
@@ -884,8 +906,8 @@ export const FarmerSellBuyView: React.FC = () => {
                 </h3>
                 <div className="mt-1 text-xs text-ink-muted">
                   {selectedBuyer?.buyer_name ?? '—'} ·{' '}
-                  <strong className="font-mono text-ink">
-                    ₹{fmtDigits(Math.round(buyerRatePerQ), language)} {t.perQuintal}
+                  <strong className="sz-num text-ink">
+                    ₹{fmtDigits(Math.round(buyerRatePerQ).toLocaleString('en-IN'), language)} {t.perQuintal}
                   </strong>
                 </div>
 
@@ -895,19 +917,19 @@ export const FarmerSellBuyView: React.FC = () => {
                     <dt className="text-ink-muted">
                       {language === 'mr' ? 'अंदाजे एकूण किंमत' : language === 'hi' ? 'अनुमानित कुल मूल्य' : 'Gross Quote'}
                     </dt>
-                    <dd className="font-mono font-bold text-ink">
+                    <dd className="sz-num font-bold text-ink">
                       ₹{fmtDigits(gQuote.toLocaleString('en-IN'), language)}
                     </dd>
                   </div>
                   <div className="flex justify-between">
                     <dt className="text-ink-muted">{t.transportCostLabel}</dt>
-                    <dd className="font-mono text-ink-muted">
+                    <dd className="sz-num text-ink-muted">
                       −₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}
                     </dd>
                   </div>
                   <div className="flex justify-between pt-1">
                     <dt className="font-bold text-ink">{t.sellNowCol} ({t.netLabel})</dt>
-                    <dd className="font-mono text-base font-extrabold text-moss-dark">
+                    <dd className="sz-num text-lg font-extrabold text-moss-dark">
                       ₹{fmtDigits(sellNowNet.toLocaleString('en-IN'), language)}
                     </dd>
                   </div>
@@ -915,7 +937,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     <dt className="text-ink-muted">
                       {t.storeThenSellCol} ({fmtDigits(holdDays, language)}d, −₹{fmtDigits(estStorageCost.toLocaleString('en-IN'), language)})
                     </dt>
-                    <dd className={`font-mono font-bold ${storeBlocked ? 'text-brick' : 'text-ink'}`}>
+                    <dd className={`sz-num font-bold ${storeBlocked ? 'text-brick' : 'text-ink'}`}>
                       ₹{fmtDigits(storeNet.toLocaleString('en-IN'), language)}
                     </dd>
                   </div>

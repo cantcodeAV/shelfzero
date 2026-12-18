@@ -55,7 +55,7 @@ export const Tabs: React.FC<TabsProps> = ({
       aria-label={ariaLabel}
       className={
         variant === 'segmented'
-          ? `inline-flex max-w-full flex-wrap gap-1 rounded-md border border-border bg-soil-tint/70 p-1 ${className}`
+          ? `inline-flex max-w-full flex-wrap gap-1 rounded-[14px] border border-border/75 bg-wash/80 p-1 ${className}`
           : `flex max-w-full flex-wrap gap-1 border-b border-border/80 ${className}`
       }
     >
@@ -84,7 +84,7 @@ export const Tabs: React.FC<TabsProps> = ({
             disabled={item.disabled}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             onClick={() => !item.disabled && onChange(item.id)}
-            className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-sm px-3.5 py-2 text-xs font-semibold transition-colors sm:text-sm disabled:cursor-not-allowed disabled:opacity-50 ${tabCls}`}
+            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[10px] px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-[13px] disabled:cursor-not-allowed disabled:opacity-50 ${tabCls}`}
           >
             <span className="break-words text-center">{item.label}</span>
             {item.badge !== undefined && (

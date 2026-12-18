@@ -8,7 +8,6 @@ import {
   CropVisual,
   EmptyState,
   ErrorState,
-  MetricStrip,
   PageHeader,
   SegmentedControl,
   Select,
@@ -109,7 +108,7 @@ export const StorageBookingsPage: React.FC = () => {
   const visibleWfBookings = wfBookings.filter((wb) => matchesFilter(wb.status));
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Storage Facility', to: '/store/details' }, { label: 'Storage Bookings' }]} />
       <PageHeader
         title="Storage Bookings"
@@ -139,14 +138,20 @@ export const StorageBookingsPage: React.FC = () => {
         }
       />
 
-      <MetricStrip
-        columns={3}
-        items={[
-          { label: 'Pending Requests', value: pendingReqCount, sublabel: 'Awaiting intake decision', tone: pendingReqCount > 0 ? 'ochre' : 'default' },
-          { label: 'Booked / Stored', value: activeStoredCount, sublabel: 'Active reservations & intake', tone: 'moss' },
-          { label: 'Active Space Load', value: `${usedLoadQ.toFixed(1)} / ${totalCapQ.toFixed(1)} q`, sublabel: 'Occupied + Reserved capacity' },
-        ]}
-      />
+      <div className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pending Requests</div>
+          <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked / Stored</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{activeStoredCount}</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Space Load</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{usedLoadQ.toFixed(1)} / {totalCapQ.toFixed(1)} q</div>
+        </div>
+      </div>
 
       <SegmentedControl
         ariaLabel="Filter storage bookings by status"
@@ -188,8 +193,8 @@ export const StorageBookingsPage: React.FC = () => {
                     <CropVisual crop={b.crop} size="sm" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-heading text-base font-bold capitalize text-ink">
-                          {b.crop} · {b.quantity_q} q
+                        <span className="font-heading text-base font-bold text-ink">
+                          <span className="capitalize">{b.crop}</span> · <span className="sz-num">{b.quantity_q} q</span>
                         </span>
                         <StatusPill
                           status={
@@ -267,8 +272,8 @@ export const StorageBookingsPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-heading text-base font-bold capitalize text-ink">
-                      {wb.booking_id} · {wb.crop} · {wb.requested_qty_q} q
+                    <span className="font-heading text-base font-bold text-ink">
+                      <span className="font-mono">{wb.booking_id}</span> · <span className="capitalize">{wb.crop}</span> · <span className="sz-num">{wb.requested_qty_q} q</span>
                     </span>
                     <StatusPill
                       status={

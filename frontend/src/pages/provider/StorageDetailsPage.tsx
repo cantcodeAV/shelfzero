@@ -128,7 +128,7 @@ export const StorageDetailsPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Storage Facility', to: '/store/details' }, { label: 'Capacity & Rates' }]} />
       <PageHeader
         eyebrow="Facility Operations"
@@ -169,19 +169,25 @@ export const StorageDetailsPage: React.FC = () => {
       )}
 
       {/* Warehouse Twin Architectural Blueprint Stage */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
-        <div className="flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-[#0F3D24] to-[#175534] px-6 py-5 text-white">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
+      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0F3D24] px-6 py-6 text-white sm:py-7">
+          <img
+            src="/images/cold-storage-hub.jpg"
+            alt="Architectural cold storage hub with produce crates"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-2/3"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2E1B] via-[#0F3D24]/95 to-[#0F3D24]/30" />
+          <div className="relative z-10 max-w-xl">
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
               Cold-Chain Spatial Blueprint
             </div>
-            <h2 className="mt-0.5 font-heading text-xl font-bold sm:text-2xl">{hub.name}</h2>
-            <p className="mt-0.5 text-xs text-emerald-100/85">
+            <h2 className="mt-1 sz-editorial-title text-2xl font-bold tracking-tight sm:text-[28px]">{hub.name}</h2>
+            <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">
               {hub.block} · {storageTypes} · Avg Climate (Simulated):{' '}
-              <strong className="font-mono text-white tabular-nums">{avgTemp}°C · {avgRh}% RH</strong>
+              <strong className="sz-num text-white">{avgTemp}°C · {avgRh}% RH</strong>
             </p>
           </div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-bold text-emerald-100 backdrop-blur-sm">
+          <span className="relative z-10 inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3.5 py-1.5 text-xs font-bold text-emerald-100 backdrop-blur-sm">
             <span className="h-2 w-2 rounded-full bg-emerald-300" />
             Simulated telemetry
           </span>
@@ -198,7 +204,7 @@ export const StorageDetailsPage: React.FC = () => {
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <div className="flex flex-wrap items-baseline gap-4">
                     <div>
-                      <span className="font-mono text-3xl font-extrabold text-moss tabular-nums">{totalFree} q</span>{' '}
+                      <span className="sz-num text-3xl font-extrabold text-moss">{totalFree} q</span>{' '}
                       <span className="text-xs font-semibold text-ink-muted">open of {totalCapacity} q total</span>
                     </div>
                     <div className="flex items-center gap-3 text-xs text-ink-muted tabular-nums">
@@ -271,9 +277,9 @@ export const StorageDetailsPage: React.FC = () => {
                         </div>
                         <div className="mt-0.5 font-mono text-[11px] text-ink-muted">{ch.chamber_id}</div>
                       </div>
-                      <div className="text-right font-mono">
-                        <div className="text-base font-bold text-ink tabular-nums">{ch.temp_c}°C</div>
-                        <div className="text-[11px] text-ink-muted tabular-nums">{ch.rh_pct}% RH</div>
+                      <div className="text-right sz-num">
+                        <div className="text-base font-bold text-ink">{ch.temp_c}°C</div>
+                        <div className="text-[11px] font-medium text-ink-muted">{ch.rh_pct}% RH</div>
                       </div>
                     </div>
 
@@ -298,10 +304,10 @@ export const StorageDetailsPage: React.FC = () => {
                     {/* Multi-Bay Capacity Bar */}
                     <div className="mt-4 flex items-center justify-between text-xs">
                       <span className="text-ink-muted">
-                        Used: <strong className="font-mono text-ink">{used.toFixed(1)} q</strong> ({occ} stored
+                        Used: <strong className="sz-num text-ink">{used.toFixed(1)} q</strong> ({occ} stored
                         {reserved > 0 ? ` + ${reserved} reserved` : ''})
                       </span>
-                      <span className="font-mono font-bold text-moss tabular-nums">{free.toFixed(1)} q free</span>
+                      <span className="sz-num font-bold text-moss">{free.toFixed(1)} q free</span>
                     </div>
                     <div className="mt-1.5 flex h-2.5 w-full overflow-hidden rounded-full bg-wash">
                       <div className="h-full bg-moss" style={{ width: `${occRatio}%` }} />
@@ -324,7 +330,7 @@ export const StorageDetailsPage: React.FC = () => {
                 Chamber Telemetry History
               </h2>
               <p className="text-[11px] text-ink-muted">
-                Plots strictly when &gt;= 2 readings exist in <code className="text-ink">iot_readings</code>.
+                Live sensor trend curve activates once 2+ chamber readings arrive.
               </p>
             </div>
             {hub.chambers.length > 0 && (
@@ -348,12 +354,12 @@ export const StorageDetailsPage: React.FC = () => {
                   <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
                     Current Reading
                   </div>
-                  <div className="font-mono text-lg font-bold text-ink tabular-nums">
+                  <div className="sz-num text-lg font-bold text-ink">
                     {chamberHealth.chamber.temp_c}°C · {chamberHealth.chamber.rh_pct}% RH
                   </div>
                   <div className="mt-0.5 text-[11px] text-ink-muted">
                     Door Open: <strong>{chamberHealth.chamber.door_open_sec}s</strong> · Points:{' '}
-                    <strong className="font-mono">{chamberHealth.history_count}</strong>
+                    <strong className="sz-num">{chamberHealth.history_count}</strong>
                   </div>
                 </div>
                 <StatusPill
