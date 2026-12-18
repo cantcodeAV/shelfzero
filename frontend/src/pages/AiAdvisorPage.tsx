@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Card, EmptyState, PageHeader, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 
@@ -21,6 +21,7 @@ export const AiAdvisorPage: React.FC = () => {
   const [answer, setAnswer] = useState<Record<string, any> | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const initialAskedRef = useRef(false);
 
   useEffect(() => {
     if (!selectedLotId && lots.length > 0) {
@@ -28,25 +29,36 @@ export const AiAdvisorPage: React.FC = () => {
     }
   }, [lots, selectedLotId]);
 
-  const ask = async (qType?: string, customText?: string) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await shelfZeroApi.queryAiAdvisor({
-        question: customText ?? (question || qType || ''),
-        question_type: qType,
-        lot_id: selectedLotId || undefined,
-      });
-      setAnswer(res);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Decision support query failed');
-    } finally {
-      setBusy(false);
+  const ask = useCallback(
+    async (qType?: string, customText?: string, overrideLotId?: string) => {
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await shelfZeroApi.queryAiAdvisor({
+          question: customText ?? (question || qType || ''),
+          question_type: qType,
+          lot_id: (overrideLotId ?? selectedLotId) || undefined,
+        });
+        setAnswer(res);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Decision support query failed');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [question, selectedLotId],
+  );
+
+  useEffect(() => {
+    if (!initialAskedRef.current && lots.length > 0 && selectedLotId) {
+      initialAskedRef.current = true;
+      void ask('attention_first', 'Which lots need attention first?', selectedLotId);
     }
-  };
+  }, [lots, selectedLotId, ask]);
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Explainable AI Decision Support' }]} />
       <PageHeader
         title="Explainable AI Decision Support"
         subtitle="Grounded recommendations composed from Q10 biology, Market Matcher, Storage Advisor, Pooling Planner, Weather, and What-If engines."
@@ -120,7 +132,10 @@ export const AiAdvisorPage: React.FC = () => {
         <Card title="Decision Support Explanation">
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <StatusPill status="GREEN" label={`Type: ${answer.question_type}`} />
+              <StatusPill
+                status={answer.question_type === 'unsupported_query' ? 'AMBER' : 'GREEN'}
+                label={`Type: ${answer.question_type}`}
+              />
               <span className="text-xs font-semibold text-ink-muted">
                 {answer.model_disclosure}
               </span>
@@ -129,6 +144,11 @@ export const AiAdvisorPage: React.FC = () => {
             <div className="rounded-sm border border-moss bg-moss-tint/30 p-4 text-base font-bold text-ink">
               {answer.answer_summary}
             </div>
+            {answer.reasoning && (
+              <p className="text-xs leading-relaxed text-ink-muted">
+                <strong className="text-ink">Reasoning:</strong> {answer.reasoning}
+              </p>
+            )}
 
             <div className="grid gap-4 md:grid-cols-2">
               <div className="rounded-sm border border-border bg-bg p-3.5">
@@ -154,20 +174,49 @@ export const AiAdvisorPage: React.FC = () => {
               </div>
             </div>
 
+            {Array.isArray(answer.alternatives) && answer.alternatives.length > 0 && (
+              <div className="rounded-sm border border-border bg-bg p-3 text-xs">
+                <div className="mb-1.5 font-bold uppercase text-ink-muted">Alternatives Evaluated</div>
+                <div className="flex flex-wrap gap-2">
+                  {answer.alternatives.map((alt: Record<string, any>, idx: number) =>
+                    alt.question_type ? (
+                      <button
+                        key={`${alt.question_type}-${idx}`}
+                        type="button"
+                        onClick={() => void ask(alt.question_type, alt.label)}
+                        className="rounded-full border border-border bg-surface px-3 py-1 font-semibold text-moss hover:border-moss"
+                      >
+                        {alt.label}
+                      </button>
+                    ) : (
+                      <span key={idx} className="rounded border border-border bg-surface px-2.5 py-1 text-ink">
+                        {alt.title || alt.channel_name || alt.hub_name || alt.name || alt.target_name || alt.action || alt.label}
+                        {alt.net_realization_inr !== undefined ? ` (₹${Number(alt.net_realization_inr).toLocaleString('en-IN')})` : ''}
+                        {alt.estimated_net_inr !== undefined ? ` (₹${Number(alt.estimated_net_inr).toLocaleString('en-IN')})` : ''}
+                      </span>
+                    ),
+                  )}
+                </div>
+              </div>
+            )}
+
             {answer.suggested_next_step && (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-border bg-surface p-3">
                 <span className="text-xs font-semibold text-ink-muted">
-                  Next step requires your explicit review & confirmation:
+                  Next step requires your explicit review &amp; confirmation:
                 </span>
                 <Link
-                  to={
-                    selectedLotId &&
-                    (answer.suggested_next_step.route === '/matching' ||
-                      answer.suggested_next_step.route === '/intelligence' ||
-                      answer.suggested_next_step.route === '/passport')
-                      ? `${answer.suggested_next_step.route}?lotId=${encodeURIComponent(selectedLotId)}`
-                      : answer.suggested_next_step.route || '/'
-                  }
+                  to={(() => {
+                    const targetLot = answer.suggested_next_step.lot_id || selectedLotId;
+                    const rt = answer.suggested_next_step.route || '/';
+                    if (targetLot && (rt === '/intelligence' || rt === '/passport')) {
+                      return `${rt}/${encodeURIComponent(targetLot)}`;
+                    }
+                    if (targetLot && rt === '/matching') {
+                      return `${rt}?lotId=${encodeURIComponent(targetLot)}`;
+                    }
+                    return rt;
+                  })()}
                   className="inline-flex min-h-[38px] items-center rounded-full bg-moss px-4 text-xs font-bold text-surface hover:bg-[#1E4D2B]"
                 >
                   {answer.suggested_next_step.label} →

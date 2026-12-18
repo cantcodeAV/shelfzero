@@ -1,13 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { MyActivity } from './MyActivity';
 import { MarketRiskCard } from '../ml/MarketRiskCard';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { CropVisual, PageHeader } from '../ui';
+import { Breadcrumbs, CropVisual, ErrorState, MetricStrip, PageHeader, Tabs, ToastBanner } from '../ui';
 import { Icon } from '../ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
-import type { AggregatorInfo, CropType, DecisionOption } from '../../types/shelfzero';
+import type { AggregatorInfo, CropType, DecisionOption, InventoryLotRecord } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 
 interface CorridorQuote {
@@ -17,6 +17,8 @@ interface CorridorQuote {
   max_price_inr_q: number;
   modal_price_inr_q: number;
   arrival_date: string;
+  is_stale?: boolean;
+  freshness_status?: string;
 }
 
 interface SelectedBuyerChoice {
@@ -43,6 +45,7 @@ export const FarmerSellBuyView: React.FC = () => {
   const { language } = useSiteLanguage();
   const { logHarvest, speakText } = useFarmerActions();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
 
   const myBatches = useMemo(
@@ -50,8 +53,18 @@ export const FarmerSellBuyView: React.FC = () => {
     [lots, activeFarmerId],
   );
 
-  const [crop, setCrop] = useState<CropType>(() => myBatches[0]?.crop ?? 'tomato');
-  const [selectedLotId, setSelectedLotId] = useState<string>(() => myBatches[0]?.lot_id ?? '');
+  const lotParam = searchParams.get('lot');
+  const paramBatch = lotParam ? myBatches.find((b) => b.lot_id === lotParam) ?? null : null;
+
+  const [crop, setCrop] = useState<CropType>(() => paramBatch?.crop ?? myBatches[0]?.crop ?? 'tomato');
+  const [selectedLotId, setSelectedLotId] = useState<string>(() => paramBatch?.lot_id ?? myBatches[0]?.lot_id ?? '');
+
+  useEffect(() => {
+    if (paramBatch && paramBatch.lot_id !== selectedLotId) {
+      setSelectedLotId(paramBatch.lot_id);
+      setCrop(paramBatch.crop);
+    }
+  }, [paramBatch?.lot_id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [customQtyQ] = useState<number>(6);
   const [holdDays, setHoldDays] = useState<number>(2);
 
@@ -61,29 +74,57 @@ export const FarmerSellBuyView: React.FC = () => {
   const [selectedBuyer, setSelectedBuyer] = useState<SelectedBuyerChoice | null>(null);
 
   const [aggregators, setAggregators] = useState<AggregatorInfo[]>([]);
+  const [invLotsMap, setInvLotsMap] = useState<Record<string, InventoryLotRecord>>({});
   const [listingBusyId, setListingBusyId] = useState<string | null>(null);
   const [listingNotice, setListingNotice] = useState<string | null>(null);
   const [activityRefreshKey, setActivityRefreshKey] = useState<number>(0);
 
   const [quotes, setQuotes] = useState<CorridorQuote[]>([]);
+  const [marketFreshness, setMarketFreshness] = useState<{
+    latest_arrival_date?: string;
+    is_stale?: boolean;
+    warning?: string | null;
+  } | null>(null);
   const [loadingQuotes, setLoadingQuotes] = useState<boolean>(true);
   const [savingPlan, setSavingPlan] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+
+  useEffect(() => {
+    shelfZeroApi
+      .listInventoryLots()
+      .then((list) => {
+        const m: Record<string, InventoryLotRecord> = {};
+        for (const r of list) m[r.lot_id] = r;
+        setInvLotsMap(m);
+      })
+      .catch(() => undefined);
+  }, [lots, activityRefreshKey]);
 
   const selectedBatch = useMemo(
     () => myBatches.find((b) => b.lot_id === selectedLotId) ?? null,
     [myBatches, selectedLotId],
   );
-  const effectiveQtyQ = selectedBatch ? selectedBatch.quantity_q : customQtyQ;
+  const selectedInv = selectedBatch ? invLotsMap[selectedBatch.lot_id] : undefined;
+  const authoritativeBatchAvailQ = selectedBatch
+    ? (selectedInv ? selectedInv.available_qty_q : selectedBatch.quantity_q)
+    : customQtyQ;
+  const hasZeroAvailableBatch = Boolean(selectedBatch && selectedInv && selectedInv.available_qty_q <= 0);
+  const effectiveQtyQ = selectedBatch ? authoritativeBatchAvailQ : customQtyQ;
 
   useEffect(() => {
-    if (!myBatches.some((b) => b.lot_id === selectedLotId)) {
+    if (myBatches.length === 0) {
+      if (selectedLotId) setSelectedLotId('');
+      return;
+    }
+    if (selectedLotId && !myBatches.some((b) => b.lot_id === selectedLotId)) {
       const matchCrop = myBatches.find((b) => b.crop === crop);
-      const next = matchCrop ?? myBatches[0] ?? null;
-      setSelectedLotId(next?.lot_id ?? '');
-      if (next) {
-        setCrop(next.crop);
-      }
+      const next = matchCrop ?? myBatches[0];
+      setSelectedLotId(next.lot_id);
+      setCrop(next.crop);
+    } else if (!selectedLotId) {
+      const first = myBatches[0];
+      setSelectedLotId(first.lot_id);
+      setCrop(first.crop);
     }
   }, [myBatches, selectedLotId, crop]);
 
@@ -104,6 +145,8 @@ export const FarmerSellBuyView: React.FC = () => {
         const rawList = Array.isArray(res.corridor_markets)
           ? (res.corridor_markets as CorridorQuote[])
           : [];
+        const freshMeta = (res.data_freshness as { latest_arrival_date?: string; is_stale?: boolean; warning?: string | null } | undefined) ?? null;
+        setMarketFreshness(freshMeta);
         const sorted = [...rawList].sort((a, b) => b.modal_price_inr_q - a.modal_price_inr_q);
         const top = sorted.slice(0, 6);
         setQuotes(top);
@@ -194,6 +237,14 @@ export const FarmerSellBuyView: React.FC = () => {
     const storeWins =
       !storeBlocked &&
       (recommendedOpt?.action === 'STORE_THEN_SELL' || diff > 0);
+    const buyerLabel = selectedBuyer?.buyer_name || (language === 'mr' ? 'निवडलेला बाजार' : language === 'hi' ? 'चयनित बाजार' : 'selected buyer');
+    const summaryText =
+      language === 'mr'
+        ? `${buyerLabel} साठी तात्काळ विक्रीचा अंदाजे निव्वळ परतावा ₹${sellNet.toLocaleString('en-IN')} आहे; ${holdDays} दिवस साठवणूक केल्यास अंदाजे ₹${storeNet.toLocaleString('en-IN')} मिळू शकतात (मॉडेल अंदाज).`
+        : language === 'hi'
+          ? `${buyerLabel} पर तुरंत बेचने से अनुमानित शुद्ध आय ₹${sellNet.toLocaleString('en-IN')} है; ${holdDays} दिन भंडारण के बाद अनुमानित ₹${storeNet.toLocaleString('en-IN')} (मॉडल अनुमान).`
+          : `At ${buyerLabel}, modeled Sell Now net is ₹${sellNet.toLocaleString('en-IN')} vs ₹${storeNet.toLocaleString('en-IN')} after ${holdDays}d cool storage (modeled comparison, not guaranteed auction price).`;
+
     return {
       sellNowOpt,
       storeSellOpt,
@@ -205,9 +256,9 @@ export const FarmerSellBuyView: React.FC = () => {
       sellBlocked,
       storeBlocked,
       storeWins,
-      bestReason: recommendedOpt?.reason_code ?? storeSellOpt?.reason_code ?? '',
+      bestReason: summaryText,
     };
-  }, [report, holdDays, effectiveQtyQ, buyerDeltaInr, estimatedNetInr, recommendedOpt]);
+  }, [report, holdDays, effectiveQtyQ, buyerDeltaInr, estimatedNetInr, recommendedOpt, selectedBuyer, language]);
 
   const buyerTypeLabel = (tier: number) => {
     if (tier === 2) return t.filterLocalBuyers;
@@ -319,6 +370,8 @@ export const FarmerSellBuyView: React.FC = () => {
 
   return (
     <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.sellBuyTitle }]} />
+
       {/* Header */}
       <PageHeader
         eyebrow={language === 'mr' ? 'विक्री आणि भाव' : language === 'hi' ? 'बिक्री और मंडी भाव' : 'Market & Sales'}
@@ -387,31 +440,65 @@ export const FarmerSellBuyView: React.FC = () => {
               {language === 'mr' ? 'तुमच्या नोंदवलेल्या बॅचेस' : language === 'hi' ? 'आपके दर्ज बैच' : 'Your Logged Batches'}
             </div>
             <div className="flex flex-wrap gap-2">
-              {myBatches.map((b) => (
-                <button
-                  key={b.lot_id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedLotId(b.lot_id);
-                    setCrop(b.crop);
-                    setSelectedBuyer(null);
-                  }}
-                  className={`min-h-[44px] rounded-[10px] border px-3.5 py-2 text-left text-sm transition-colors ${
-                    selectedLotId === b.lot_id
-                      ? 'border-moss bg-moss-tint font-semibold text-moss-dark'
-                      : 'border-border/80 bg-bg/60 text-ink hover:border-moss/60'
-                  }`}
-                >
-                  <span className="font-bold">{cropName(b.crop, language)}</span>
-                  <span className="mx-1.5 text-ink-muted">·</span>
-                  <span className="tabular-nums">{fmtDigits(b.quantity_q, language)} {t.quintalsUnit}</span>
-                  <span className="mx-1.5 text-ink-muted">·</span>
-                  <span className="text-xs text-ink-muted tabular-nums">
-                    {fmtDigits(Math.round(b.effective_rsl_hours), language)}h fresh
-                  </span>
-                </button>
-              ))}
+              {myBatches.map((b) => {
+                const invRec = invLotsMap[b.lot_id];
+                const availQ = invRec ? invRec.available_qty_q : b.quantity_q;
+                const isZero = invRec !== undefined && availQ <= 0;
+                return (
+                  <button
+                    key={b.lot_id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedLotId(b.lot_id);
+                      setCrop(b.crop);
+                      setSelectedBuyer(null);
+                    }}
+                    className={`min-h-[44px] rounded-[10px] border px-3.5 py-2 text-left text-sm transition-colors ${
+                      selectedLotId === b.lot_id
+                        ? 'border-moss bg-moss-tint font-semibold text-moss-dark'
+                        : 'border-border/80 bg-bg/60 text-ink hover:border-moss/60'
+                    }`}
+                  >
+                    <span className="font-bold">{cropName(b.crop, language)}</span>
+                    <span className="mx-1.5 text-ink-muted">·</span>
+                    <span className={`tabular-nums ${isZero ? 'text-brick font-semibold' : ''}`}>
+                      {invRec && availQ !== b.quantity_q
+                        ? `${fmtDigits(availQ, language)}/${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit}`
+                        : `${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit}`}
+                    </span>
+                    <span className="mx-1.5 text-ink-muted">·</span>
+                    <span className="text-xs text-ink-muted tabular-nums">
+                      {fmtDigits(Math.round(b.effective_rsl_hours), language)}h fresh
+                    </span>
+                  </button>
+                );
+              })}
             </div>
+            {selectedBatch && selectedInv && (
+              <MetricStrip
+                className="mt-3"
+                columns={4}
+                items={[
+                  {
+                    label: language === 'mr' ? 'एकूण काढणी' : language === 'hi' ? 'कुल कटाई' : 'Harvested',
+                    value: `${fmtDigits(selectedInv.harvested_qty_q, language)} ${t.quintalsUnit}`,
+                  },
+                  {
+                    label: language === 'mr' ? 'विक्रीसाठी उपलब्ध' : language === 'hi' ? 'बिक्री हेतु उपलब्ध' : 'Available Open',
+                    value: `${fmtDigits(selectedInv.available_qty_q, language)} ${t.quintalsUnit}`,
+                    tone: selectedInv.available_qty_q > 0 ? 'moss' : 'brick',
+                  },
+                  {
+                    label: language === 'mr' ? 'राखीव / एकत्रित' : language === 'hi' ? 'आरक्षित / समूहित' : 'Reserved / Pooled',
+                    value: `${fmtDigits((selectedInv.reserved_qty_q + selectedInv.allocated_qty_q).toFixed(1), language)} ${t.quintalsUnit}`,
+                  },
+                  {
+                    label: language === 'mr' ? 'पाठवलेले / विकलेले' : language === 'hi' ? 'भेजा / बेचा गया' : 'Dispatched / Sold',
+                    value: `${fmtDigits((selectedInv.dispatched_qty_q + selectedInv.sold_qty_q).toFixed(1), language)} ${t.quintalsUnit}`,
+                  },
+                ]}
+              />
+            )}
           </div>
         )}
       </section>
@@ -426,41 +513,17 @@ export const FarmerSellBuyView: React.FC = () => {
             {t.step2ChooseBuyerTitle}
           </h2>
 
-          <div className="flex flex-wrap gap-1 rounded-[12px] border border-border/80 bg-bg p-1">
-            <button
-              type="button"
-              onClick={() => setBuyerSourceTab('mandi')}
-              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
-                buyerSourceTab === 'mandi'
-                  ? 'bg-moss text-surface shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.mandiTabLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBuyerSourceTab('buyer')}
-              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
-                buyerSourceTab === 'buyer'
-                  ? 'bg-moss text-surface shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.directBuyerTabLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => setBuyerSourceTab('aggregator')}
-              className={`min-h-[40px] rounded-[8px] px-3.5 text-sm font-semibold transition-colors ${
-                buyerSourceTab === 'aggregator'
-                  ? 'bg-moss text-surface shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.aggregatorTabLabel}
-            </button>
-          </div>
+          <Tabs
+            variant="segmented"
+            activeId={buyerSourceTab}
+            onChange={(id) => setBuyerSourceTab(id as 'mandi' | 'buyer' | 'aggregator')}
+            ariaLabel={t.step2ChooseBuyerTitle}
+            items={[
+              { id: 'mandi', label: t.mandiTabLabel },
+              { id: 'buyer', label: t.directBuyerTabLabel },
+              { id: 'aggregator', label: t.aggregatorTabLabel },
+            ]}
+          />
         </div>
 
         {buyerSourceTab === 'aggregator' ? (
@@ -474,9 +537,11 @@ export const FarmerSellBuyView: React.FC = () => {
               </div>
             )}
             {listingNotice && (
-              <div className="rounded-[10px] border border-moss/40 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
-                {listingNotice}
-              </div>
+              <ToastBanner
+                tone="success"
+                message={listingNotice}
+                onDismiss={() => setListingNotice(null)}
+              />
             )}
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
               {aggregators.map((agg) => {
@@ -527,7 +592,17 @@ export const FarmerSellBuyView: React.FC = () => {
               {t.loadingRates}
             </div>
           ) : (
-            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <>
+              {marketFreshness?.is_stale && (
+                <div className="mt-3 rounded-sm border border-ochre/45 bg-ochre-tint px-3.5 py-2.5 text-xs font-semibold text-ink">
+                  {language === 'mr'
+                    ? `संदर्भ बाजारभाव (${marketFreshness.latest_arrival_date || 'मागील दिनांक'}): हे तात्काळ लिलावाचे दर नाहीत.`
+                    : language === 'hi'
+                      ? `संदर्भ मंडी भाव (${marketFreshness.latest_arrival_date || 'पिछली तारीख'}): यह तुरंत नीलामी का पक्का भाव नहीं है।`
+                      : `Stale Snapshot: Observed market quote date ${marketFreshness.latest_arrival_date || 'unverified'} — use for corridor reference, not live auction guaranteed price.`}
+                </div>
+              )}
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {quotes.map((q, idx) => {
                 const isBest = idx === 0;
                 const isSelected =
@@ -546,7 +621,11 @@ export const FarmerSellBuyView: React.FC = () => {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="text-base font-bold text-ink">{q.market}</div>
-                          <div className="text-xs text-ink-muted">{q.district}</div>
+                          <div className="text-xs text-ink-muted">
+                            {q.district}
+                            {q.arrival_date ? ` · ${q.arrival_date}` : ''}
+                            {q.is_stale ? ' (Snapshot)' : ''}
+                          </div>
                         </div>
                         {isBest && (
                           <span className="shrink-0 rounded-[8px] bg-ochre px-2.5 py-0.5 text-[11px] font-bold text-surface">
@@ -591,7 +670,8 @@ export const FarmerSellBuyView: React.FC = () => {
                   </div>
                 );
               })}
-            </div>
+              </div>
+            </>
           )
         ) : (
           <div className="mt-4 space-y-3">
@@ -708,6 +788,7 @@ export const FarmerSellBuyView: React.FC = () => {
           sellNet,
           storeNet,
           diff,
+          storeBlocked,
           storeWins,
           bestReason,
         } = strategyComparison;
@@ -788,12 +869,21 @@ export const FarmerSellBuyView: React.FC = () => {
                   )}
                 </div>
                 <div className="mt-3 space-y-1.5 text-sm">
-                  <div className="flex justify-between">
+                    <div className="flex justify-between">
                     <span className="text-ink-muted">{t.netLabel}:</span>
-                    <strong className="text-moss-dark tabular-nums">
+                    <strong className={`tabular-nums ${storeBlocked || storeNet <= 0 ? 'text-brick' : 'text-moss-dark'}`}>
                       ₹{fmtDigits(storeNet.toLocaleString('en-IN'), language)}
                     </strong>
                   </div>
+                  {(storeBlocked || storeNet <= 0) && (
+                    <div className="rounded-[8px] bg-brick-tint/70 px-2.5 py-1 text-[11px] font-semibold text-brick">
+                      {language === 'mr'
+                        ? 'खराब होण्याचा जास्त धोका — आजच विक्री करा'
+                        : language === 'hi'
+                          ? 'खराब होने का अधिक जोखिम — आज ही बेचें'
+                          : 'Too risky to hold — sell fresh today'}
+                    </div>
+                  )}
                   <div className="flex justify-between">
                     <span className="text-ink-muted">{t.storageCostLabel}:</span>
                     <span className="tabular-nums">₹{fmtDigits(estStorageCost.toLocaleString('en-IN'), language)}</span>
@@ -878,17 +968,48 @@ export const FarmerSellBuyView: React.FC = () => {
               </div>
             </div>
 
-            {saveError && (
-              <div className="mt-3 rounded-[10px] border border-brick bg-brick-tint px-4 py-2.5 text-sm font-semibold text-brick">
-                {saveError}
-              </div>
+            {hasZeroAvailableBatch && (
+              <ToastBanner
+                tone="danger"
+                className="mt-3"
+                message={
+                  language === 'mr'
+                    ? `${selectedBatch?.lot_id} वर ० ${t.quintalsUnit} शिल्लक आहे (इतर व्यवहारात आरक्षित). नवीन नियोजनासाठी दुसरी उपलब्ध बॅच निवडा.`
+                    : language === 'hi'
+                      ? `${selectedBatch?.lot_id} पर ० ${t.quintalsUnit} शेष है (अन्य प्रक्रिया में आरक्षित)। नई योजना के लिए दूसरी उपलब्ध बैच चुनें।`
+                      : `0 ${t.quintalsUnit} available on ${selectedBatch?.lot_id} (reserved/allocated in another workflow). Pick an unallocated batch to confirm a new sale or storage plan.`
+                }
+              />
             )}
+
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-border/70 bg-soil-tint/50 px-3.5 py-2.5 text-xs text-ink-muted tabular-nums">
+              <span>
+                {language === 'mr' ? 'अंदाजे एकूण किंमत' : language === 'hi' ? 'अनुमानित कुल मूल्य' : 'Gross Quote'}:{' '}
+                <strong className="text-ink">
+                  ₹{fmtDigits(Math.round(buyerRatePerQ * effectiveQtyQ).toLocaleString('en-IN'), language)}
+                </strong>{' '}
+                (₹{fmtDigits(Math.round(buyerRatePerQ), language)} × {fmtDigits(effectiveQtyQ, language)} {t.quintalsUnit})
+              </span>
+              <span>
+                {t.transportCostLabel}:{' '}
+                <strong className="text-ink">
+                  -₹{fmtDigits(strategyComparison.estTransportCost.toLocaleString('en-IN'), language)}
+                </strong>
+                {' · '}
+                {t.storageCostLabel} ({fmtDigits(holdDays, language)}d):{' '}
+                <strong className="text-ink">
+                  -₹{fmtDigits(strategyComparison.estStorageCost.toLocaleString('en-IN'), language)}
+                </strong>
+              </span>
+            </div>
+
+            {saveError && <ErrorState variant="inline" message={saveError} className="mt-3" />}
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <div>
                 <button
                   type="button"
-                  disabled={savingPlan || !selectedBuyer || sellNowBlocked}
+                  disabled={savingPlan || !selectedBuyer || sellNowBlocked || hasZeroAvailableBatch}
                   onClick={() => void handleProceed('sell_now')}
                   className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[10px] px-5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
                     !bestIsStore && !sellNowBlocked
@@ -914,7 +1035,7 @@ export const FarmerSellBuyView: React.FC = () => {
               <div>
                 <button
                   type="button"
-                  disabled={savingPlan || !selectedBuyer || storeBlocked}
+                  disabled={savingPlan || !selectedBuyer || storeBlocked || hasZeroAvailableBatch}
                   onClick={() => void handleProceed('store_then_sell')}
                   className={`flex min-h-[50px] w-full items-center justify-center gap-2 rounded-[10px] px-5 text-sm font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 sm:text-base ${
                     bestIsStore && !storeBlocked
@@ -941,7 +1062,7 @@ export const FarmerSellBuyView: React.FC = () => {
         );
       })()}
 
-      <MyActivity refreshKey={activityRefreshKey} />
+      <MyActivity refreshKey={activityRefreshKey} collapsedByDefault />
     </div>
   );
 };

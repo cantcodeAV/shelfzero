@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
-import { Button, Card, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Card, ErrorState, PageHeader, Select, SkeletonCard, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { CrisisType, DigitalTwinSnapshot } from '../types/shelfzero';
@@ -51,6 +51,7 @@ export const DigitalTwinPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Live Agricultural Digital Twin' }]} />
       <PageHeader
         title="Live Agricultural Digital Twin"
         subtitle="Geospatial network map, storage utilization, active trips, supply vs matched demand, operational bottlenecks, and transparent data provenance."
@@ -61,47 +62,59 @@ export const DigitalTwinPage: React.FC = () => {
         }
       />
 
-      {error && (
-        <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadTwin()} />}
 
       {/* Filter Bar & Scenario Controls */}
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <select aria-label="Filter by crop" value={cropFilter} onChange={(e) => setCropFilter(e.target.value)} className="h-10 rounded-full border border-border bg-bg px-3 font-semibold text-soil">
-              <option value="all">All Crops</option>
-              <option value="tomato">Tomato</option>
-              <option value="onion">Onion</option>
-              <option value="potato">Potato</option>
-            </select>
-            <select aria-label="Filter by risk" value={riskFilter} onChange={(e) => setRiskFilter(e.target.value)} className="h-10 rounded-full border border-border bg-bg px-3 font-semibold text-soil">
-              <option value="all">All Risk Tiers</option>
-              <option value="GREEN">GREEN (Safe)</option>
-              <option value="AMBER">AMBER (Watch)</option>
-              <option value="RED">RED (Urgent)</option>
-            </select>
-            <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-10 rounded-full border border-border bg-bg px-3 font-semibold text-soil">
-              <option value="all">All Statuses</option>
-              <option value="HARVESTED">HARVESTED</option>
-              <option value="IN_STORAGE">IN_STORAGE</option>
-              <option value="READY_FOR_DISPATCH">READY_FOR_DISPATCH</option>
-              <option value="IN_TRANSIT">IN_TRANSIT</option>
-              <option value="RESCUED">RESCUED</option>
-            </select>
-            <select aria-label="Filter by location" value={locationFilter} onChange={(e) => setLocationFilter(e.target.value)} className="h-10 rounded-full border border-border bg-bg px-3 font-semibold text-soil">
-              <option value="all">All Locations</option>
-              <option value="PMP">Pimpalgaon (PMP)</option>
-              <option value="LSG">Lasalgaon (LSG)</option>
-              <option value="SNR">Sinnar (SNR)</option>
-              {markets.map((m) => (
-                <option key={m.market_id} value={m.market_id}>
-                  {m.name}
-                </option>
-              ))}
-            </select>
+            <Select
+              aria-label="Filter by crop"
+              value={cropFilter}
+              onChange={(e) => setCropFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Crops' },
+                { value: 'tomato', label: 'Tomato' },
+                { value: 'onion', label: 'Onion' },
+                { value: 'potato', label: 'Potato' },
+              ]}
+            />
+            <Select
+              aria-label="Filter by risk"
+              value={riskFilter}
+              onChange={(e) => setRiskFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Risk Tiers' },
+                { value: 'GREEN', label: 'GREEN (Safe)' },
+                { value: 'AMBER', label: 'AMBER (Watch)' },
+                { value: 'RED', label: 'RED (Urgent)' },
+              ]}
+            />
+            <Select
+              aria-label="Filter by status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Statuses' },
+                { value: 'HARVESTED', label: 'HARVESTED' },
+                { value: 'IN_STORAGE', label: 'IN_STORAGE' },
+                { value: 'READY_FOR_DISPATCH', label: 'READY_FOR_DISPATCH' },
+                { value: 'IN_TRANSIT', label: 'IN_TRANSIT' },
+                { value: 'RESCUED', label: 'RESCUED' },
+              ]}
+            />
+            <Select
+              aria-label="Filter by location"
+              value={locationFilter}
+              onChange={(e) => setLocationFilter(e.target.value)}
+              options={[
+                { value: 'all', label: 'All Locations' },
+                { value: 'PMP', label: 'Pimpalgaon (PMP)' },
+                { value: 'LSG', label: 'Lasalgaon (LSG)' },
+                { value: 'SNR', label: 'Sinnar (SNR)' },
+                ...markets.map((m) => ({ value: m.market_id, label: m.name })),
+              ]}
+            />
           </div>
 
           {productRole === 'operator' && (
@@ -157,7 +170,7 @@ export const DigitalTwinPage: React.FC = () => {
               />
             </div>
 
-            <Card className="flex flex-col justify-between xl:col-span-4">
+            <Card className="flex flex-col justify-between xl:col-span-4 xl:h-[500px] xl:overflow-y-auto">
               <div>
                 <h2 className="mb-3 border-b border-border pb-2 font-heading text-base font-semibold text-soil">
                   Bottlenecks &amp; Risk Hotspots ({twin.bottlenecks.length})

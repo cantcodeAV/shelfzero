@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { Button, Card, StatusPill } from '../components/ui';
+import { Button, Card, ErrorState, Input, SkeletonCard, StatusPill } from '../components/ui';
 import { shelfZeroApi } from '../services/api';
 import type { EnrichedPassportView } from '../types/shelfzero';
 import { friendlyCrop, friendlyDateTime, friendlyStage } from '../utils/friendlyNames';
@@ -53,9 +53,7 @@ export const PublicVerifyPage: React.FC = () => {
         </header>
 
         {loading ? (
-          <Card>
-            <p className="py-4 text-sm text-ink-muted">Verifying cryptographic traceability ledger...</p>
-          </Card>
+          <SkeletonCard rows={4} />
         ) : !lotId ? (
           <Card>
             <h2 className="font-heading text-lg font-bold text-soil">Verify a Harvest Lot Passport</h2>
@@ -69,14 +67,15 @@ export const PublicVerifyPage: React.FC = () => {
                   navigate(`/public/verify/${encodeURIComponent(lookupId.trim())}`);
                 }
               }}
-              className="mt-4 flex flex-wrap gap-2"
+              className="mt-4 flex flex-wrap items-end gap-2"
             >
-              <input
+              <Input
+                aria-label="Lot ID"
                 type="text"
                 value={lookupId}
                 onChange={(e) => setLookupId(e.target.value)}
                 placeholder="Enter Lot ID (e.g. LOT-DEMO-101)"
-                className="min-h-[44px] min-w-[220px] flex-1 rounded-sm border border-border bg-bg px-3 text-sm text-ink"
+                wrapperClassName="min-w-[220px] flex-1"
                 required
               />
               <Button type="submit" variant="primary">
@@ -85,9 +84,11 @@ export const PublicVerifyPage: React.FC = () => {
             </form>
           </Card>
         ) : error || !data ? (
-          <Card>
-            <p className="py-4 text-sm font-semibold text-brick">{error ?? 'Record not found.'}</p>
-          </Card>
+          <ErrorState
+            variant="card"
+            title="Public record not found"
+            message={error ?? 'No harvest lot matches this verification ID.'}
+          />
         ) : (
           <>
             <Card>
@@ -106,14 +107,25 @@ export const PublicVerifyPage: React.FC = () => {
                     </span>
                   </div>
                   <p className="text-sm text-ink">
-                    Variety: <strong>{data.variety}</strong> · Producer:{' '}
-                    <strong>{data.farmer_identity.farmer_name}</strong> ({data.farmer_identity.village})
+                    Variety:{' '}
+                    <strong>
+                      {data.variety}
+                      {data.variety_recorded ? ' (Recorded)' : ' (Unverified)'}
+                    </strong>{' '}
+                    · Producer: <strong>{data.farmer_identity.farmer_name}</strong> ({data.farmer_identity.village})
                   </p>
+                  {!data.variety_recorded && data.category_reference_variety && (
+                    <p className="text-xs text-ink-muted">
+                      Crop category cultivar guide (not lot-verified): {data.category_reference_variety}
+                    </p>
+                  )}
                   <p className="text-xs text-ink-muted">
                     Root Lot Lineage: <strong>{data.root_lot_id}</strong>
-                    {data.parent_lot_id ? ` (split from ${data.parent_lot_id})` : ''} · Latest Conditions:{' '}
-                    {data.observations.latest_temp_c}°C / {data.observations.latest_rh_pct}% RH · Settlement:{' '}
-                    {data.settlement_status}
+                    {data.parent_lot_id ? ` (split from ${data.parent_lot_id})` : ''} · Conditions (
+                    {data.observations.observation_mode === 'CHAMBER_TELEMETRY_LOGGED' ? 'Recorded sensor' : 'Estimated model'}
+                    ): {data.observations.latest_temp_c}°C / {data.observations.latest_rh_pct}% RH · Settlement:{' '}
+                    {data.settlement_status} · Hash:{' '}
+                    <span className="font-mono">{data.latest_hash?.slice(0, 16) || 'None'}</span>
                   </p>
                 </div>
 
@@ -127,26 +139,88 @@ export const PublicVerifyPage: React.FC = () => {
               </div>
             </Card>
 
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Card>
+                <h2 className="mb-2 border-b border-border pb-2 font-heading text-base font-semibold text-soil">
+                  Quality Inspections ({data.inspections.length})
+                </h2>
+                {data.inspections.length === 0 ? (
+                  <p className="text-xs text-ink-muted">No recorded quality inspections yet.</p>
+                ) : (
+                  <div className="space-y-2 text-xs">
+                    {data.inspections.map((ins) => (
+                      <div key={ins.inspection_id} className="rounded-[10px] border border-border bg-bg px-3 py-2">
+                        <div className="font-semibold text-ink">
+                          Grade {ins.grade} · {ins.edible_ok ? 'Food-safe' : 'Non-food'}{' '}
+                          {ins.notes ? `— ${ins.notes}` : ''}
+                        </div>
+                        <div className="text-ink-muted">
+                          Ref: {ins.inspection_id} · {friendlyDateTime(ins.created_at)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+
+              <Card>
+                <h2 className="mb-2 border-b border-border pb-2 font-heading text-base font-semibold text-soil">
+                  Storage, Transport &amp; Delivery ({data.storage_events.length + data.transport_events.length + data.buyer_delivery_status.length})
+                </h2>
+                {data.storage_events.length === 0 &&
+                data.transport_events.length === 0 &&
+                data.buyer_delivery_status.length === 0 ? (
+                  <p className="text-xs text-ink-muted">
+                    No storage check-ins, transport trips, or buyer deliveries recorded yet.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 text-xs">
+                    {data.storage_events.map((s) => (
+                      <div key={s.booking_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                        Storage: <strong>{s.chamber_id}</strong> ({friendlyStage(s.status)})
+                      </div>
+                    ))}
+                    {data.transport_events.map((t) => (
+                      <div key={t.trip_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                        Transport: <strong>{t.origin_id} → {t.destination_id}</strong> ({friendlyStage(t.status)})
+                      </div>
+                    ))}
+                    {data.buyer_delivery_status.map((b) => (
+                      <div key={b.order_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                        Buyer Order {b.order_id}: <strong>{friendlyStage(b.status)}</strong>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            </div>
+
             <Card>
               <h2 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
                 Structured Provenance &amp; Custody Events ({data.structured_events.length})
               </h2>
-              <div className="space-y-2 text-xs">
-                {data.structured_events.map((ev) => (
-                  <div key={ev.event_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-bg px-3 py-2">
-                    <div>
-                      <span className="mr-2 rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
-                        {friendlyStage(ev.event_type)} ({ev.organization})
-                      </span>
-                      <span className="text-ink">{ev.details}</span>
-                      <div className="mt-0.5 text-ink-muted">
-                        Actor: {ev.actor} · Source: {ev.source} · Ref: {ev.evidence_ref}
+              {data.structured_events.length === 0 ? (
+                <p className="text-xs text-ink-muted">
+                  No structured custody events recorded in the ledger for this lot yet.
+                </p>
+              ) : (
+                <div className="space-y-2 text-xs">
+                  {data.structured_events.map((ev) => (
+                    <div key={ev.event_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-bg px-3 py-2">
+                      <div>
+                        <span className="mr-2 rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
+                          {friendlyStage(ev.event_type)} ({ev.organization})
+                        </span>
+                        <span className="text-ink">{ev.details}</span>
+                        <div className="mt-0.5 text-ink-muted">
+                          Actor: {ev.actor} · Source: {ev.source} · Ref: {ev.evidence_ref}
+                        </div>
                       </div>
+                      <span className="text-ink-muted">{friendlyDateTime(ev.ts)}</span>
                     </div>
-                    <span className="text-ink-muted">{friendlyDateTime(ev.ts)}</span>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
             </Card>
           </>
         )}

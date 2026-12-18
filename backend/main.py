@@ -143,6 +143,7 @@ from workflow_models import (
     IncidentActionRequest,
     LotInspectionCreateRequest,
     LotInspectionRecord,
+    OperatorIncidentCreateRequest,
     OperatorIncidentRecord,
     PassportConsentRecord,
     PassportConsentUpdateRequest,
@@ -739,7 +740,10 @@ async def create_lot(
     if actor["role"] == "farmer":
         payload.farmer_id = str(user["farmer_id"])
         payload.farmer_name = str(user["farmer_name"])
-    lot = state_manager.create_lot(payload)
+    try:
+        lot = state_manager.create_lot(payload)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     _sync_lot_if_supabase(lot, user)
     await _broadcast_event("lot_created", {"lot_id": lot.lot_id})
     return lot
@@ -1051,8 +1055,16 @@ async def inject_crisis(
         target_id=payload.target_id or result.primary_lot_id,
         affected_lot_ids=result.affected_lot_ids,
         chamber_id=payload.target_id if payload.target_id and payload.target_id.startswith("CHM") else None,
+        trip_id=payload.target_id if payload.target_id and payload.target_id.startswith("TRK") else None,
         title=f"{result.crisis_type.replace('_', ' ').title()} on {payload.target_id or result.primary_lot_id}",
         summary=result.options[0].reason if result.options else f"Affected lot: {result.primary_lot_id}",
+        source="CORRIDOR_FAULT_SIM_OR_TELEMETRY",
+        entity_kind=(
+            "chamber"
+            if (payload.target_id and payload.target_id.startswith("CHM"))
+            else ("trip" if (payload.target_id and payload.target_id.startswith(("TRK", "TRP"))) else "lot")
+        ),
+        status_reason=f"Opened on {result.crisis_type} excursion; requires operator assignment or verified rescue.",
     )
     await _broadcast_event(
         "crisis_injected",
@@ -1404,8 +1416,13 @@ async def refresh_real_data_prices(
     from engines.price_forecaster import train_and_forecast_crop
 
     res = refresh_live_ogd_prices()
+    from engines.price_forecaster import invalidate_market_caches
+
     if res.get("refreshed"):
-        train_and_forecast_crop.cache_clear()
+        invalidate_market_caches()
+        res["cache_invalidated"] = True
+    else:
+        res["cache_invalidated"] = False
     return res
 
 
@@ -1415,7 +1432,8 @@ class VoiceParseRequest(BaseModel):
 
 
 class VisionAssessRequest(BaseModel):
-    image_base64: str
+    image_base64: str = ""
+    lot_id: Optional[str] = None
 
 
 @app.get("/api/ml/status")
@@ -1526,7 +1544,12 @@ def ml_market_outlook(
 
 @app.post("/api/ml/vision/assess")
 def ml_vision_assess(req: VisionAssessRequest) -> Dict[str, Any]:
-    return assess_tomato_image_base64(req.image_base64)
+    lot_safety: Optional[Dict[str, Any]] = None
+    if req.lot_id and req.lot_id in state_manager.lots:
+        from engines.lot_intelligence import assess_lot_safety_eligibility
+
+        lot_safety = assess_lot_safety_eligibility(state_manager.lots[req.lot_id])
+    return assess_tomato_image_base64(req.image_base64, lot_safety=lot_safety)
 
 
 # ---------------------------------------------------------------------------
@@ -1592,6 +1615,8 @@ async def update_collection_request_api(
 @app.get("/api/consignments", response_model=List[ConsignmentRecord])
 def list_consignments_api(
     lot_id: Optional[str] = Query(default=None),
+    available_only: bool = Query(default=False),
+    include_closed: bool = Query(default=False),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[ConsignmentRecord]:
     actor = _require_actor(authorization)
@@ -1600,17 +1625,27 @@ def list_consignments_api(
     if role == "farmer" and actor["farmer_ctx_id"]:
         cons = [c for c in cons if any(i.farmer_id == actor["farmer_ctx_id"] for i in c.items)]
     elif role == "buyer":
-        ordered_cids = {o.consignment_id for o in wf_store.list_buyer_orders(buyer_id=actor["org_id"])}
-        cons = [
-            c
-            for c in cons
-            if c.status == "READY_FOR_BUYER"
-            or c.buyer_id == actor["org_id"]
-            or c.consignment_id in ordered_cids
-        ]
+        if include_closed and not available_only:
+            ordered_cids = {o.consignment_id for o in wf_store.list_buyer_orders(buyer_id=actor["org_id"])}
+            cons = [
+                c
+                for c in cons
+                if c.procurement_eligible
+                or c.buyer_id == actor["org_id"]
+                or c.consignment_id in ordered_cids
+            ]
+        else:
+            cons = [
+                c
+                for c in cons
+                if c.procurement_eligible
+                and (c.buyer_id is None or c.buyer_id == actor["org_id"])
+            ]
     elif role == "aggregator":
         # Aggregator sees consignments belonging to their org
         cons = [c for c in cons if c.aggregator_id == actor["org_id"] or c.aggregator_id == actor["actor_id"]]
+    if available_only:
+        cons = [c for c in cons if c.procurement_eligible]
     return cons
 
 
@@ -1640,8 +1675,11 @@ def get_consignment_api(
         raise HTTPException(status_code=403, detail="Not authorized to view this consignment")
     if role == "buyer":
         ordered_cids = {o.consignment_id for o in wf_store.list_buyer_orders(buyer_id=actor["org_id"])}
-        if con.status != "READY_FOR_BUYER" and con.buyer_id != actor["org_id"] and con.consignment_id not in ordered_cids:
+        is_open_to_buyer = con.procurement_eligible and (con.buyer_id is None or con.buyer_id == actor["org_id"])
+        if not is_open_to_buyer and con.buyer_id != actor["org_id"] and con.consignment_id not in ordered_cids:
             raise HTTPException(status_code=403, detail="Not authorized to view this consignment")
+    elif role == "aggregator" and con.aggregator_id not in (actor["org_id"], actor["actor_id"]):
+        raise HTTPException(status_code=403, detail="Not authorized to view another aggregator's consignment")
     return con
 
 
@@ -1654,7 +1692,15 @@ def list_buyer_orders_api(
     wsvc.require_role(actor["role"], ("aggregator", "buyer", "operator"), "view buyer orders")
     if actor["role"] == "buyer":
         return wf_store.list_buyer_orders(consignment_id=consignment_id, buyer_id=actor["org_id"])
-    return wf_store.list_buyer_orders(consignment_id=consignment_id)
+    orders = wf_store.list_buyer_orders(consignment_id=consignment_id)
+    if actor["role"] == "aggregator":
+        owned_cids = {
+            c.consignment_id
+            for c in wf_store.list_consignments()
+            if c.aggregator_id in (actor["org_id"], actor["actor_id"])
+        }
+        return [o for o in orders if o.consignment_id in owned_cids]
+    return orders
 
 
 @app.post("/api/consignments/{consignment_id}/buyer-orders", response_model=BuyerOrderRecord, status_code=201)
@@ -1673,6 +1719,7 @@ async def create_buyer_order_api(
         eff_actor_id,
         actor["role"],
         actor_name=str(actor["user"].get("farmer_name") or ""),
+        actor_org_aliases={actor["org_id"], actor["actor_id"]},
     )
     await _broadcast_event("buyer_order_created", {"order_id": order.order_id})
     con = wf_store.get_consignment(consignment_id)
@@ -1708,7 +1755,14 @@ async def update_buyer_order_api(
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("aggregator", "buyer", "operator"), "update buyer orders")
     eff_actor_id = actor["org_id"] if actor["role"] == "buyer" else actor["actor_id"]
-    order = wsvc.act_on_buyer_order(state_manager, order_id, payload, eff_actor_id, actor["role"])
+    order = wsvc.act_on_buyer_order(
+        state_manager,
+        order_id,
+        payload,
+        eff_actor_id,
+        actor["role"],
+        actor_org_aliases={actor["org_id"], actor["actor_id"]},
+    )
     await _broadcast_event("buyer_order_updated", {"order_id": order.order_id, "status": order.status})
     con = wf_store.get_consignment(order.consignment_id)
     if con:
@@ -1812,9 +1866,18 @@ async def update_buyer_demand_api(
 def list_settlements_api(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[SettlementRecord]:
-    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role = actor["role"]
     wsvc.require_role(role, ("farmer", "aggregator", "operator"), "view settlements")
-    return wf_store.list_settlements(farmer_id=farmer_ctx_id if role == "farmer" else None)
+    rows = wf_store.list_settlements(farmer_id=actor["farmer_ctx_id"] if role == "farmer" else None)
+    if role == "aggregator":
+        owned_cids = {
+            c.consignment_id
+            for c in wf_store.list_consignments()
+            if c.aggregator_id in (actor["org_id"], actor["actor_id"])
+        }
+        return [s for s in rows if s.consignment_id in owned_cids]
+    return rows
 
 
 @app.post("/api/settlements", response_model=SettlementRecord, status_code=201)
@@ -1822,8 +1885,13 @@ async def create_settlement_api(
     payload: SettlementCreateRequest,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> SettlementRecord:
-    role, actor_id, _ = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role, actor_id = actor["role"], actor["actor_id"]
     wsvc.require_role(role, ("aggregator", "operator"), "create settlements")
+    if role == "aggregator":
+        con = wf_store.get_consignment(payload.consignment_id)
+        if con is not None and con.aggregator_id not in (actor["org_id"], actor["actor_id"]):
+            raise HTTPException(status_code=403, detail="Not authorized to create settlement for another aggregator's consignment.")
     s = wsvc.create_consignment_settlement(state_manager, payload, actor_id, role)
     await _broadcast_event("settlement_created", {"settlement_id": s.settlement_id})
     for sh in s.farmer_shares:
@@ -1848,13 +1916,18 @@ def get_settlement_api(
     settlement_id: str,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> SettlementRecord:
-    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role, farmer_ctx_id = actor["role"], actor["farmer_ctx_id"]
     wsvc.require_role(role, ("farmer", "aggregator", "operator"), "view settlement")
     s = wf_store.get_settlement(settlement_id)
     if not s:
         raise HTTPException(status_code=404, detail=f"Settlement '{settlement_id}' not found")
     if role == "farmer" and not any(sh.farmer_id == farmer_ctx_id for sh in s.farmer_shares):
         raise HTTPException(status_code=403, detail="Not authorized to view this settlement")
+    if role == "aggregator":
+        con = wf_store.get_consignment(s.consignment_id)
+        if con is not None and con.aggregator_id not in (actor["org_id"], actor["actor_id"]):
+            raise HTTPException(status_code=403, detail="Not authorized to view another aggregator's settlement")
     return s
 
 
@@ -1864,20 +1937,58 @@ async def add_settlement_payment_api(
     payload: SettlementPaymentCreateRequest,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> SettlementRecord:
-    role, actor_id, _ = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role, actor_id = actor["role"], actor["actor_id"]
     wsvc.require_role(role, ("aggregator", "operator"), "record settlement payments")
+    existing_s = wf_store.get_settlement(settlement_id)
+    if not existing_s:
+        raise HTTPException(status_code=404, detail=f"Settlement '{settlement_id}' not found")
+    if role == "aggregator":
+        con = wf_store.get_consignment(existing_s.consignment_id)
+        if con is not None and con.aggregator_id not in (actor["org_id"], actor["actor_id"]):
+            raise HTTPException(status_code=403, detail="Not authorized to pay another aggregator's settlement")
     s = wsvc.add_settlement_payment(state_manager, settlement_id, payload, actor_id, role)
     await _broadcast_event("settlement_payment_recorded", {"settlement_id": s.settlement_id, "status": s.status})
     return s
+
+
+def _resolve_hub_for_chamber(chamber_id: str) -> str:
+    for h in state_manager.hubs:
+        if any(c.chamber_id == chamber_id for c in h.chambers):
+            return h.hub_id
+    return ""
+
+
+def _storage_hub_allowed_for_actor(actor: Dict[str, Any], hub_id: str) -> bool:
+    if actor["role"] == "operator":
+        return True
+    if not hub_id or hub_id == actor["org_id"] or hub_id == actor["actor_id"]:
+        return True
+    if is_demo_db_active():
+        return False
+    owned_storage_orgs = {
+        str(f.get("org_id") or "")
+        for f in db_store.list_farmers()
+        if str(f.get("role") or "") == "storage" and f.get("org_id")
+    }
+    return hub_id not in owned_storage_orgs
 
 
 @app.get("/api/storage/bookings", response_model=List[StorageBookingRecord])
 def list_storage_bookings_api(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[StorageBookingRecord]:
-    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role = actor["role"]
     wsvc.require_role(role, ("farmer", "aggregator", "storage", "operator"), "view storage bookings")
-    return wf_store.list_storage_bookings(farmer_id=farmer_ctx_id if role == "farmer" else None)
+    rows = wf_store.list_storage_bookings(farmer_id=actor["farmer_ctx_id"] if role == "farmer" else None)
+    if role == "storage":
+        return [
+            b
+            for b in rows
+            if _storage_hub_allowed_for_actor(actor, b.hub_id or _resolve_hub_for_chamber(b.chamber_id))
+        ]
+    return rows
 
 
 @app.post("/api/storage/bookings", response_model=StorageBookingRecord, status_code=201)
@@ -1898,8 +2009,28 @@ async def update_storage_booking_api(
     payload: StorageBookingUpdateRequest,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> StorageBookingRecord:
-    role, actor_id, _ = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role, actor_id = actor["role"], actor["actor_id"]
     wsvc.require_role(role, ("storage", "operator"), "approve, receive, or release storage bookings")
+    existing_bkg = wf_store.get_storage_booking(booking_id)
+    if not existing_bkg:
+        raise HTTPException(status_code=404, detail=f"Storage booking '{booking_id}' not found")
+    if role == "storage":
+        booking_hub = existing_bkg.hub_id or _resolve_hub_for_chamber(existing_bkg.chamber_id)
+        if not _storage_hub_allowed_for_actor(actor, booking_hub):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Organization '{actor['org_id']}' is not authorized to access storage booking ('{booking_hub}').",
+            )
+        if payload.chamber_id and payload.chamber_id != existing_bkg.chamber_id:
+            target_hub = _resolve_hub_for_chamber(payload.chamber_id)
+            if not target_hub:
+                raise HTTPException(status_code=404, detail=f"Chamber '{payload.chamber_id}' not found")
+            if not _storage_hub_allowed_for_actor(actor, target_hub):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Organization '{actor['org_id']}' is not authorized to access target storage chamber ('{target_hub}').",
+                )
     bkg = wsvc.act_on_storage_booking(state_manager, booking_id, payload, actor_id, role)
     await _broadcast_event("storage_booking_updated", {"booking_id": bkg.booking_id, "status": bkg.status})
     ntf.emit_notification(
@@ -1926,17 +2057,63 @@ def get_chamber_health_api(
     ch = state_manager._find_chamber(chamber_id)
     if not ch:
         raise HTTPException(status_code=404, detail=f"Chamber '{chamber_id}' not found")
-    reserved = wf_store.get_reserved_qty_for_chamber(chamber_id)
+    cap_sum = inv.get_chamber_capacity_summary(chamber_id, ch.capacity_q, ch.occupied_q)
     ch_lots = sorted(
         [state_manager.lots[lid] for lid in ch.lot_ids if lid in state_manager.lots],
         key=lambda l: l.effective_rsl_hours,
     )
+    history = wf_store.list_iot_readings(node_id=chamber_id, limit=100, ascending=True)
+    latest_reading = history[-1] if history else None
+    if latest_reading is not None:
+        raw_src = str(latest_reading.get("source") or "")
+        reading_mode = "PHYSICAL_SENSOR" if latest_reading.get("is_live") else ("MANUAL_ENTRY" if "MANUAL" in raw_src.upper() else "SIMULATED_OR_REPLAY")
+    else:
+        reading_mode = "SIMULATED_BASELINE" if state_manager.virtual_mode else "CURRENT_CHAMBER_STATE"
     return {
         "chamber": ch.model_dump(),
-        "reserved_q": reserved,
-        "unreserved_free_q": max(0.0, round(ch.capacity_q - ch.occupied_q - reserved, 2)),
+        "reserved_q": cap_sum["reserved_q"],
+        "unreserved_free_q": cap_sum["available_q"],
         "source": "Simulated / Replay IoT Telemetry" if state_manager.virtual_mode else "ESP32 Telemetry Stream",
+        "reading_mode": reading_mode,
+        "history_count": len(history),
+        "has_historical_series": len(history) >= 2,
+        "history": history,
+        "history_unavailable_reason": (
+            None
+            if len(history) >= 2
+            else (
+                f"Only {len(history)} environmental reading(s) persisted in iot_readings for {chamber_id}; "
+                "at least 2 timestamped readings are required to plot historical trends."
+            )
+        ),
         "lots_fefo": [l.model_dump() for l in ch_lots],
+    }
+
+
+@app.get("/api/storage/chambers/{chamber_id}/history")
+def get_chamber_history_api(
+    chamber_id: str,
+    limit: int = Query(default=100, ge=1, le=500),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer", "aggregator", "storage", "operator"), "view chamber history")
+    ch = state_manager._find_chamber(chamber_id)
+    if not ch:
+        raise HTTPException(status_code=404, detail=f"Chamber '{chamber_id}' not found")
+    history = wf_store.list_iot_readings(node_id=chamber_id, limit=limit, ascending=True)
+    return {
+        "chamber_id": chamber_id,
+        "chamber_name": ch.name,
+        "current": {"temp_c": ch.temp_c, "rh_pct": ch.rh_pct, "door_open_sec": ch.door_open_sec},
+        "history_count": len(history),
+        "has_historical_series": len(history) >= 2,
+        "history": history,
+        "history_unavailable_reason": (
+            None
+            if len(history) >= 2
+            else f"Historical telemetry unavailable (< 2 persisted readings for chamber {chamber_id})."
+        ),
     }
 
 
@@ -2077,6 +2254,27 @@ def list_operator_incidents_api(
     if role != "operator":
         incs = [i for i in incs if i.assigned_role == role or i.status == "OPEN"]
     return incs
+
+
+@app.post("/api/operator/incidents", response_model=OperatorIncidentRecord, status_code=201)
+async def create_operator_incident_api(
+    payload: OperatorIncidentCreateRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> OperatorIncidentRecord:
+    role, actor_id, org_id = _resolve_actor_context(authorization)
+    wsvc.require_role(role, ("operator",), "escalate operational incident")
+    inc = wsvc.escalate_operator_incident(state_manager, payload, actor_id, role)
+    ntf.record_audit(
+        actor_id=actor_id,
+        actor_role=role,
+        org_id=org_id or actor_id,
+        action="INCIDENT_ESCALATED",
+        resource_type="operator_incident",
+        resource_id=inc.incident_id,
+        details={"target_id": inc.target_id, "crisis_type": inc.crisis_type},
+    )
+    await _broadcast_event("incident_created", {"incident_id": inc.incident_id, "target_id": inc.target_id})
+    return inc
 
 
 @app.post("/api/operator/incidents/{incident_id}/actions", response_model=OperatorIncidentRecord)
@@ -2336,10 +2534,17 @@ async def update_shared_trip_api(
 def list_storage_options_api(
     crop: CropType = Query(default="tomato"),
     quantity_q: float = Query(default=5.0, gt=0.0),
+    duration_days: int = Query(default=7, ge=1, le=180),
+    lot_id: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[StorageOptionView]:
     _require_actor(authorization)
-    return state_manager.get_storage_options(crop=crop, quantity_q=quantity_q)
+    return state_manager.get_storage_options(
+        crop=crop,
+        quantity_q=quantity_q,
+        duration_days=duration_days,
+        lot_id=lot_id,
+    )
 
 
 @app.get("/api/farmer/activity", response_model=List[FarmerActivityItem])
@@ -2560,6 +2765,11 @@ class MarketOfferConfirmRequest(BaseModel):
 class RescueOperationUpdateRequest(BaseModel):
     status: str
     notes: str = ""
+    received_qty_q: Optional[float] = Field(default=None, ge=0.0)
+    spoilage_loss_q: Optional[float] = Field(default=None, ge=0.0)
+    receiver_name: str = ""
+    proof_note: str = ""
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
 
 
 @app.get("/api/intelligence/lots")
@@ -2913,6 +3123,11 @@ async def update_rescue_operation_api(
         payload.notes,
         actor_id=actor["org_id"],
         actor_role=actor["role"],
+        received_qty_q=payload.received_qty_q,
+        spoilage_loss_q=payload.spoilage_loss_q,
+        receiver_name=payload.receiver_name,
+        proof_note=payload.proof_note,
+        idempotency_key=payload.idempotency_key or "",
     )
     await _broadcast_event("rescue_updated", {"rescue_id": rescue_id, "status": rec.status})
     return rec
@@ -2970,8 +3185,9 @@ class NotificationPreferenceUpdate(BaseModel):
 
 
 class NotificationPatchRequest(BaseModel):
-    read: bool = True
-    archive: bool = False
+    read: Optional[bool] = None
+    archive: Optional[bool] = None
+    status: Optional[Literal["ACTIVE", "ACKNOWLEDGED", "RESOLVED", "EXPIRED"]] = None
 
 
 class DisputeCreateRequest(BaseModel):
@@ -3017,6 +3233,7 @@ def get_weather_warnings_api(
 @app.get("/api/notifications")
 def list_notifications_api(
     category: Optional[str] = Query(default=None),
+    status: Optional[str] = Query(default=None),
     unread_only: bool = Query(default=False),
     include_archived: bool = Query(default=False),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
@@ -3029,6 +3246,7 @@ def list_notifications_api(
         org_id=actor["org_id"],
         actor_id=actor["actor_id"],
         category=category,
+        status_filter=status,
         unread_only=unread_only,
         include_archived=include_archived,
     )
@@ -3052,7 +3270,9 @@ def update_notification_api(
             role=actor["role"],
             org_id=actor["org_id"],
             actor_id=actor["actor_id"],
+            read=payload.read,
             archive=payload.archive,
+            status=payload.status,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -3130,6 +3350,7 @@ def simulate_crisis_sandbox_api(
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+@app.get("/api/analytics")
 @app.get("/api/analytics/operations")
 def get_operational_analytics_api(
     days: int = Query(default=30, ge=1, le=365),

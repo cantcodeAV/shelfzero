@@ -39,6 +39,9 @@ def compute_rescue_cascade_options(
     buyers: List[SecondaryBuyer],
     crops_cfg: Dict[str, Any],
     forecast: ForecastResponse,
+    allow_human_food: bool = True,
+    allow_processing: bool = True,
+    allow_feed: bool = True,
 ) -> List[RescueOption]:
     """
     Compute the ranked 4-Tier Autonomous Rescue Cascade for a RED-status lot:
@@ -89,7 +92,7 @@ def compute_rescue_cascade_options(
             eta_h = round(road_km / 42.0, 2)
             route_tag = "est. road"
         rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
-        feasible = (eta_h < effective_rsl) and (rsl_arrival > 1.0)
+        feasible = allow_human_food and (eta_h < effective_rsl) and (rsl_arrival > 1.0)
         spoil_pct = compute_spoilage_pct(rsl_arrival, base_rsl) if feasible else 100.0
         unit_price = round(day0_price * float(mkt.price_multiplier.get(lot.crop, 1.0)), 2)
         transport_cost = round(max(650.0, road_km * 12.0), 2)
@@ -161,7 +164,7 @@ def compute_rescue_cascade_options(
         eta_h = round(road_km / 34.0, 2)
         within_30km = air_km <= 30.0
         rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
-        feasible = within_30km and (rsl_arrival > 0.25 or effective_rsl > eta_h)
+        feasible = allow_human_food and within_30km and (rsl_arrival > 0.25 or effective_rsl > eta_h)
         spoil_pct = min(15.0, compute_spoilage_pct(rsl_arrival, base_rsl)) if feasible else 100.0
         unit_price = float(b.offer_inr_per_q.get(lot.crop, day0_price * 0.78))
         transport_cost = round(max(250.0, road_km * 14.0), 2)
@@ -218,6 +221,8 @@ def compute_rescue_cascade_options(
         air_km = haversine_km(lot.location.lat, lot.location.lng, b.lat, b.lng)
         road_km = round(max(8.0, air_km * 1.24), 1)
         eta_h = round(road_km / 38.0, 2)
+        rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
+        feasible = allow_processing and (eta_h < effective_rsl) and (rsl_arrival > 0.4)
         unit_price = float(
             b.offer_inr_per_q.get(
                 lot.crop, day0_price * float(crop_cfg["processing_recovery_ratio"])
@@ -225,9 +230,9 @@ def compute_rescue_cascade_options(
         )
         transport_cost = round(max(350.0, road_km * 12.0), 2)
         # Processing plants accept cosmetically soft/ripe produce (minimal grade rejection)
-        salvage = round(max(0.0, unit_price * 0.96 * lot.quantity_q - transport_cost), 2)
-        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2)
-        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1)
+        salvage = round(max(0.0, unit_price * 0.96 * lot.quantity_q - transport_cost), 2) if feasible else 0.0
+        loss_avoided = round(max(0.0, salvage - doomed_baseline), 2) if feasible else 0.0
+        recovery_pct = round(min(100.0, (salvage / full_fresh_value) * 100.0), 1) if feasible else 0.0
 
         opt = RescueOption(
             tier=3,
@@ -238,40 +243,52 @@ def compute_rescue_cascade_options(
             target_lng=b.lng,
             distance_km=road_km,
             eta_hours=eta_h,
-            feasible=True,
+            feasible=feasible,
             unit_price_inr_per_q=unit_price,
             transport_cost_inr=transport_cost,
             salvage_value_inr=salvage,
             baseline_value_inr=doomed_baseline,
             loss_avoided_inr=loss_avoided,
             value_recovery_pct=recovery_pct,
-            food_saved_kg=food_kg,
+            food_saved_kg=food_kg if feasible else 0.0,
             reason=(
-                f"Pivot to {b.name} ({b.intake_capacity_q:.0f}q intake capacity, {road_km} km) "
+                f"Pivot to {b.name} ({b.intake_capacity_q:.0f}q intake capacity, {road_km} km, ETA {eta_h}h) "
                 f"at ₹{unit_price:,.0f}/q ({recovery_pct:.0f}% value recovery)."
+                if feasible
+                else f"{b.name} unreachable before processing spoilage cutoff ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h effective RSL)."
             ),
         )
-        if best_t3 is None or opt.salvage_value_inr > best_t3.salvage_value_inr:
+        if best_t3 is None or (opt.feasible, opt.salvage_value_inr) > (best_t3.feasible, best_t3.salvage_value_inr):
             best_t3 = opt
     if best_t3 is not None:
         options.append(best_t3)
 
     # --- TIER 4: Zero-Waste Floor (Food Bank / Animal Feed) ---
+    # Strict safety isolation: never fall back to food_bank when allow_human_food=False, and never fall back to animal_feed when allow_feed=False
     t4_buyers = [
         b
         for b in buyers
         if b.tier == 4
         and lot.crop in b.accepted_crops
         and b.intake_capacity_q >= lot.quantity_q
+        and (
+            (b.category == "food_bank" and allow_human_food)
+            or (b.category == "animal_feed" and allow_feed)
+        )
     ]
     if t4_buyers:
-        # Prefer food bank for edible salvage, or cattle feed cooperative
-        chosen_t4 = next((b for b in t4_buyers if b.category == "food_bank"), t4_buyers[0])
+        chosen_t4 = next((b for b in t4_buyers if b.category == "food_bank"), t4_buyers[0]) if allow_human_food else next((b for b in t4_buyers if b.category == "animal_feed"), t4_buyers[0])
         air_km = haversine_km(lot.location.lat, lot.location.lng, chosen_t4.lat, chosen_t4.lng)
         road_km = round(max(5.0, air_km * 1.2), 1)
         eta_h = round(road_km / 35.0, 2)
+        rsl_arrival = step_rsl(lot.rsl_hours, eta_h, af)
+        feasible_t4 = (
+            (eta_h < effective_rsl and rsl_arrival > 0.1)
+            if chosen_t4.category == "food_bank"
+            else (eta_h < max(effective_rsl + 2.0, 6.0))
+        )
         unit_price = float(chosen_t4.offer_inr_per_q.get(lot.crop, 0.0))
-        salvage = round(unit_price * lot.quantity_q, 2)
+        salvage = round(unit_price * lot.quantity_q, 2) if feasible_t4 else 0.0
         options.append(
             RescueOption(
                 tier=4,
@@ -282,18 +299,42 @@ def compute_rescue_cascade_options(
                 target_lng=chosen_t4.lng,
                 distance_km=road_km,
                 eta_hours=eta_h,
-                feasible=True,
+                feasible=feasible_t4,
                 unit_price_inr_per_q=unit_price,
                 transport_cost_inr=0.0,
                 salvage_value_inr=salvage,
                 baseline_value_inr=doomed_baseline,
-                loss_avoided_inr=round(max(0.0, salvage - doomed_baseline), 2),
-                value_recovery_pct=round((salvage / full_fresh_value) * 100.0, 1),
-                food_saved_kg=food_kg,
+                loss_avoided_inr=round(max(0.0, salvage - doomed_baseline), 2) if feasible_t4 else 0.0,
+                value_recovery_pct=round((salvage / full_fresh_value) * 100.0, 1) if feasible_t4 else 0.0,
+                food_saved_kg=food_kg if feasible_t4 else 0.0,
                 reason=(
-                    f"Zero-landfill diversion to {chosen_t4.name} ({road_km} km): "
+                    f"Zero-landfill diversion to {chosen_t4.name} ({road_km} km, ETA {eta_h}h): "
                     f"rescues {food_kg:,.0f} kg from waste."
+                    if feasible_t4
+                    else f"{chosen_t4.name} unreachable within remaining window ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h)."
                 ),
+            )
+        )
+    elif any(b.tier == 4 and lot.crop in b.accepted_crops and b.intake_capacity_q >= lot.quantity_q for b in buyers):
+        options.append(
+            RescueOption(
+                tier=4,
+                tier_name="Tier 4 — Zero-Waste Floor (Food Bank / Feed)",
+                target_id="NONE_SAFE",
+                target_name="No Safe Food Bank or Animal Feed Destination",
+                target_lat=lot.location.lat,
+                target_lng=lot.location.lng,
+                distance_km=0.0,
+                eta_hours=0.0,
+                feasible=False,
+                unit_price_inr_per_q=0.0,
+                transport_cost_inr=0.0,
+                salvage_value_inr=0.0,
+                baseline_value_inr=0.0,
+                loss_avoided_inr=0.0,
+                value_recovery_pct=0.0,
+                food_saved_kg=0.0,
+                reason="Blocked: batch failed both human food-bank and animal-feed safety checks; use Tier-5 safe compost/disposal.",
             )
         )
 

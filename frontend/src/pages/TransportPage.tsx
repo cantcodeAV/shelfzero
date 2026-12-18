@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Button, Card, EmptyState, ErrorState, Input, PageHeader, Select, StatusBadge } from '../components/ui';
 import { useDispatchPooling, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { Lot, TransportTripRecord, TransportVehicleRecord } from '../types/shelfzero';
@@ -68,6 +69,7 @@ export const TransportPage: React.FC = () => {
       if (!selectedVehicleId && vehs.find((v) => v.available)) {
         setSelectedVehicleId(vehs.find((v) => v.available)!.vehicle_id);
       }
+      setNotice(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load transport workspace');
     }
@@ -192,80 +194,61 @@ export const TransportPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-        <div>
-          <h1 className="font-heading text-2xl font-semibold text-soil">
-            Transport Workspace — Load Planner &amp; Trip Delivery
-          </h1>
-          <p className="text-sm text-ink-muted">
-            Plan shared truck loads with existing route/compatibility rules, assign drivers, and record delivery confirmation. (Route ETAs are planned/simulated, not live GPS.)
-          </p>
-        </div>
-        <button
-          type="button"
-          onClick={() => void loadTransport()}
-          className="min-h-[42px] rounded-full border border-border bg-surface px-4 py-1.5 text-sm font-semibold text-soil hover:bg-soil-tint"
-        >
-          Refresh
-        </button>
-      </div>
+      <PageHeader
+        eyebrow="Pooled Dispatch & Fleet"
+        title="Load Planner & Trip Delivery"
+        subtitle="Plan shared truck loads with route/compatibility rules, assign drivers, and record delivery proof. Route ETAs are planned/simulated, not live GPS."
+        action={
+          <Button variant="secondary" onClick={() => void loadTransport()}>
+            Refresh
+          </Button>
+        }
+      />
 
-      {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint px-4 py-3 text-sm font-medium text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadTransport()} />}
       {notice && (
-        <div className="rounded-sm border border-moss bg-moss-tint px-4 py-3 text-sm font-medium text-moss">
+        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
           {notice}
         </div>
       )}
 
       {/* FEATURE 7: Smart Truck & Shared Load Planner */}
-      <section className="rounded-sm border border-border bg-surface p-5">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
-          <h2 className="font-heading text-lg font-semibold text-soil">
+      <Card>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/75 pb-3">
+          <h2 className="font-heading text-lg font-bold text-ink">
             1. Transport-Ready Loads &amp; Shared Truck Planner ({readyLots.length})
           </h2>
           <div className="flex flex-wrap items-center gap-2">
-            <select
+            <Select
+              aria-label="Select available truck"
               value={selectedVehicleId}
               onChange={(e) => setSelectedVehicleId(e.target.value)}
-              className="min-h-[42px] rounded-full border border-border bg-bg px-4 text-sm text-ink"
-            >
-              <option value="">Select available truck</option>
-              {vehicles
-                .filter((v) => v.available)
-                .map((v) => (
-                  <option key={v.vehicle_id} value={v.vehicle_id}>
-                    {v.name} ({v.capacity_q}q · {v.driver_name})
-                  </option>
-                ))}
-            </select>
-            <select
+              options={[
+                { value: '', label: 'Select available truck' },
+                ...vehicles
+                  .filter((v) => v.available)
+                  .map((v) => ({
+                    value: v.vehicle_id,
+                    label: `${v.name} (${v.capacity_q}q · ${v.driver_name})`,
+                  })),
+              ]}
+            />
+            <Select
+              aria-label="Select destination mandi"
               value={destId}
               onChange={(e) => setDestId(e.target.value)}
-              className="min-h-[42px] rounded-full border border-border bg-bg px-4 text-sm text-ink"
-            >
-              <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
-              <option value="APMC-MUM">Mumbai Vashi Mandi</option>
-              <option value="APMC-NSK">Nashik Mandi</option>
-            </select>
-            <button
-              type="button"
-              disabled={poolLoading}
-              onClick={() => void handlePlanPooled()}
-              className="min-h-[42px] rounded-full border border-moss bg-surface px-4 text-sm font-semibold text-moss hover:bg-moss-tint"
-            >
+              options={[
+                { value: 'APMC-PUNE', label: 'Pune Gultekdi Mandi' },
+                { value: 'APMC-MUM', label: 'Mumbai Vashi Mandi' },
+                { value: 'APMC-NSK', label: 'Nashik Mandi' },
+              ]}
+            />
+            <Button variant="secondary" disabled={poolLoading} onClick={() => void handlePlanPooled()}>
               {poolLoading ? 'Calculating...' : 'Run Shared Load Planner'}
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleAssignTrip()}
-              className="min-h-[42px] rounded-full bg-moss px-5 text-sm font-semibold text-surface hover:bg-moss-dark"
-            >
+            </Button>
+            <Button variant="primary" onClick={() => void handleAssignTrip()}>
               Assign Trip ({selectedLotIds.length} lots)
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -307,32 +290,35 @@ export const TransportPage: React.FC = () => {
             </div>
           </div>
         )}
-      </section>
+      </Card>
 
       {/* FEATURE 8: Trip Tracking & Delivery Confirmation + Fleet */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <section className="rounded-sm border border-border bg-surface p-5 lg:col-span-8">
-          <h2 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
+        <Card className="lg:col-span-8">
+          <h2 className="mb-3 border-b border-border/75 pb-2 font-heading text-lg font-bold text-ink">
             2. Active &amp; Completed Trips ({trips.length})
           </h2>
           {trips.length === 0 ? (
-            <p className="py-4 text-sm text-ink-muted">
-              No trips assigned yet. Select ready lots and an available truck above to create a trip.
-            </p>
+            <EmptyState
+              title="No trips assigned yet"
+              description="Select ready lots and an available truck above to create a trip."
+            />
           ) : (
             <div className="space-y-3">
               {trips.map((trip) => {
                 const steps = NEXT_TRIP_STEPS[trip.status] ?? [];
                 const canDeliver = trip.status === 'ARRIVED' || trip.status === 'IN_TRANSIT';
                 return (
-                  <div key={trip.trip_id} className="rounded-sm border border-border bg-bg p-4 text-sm">
+                  <div key={trip.trip_id} className="rounded-[12px] border border-border/75 bg-bg p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-ink">
                         {trip.trip_id} · Driver: {trip.driver_name} ({trip.total_qty_q}q)
                       </div>
-                      <span className="rounded-full bg-soil-tint px-3 py-0.5 text-xs font-semibold text-soil">
-                        {trip.status}
-                      </span>
+                      <StatusBadge
+                        tone={trip.status === 'DELAYED' ? 'warning' : trip.status === 'DELIVERED' ? 'success' : 'info'}
+                        label={trip.status}
+                        dot
+                      />
                     </div>
                     <div className="mt-1 text-ink-muted">
                       {friendlyPlace(trip.origin_id)} → {friendlyPlace(trip.destination_id)} · Freight: ₹
@@ -383,8 +369,9 @@ export const TransportPage: React.FC = () => {
                     )}
 
                     {canDeliver && (
-                      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                        <input
+                      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
+                        <Input
+                          aria-label="Receiver name"
                           type="text"
                           placeholder="Receiver name"
                           value={deliveryForm[trip.trip_id]?.receiver ?? ''}
@@ -398,9 +385,10 @@ export const TransportPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="min-h-[38px] w-36 rounded-sm border border-border bg-surface px-2.5 text-xs"
+                          wrapperClassName="w-36"
                         />
-                        <input
+                        <Input
+                          aria-label="Received quantity in quintals"
                           type="number"
                           step="0.5"
                           placeholder="Received qty (q)"
@@ -415,9 +403,10 @@ export const TransportPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="min-h-[38px] w-28 rounded-sm border border-border bg-surface px-2.5 text-xs"
+                          wrapperClassName="w-28"
                         />
-                        <input
+                        <Input
+                          aria-label="Damage or shortage note"
                           type="text"
                           placeholder="Damage/shortage note (if any)"
                           value={deliveryForm[trip.trip_id]?.notes ?? ''}
@@ -431,15 +420,11 @@ export const TransportPage: React.FC = () => {
                               },
                             }))
                           }
-                          className="min-h-[38px] flex-1 rounded-sm border border-border bg-surface px-2.5 text-xs"
+                          wrapperClassName="flex-1 min-w-[160px]"
                         />
-                        <button
-                          type="button"
-                          onClick={() => void handleConfirmDelivery(trip)}
-                          className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
-                        >
+                        <Button variant="primary" onClick={() => void handleConfirmDelivery(trip)}>
                           Confirm Delivery Proof
-                        </button>
+                        </Button>
                       </div>
                     )}
                   </div>
@@ -447,24 +432,18 @@ export const TransportPage: React.FC = () => {
               })}
             </div>
           )}
-        </section>
+        </Card>
 
-        <section className="rounded-sm border border-border bg-surface p-5 lg:col-span-4">
-          <h2 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
+        <Card className="lg:col-span-4">
+          <h2 className="mb-3 border-b border-border/75 pb-2 font-heading text-lg font-bold text-ink">
             3. Fleet &amp; Drivers ({vehicles.length})
           </h2>
           <div className="space-y-2.5">
             {vehicles.map((v) => (
-              <div key={v.vehicle_id} className="rounded-sm border border-border bg-bg p-3 text-sm">
+              <div key={v.vehicle_id} className="rounded-[12px] border border-border/75 bg-bg p-3 text-sm">
                 <div className="flex items-center justify-between font-bold text-ink">
                   <span>{v.name}</span>
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
-                      v.available ? 'bg-moss-tint text-moss' : 'bg-ochre-tint text-ochre'
-                    }`}
-                  >
-                    {v.available ? 'Available' : 'On Trip'}
-                  </span>
+                  <StatusBadge tone={v.available ? 'success' : 'warning'} label={v.available ? 'Available' : 'On Trip'} dot />
                 </div>
                 <div className="mt-1 text-xs text-ink-muted">
                   {v.vehicle_type} · {v.capacity_q}q · Driver: {v.driver_name}
@@ -473,48 +452,48 @@ export const TransportPage: React.FC = () => {
             ))}
           </div>
 
-          <form onSubmit={(e) => void handleAddVehicle(e)} className="mt-4 space-y-2 border-t border-border pt-3">
-            <div className="text-sm font-semibold text-soil">Register Vehicle</div>
-            <input
+          <form onSubmit={(e) => void handleAddVehicle(e)} className="mt-4 space-y-2.5 border-t border-border pt-3">
+            <div className="text-sm font-semibold text-ink">Register Vehicle</div>
+            <Input
+              aria-label="Vehicle name"
               type="text"
               placeholder="Vehicle name"
               value={vehName}
               onChange={(e) => setVehName(e.target.value)}
-              className="w-full rounded-sm border border-border bg-bg px-3 py-2 text-sm"
             />
             <div className="flex gap-2">
-              <input
+              <Input
+                aria-label="Driver name"
                 type="text"
                 placeholder="Driver name"
                 value={vehDriver}
                 onChange={(e) => setVehDriver(e.target.value)}
-                className="flex-1 rounded-sm border border-border bg-bg px-3 py-2 text-sm"
+                wrapperClassName="flex-1"
               />
-              <input
+              <Input
+                aria-label="Capacity in quintals"
                 type="number"
                 placeholder="Cap (q)"
                 value={vehCap}
                 onChange={(e) => setVehCap(e.target.value)}
-                className="w-20 rounded-sm border border-border bg-bg px-2.5 py-2 text-sm"
+                wrapperClassName="w-24"
               />
             </div>
-            <select
+            <Select
+              aria-label="Cooling mode"
               value={vehCooling}
               onChange={(e) => setVehCooling(e.target.value)}
-              className="w-full rounded-sm border border-border bg-bg px-3 py-2 text-sm"
-            >
-              <option value="ambient">Ambient / Ventilated</option>
-              <option value="evaporative">Evaporative Cooled</option>
-              <option value="cold">Refrigerated (Reefer)</option>
-            </select>
-            <button
-              type="submit"
-              className="min-h-[40px] w-full rounded-full border border-moss bg-moss-tint text-sm font-semibold text-moss hover:bg-moss hover:text-surface"
-            >
+              options={[
+                { value: 'ambient', label: 'Ambient / Ventilated' },
+                { value: 'evaporative', label: 'Evaporative Cooled' },
+                { value: 'cold', label: 'Refrigerated (Reefer)' },
+              ]}
+            />
+            <Button type="submit" variant="primary" className="w-full">
               Add Vehicle
-            </button>
+            </Button>
           </form>
-        </section>
+        </Card>
       </div>
     </div>
   );

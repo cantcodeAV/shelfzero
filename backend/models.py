@@ -450,6 +450,7 @@ class LotCreateRequest(BaseModel):
     node_id: str = "FARM-NSK-NEW"
     expected_price_inr_q: Optional[float] = Field(default=None, ge=0.0)
     village: str = ""
+    harvest_date: Optional[str] = None
 
 
 class DispatchPoolRequest(BaseModel):
@@ -800,9 +801,19 @@ class StorageOptionView(BaseModel):
     rh_pct: float
     price: float
     price_unit: Literal["week", "month"]
+    daily_rate_inr_q: float = 0.0
+    duration_days: int = 7
     total_batch_price: float
     fit_score: float
     recommended: bool = False
+    compatible: bool = True
+    incompatibility_reason: Optional[str] = None
+    is_nearest_facility: bool = False
+    is_nearest_compatible: bool = False
+    recommendation_tag: Optional[
+        Literal["BEST_NEAREST", "BEST_OVERALL", "NEAREST_COMPATIBLE", "NEAREST_INELIGIBLE"]
+    ] = None
+    recommendation_reason: Optional[str] = None
     reason: str = ""
 
 

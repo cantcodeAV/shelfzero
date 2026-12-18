@@ -1,9 +1,9 @@
 import React from 'react';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'warn' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'warn' | 'danger' | 'info';
 export type ButtonSize = 'sm' | 'md' | 'lg';
 
-interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
   size?: ButtonSize;
   fullWidth?: boolean;
@@ -12,15 +12,17 @@ interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<ButtonVariant, string> = {
   primary:
-    'bg-moss text-surface border border-moss shadow-xs hover:bg-moss-dark active:scale-[0.99] disabled:opacity-50',
+    'bg-moss text-on-moss border border-moss shadow-xs hover:bg-moss-dark active:scale-[0.99] disabled:bg-disabled disabled:text-disabled-ink disabled:border-border',
   secondary:
-    'bg-surface text-ink border border-border shadow-xs hover:border-soil/40 hover:bg-soil-tint/70 active:scale-[0.99] disabled:opacity-50',
+    'bg-surface text-ink border border-border shadow-xs hover:border-border-strong hover:bg-soil-tint/70 active:scale-[0.99] disabled:bg-disabled disabled:text-disabled-ink',
   ghost:
-    'bg-transparent text-moss border border-transparent hover:bg-moss-tint/80 active:scale-[0.99] disabled:opacity-50',
+    'bg-transparent text-moss border border-transparent hover:bg-moss-tint/80 active:scale-[0.99] disabled:text-disabled-ink disabled:hover:bg-transparent',
   warn:
-    'bg-ochre-tint text-ochre border border-ochre/30 hover:bg-ochre/15 active:scale-[0.99] disabled:opacity-50',
+    'bg-ochre-tint text-ochre border border-ochre/35 hover:bg-ochre/15 active:scale-[0.99] disabled:bg-disabled disabled:text-disabled-ink disabled:border-border',
   danger:
-    'bg-brick-tint text-brick border border-brick/30 hover:bg-brick/15 active:scale-[0.99] disabled:opacity-50',
+    'bg-brick-tint text-brick border border-brick/35 hover:bg-brick/15 active:scale-[0.99] disabled:bg-disabled disabled:text-disabled-ink disabled:border-border',
+  info:
+    'bg-info-tint text-info border border-info/35 hover:bg-info/15 active:scale-[0.99] disabled:bg-disabled disabled:text-disabled-ink disabled:border-border',
 };
 
 const SIZE_CLASSES: Record<ButtonSize, string> = {
@@ -35,13 +37,16 @@ export const Button: React.FC<ButtonProps> = ({
   fullWidth = false,
   loading = false,
   disabled,
+  type = 'button',
   className = '',
   children,
   ...rest
 }) => (
   <button
+    type={type}
     disabled={disabled || loading}
-    className={`inline-flex items-center justify-center gap-2 rounded-[10px] font-semibold transition-all duration-150 ${
+    aria-busy={loading || undefined}
+    className={`inline-flex items-center justify-center gap-2 rounded-sm font-semibold leading-snug transition-all duration-150 disabled:cursor-not-allowed ${
       SIZE_CLASSES[size]
     } ${VARIANT_CLASSES[variant]} ${fullWidth ? 'w-full' : ''} ${className}`}
     {...rest}
@@ -49,9 +54,9 @@ export const Button: React.FC<ButtonProps> = ({
     {loading && (
       <span
         aria-hidden="true"
-        className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent"
+        className="h-4 w-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
       />
     )}
-    {children}
+    <span className="inline-flex items-center justify-center gap-2 text-center">{children}</span>
   </button>
 );

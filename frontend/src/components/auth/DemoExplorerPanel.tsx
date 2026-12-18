@@ -113,7 +113,6 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
   const roleAccounts = accounts.filter((a) => (a.role || 'farmer') === selectedRole);
   const activeAccount =
     roleAccounts.find((a) => a.email === selectedEmail) ??
-    accounts.find((a) => a.email === selectedEmail) ??
     roleAccounts[0] ??
     null;
 

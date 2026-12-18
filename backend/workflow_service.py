@@ -32,6 +32,7 @@ from workflow_models import (
     IncidentActionRequest,
     LotInspectionCreateRequest,
     LotInspectionRecord,
+    OperatorIncidentCreateRequest,
     OperatorIncidentRecord,
     PassportConsentRecord,
     PassportConsentUpdateRequest,
@@ -90,6 +91,17 @@ TRIP_TRANSITIONS: Dict[str, set[str]] = {
     "FAILED_DELIVERY": {"RETURNED", "CANCELLED"},
     "CANCELLED": set(),
     "RETURNED": set(),
+}
+
+BUYER_ORDER_TRANSITIONS: Dict[str, set[str]] = {
+    "DRAFT": {"OFFER_PENDING", "CANCELLED"},
+    "OFFER_PENDING": {"ACCEPTED", "REJECTED", "CANCELLED"},
+    "ACCEPTED": {"COMPLETED", "PARTIALLY_FULFILLED", "DISPUTED", "CANCELLED"},
+    "PARTIALLY_FULFILLED": {"COMPLETED", "DISPUTED"},
+    "DISPUTED": {"COMPLETED", "PARTIALLY_FULFILLED", "CANCELLED"},
+    "COMPLETED": set(),
+    "REJECTED": set(),
+    "CANCELLED": set(),
 }
 
 
@@ -284,43 +296,75 @@ def get_lot_journey(state_mgr: ShelfZeroStateManager, lot_id: str, actor_role: P
     for c in consignments:
         orders.extend(ws.list_buyer_orders(consignment_id=c.consignment_id))
 
-    # Build 10-stage canonical journey checklist from persisted records
+    # Build 10-stage canonical journey checklist strictly from persisted workflow & inventory records
+    inv_lot = inv.get_inventory_lot(lot_id)
     has_col = len(collections) > 0
     col_accepted = any(c.status in ("ACCEPTED", "PARTIALLY_ACCEPTED", "COLLECTED") for c in collections)
-    col_collected = any(c.status == "COLLECTED" for c in collections) or len(consignments) > 0
+    col_collected = any(c.status == "COLLECTED" for c in collections) or any(
+        i.collection_status == "COLLECTED" for c in consignments for i in c.items
+    )
     bkg_approved = any(b.status in ("APPROVED", "RECEIVED_IN_STORAGE", "RELEASE_REQUESTED", "RELEASED") for b in bookings)
     bkg_in = any(b.status in ("RECEIVED_IN_STORAGE", "RELEASE_REQUESTED", "RELEASED") for b in bookings)
+    # Only consider storage released if an actual storage booking reached RELEASED
     bkg_out = any(b.status == "RELEASED" for b in bookings)
     trip_assigned = len(trips) > 0
     trip_transit = any(t.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED", "DELIVERED") for t in trips)
-    trip_delivered = any(t.status == "DELIVERED" for t in trips) or lot.status == "DELIVERED"
+    order_delivered = any(o.status in ("COMPLETED", "PARTIALLY_FULFILLED") for o in orders)
+    trip_delivered = any(t.status == "DELIVERED" for t in trips) or order_delivered
+
+    ord_net_due = round(sum(sh.net_due_inr for s in settlements for sh in s.farmer_shares if sh.lot_id == lot_id), 2)
+    ord_gross = round(sum(sh.gross_share_inr for s in settlements for sh in s.farmer_shares if sh.lot_id == lot_id), 2)
+    ord_ded = round(sum(sh.deductions_inr for s in settlements for sh in s.farmer_shares if sh.lot_id == lot_id), 2)
+    ord_paid = round(sum(sh.paid_inr for s in settlements for sh in s.farmer_shares if sh.lot_id == lot_id), 2)
     settlement_status = settlements[0].status if settlements else None
 
+    def _st(done_cond: bool, progress_cond: bool = False, optional: bool = False, has_entity: bool = False) -> str:
+        if done_cond:
+            return "completed"
+        if progress_cond:
+            return "in_progress"
+        if optional and not has_entity:
+            return "skipped"
+        return "pending"
+
     stages = [
-        {"key": "HARVESTED", "label": "Harvest registered", "done": True},
-        {"key": "COLLECTION_REQUESTED", "label": "Collection requested / accepted", "done": has_col or col_accepted},
-        {"key": "COLLECTED", "label": "Collected by aggregator", "done": col_collected},
-        {"key": "STORAGE_APPROVED", "label": "Storage booking confirmed", "done": bkg_approved, "optional": True},
-        {"key": "IN_STORAGE", "label": "Received into storage", "done": bkg_in, "optional": True},
-        {"key": "RELEASED_FROM_STORAGE", "label": "Released from storage", "done": bkg_out, "optional": True},
-        {"key": "TRANSPORT_ASSIGNED", "label": "Transport assigned", "done": trip_assigned},
-        {"key": "IN_TRANSIT", "label": "Picked up / in transit", "done": trip_transit},
-        {"key": "DELIVERED", "label": "Delivered to buyer", "done": trip_delivered},
+        {"key": "HARVESTED", "label": "Harvest registered", "done": True, "status": "completed", "qty_q": lot.quantity_q, "ts": lot.harvest_ts},
+        {"key": "COLLECTION_REQUESTED", "label": "Collection requested / accepted", "done": col_accepted, "status": _st(col_accepted, has_col)},
+        {"key": "COLLECTED", "label": "Collected by aggregator", "done": col_collected, "status": _st(col_collected, col_accepted)},
+        {"key": "STORAGE_APPROVED", "label": "Storage booking confirmed", "done": bkg_approved, "status": _st(bkg_approved, len(bookings) > 0, True, len(bookings) > 0), "optional": True},
+        {"key": "IN_STORAGE", "label": "Received into storage", "done": bkg_in, "status": _st(bkg_in, bkg_approved, True, len(bookings) > 0), "optional": True},
+        {"key": "RELEASED_FROM_STORAGE", "label": "Released from storage", "done": bkg_out, "status": _st(bkg_out, any(b.status == "RELEASE_REQUESTED" for b in bookings), True, bkg_in), "optional": True},
+        {"key": "TRANSPORT_ASSIGNED", "label": "Transport assigned", "done": trip_assigned, "status": _st(trip_assigned)},
+        {"key": "IN_TRANSIT", "label": "Picked up / in transit", "done": trip_transit, "status": _st(trip_transit, trip_assigned)},
+        {"key": "DELIVERED", "label": "Delivered to buyer", "done": trip_delivered, "status": _st(trip_delivered, trip_transit)},
         {
             "key": "SETTLEMENT",
             "label": (
-                "Paid"
-                if settlement_status == "PAID"
-                else "Partially paid"
+                "Paid in full"
+                if settlement_status == "PAID" and trip_delivered
+                else "Advance / Partial paid"
                 if settlement_status == "PARTIALLY_PAID"
+                else "Awaiting delivery confirmation"
+                if not trip_delivered
                 else "Settlement pending"
             ),
-            "done": settlement_status == "PAID",
+            "done": settlement_status == "PAID" and trip_delivered,
+            "status": _st(settlement_status == "PAID" and trip_delivered, settlement_status in ("PARTIALLY_PAID", "PENDING")),
         },
     ]
 
     return {
         "lot": lot.model_dump(),
+        "inventory_breakdown": inv_lot.model_dump() if inv_lot else None,
+        "settlement_summary": {
+            "status": settlement_status or ("AWAITING_DELIVERY" if not trip_delivered else "NOT_CREATED"),
+            "gross_inr": ord_gross,
+            "deductions_inr": ord_ded,
+            "net_due_inr": ord_net_due,
+            "paid_inr": ord_paid,
+            "balance_due_inr": round(max(0.0, ord_net_due - ord_paid), 2),
+            "delivery_confirmed": trip_delivered,
+        },
         "plan": plan.model_dump() if plan else None,
         "stages": stages,
         "collection_requests": [c.model_dump() for c in collections],
@@ -530,6 +574,7 @@ def create_consignment_from_lots(
                 location=lot.location.node_id,
                 status=lot.status,
             )
+        created_res_ids: List[str] = []
         try:
             con = ws.create_consignment(
                 aggregator_id=actor_id,
@@ -541,7 +586,7 @@ def create_consignment_from_lots(
                 items=prepared_items,
             )
             for item in con.items:
-                inv.reserve_inventory_resource(
+                res = inv.reserve_inventory_resource(
                     lot_id=item.lot_id,
                     resource_type="consignment",
                     resource_id=con.consignment_id,
@@ -553,7 +598,24 @@ def create_consignment_from_lots(
                     reason=f"Allocated {item.allocated_qty_q}q to consignment {con.consignment_id}",
                     convert_from_collections=True,
                 )
+                created_res_ids.append(res.reservation_id)
         except ValueError as exc:
+            for rid in created_res_ids:
+                try:
+                    inv.transition_reservation(
+                        reservation_id=rid,
+                        new_status="CANCELLED",
+                        actor_id=actor_id,
+                        actor_role=actor_role,
+                        reason=f"Rollback failed consignment allocation: {exc}",
+                    )
+                except Exception:
+                    pass
+            if "con" in locals():
+                try:
+                    ws.update_consignment_status(con.consignment_id, status="CANCELLED")
+                except Exception:
+                    pass
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
     for item in con.items:
@@ -583,12 +645,23 @@ def create_order_for_consignment(
     actor_id: str,
     actor_role: ProductRole,
     actor_name: Optional[str] = None,
+    actor_org_aliases: Optional[set[str]] = None,
 ) -> BuyerOrderRecord:
     con = ws.get_consignment(consignment_id)
     if not con:
         raise HTTPException(status_code=404, detail=f"Consignment '{consignment_id}' not found")
-    if con.status == "CANCELLED":
-        raise HTTPException(status_code=409, detail=f"Consignment '{consignment_id}' is cancelled.")
+    if not con.procurement_eligible or con.status in ws.INELIGIBLE_PROCUREMENT_CONSIGNMENT_STATUSES:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Consignment '{consignment_id}' ({con.status}) is not eligible for new buyer bids ({con.remaining_qty_q:.2f}q remaining).",
+        )
+    if actor_role == "aggregator":
+        aliases = actor_org_aliases or {actor_id}
+        if con.aggregator_id not in aliases:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Aggregator '{actor_id}' is not authorized to create orders on consignment '{consignment_id}'.",
+            )
     if actor_role == "buyer":
         if req.buyer_id and req.buyer_id != actor_id:
             raise HTTPException(status_code=403, detail=f"Buyers may only place orders under their own org ID ('{actor_id}').")
@@ -598,20 +671,26 @@ def create_order_for_consignment(
 
     buyer = next((b for b in state_mgr.secondary_buyers if b.buyer_id == eff_buyer_id), None)
     buyer_name = buyer.name if buyer else (actor_name or eff_buyer_id)
-    agreed_q = req.agreed_qty_q if req.agreed_qty_q is not None else con.total_qty_q
-    if agreed_q <= 0 or agreed_q > con.total_qty_q + 1e-6:
-        raise HTTPException(status_code=400, detail=f"Order quantity must be between 0.1q and {con.total_qty_q}q.")
+    agreed_q = req.agreed_qty_q if req.agreed_qty_q is not None else con.remaining_qty_q
+    if agreed_q <= 0 or agreed_q > con.remaining_qty_q + 1e-6:
+        raise HTTPException(
+            status_code=409 if con.remaining_qty_q <= 0 else 400,
+            detail=f"Order quantity ({agreed_q}q) must be between 0.1q and remaining {con.remaining_qty_q}q.",
+        )
 
-    order = ws.create_buyer_order(
-        consignment_id=consignment_id,
-        buyer_id=eff_buyer_id,
-        buyer_name=buyer_name,
-        crop=con.crop,
-        agreed_qty_q=round(agreed_q, 2),
-        agreed_rate_inr_q=round(req.agreed_rate_inr_q, 2),
-        delivery_deadline=req.delivery_deadline,
-        terms=req.terms,
-    )
+    try:
+        order = ws.create_buyer_order(
+            consignment_id=consignment_id,
+            buyer_id=eff_buyer_id,
+            buyer_name=buyer_name,
+            crop=con.crop,
+            agreed_qty_q=round(agreed_q, 2),
+            agreed_rate_inr_q=round(req.agreed_rate_inr_q, 2),
+            delivery_deadline=req.delivery_deadline,
+            terms=req.terms,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     for item in con.items:
         _record_lot_and_workflow_event(
             state_mgr,
@@ -633,14 +712,51 @@ def act_on_buyer_order(
     req: BuyerOrderUpdateRequest,
     actor_id: str,
     actor_role: ProductRole,
+    actor_org_aliases: Optional[set[str]] = None,
 ) -> BuyerOrderRecord:
     cur = ws.get_buyer_order(order_id)
     if not cur:
         raise HTTPException(status_code=404, detail=f"Buyer order '{order_id}' not found")
+    con = ws.get_consignment(cur.consignment_id)
+
+    # 1. Actor role + resource ownership enforcement
+    if actor_role not in ("buyer", "aggregator", "operator"):
+        raise HTTPException(status_code=403, detail=f"Role '{actor_role}' is not permitted to update buyer orders.")
     if actor_role == "buyer" and cur.buyer_id != actor_id:
         raise HTTPException(status_code=403, detail=f"Buyer '{actor_id}' is not authorized to update order '{order_id}'.")
-    if cur.status in ("COMPLETED", "PARTIALLY_FULFILLED") and req.status in ("CANCELLED", "REJECTED"):
-        raise HTTPException(status_code=409, detail=f"Cannot cancel or reject already finalized buyer order '{order_id}' ({cur.status}).")
+    if actor_role == "aggregator":
+        aliases = actor_org_aliases or {actor_id}
+        if not con or con.aggregator_id not in aliases:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Aggregator is not authorized to update order '{order_id}' belonging to another organization.",
+            )
+
+    # 2. Target-action role restrictions (buyer cannot self-approve or reject offers or resolve disputes)
+    if req.status in ("ACCEPTED", "REJECTED") and actor_role == "buyer":
+        raise HTTPException(
+            status_code=403,
+            detail="Buyers cannot approve or reject their own offers; aggregator or operator approval is required.",
+        )
+    if cur.status == "DISPUTED" and actor_role == "buyer" and req.status != cur.status:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the consignment aggregator or operator may resolve a disputed buyer order.",
+        )
+
+    # 3. Strict state-transition validation
+    allowed_next = BUYER_ORDER_TRANSITIONS.get(cur.status, set())
+    if req.status not in allowed_next:
+        if cur.status == "OFFER_PENDING" and req.status in ("COMPLETED", "PARTIALLY_FULFILLED", "DISPUTED"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Pending buyer offer '{order_id}' must be accepted by the aggregator before marking receipt or completion.",
+            )
+        raise HTTPException(
+            status_code=409,
+            detail=f"Invalid buyer order transition from {cur.status} to {req.status} for '{order_id}'.",
+        )
+
     if req.status in ("COMPLETED", "PARTIALLY_FULFILLED", "DISPUTED"):
         if req.received_qty_q is None:
             if req.status == "COMPLETED":
@@ -669,7 +785,21 @@ def act_on_buyer_order(
             ratio = float(order.received_qty_q) / total_alloc
             for item in con.items:
                 item_inv = inv.get_inventory_lot(item.lot_id)
-                if item_inv and (item_inv.allocated_qty_q > 0 or item_inv.dispatched_qty_q > 0):
+                active_con_res = inv.list_reservations(
+                    lot_id=item.lot_id,
+                    resource_type="consignment",
+                    resource_id=con.consignment_id,
+                    active_only=True,
+                )
+                if item_inv and active_con_res and (item_inv.allocated_qty_q > 0 or item_inv.dispatched_qty_q > 0):
+                    for cr in active_con_res:
+                        inv.transition_reservation(
+                            reservation_id=cr.reservation_id,
+                            new_status="COMPLETED",
+                            actor_id=actor_id,
+                            actor_role=actor_role,
+                            reason=f"Consignment {con.consignment_id} confirmed delivered via order {order.order_id}",
+                        )
                     updated_inv = inv.record_dispatch_and_delivery(
                         lot_id=item.lot_id,
                         phase="DELIVERED",
@@ -702,6 +832,9 @@ def act_on_buyer_order(
                     consignment_id=con.consignment_id,
                     title=f"Buyer dispute on {order.order_id} ({order.discrepancy_qty_q}q discrepancy)",
                     summary=order.discrepancy_notes or f"Agreed {order.agreed_qty_q}q, buyer received {order.received_qty_q}q.",
+                    source="BUYER_RECEIPT_DISPUTE",
+                    entity_kind="buyer_order",
+                    status_reason=f"Open buyer discrepancy ({order.discrepancy_qty_q}q short on {order.agreed_qty_q}q) requiring aggregator/operator resolution.",
                 )
         elif order.status == "DISPUTED":
             ws.create_incident(
@@ -712,6 +845,9 @@ def act_on_buyer_order(
                 consignment_id=con.consignment_id,
                 title=f"Buyer dispute on {order.order_id}",
                 summary=order.discrepancy_notes or "Buyer raised quality or quantity dispute.",
+                source="BUYER_RECEIPT_DISPUTE",
+                entity_kind="buyer_order",
+                status_reason="Buyer marked order DISPUTED; awaiting aggregator investigation and settlement adjustment.",
             )
         for item in con.items:
             _record_lot_and_workflow_event(
@@ -755,8 +891,21 @@ def create_consignment_settlement(
     for sh in settlement.farmer_shares:
         if sh.lot_id in state_mgr.lots:
             lot = state_mgr.lots[sh.lot_id]
-            lot.status = "SETTLEMENT_PENDING"
-            lot.shelfzero_net_inr = round(sh.net_due_inr, 2)
+            inv_lot = inv.get_inventory_lot(sh.lot_id)
+            rem_active = (
+                (inv_lot.available_qty_q + inv_lot.reserved_qty_q + inv_lot.allocated_qty_q + inv_lot.dispatched_qty_q)
+                if inv_lot
+                else 0.0
+            )
+            if rem_active <= 1e-6:
+                lot.status = "SETTLEMENT_PENDING"
+                all_lot_shares = [
+                    s_sh.net_due_inr
+                    for st_rec in ws.list_settlements(farmer_id=lot.farmer_id)
+                    for s_sh in st_rec.farmer_shares
+                    if s_sh.lot_id == sh.lot_id
+                ]
+                lot.shelfzero_net_inr = round(sum(all_lot_shares) if all_lot_shares else sh.net_due_inr, 2)
             _persist_lot(lot)
         _record_lot_and_workflow_event(
             state_mgr,
@@ -795,7 +944,14 @@ def add_settlement_payment(
     for sh in settlement.farmer_shares:
         if sh.lot_id in state_mgr.lots:
             lot = state_mgr.lots[sh.lot_id]
-            lot.status = settlement.status
+            inv_lot = inv.get_inventory_lot(sh.lot_id)
+            rem_active = (
+                (inv_lot.available_qty_q + inv_lot.reserved_qty_q + inv_lot.allocated_qty_q + inv_lot.dispatched_qty_q)
+                if inv_lot
+                else 0.0
+            )
+            if rem_active <= 1e-6:
+                lot.status = settlement.status
             _persist_lot(lot)
         _record_lot_and_workflow_event(
             state_mgr,
@@ -835,21 +991,24 @@ def request_storage_booking(
     if not hub:
         raise HTTPException(status_code=404, detail="Parent storage hub not found")
 
-    # Crop compatibility & hub setting checks
-    setting = state_mgr.storage_crop_settings.get((hub.hub_id, lot.crop))
-    if setting is not None and not setting.accepted:
-        raise HTTPException(status_code=409, detail=f"{hub.name} is currently not accepting {lot.crop}.")
-    compat_issue = state_mgr.check_crop_chamber_compatibility_issue(lot.crop, chamber)
-    if compat_issue:
-        raise HTTPException(status_code=409, detail=compat_issue)
-
     qty = req.requested_qty_q if req.requested_qty_q is not None else lot.quantity_q
     if qty <= 0 or qty > lot.quantity_q + 1e-6:
         raise HTTPException(status_code=400, detail=f"Requested quantity ({qty}q) must be between 0.1q and {lot.quantity_q}q.")
     tier_tariffs = {"ambient": 0.0, "zecc": 5.0, "evaporative": 8.5, "solar": 18.0, "cold": 36.0, "reefer": 32.0}
-    tariff = tier_tariffs.get(chamber.storage_tier, 8.5)
-
+    daily_tier = tier_tariffs.get(chamber.storage_tier, 8.5)
     with inv._TX_LOCK:
+        # Crop compatibility & hub setting checks executed atomically inside _TX_LOCK
+        setting = state_mgr.storage_crop_settings.get((hub.hub_id, lot.crop))
+        if setting is not None and not setting.accepted:
+            raise HTTPException(status_code=409, detail=f"{hub.name} is currently not accepting {lot.crop}.")
+        compat_issue = state_mgr.check_crop_chamber_compatibility_issue(lot.crop, chamber)
+        if compat_issue:
+            raise HTTPException(status_code=409, detail=compat_issue)
+        if setting is not None:
+            unit_days = 7 if setting.price_unit == "week" else 30
+            tariff = round(float(setting.price_inr_per_q) / unit_days, 4)
+        else:
+            tariff = daily_tier
         inv.ensure_inventory_lot(
             lot_id=lot.lot_id,
             farmer_id=lot.farmer_id,
@@ -859,21 +1018,8 @@ def request_storage_booking(
             location=lot.location.node_id,
             status=lot.status,
         )
+        bkg_id = ws._uid("BKG")
         try:
-            bkg = ws.create_storage_booking(
-                lot_id=lot.lot_id,
-                consignment_id=req.consignment_id,
-                farmer_id=lot.farmer_id,
-                farmer_name=lot.farmer_name,
-                hub_id=hub.hub_id,
-                chamber_id=chamber.chamber_id,
-                crop=lot.crop,
-                requested_qty_q=qty,
-                chamber_capacity_q=chamber.capacity_q,
-                chamber_occupied_q=chamber.occupied_q,
-                duration_days=req.duration_days,
-                tariff_inr_q_day=tariff,
-            )
             inv.reserve_inventory_resource(
                 lot_id=lot.lot_id,
                 resource_type="storage_chamber",
@@ -882,11 +1028,37 @@ def request_storage_booking(
                 requester_id=actor_id,
                 requester_role=actor_role,
                 status="REQUESTED",
-                external_ref_id=bkg.booking_id,
+                external_ref_id=bkg_id,
                 resource_capacity_q=chamber.capacity_q,
                 resource_occupied_q=chamber.occupied_q,
                 reason=f"Storage requested ({qty}q in {chamber.name})",
             )
+            try:
+                bkg = ws.create_storage_booking(
+                    lot_id=lot.lot_id,
+                    consignment_id=req.consignment_id,
+                    farmer_id=lot.farmer_id,
+                    farmer_name=lot.farmer_name,
+                    hub_id=hub.hub_id,
+                    chamber_id=chamber.chamber_id,
+                    crop=lot.crop,
+                    requested_qty_q=qty,
+                    chamber_capacity_q=chamber.capacity_q,
+                    chamber_occupied_q=chamber.occupied_q,
+                    duration_days=req.duration_days,
+                    tariff_inr_q_day=tariff,
+                    booking_id=bkg_id,
+                )
+            except Exception:
+                inv.transition_reservation(
+                    external_ref_id=bkg_id,
+                    resource_type="storage_chamber",
+                    new_status="CANCELLED",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                    reason="Rollback failed storage booking creation",
+                )
+                raise
         except ValueError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from exc
 
@@ -914,16 +1086,45 @@ def act_on_storage_booking(
     actor_id: str,
     actor_role: ProductRole,
 ) -> StorageBookingRecord:
+    cur_bkg = ws.get_storage_booking(booking_id)
+    if not cur_bkg:
+        raise HTTPException(status_code=404, detail=f"Storage booking '{booking_id}' not found")
+
     target_chamber_id = req.chamber_id
     target_hub_id: Optional[str] = None
-    if target_chamber_id:
-        ch = state_mgr._find_chamber(target_chamber_id)
-        if not ch:
-            raise HTTPException(status_code=404, detail=f"Chamber '{target_chamber_id}' not found")
-        hub = next((h for h in state_mgr.hubs if any(c.chamber_id == target_chamber_id for c in h.chambers)), None)
-        target_hub_id = hub.hub_id if hub else None
+    target_ch = None
 
     with inv._TX_LOCK:
+        if target_chamber_id and target_chamber_id != cur_bkg.chamber_id:
+            target_ch = state_mgr._find_chamber(target_chamber_id)
+            if not target_ch:
+                raise HTTPException(status_code=404, detail=f"Chamber '{target_chamber_id}' not found")
+            hub = next((h for h in state_mgr.hubs if any(c.chamber_id == target_chamber_id for c in h.chambers)), None)
+            target_hub_id = hub.hub_id if hub else None
+            if hub is not None:
+                setting = state_mgr.storage_crop_settings.get((hub.hub_id, cur_bkg.crop))
+                if setting is not None and not setting.accepted:
+                    raise HTTPException(status_code=409, detail=f"{hub.name} is currently not accepting {cur_bkg.crop}.")
+            compat_issue = state_mgr.check_crop_chamber_compatibility_issue(cur_bkg.crop, target_ch)
+            if compat_issue:
+                raise HTTPException(status_code=409, detail=compat_issue)
+        elif req.status in ("APPROVED", "RECEIVED_IN_STORAGE"):
+            existing_ch = state_mgr._find_chamber(cur_bkg.chamber_id)
+            if existing_ch is not None:
+                compat_issue = state_mgr.check_crop_chamber_compatibility_issue(cur_bkg.crop, existing_ch)
+                if compat_issue:
+                    raise HTTPException(status_code=409, detail=compat_issue)
+        if target_ch is not None:
+            try:
+                inv.reassign_storage_reservation_chamber(
+                    external_ref_id=booking_id,
+                    new_chamber_id=target_ch.chamber_id,
+                    new_capacity_q=target_ch.capacity_q,
+                    new_occupied_q=target_ch.occupied_q,
+                )
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
+
         try:
             bkg = ws.update_storage_booking(
                 booking_id=booking_id,
@@ -937,7 +1138,8 @@ def act_on_storage_booking(
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            status_code = 409 if "Cannot transition" in str(exc) else 400
+            raise HTTPException(status_code=status_code, detail=str(exc)) from exc
 
         res_status_map: Dict[str, Any] = {
             "APPROVED": "APPROVED",
@@ -957,15 +1159,23 @@ def act_on_storage_booking(
                     actor_role=actor_role,
                     reason=req.reason or f"Storage booking {bkg.status}",
                 )
-            except ValueError:
-                pass
+            except ValueError as exc:
+                raise HTTPException(status_code=409, detail=str(exc)) from exc
 
         lot = state_mgr.lots.get(bkg.lot_id)
         if lot:
             if bkg.status == "APPROVED":
                 lot.status = "STORAGE_APPROVED"
             elif bkg.status == "RECEIVED_IN_STORAGE":
-                state_mgr.book_storage_slot(bkg.lot_id, bkg.chamber_id)
+                try:
+                    state_mgr.book_storage_slot(
+                        bkg.lot_id,
+                        bkg.chamber_id,
+                        enforce_compatibility=True,
+                        qty_q=bkg.received_qty_q or bkg.requested_qty_q,
+                    )
+                except ValueError as exc:
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
                 lot.status = "IN_STORAGE"
             elif bkg.status == "RELEASE_REQUESTED":
                 lot.status = "RELEASE_REQUESTED"
@@ -995,6 +1205,34 @@ def act_on_storage_booking(
 # Transport Workflows
 # ---------------------------------------------------------------------------
 
+def _resolve_trip_lot_qty_map(
+    state_mgr: ShelfZeroStateManager,
+    lot_ids: List[str],
+    consignment_id: Optional[str],
+) -> Dict[str, float]:
+    """Return authoritative per-lot dispatch quantities from consignment items or open inventory."""
+    con_items: Dict[str, float] = {}
+    if consignment_id:
+        con = ws.get_consignment(consignment_id)
+        if con:
+            for item in con.items:
+                con_items[item.lot_id] = con_items.get(item.lot_id, 0.0) + float(item.allocated_qty_q)
+    qty_map: Dict[str, float] = {}
+    for lid in lot_ids:
+        if lid in con_items and con_items[lid] > 0:
+            qty_map[lid] = round(con_items[lid], 2)
+        elif lid in state_mgr.lots:
+            inv_lot = inv.get_inventory_lot(lid)
+            if inv_lot is not None:
+                eff = inv_lot.allocated_qty_q if inv_lot.allocated_qty_q > 0 else (
+                    inv_lot.available_qty_q + inv_lot.reserved_qty_q + inv_lot.allocated_qty_q
+                )
+                qty_map[lid] = round(eff if eff > 0 else float(inv_lot.dispatched_qty_q or state_mgr.lots[lid].quantity_q), 2)
+            else:
+                qty_map[lid] = round(state_mgr.lots[lid].quantity_q, 2)
+    return qty_map
+
+
 def assign_transport_trip(
     state_mgr: ShelfZeroStateManager,
     req: TransportTripCreateRequest,
@@ -1015,11 +1253,11 @@ def assign_transport_trip(
         if not req.lot_ids:
             raise HTTPException(status_code=400, detail="Select at least one crop lot for the trip.")
 
-        total_qty = 0.0
         for lid in req.lot_ids:
             if lid not in state_mgr.lots:
                 raise HTTPException(status_code=404, detail=f"Lot '{lid}' not found")
-            total_qty += state_mgr.lots[lid].quantity_q
+        lot_qty_map = _resolve_trip_lot_qty_map(state_mgr, req.lot_ids, req.consignment_id)
+        total_qty = round(sum(lot_qty_map.get(lid, state_mgr.lots[lid].quantity_q) for lid in req.lot_ids), 2)
 
         if total_qty > veh.capacity_q + 1e-6:
             raise HTTPException(
@@ -1049,7 +1287,8 @@ def assign_transport_trip(
 
         for lid in req.lot_ids:
             lot = state_mgr.lots[lid]
-            inv.ensure_inventory_lot(
+            lot_trip_qty = lot_qty_map.get(lid, lot.quantity_q)
+            inv_lot = inv.ensure_inventory_lot(
                 lot_id=lot.lot_id,
                 farmer_id=lot.farmer_id,
                 crop=lot.crop,
@@ -1063,17 +1302,18 @@ def assign_transport_trip(
                     lot_id=lid,
                     resource_type="transport_trip",
                     resource_id=trip.trip_id,
-                    quantity_q=lot.quantity_q,
+                    quantity_q=lot_trip_qty,
                     requester_id=actor_org_id or actor_id,
                     requester_role=actor_role,
                     status="CONFIRMED",
                     external_ref_id=f"{trip.trip_id}:{lid}",
-                    reason=f"Assigned to dispatch trip {trip.trip_id}",
+                    reason=f"Assigned {lot_trip_qty}q to dispatch trip {trip.trip_id}",
                 )
             except ValueError as exc:
                 ws.update_trip(trip.trip_id, status="CANCELLED", proof_note=str(exc))
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
-            lot.status = "TRANSPORT_ASSIGNED"
+            if inv_lot.available_qty_q <= 1e-6:
+                lot.status = "TRANSPORT_ASSIGNED"
             lot.destination_id = req.destination_id
             _persist_lot(lot)
             _record_lot_and_workflow_event(
@@ -1083,7 +1323,7 @@ def assign_transport_trip(
                 event_type="TRANSPORT_ASSIGNED",
                 actor_id=actor_id,
                 actor_role=actor_role,
-                details=f"Assigned {veh.name} (driver: {veh.driver_name}) to {req.destination_id} (₹{trip.freight_per_q_inr:.0f}/q)",
+                details=f"Assigned {veh.name} for {lot_trip_qty}q (driver: {veh.driver_name}) to {req.destination_id} (₹{trip.freight_per_q_inr:.0f}/q)",
                 lot_id=lid,
                 consignment_id=req.consignment_id,
             )
@@ -1132,6 +1372,7 @@ def update_transport_trip_status(
         elif trip.status == "DELIVERED":
             ws.update_consignment_status(trip.consignment_id, "DELIVERED")
 
+    lot_qty_map = _resolve_trip_lot_qty_map(state_mgr, trip.lot_ids, trip.consignment_id)
     total_trip_q = trip.total_qty_q or 1.0
     delivery_ratio = (
         float(trip.received_qty_q) / total_trip_q
@@ -1139,9 +1380,41 @@ def update_transport_trip_status(
         else 1.0
     )
 
+    if trip.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED") and trip.consignment_id:
+        for sb in ws.list_storage_bookings():
+            if sb.consignment_id == trip.consignment_id and sb.status in ("APPROVED", "RECEIVED_IN_STORAGE", "RELEASE_REQUESTED"):
+                ws.update_storage_booking(
+                    booking_id=sb.booking_id,
+                    status="RELEASED",
+                    released_qty_q=sb.received_qty_q or sb.requested_qty_q,
+                    reason=f"Released onto trip {trip.trip_id}",
+                )
+                inv.transition_reservation(
+                    external_ref_id=sb.booking_id,
+                    resource_type="storage_chamber",
+                    new_status="COMPLETED",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                    reason=f"Released onto trip {trip.trip_id}",
+                )
+                state_mgr.release_storage_slot(sb.lot_id, sb.chamber_id, sb.received_qty_q or sb.requested_qty_q)
+                _record_lot_and_workflow_event(
+                    state_mgr,
+                    entity_type="storage_booking",
+                    entity_id=sb.booking_id,
+                    event_type="STORAGE_RELEASED",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                    details=f"Released {sb.received_qty_q or sb.requested_qty_q}q from {sb.chamber_id} for trip {trip.trip_id}",
+                    lot_id=sb.lot_id,
+                    consignment_id=trip.consignment_id,
+                )
+
     for lid in trip.lot_ids:
         lot = state_mgr.lots.get(lid)
+        lot_trip_qty = lot_qty_map.get(lid, lot.quantity_q if lot else trip.total_qty_q)
         if lot:
+            updated_inv = None
             if trip.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED") and cur.status not in ("PICKED_UP", "IN_TRANSIT", "ARRIVED"):
                 inv.transition_reservation(
                     external_ref_id=f"{trip.trip_id}:{lid}",
@@ -1150,14 +1423,14 @@ def update_transport_trip_status(
                     actor_id=actor_id,
                     actor_role=actor_role,
                 )
-                inv.record_dispatch_and_delivery(
+                updated_inv = inv.record_dispatch_and_delivery(
                     lot_id=lid,
                     phase="DISPATCHED",
-                    qty_q=lot.quantity_q,
+                    qty_q=lot_trip_qty,
                     actor_id=actor_id,
                     actor_role=actor_role,
                     location=trip.origin_id,
-                    reason=f"Dispatched on {trip.trip_id}",
+                    reason=f"Dispatched {lot_trip_qty}q on {trip.trip_id}",
                 )
             elif trip.status == "DELIVERED" and cur.status != "DELIVERED":
                 inv.transition_reservation(
@@ -1167,15 +1440,15 @@ def update_transport_trip_status(
                     actor_id=actor_id,
                     actor_role=actor_role,
                 )
-                inv.record_dispatch_and_delivery(
+                updated_inv = inv.record_dispatch_and_delivery(
                     lot_id=lid,
                     phase="DELIVERED",
-                    qty_q=lot.quantity_q,
+                    qty_q=lot_trip_qty,
                     actor_id=actor_id,
                     actor_role=actor_role,
                     location=trip.destination_id,
-                    received_qty_q=round(lot.quantity_q * delivery_ratio, 2),
-                    reason=f"Delivered to {trip.receiver_name or trip.destination_id}",
+                    received_qty_q=round(lot_trip_qty * delivery_ratio, 2),
+                    reason=f"Delivered {round(lot_trip_qty * delivery_ratio, 2)}q to {trip.receiver_name or trip.destination_id}",
                 )
             elif trip.status in ("CANCELLED", "RETURNED") and cur.status not in ("CANCELLED", "RETURNED"):
                 inv.transition_reservation(
@@ -1186,23 +1459,30 @@ def update_transport_trip_status(
                     actor_role=actor_role,
                 )
                 if cur.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED"):
-                    inv.record_dispatch_and_delivery(
+                    updated_inv = inv.record_dispatch_and_delivery(
                         lot_id=lid,
                         phase="RETURNED",
-                        qty_q=lot.quantity_q,
+                        qty_q=lot_trip_qty,
                         actor_id=actor_id,
                         actor_role=actor_role,
                         location=trip.origin_id,
                         reason=f"Trip {trip.trip_id} {trip.status.lower()}",
                     )
+            inv_now = updated_inv or inv.get_inventory_lot(lid)
+            rem_unsettled = (
+                inv_now.available_qty_q + inv_now.reserved_qty_q + inv_now.allocated_qty_q + inv_now.dispatched_qty_q
+                if inv_now
+                else 0.0
+            )
             if trip.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED"):
-                lot.status = "IN_TRANSIT"
+                if rem_unsettled - (inv_now.dispatched_qty_q if inv_now else 0.0) <= 1e-6:
+                    lot.status = "IN_TRANSIT"
             elif trip.status == "DELIVERED":
-                lot.status = "DELIVERED"
+                lot.status = "DELIVERED" if rem_unsettled <= 1e-6 else "AT_HUB"
             elif trip.status == "DELAYED":
                 lot.status = "DELAYED"
             elif trip.status in ("CANCELLED", "RETURNED"):
-                lot.status = "READY_FOR_DISPATCH"
+                lot.status = "AT_HUB" if inv_now and inv_now.available_qty_q > 0 else "READY_FOR_DISPATCH"
             _persist_lot(lot)
 
         detail_msg = f"Trip {trip.trip_id}: {trip.status.lower().replace('_', ' ')}"
@@ -1236,17 +1516,44 @@ def update_transport_trip_status(
             trip_id=trip.trip_id,
             title=f"Delivery discrepancy on {trip.trip_id} ({trip.discrepancy_qty_q}q short)",
             summary=trip.discrepancy_notes or f"Dispatched {trip.total_qty_q}q, received {trip.received_qty_q}q.",
+            source="TRIP_DELIVERY_DISCREPANCY",
+            entity_kind="trip",
+            status_reason=f"Delivered trip {trip.trip_id} logged {trip.discrepancy_qty_q}q quantity discrepancy.",
         )
 
     return trip
 
 
 # ---------------------------------------------------------------------------
-# Operator Overview, Action Queue & Incidents
+# Operator Overview, Action Queue & Incidents (SZ-14 Separation & Lifecycle)
 # ---------------------------------------------------------------------------
+
+OPERATOR_SIGNAL_DEFINITIONS: Dict[str, str] = {
+    "freshness_risk_alert": "Biological Q10 shelf-life alert on a specific batch (RED urgency or AMBER watch) derived from ambient/storage conditions vs transit time. Remains a crop risk signal until escalated or broken.",
+    "weather_warning": "Corridor meteorological warning (heat spike, heavy rainfall, high wind, or high-RH cooling degradation) mapped to active farms, storage hubs, or transit corridors.",
+    "operational_incident": "Tracked disruption or exception record (sensor fault, compressor breakdown, highway jam, delivery discrepancy, buyer dispute, or escalated lot) requiring operator triage.",
+    "active_intervention": "Operational incident currently assigned/in-progress (TASK_ASSIGNED / IN_PROGRESS) or an active approved surplus rescue diversion.",
+    "resolved_incident": "Operational incident closed after verified recovery, repair, or settlement adjustment with recorded resolution outcome.",
+}
+
 
 def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str, Any]]:
     queue: List[Dict[str, Any]] = []
+    incidents = ws.list_incidents()
+    open_inc_by_lot: Dict[str, str] = {}
+    open_inc_by_trip: Dict[str, str] = {}
+    for inc in incidents:
+        if inc.status == "RESOLVED":
+            continue
+        for lid in inc.affected_lot_ids:
+            open_inc_by_lot.setdefault(lid, inc.incident_id)
+        if inc.trip_id:
+            open_inc_by_trip.setdefault(inc.trip_id, inc.incident_id)
+        if inc.target_id.startswith("LOT-"):
+            open_inc_by_lot.setdefault(inc.target_id, inc.incident_id)
+        elif inc.target_id.startswith("TRP-"):
+            open_inc_by_trip.setdefault(inc.target_id, inc.incident_id)
+
     for cr in ws.list_collection_requests():
         if cr.status == "REQUESTED":
             queue.append({
@@ -1256,6 +1563,7 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "title": f"Collection pending: {cr.farmer_name} ({cr.requested_qty_q}q {cr.crop})",
                 "target_role": "aggregator",
                 "lot_id": cr.lot_id,
+                "linked_incident_id": open_inc_by_lot.get(cr.lot_id),
                 "created_at": cr.created_at,
             })
     for b in ws.list_storage_bookings():
@@ -1267,6 +1575,7 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "title": f"Storage booking awaiting approval: {b.farmer_name} ({b.requested_qty_q}q in {b.chamber_id})",
                 "target_role": "storage",
                 "lot_id": b.lot_id,
+                "linked_incident_id": open_inc_by_lot.get(b.lot_id),
                 "created_at": b.created_at,
             })
     for t in ws.list_trips():
@@ -1278,6 +1587,7 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "title": f"Trip {t.status.lower()}: {t.trip_id} ({t.driver_name})",
                 "target_role": "transport",
                 "lot_id": t.lot_ids[0] if t.lot_ids else None,
+                "linked_incident_id": open_inc_by_trip.get(t.trip_id),
                 "created_at": t.updated_at,
             })
     for s in ws.list_settlements():
@@ -1291,7 +1601,7 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "lot_id": s.farmer_shares[0].lot_id if s.farmer_shares else None,
                 "created_at": s.updated_at,
             })
-    for inc in ws.list_incidents():
+    for inc in incidents:
         if inc.status != "RESOLVED":
             queue.append({
                 "id": inc.incident_id,
@@ -1300,6 +1610,9 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "title": inc.title,
                 "target_role": inc.assigned_role or "operator",
                 "lot_id": inc.affected_lot_ids[0] if inc.affected_lot_ids else None,
+                "linked_incident_id": inc.incident_id,
+                "source": inc.source,
+                "status_reason": inc.status_reason,
                 "created_at": inc.created_at,
             })
     for lot in state_mgr.lots.values():
@@ -1308,15 +1621,18 @@ def get_operator_action_queue(state_mgr: ShelfZeroStateManager) -> List[Dict[str
                 "id": lot.lot_id,
                 "category": "SPOILAGE_RISK",
                 "severity": "HIGH",
-                "title": f"Urgent freshness risk: {lot.farmer_name} ({lot.quantity_q}q {lot.crop}, {lot.rsl_hours:.0f}h left)",
+                "title": f"Urgent freshness risk: {lot.farmer_name} ({lot.quantity_q}q {lot.crop}, {lot.effective_rsl_hours:.0f}h left)",
                 "target_role": "operator",
                 "lot_id": lot.lot_id,
+                "linked_incident_id": open_inc_by_lot.get(lot.lot_id),
                 "created_at": lot.harvest_ts,
             })
     return queue
 
 
 def get_operator_overview(state_mgr: ShelfZeroStateManager) -> Dict[str, Any]:
+    from engines.weather_intelligence import evaluate_corridor_weather_warnings
+
     collections = ws.list_collection_requests()
     consignments = ws.list_consignments()
     orders = ws.list_buyer_orders()
@@ -1329,10 +1645,23 @@ def get_operator_overview(state_mgr: ShelfZeroStateManager) -> Dict[str, Any]:
     listings = state_mgr.get_listings()
     settlements = ws.list_settlements()
     incidents = ws.list_incidents()
+    rescue_ops = ws.list_rescue_operations()
     queue = get_operator_action_queue(state_mgr)
 
+    weather_report = evaluate_corridor_weather_warnings(state_mgr)
+    weather_warnings_list = weather_report.get("warnings", [])
+
     total_cap = sum(c.capacity_q for h in state_mgr.hubs for c in h.chambers) or 1.0
-    total_occ = sum(c.occupied_q for h in state_mgr.hubs for c in h.chambers)
+    total_occ = sum(c.occupied_q + getattr(c, "reserved_q", 0.0) for h in state_mgr.hubs for c in h.chambers)
+
+    open_incidents_list = [i for i in incidents if i.status != "RESOLVED"]
+    active_interventions_cnt = (
+        sum(1 for i in open_incidents_list if i.status in ("TASK_ASSIGNED", "IN_PROGRESS"))
+        + sum(1 for r in rescue_ops if r.status in ("APPROVED", "IN_TRANSIT"))
+    )
+    resolved_incidents_cnt = sum(1 for i in incidents if i.status == "RESOLVED")
+    red_risk_lots = [l for l in state_mgr.lots.values() if l.risk_status == "RED"]
+    amber_watch_lots = [l for l in state_mgr.lots.values() if l.risk_status == "AMBER"]
 
     return {
         "counts": {
@@ -1342,12 +1671,19 @@ def get_operator_overview(state_mgr: ShelfZeroStateManager) -> Dict[str, Any]:
             "pending_storage_bookings": sum(1 for b in bookings if b.status == "REQUESTED") + sum(1 for b in fbk_storage if b.status == "REQUESTED"),
             "available_vehicles": sum(1 for v in vehicles if v.available),
             "active_trips": sum(1 for t in trips if t.status not in ("DELIVERED", "CANCELLED", "RETURNED")) + len(shared_trips),
-            "open_incidents": sum(1 for i in incidents if i.status != "RESOLVED"),
+            "open_incidents": len(open_incidents_list),
+            "active_interventions": active_interventions_cnt,
+            "resolved_incidents": resolved_incidents_cnt,
+            "freshness_risk_alerts": len(red_risk_lots),
+            "freshness_watch_lots": len(amber_watch_lots),
+            "weather_warnings": len(weather_warnings_list),
             "pending_settlements_inr": round(sum(max(0.0, s.net_distributable_inr - s.paid_amount_inr) for s in settlements), 2),
             "storage_utilization_pct": round((total_occ / total_cap) * 100, 1),
             "open_buyer_demands": sum(1 for d in demands if d.status == "OPEN"),
             "active_listings": sum(1 for l in listings if l.status != "REJECTED"),
         },
+        "definitions": OPERATOR_SIGNAL_DEFINITIONS,
+        "weather_warnings": weather_warnings_list[:20],
         "action_queue": queue,
         "collections": [c.model_dump() for c in collections],
         "consignments": [c.model_dump() for c in consignments],
@@ -1430,6 +1766,56 @@ def list_unified_activity(
     return out
 
 
+def escalate_operator_incident(
+    state_mgr: ShelfZeroStateManager,
+    req: OperatorIncidentCreateRequest,
+    actor_id: str,
+    actor_role: ProductRole,
+) -> OperatorIncidentRecord:
+    existing = next(
+        (
+            i
+            for i in ws.list_incidents()
+            if i.status != "RESOLVED" and i.target_id == req.target_id and i.crisis_type == req.crisis_type
+        ),
+        None,
+    )
+    if existing is not None:
+        return existing
+
+    affected = list(req.affected_lot_ids)
+    if req.entity_kind == "lot" and req.target_id in state_mgr.lots and req.target_id not in affected:
+        affected.append(req.target_id)
+    reason = req.status_reason.strip() or f"Escalated by {actor_role} ({actor_id}) for tracked incident resolution."
+    inc = ws.create_incident(
+        crisis_type=req.crisis_type,
+        severity=req.severity,
+        target_id=req.target_id,
+        affected_lot_ids=affected,
+        consignment_id=req.consignment_id,
+        trip_id=req.trip_id,
+        chamber_id=req.chamber_id,
+        title=req.title,
+        summary=req.summary,
+        source=req.source or "OPERATOR_ESCALATION",
+        entity_kind=req.entity_kind or "lot",
+        status_reason=reason,
+    )
+    for lid in affected or [req.target_id]:
+        _record_lot_and_workflow_event(
+            state_mgr,
+            entity_type="incident",
+            entity_id=inc.incident_id,
+            event_type="INCIDENT_OPENED",
+            actor_id=actor_id,
+            actor_role=actor_role,
+            details=f"Escalated {inc.crisis_type}: {inc.title}",
+            lot_id=lid if lid in state_mgr.lots else None,
+            consignment_id=inc.consignment_id,
+        )
+    return inc
+
+
 def act_on_incident(
     state_mgr: ShelfZeroStateManager,
     incident_id: str,
@@ -1437,6 +1823,25 @@ def act_on_incident(
     actor_id: str,
     actor_role: ProductRole,
 ) -> OperatorIncidentRecord:
+    cur = next((i for i in ws.list_incidents() if i.incident_id == incident_id), None)
+    if cur is None:
+        raise HTTPException(status_code=404, detail=f"Incident {incident_id} not found")
+    if actor_role != "operator":
+        if not cur.assigned_role or cur.assigned_role != actor_role:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Role '{actor_role}' is not assigned to incident '{incident_id}' (assigned to '{cur.assigned_role or 'operator'}').",
+            )
+    if cur.status == "RESOLVED" and req.status != "RESOLVED":
+        raise HTTPException(status_code=409, detail=f"Resolved incident '{incident_id}' cannot transition back to {req.status}.")
+
+    status_reason = (req.status_reason or "").strip()
+    if not status_reason:
+        if req.status == "RESOLVED":
+            status_reason = req.outcome or req.assigned_action or f"Resolved by {actor_role} ({actor_id})."
+        elif req.status in ("TASK_ASSIGNED", "IN_PROGRESS"):
+            status_reason = req.assigned_action or f"Active intervention assigned to {req.assigned_role or cur.assigned_role or actor_role}."
+
     try:
         inc = ws.update_incident(
             incident_id=incident_id,
@@ -1445,6 +1850,7 @@ def act_on_incident(
             assigned_action=req.assigned_action,
             rescue_tier=req.rescue_tier,
             outcome=req.outcome,
+            status_reason=status_reason,
         )
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -1486,6 +1892,12 @@ def record_lot_inspection(
     lot = state_mgr.lots[lot_id]
     if actor_role == "farmer" and farmer_ctx_id and lot.farmer_id != farmer_ctx_id:
         raise HTTPException(status_code=403, detail="You may only record inspections for your own lots.")
+    src_norm = (req.source or "").strip().lower()
+    if any(tok in src_norm for tok in ("vision", "tomato-r3", "tomato_r3", "ml_auto")):
+        raise HTTPException(
+            status_code=400,
+            detail="Automated vision model output cannot independently record or authorize a physical safety inspection.",
+        )
     grade = req.grade or lot.grade
     rec = ws.create_lot_inspection(
         lot_id=lot_id,
@@ -1550,7 +1962,9 @@ def confirm_market_match_offer(
 
     eff_qty = quantity_q if quantity_q is not None else float(match["matched_qty_q"])
     inv_lot = inv.get_inventory_lot(lot_id)
-    avail = inv_lot.available_qty_q if inv_lot else lot.quantity_q
+    avail = float(inv_lot.available_qty_q) if inv_lot else 0.0
+    if inv_lot is None:
+        raise HTTPException(status_code=409, detail=f"Inventory ledger record for '{lot_id}' is missing; cannot reserve supply.")
     if eff_qty <= 0 or eff_qty > avail + 1e-6:
         raise HTTPException(status_code=409, detail=f"Requested match quantity {eff_qty}q exceeds available {avail}q.")
 
@@ -1604,6 +2018,119 @@ def confirm_market_match_offer(
     }
 
 
+_COLLECTIVE_GRADE_RANK: Dict[str, int] = {"A": 3, "B": 2, "C": 1}
+
+
+def _validate_collective_compatibility(
+    state_mgr: ShelfZeroStateManager,
+    destination_id: str,
+    member_entries: List[tuple[Lot, float]],
+    buyer_demand_id: Optional[str] = None,
+    buyer_id: Optional[str] = None,
+    vehicle_id: Optional[str] = None,
+) -> tuple[str, Optional[BuyerDemandRecord]]:
+    """
+    Enforce documented ShelfZero business rules for voluntary collective pooling:
+    - Single crop homogeneity across all member lots
+    - Fresh-grade (A/B) vs processing-grade (C) isolation (never pool Grade C with A/B)
+    - Destination alignment with destination_id (and linked buyer demand destination)
+    - Food-safety edibility and positive remaining shelf life
+    - Buyer demand crop, minimum GRADE_RANK, open status, and buyer_id consistency
+    - Vehicle existence, availability, and capacity sufficiency when vehicle_id specified
+    """
+    if not member_entries:
+        raise HTTPException(status_code=400, detail="Select at least one lot to form a collective.")
+
+    valid_markets = {m.market_id for m in state_mgr.markets}
+    if destination_id not in valid_markets:
+        raise HTTPException(status_code=404, detail=f"Destination market '{destination_id}' not found.")
+
+    crops: set[str] = set()
+    grades: set[str] = set()
+    total_qty = 0.0
+
+    for lot, qty in member_entries:
+        if lot.status in ("SOLD", "DELIVERED", "SETTLED", "PAID", "DISPOSED", "RESCUED", "IN_TRANSIT", "DISPATCHED"):
+            raise HTTPException(status_code=409, detail=f"Lot {lot.lot_id} has status {lot.status} and cannot join a collective.")
+        if float(lot.effective_rsl_hours) <= 0.5:
+            raise HTTPException(status_code=409, detail=f"Lot {lot.lot_id} has insufficient remaining shelf life ({lot.effective_rsl_hours:.1f}h) for pooled dispatch.")
+        safety = assess_lot_safety_eligibility(lot)
+        if not safety["human_edible_eligible"]:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Lot {lot.lot_id} failed edibility eligibility for collective sale: {'; '.join(safety['reasons']) or safety['safety_tier']}",
+            )
+        if lot.destination_id and lot.destination_id != destination_id:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Destination mismatch: Lot {lot.lot_id} targets {lot.destination_id}, whereas collective targets {destination_id}.",
+            )
+        inv_lot = inv.get_inventory_lot(lot.lot_id)
+        avail_q = float(inv_lot.available_qty_q) if inv_lot else 0.0
+        if inv_lot is None:
+            raise HTTPException(status_code=409, detail=f"Inventory ledger record missing for lot '{lot.lot_id}'.")
+        if qty <= 0 or qty > avail_q + 1e-6:
+            raise HTTPException(status_code=409, detail=f"Lot {lot.lot_id} has {avail_q:.2f}q available; cannot allocate {qty:.2f}q.")
+        crops.add(lot.crop)
+        grades.add(lot.grade)
+        total_qty += float(qty)
+
+    if len(crops) > 1:
+        raise HTTPException(status_code=409, detail="Collective members must share the same crop type to maintain crop-safe transport & pooled sale.")
+    crop = next(iter(crops))
+
+    # Processing-tier Grade C must remain separate from fresh-market Grade A/B lots
+    if "C" in grades and any(g in ("A", "B") for g in grades):
+        raise HTTPException(
+            status_code=409,
+            detail="Grade compatibility conflict: Grade C (processing tier) lots cannot be pooled with fresh-market Grade A/B lots.",
+        )
+
+    dem: Optional[BuyerDemandRecord] = None
+    if buyer_demand_id:
+        dem = ws.get_buyer_demand(buyer_demand_id)
+        if not dem:
+            raise HTTPException(status_code=404, detail=f"Buyer demand '{buyer_demand_id}' not found.")
+        if dem.status != "OPEN":
+            raise HTTPException(status_code=409, detail=f"Buyer demand '{buyer_demand_id}' is {dem.status}, not OPEN.")
+        if dem.crop != crop:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Buyer demand '{buyer_demand_id}' requires {dem.crop}, incompatible with {crop} collective.",
+            )
+        if dem.destination_id != destination_id:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Buyer demand '{buyer_demand_id}' requires delivery to {dem.destination_id}, not {destination_id}.",
+            )
+        if buyer_id and buyer_id != dem.buyer_id:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Buyer '{buyer_id}' does not match demand '{buyer_demand_id}' owner '{dem.buyer_id}'.",
+            )
+        req_rank = _COLLECTIVE_GRADE_RANK.get(dem.grade, 2)
+        for lot, _ in member_entries:
+            if _COLLECTIVE_GRADE_RANK.get(lot.grade, 2) < req_rank:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Grade compatibility conflict: Lot {lot.lot_id} (Grade {lot.grade}) is below buyer demand {dem.demand_id} minimum Grade {dem.grade}.",
+                )
+
+    if vehicle_id:
+        veh = next((v for v in ws.list_vehicles() if v.vehicle_id == vehicle_id), None)
+        if not veh:
+            raise HTTPException(status_code=404, detail=f"Vehicle '{vehicle_id}' not found.")
+        if not veh.available:
+            raise HTTPException(status_code=409, detail=f"Vehicle '{vehicle_id}' is currently unavailable.")
+        if total_qty > veh.capacity_q + 1e-6:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Collective quantity ({total_qty:.1f}q) exceeds {veh.name} capacity ({veh.capacity_q:.1f}q).",
+            )
+
+    return crop, dem
+
+
 def create_collective_proposal(
     state_mgr: ShelfZeroStateManager,
     req: CollectiveCreateRequest,
@@ -1613,8 +2140,8 @@ def create_collective_proposal(
 ) -> CollectiveRecord:
     if not req.members:
         raise HTTPException(status_code=400, detail="Select at least one lot to form a collective.")
-    crops: set[str] = set()
     prepared: List[Dict[str, Any]] = []
+    member_entries: List[tuple[Lot, float]] = []
     seen_lots: set[str] = set()
 
     for m in req.members:
@@ -1624,36 +2151,39 @@ def create_collective_proposal(
         if m.lot_id not in state_mgr.lots:
             raise HTTPException(status_code=404, detail=f"Lot '{m.lot_id}' not found")
         lot = state_mgr.lots[m.lot_id]
-        inv_lot = inv.ensure_inventory_lot(
-            lot_id=lot.lot_id, farmer_id=lot.farmer_id, crop=lot.crop, grade=lot.grade,
-            quantity_q=lot.quantity_q, location=lot.location.node_id, status=lot.status,
-        )
-        qty = float(m.contributed_qty_q) if m.contributed_qty_q is not None else float(inv_lot.available_qty_q)
-        if qty <= 0 or qty > inv_lot.available_qty_q + 1e-6:
-            raise HTTPException(status_code=409, detail=f"Lot {lot.lot_id} has {inv_lot.available_qty_q:.2f}q available; cannot propose {qty:.2f}q.")
-        crops.add(lot.crop)
+        inv_lot = inv.get_inventory_lot(lot.lot_id)
+        avail_q = float(inv_lot.available_qty_q) if inv_lot else 0.0
+        qty = float(m.contributed_qty_q) if m.contributed_qty_q is not None else avail_q
+        member_entries.append((lot, qty))
         # Explicit consent required per farmer; only automatically consented if the creating farmer owns this lot
         auto_consent = "CONSENTED" if (actor_role == "farmer" and farmer_ctx_id == lot.farmer_id) else "PENDING"
         prepared.append({
             "lot_id": lot.lot_id,
             "farmer_id": lot.farmer_id,
             "farmer_name": lot.farmer_name,
-            "village": lot.village or lot.location.node_id,
+            "village": (lot.village or "").strip() or lot.location.node_id,
             "contributed_qty_q": qty,
             "consent_status": auto_consent,
         })
 
-    if len(crops) > 1:
-        raise HTTPException(status_code=409, detail="Collective members must share the same crop type to maintain crop-safe transport & pooled sale.")
+    crop, dem = _validate_collective_compatibility(
+        state_mgr=state_mgr,
+        destination_id=req.destination_id,
+        member_entries=member_entries,
+        buyer_demand_id=req.buyer_demand_id,
+        buyer_id=req.buyer_id,
+        vehicle_id=req.vehicle_id,
+    )
+    eff_buyer_id = req.buyer_id or (dem.buyer_id if dem else None)
 
     colv = ws.create_collective(
         organizer_id=actor_id,
         organizer_role=actor_role,
         title=req.title,
-        crop=next(iter(crops)),
+        crop=crop,
         destination_id=req.destination_id,
         buyer_demand_id=req.buyer_demand_id,
-        buyer_id=req.buyer_id,
+        buyer_id=eff_buyer_id,
         vehicle_id=req.vehicle_id,
         members=prepared,
     )
@@ -1682,16 +2212,41 @@ def act_on_collective_consent(
     member = next((m for m in colv.members if m.lot_id == req.lot_id), None)
     if not member:
         raise HTTPException(status_code=404, detail=f"Lot '{req.lot_id}' is not part of collective '{collective_id}'")
-    if actor_role == "farmer":
-        if not farmer_ctx_id or member.farmer_id != farmer_ctx_id:
-            raise HTTPException(status_code=403, detail="You may only submit consent for your own farmer lot.")
-    elif actor_role != "operator":
-        raise HTTPException(status_code=403, detail="Only the owning farmer (or corridor operator) may grant farmer consent.")
+    if actor_role != "farmer" or not farmer_ctx_id or member.farmer_id != farmer_ctx_id:
+        raise HTTPException(
+            status_code=403,
+            detail="Only the owning farmer may grant, decline, or withdraw collective consent.",
+        )
 
     if colv.status in ("COMMITTED", "SETTLED", "CANCELLED"):
         raise HTTPException(status_code=409, detail=f"Cannot modify consent after collective is {colv.status}.")
 
     updated = ws.update_collective_member_consent(collective_id, req.lot_id, req.consent_status)
+    # If all previously pending re-consent members now agree (and nobody withdrew while a prior plan was active), clear reconsent block
+    cur_rp = dict(updated.route_plan or {}) if isinstance(updated.route_plan, dict) else {}
+    if cur_rp.get("requires_reconsent"):
+        consented_cnt = sum(1 for mm in updated.members if mm.consent_status == "CONSENTED")
+        pending_cnt = sum(1 for mm in updated.members if mm.consent_status == "PENDING")
+        if consented_cnt > 0 and pending_cnt == 0 and req.consent_status == "CONSENTED":
+            cur_rp["requires_reconsent"] = False
+            cur_rp["reconsent_reason"] = ""
+            updated = ws.update_collective_plan_and_economics(
+                collective_id=collective_id,
+                vehicle_id=updated.vehicle_id,
+                route_plan=cur_rp,
+                member_economics={},
+            )
+    elif req.consent_status in ("DECLINED", "WITHDRAWN") and cur_rp.get("plan_version"):
+        # Plan stops & freight splits changed because a farmer withdrew after planning
+        cur_rp["requires_reconsent"] = True
+        cur_rp["reconsent_reason"] = f"Member {member.farmer_name} ({req.lot_id}) {req.consent_status.lower()}; remaining farmers must re-plan & re-consent."
+        updated = ws.update_collective_plan_and_economics(
+            collective_id=collective_id,
+            vehicle_id=updated.vehicle_id,
+            route_plan=cur_rp,
+            member_economics={},
+            reset_consents_to_pending=True,
+        )
     _record_lot_and_workflow_event(
         state_mgr,
         entity_type="collective",
@@ -1728,12 +2283,31 @@ def plan_collective_transport_api_svc(
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
+    prev_rp = dict(colv.route_plan or {}) if isinstance(colv.route_plan, dict) else {}
+    prev_ver = int(prev_rp.get("plan_version") or 0)
+    prev_sig = str(prev_rp.get("plan_signature") or "")
+    new_sig = (
+        f"{veh_id}:{route_plan['total_consented_qty_q']}:{route_plan['pooled_cost_per_q']}:"
+        f"{route_plan['reference_rate_inr_q']}:{round(req.handling_fee_inr_q, 2)}"
+    )
+    materially_changed = prev_ver >= 1 and prev_sig != "" and prev_sig != new_sig
+    next_ver = prev_ver + 1 if materially_changed else max(1, prev_ver)
+    route_plan["plan_version"] = next_ver
+    route_plan["plan_signature"] = new_sig
+    route_plan["requires_reconsent"] = bool(materially_changed)
+    route_plan["reconsent_reason"] = (
+        f"Plan updated (v{prev_ver} -> v{next_ver}: vehicle/route/cost changed); farmers must re-consent before conversion."
+        if materially_changed
+        else ""
+    )
+
     upd = ws.update_collective_plan_and_economics(
         collective_id=collective_id,
         vehicle_id=veh_id,
         route_plan=route_plan,
         member_economics=econ,
-        status="PLANNED",
+        status="OPEN" if materially_changed else "PLANNED",
+        reset_consents_to_pending=materially_changed,
     )
     ws.append_event(
         entity_type="collective",
@@ -1755,87 +2329,176 @@ def convert_collective_to_consignment(
     colv = ws.get_collective(collective_id)
     if not colv:
         raise HTTPException(status_code=404, detail=f"Collective '{collective_id}' not found")
-    if colv.status == "COMMITTED":
-        raise HTTPException(status_code=409, detail=f"Collective '{collective_id}' is already committed.")
+    if colv.status in ("COMMITTED", "SETTLED", "CANCELLED"):
+        raise HTTPException(status_code=409, detail=f"Collective '{collective_id}' is already {colv.status}.")
+
+    rp_cur = colv.route_plan if isinstance(colv.route_plan, dict) else {}
+    if rp_cur.get("requires_reconsent"):
+        raise HTTPException(
+            status_code=409,
+            detail=rp_cur.get("reconsent_reason") or "Collective plan or membership changed; awaiting farmer re-consent before conversion.",
+        )
 
     consented = [m for m in colv.members if m.consent_status == "CONSENTED"]
     if not consented:
         raise HTTPException(status_code=409, detail="Cannot convert collective: zero farmers have granted consent.")
 
-    route_plan = colv.route_plan
-    econ_map: Dict[str, Dict[str, float]] = {}
-    veh_id = colv.vehicle_id
-    if not route_plan or not route_plan.get("vehicle_id"):
-        try:
-            route_plan, econ_map, veh_id = plan_collective_transport_and_economics(state_mgr, colv)
-        except ValueError as exc:
-            raise HTTPException(status_code=409, detail=str(exc)) from exc
-        veh_id = veh_id or route_plan.get("vehicle_id")
+    member_entries: List[tuple[Lot, float]] = []
+    for m in consented:
+        if m.lot_id not in state_mgr.lots:
+            raise HTTPException(status_code=404, detail=f"Consented lot '{m.lot_id}' not found.")
+        member_entries.append((state_mgr.lots[m.lot_id], float(m.contributed_qty_q)))
 
-    # Allocate ONLY consented lots into unified consignment (preserving per-farmer provenance)
-    con = create_consignment_from_lots(
-        state_mgr,
-        ConsignmentCreateRequest(
-            allocations=[ConsignmentAllocationInput(lot_id=m.lot_id, allocated_qty_q=m.contributed_qty_q) for m in consented],
-            destination_id=colv.destination_id,
-            buyer_id=colv.buyer_id,
-            target_window="Collective Pooled Dispatch",
-        ),
-        actor_id=actor_id,
-        actor_role=actor_role,
+    _validate_collective_compatibility(
+        state_mgr=state_mgr,
+        destination_id=colv.destination_id,
+        member_entries=member_entries,
+        buyer_demand_id=colv.buyer_demand_id,
+        buyer_id=colv.buyer_id,
+        vehicle_id=colv.vehicle_id,
     )
 
-    trip: Optional[TransportTripRecord] = None
+    # Re-check active trips before allocating anything so partial consignment cannot leak if trip creation would conflict
+    active_trips = [t for t in ws.list_trips() if t.status not in ("DELIVERED", "CANCELLED", "RETURNED")]
+    for m in consented:
+        if any(m.lot_id in t.lot_ids for t in active_trips):
+            raise HTTPException(status_code=409, detail=f"Lot {m.lot_id} already has an active transport assignment.")
+
+    # Recompute route plan against the current set of consented members & live vehicle capacity
+    prev_rate = (colv.route_plan or {}).get("reference_rate_inr_q") if isinstance(colv.route_plan, dict) else None
+    try:
+        route_plan, econ_map, veh_id = plan_collective_transport_and_economics(
+            state_mgr,
+            colv,
+            vehicle_id=colv.vehicle_id,
+            agreed_rate_inr_q=float(prev_rate) if (prev_rate and not colv.buyer_demand_id) else None,
+        )
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+
+    # Verify consented collective cargo fits on chosen vehicle (using contributed_qty_q, not full parent lot qty)
     if veh_id:
-        tot_freight = round(sum(float(m.expected_transport_inr or (m.contributed_qty_q * 200.0)) for m in consented), 2)
-        trip = assign_transport_trip(
-            state_mgr,
-            TransportTripCreateRequest(
-                vehicle_id=veh_id,
-                consignment_id=con.consignment_id,
-                lot_ids=[m.lot_id for m in consented],
-                destination_id=colv.destination_id,
-                freight_total_inr=tot_freight,
-            ),
-            actor_id=actor_id,
-            actor_role=actor_role,
-        )
+        veh = next((v for v in ws.list_vehicles() if v.vehicle_id == veh_id), None)
+        consented_qty = round(sum(float(m.contributed_qty_q) for m in consented), 2)
+        if not veh or not veh.available:
+            raise HTTPException(status_code=409, detail=f"Vehicle '{veh_id}' is unavailable for conversion.")
+        if consented_qty > veh.capacity_q + 1e-6:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Load ({consented_qty:.1f}q) exceeds {veh.name} capacity ({veh.capacity_q:.1f}q).",
+            )
 
+    lot_snapshots: Dict[str, tuple[str, str]] = {
+        m.lot_id: (state_mgr.lots[m.lot_id].status, state_mgr.lots[m.lot_id].destination_id)
+        for m in consented
+    }
+    con: Optional[ConsignmentRecord] = None
+    trip: Optional[TransportTripRecord] = None
     order: Optional[BuyerOrderRecord] = None
-    if colv.buyer_id:
-        rate = float((route_plan or {}).get("reference_rate_inr_q") or 2400.0)
-        order = create_order_for_consignment(
+
+    try:
+        # Allocate ONLY consented lots into unified consignment (preserving per-farmer provenance)
+        con = create_consignment_from_lots(
             state_mgr,
-            con.consignment_id,
-            BuyerOrderCreateRequest(
+            ConsignmentCreateRequest(
+                allocations=[ConsignmentAllocationInput(lot_id=m.lot_id, allocated_qty_q=m.contributed_qty_q) for m in consented],
+                destination_id=colv.destination_id,
                 buyer_id=colv.buyer_id,
-                agreed_rate_inr_q=rate,
-                agreed_qty_q=con.total_qty_q,
-                terms=f"Collective sale ({colv.title})",
+                target_window="Collective Pooled Dispatch",
             ),
             actor_id=actor_id,
             actor_role=actor_role,
         )
 
-    if not econ_map:
-        econ_map = {
-            m.lot_id: {
-                "expected_gross_inr": m.expected_gross_inr,
-                "expected_transport_inr": m.expected_transport_inr,
-                "expected_other_fees_inr": m.expected_other_fees_inr,
-                "expected_net_inr": m.expected_net_inr,
-            }
-            for m in consented
-        }
+        if veh_id:
+            tot_freight = round(sum(float(econ_map.get(m.lot_id, {}).get("expected_transport_inr") or (m.contributed_qty_q * 200.0)) for m in consented), 2)
+            trip = assign_transport_trip(
+                state_mgr,
+                TransportTripCreateRequest(
+                    vehicle_id=veh_id,
+                    consignment_id=con.consignment_id,
+                    lot_ids=[m.lot_id for m in consented],
+                    destination_id=colv.destination_id,
+                    freight_total_inr=tot_freight,
+                ),
+                actor_id=actor_id,
+                actor_role=actor_role,
+            )
 
-    upd = ws.update_collective_plan_and_economics(
-        collective_id=collective_id,
-        vehicle_id=veh_id,
-        route_plan=route_plan or {},
-        member_economics=econ_map,
-        status="COMMITTED",
-        consignment_id=con.consignment_id,
-    )
+        if colv.buyer_id:
+            rate = float((route_plan or {}).get("reference_rate_inr_q") or 2400.0)
+            order = create_order_for_consignment(
+                state_mgr,
+                con.consignment_id,
+                BuyerOrderCreateRequest(
+                    buyer_id=colv.buyer_id,
+                    agreed_rate_inr_q=rate,
+                    agreed_qty_q=con.total_qty_q,
+                    terms=f"Collective sale ({colv.title})",
+                ),
+                actor_id=actor_id,
+                actor_role=actor_role,
+            )
+
+        upd = ws.update_collective_plan_and_economics(
+            collective_id=collective_id,
+            vehicle_id=veh_id,
+            route_plan=route_plan or {},
+            member_economics=econ_map,
+            status="COMMITTED",
+            consignment_id=con.consignment_id,
+        )
+    except Exception:
+        # Compensating rollback: release all reservations & mark partial artifacts CANCELLED cleanly
+        if order is not None:
+            try:
+                ws.update_buyer_order(order.order_id, status="CANCELLED", notes="Rollback failed collective conversion")
+            except Exception:
+                pass
+        if trip is not None:
+            for r in inv.list_reservations(resource_type="transport_trip", resource_id=trip.trip_id):
+                if r.status in ("REQUESTED", "APPROVED", "CONFIRMED", "ACTIVE"):
+                    try:
+                        inv.transition_reservation(
+                            reservation_id=r.reservation_id,
+                            new_status="CANCELLED",
+                            actor_id=actor_id,
+                            actor_role=actor_role,
+                            reason="Rollback failed collective conversion trip",
+                        )
+                    except Exception:
+                        pass
+            try:
+                ws.update_trip(trip.trip_id, status="CANCELLED", proof_note="Rollback failed collective conversion")
+            except Exception:
+                pass
+        if con is not None:
+            for r in inv.list_reservations(resource_type="consignment", resource_id=con.consignment_id):
+                if r.status in ("REQUESTED", "APPROVED", "CONFIRMED", "ACTIVE"):
+                    try:
+                        inv.transition_reservation(
+                            reservation_id=r.reservation_id,
+                            new_status="CANCELLED",
+                            actor_id=actor_id,
+                            actor_role=actor_role,
+                            reason="Rollback failed collective conversion consignment",
+                        )
+                    except Exception:
+                        pass
+            try:
+                ws.update_consignment_status(con.consignment_id, status="CANCELLED")
+            except Exception:
+                pass
+        for lid, (prev_status, prev_dest) in lot_snapshots.items():
+            lot_obj = state_mgr.lots.get(lid)
+            if lot_obj is not None:
+                lot_obj.status = prev_status
+                lot_obj.destination_id = prev_dest
+                _persist_lot(lot_obj)
+        raise
+
     return {
         "collective": upd.model_dump(),
         "consignment": con.model_dump(),
@@ -1864,7 +2527,22 @@ def build_enriched_passport_view(
         orders.extend(ws.list_buyer_orders(consignment_id=con.consignment_id))
 
     structured_events: List[Dict[str, Any]] = []
-    for ev in reversed(events):
+    block_hash_by_stage = {b.stage: b.payload_hash for b in base_pp.blocks}
+
+    def _redact_public_text(raw: str) -> str:
+        text = str(raw or "")
+        if not public_mode:
+            return text
+        if not consent.share_farmer_name:
+            if lot.farmer_name:
+                text = text.replace(lot.farmer_name, "Verified Smallholder (Private)")
+            if lot.farmer_id:
+                text = text.replace(lot.farmer_id, "FRM-PRIVATE")
+        if not consent.share_village and lot.village:
+            text = text.replace(lot.village, "Private Location")
+        return text
+
+    for ev in events:
         structured_events.append({
             "event_id": ev.event_id,
             "ts": ev.ts,
@@ -1873,50 +2551,97 @@ def build_enriched_passport_view(
             "event_type": ev.event_type,
             "source": ev.source,
             "evidence_ref": ev.entity_id,
-            "details": "Farmer identity redacted (private by default)" if (public_mode and ev.event_type == "HARVEST_LOGGED" and not consent.share_farmer_name) else ev.details,
+            "location": getattr(ev, "location", "") or lot.location.node_id,
+            "quantity_q": lot.quantity_q,
+            "payload_hash": block_hash_by_stage.get(ev.event_type),
+            "details": _redact_public_text(
+                "Farmer identity redacted (private by default)"
+                if (public_mode and ev.event_type == "HARVEST_LOGGED" and not consent.share_farmer_name)
+                else ev.details
+            ),
         })
 
-    # Include inventory movements as structured custody events if any aren't already mirrored
+    # Include inventory movements as structured custody events sorted chronologically
     for m in movements:
         structured_events.append({
             "event_id": m.movement_id,
             "ts": m.created_at,
-            "actor": "Producer" if (public_mode and m.actor_role == "farmer" and not consent.share_farmer_name) else m.actor_id,
+            "actor": "Redacted Producer" if (public_mode and m.actor_role == "farmer" and not consent.share_farmer_name) else m.actor_id,
             "organization": m.actor_role.upper(),
             "event_type": f"INV_{m.movement_type}",
             "source": "inventory_ledger",
             "evidence_ref": m.reservation_id or m.plan_group_id or m.movement_id,
-            "details": m.reason,
+            "location": m.location or lot.location.node_id,
+            "quantity_q": m.qty_delta_q,
+            "payload_hash": None,
+            "details": _redact_public_text(m.reason),
         })
+
+    structured_events.sort(key=lambda item: str(item.get("ts") or ""))
 
     integrity_notice = (
         "SHA-256 hash chaining and QR verification prove cryptographic integrity and sequencing of recorded ledger "
         "entries since capture; they do NOT independently prove the physical truthfulness of unverified origin claims."
     )
 
+    raw_village = (lot.village or "").strip()
+    village_recorded = bool(raw_village)
+    if public_mode and not consent.share_village:
+        display_village = "Redacted (Private by farmer preference)"
+    elif village_recorded:
+        display_village = raw_village
+    else:
+        display_village = "Not recorded"
+
     farmer_identity = {
         "farmer_name": lot.farmer_name if (not public_mode or consent.share_farmer_name) else "Verified Smallholder (Private)",
-        "village": (lot.village or "Nashik Corridor") if (not public_mode or consent.share_village) else "Nashik District (Region Only)",
+        "village": display_village,
+        "village_recorded": village_recorded,
         "consent": consent.model_dump(),
     }
+
+    raw_variety = getattr(lot, "variety", None)
+    variety_recorded = bool(raw_variety and str(raw_variety).strip())
+    variety_label = str(raw_variety).strip() if variety_recorded else "Not recorded"
+    category_ref_variety = DEFAULT_VARIETY_BY_CROP.get(lot.crop)
+    latest_iot = ws.get_latest_iot_for_chamber(lot.chamber_id) if lot.chamber_id else None
+
+    if len(base_pp.blocks) == 0:
+        verification_state = "NOT_VERIFIED"
+    elif not base_pp.chain_valid:
+        verification_state = "FAILED"
+    else:
+        verification_state = "HASH_CHAIN_VERIFIED"
 
     payload: Dict[str, Any] = {
         "lot_id": lot.lot_id,
         "parent_lot_id": inv_lot.parent_lot_id if inv_lot else lot.parent_lot_id,
         "root_lot_id": inv_lot.root_lot_id if inv_lot else (lot.root_lot_id or lot.lot_id),
         "crop": lot.crop,
-        "variety": DEFAULT_VARIETY_BY_CROP.get(lot.crop, lot.crop),
+        "variety": variety_label,
+        "variety_recorded": variety_recorded,
+        "category_reference_variety": category_ref_variety,
         "grade": lot.grade,
         "harvest_ts": lot.harvest_ts,
         "quantity_q": lot.quantity_q,
+        "inventory_breakdown": inv_lot.model_dump() if inv_lot else None,
         "status": lot.status,
         "risk_status": lot.risk_status,
+        "verification_state": verification_state,
+        "physical_inspection_status": "VERIFIED" if len(inspections) > 0 else "UNVERIFIED",
         "farmer_identity": farmer_identity,
         "observations": {
             "latest_temp_c": lot.temp_c,
             "latest_rh_pct": lot.rh_pct,
             "storage_tier": lot.storage_tier,
             "data_origin": "LIVE_REAL" if lot.is_real_batch else "SEEDED_DEMO",
+            "observation_mode": (
+                "CHAMBER_TELEMETRY_LOGGED"
+                if latest_iot is not None
+                else ("TIER_AMBIENT_ESTIMATE" if not lot.is_real_batch else "ESTIMATED_CORRIDOR_CONDITIONS")
+            ),
+            "telemetry_source": str(latest_iot.get("source") or "sensor") if latest_iot is not None else "model_estimate",
+            "has_inspection": len(inspections) > 0,
         },
         "inspections": [i.model_dump() for i in inspections],
         "storage_events": [{"booking_id": b.booking_id, "chamber_id": b.chamber_id, "status": b.status, "intake_ts": b.intake_ts, "release_ts": b.release_ts} for b in bookings],
@@ -1928,7 +2653,14 @@ def build_enriched_passport_view(
         "latest_hash": base_pp.latest_hash,
         "qr_payload": base_pp.qr_payload,
         "blocks": [b.model_dump() for b in base_pp.blocks] if not public_mode else [
-            {**b.model_dump(), "details": f"{b.stage} verified at {b.ts}"} if (b.stage == "HARVEST_LOGGED" and not consent.share_farmer_name) else b.model_dump()
+            {
+                **b.model_dump(),
+                "details": (
+                    f"{b.stage} verified at {b.ts}"
+                    if (b.stage == "HARVEST_LOGGED" and not consent.share_farmer_name)
+                    else _redact_public_text(b.details)
+                ),
+            }
             for b in base_pp.blocks
         ],
         "structured_events": structured_events,
@@ -1950,25 +2682,35 @@ def list_rescue_surplus_overview(
         state_mgr.lots.values(),
         key=lambda l: (0 if l.risk_status == "RED" else (1 if l.risk_status == "AMBER" else 2), l.effective_rsl_hours),
     )
+    at_risk_q = 0.0
+    eligible_q = 0.0
     for lot in sorted_lots:
         if farmer_id and not (lot.is_real_batch and lot.farmer_id == farmer_id):
             continue
         inv_lot = inv.get_inventory_lot(lot.lot_id)
-        avail_q = inv_lot.available_qty_q if inv_lot else lot.quantity_q
+        avail_q = round(inv_lot.available_qty_q if inv_lot else lot.quantity_q, 2)
         if avail_q <= 0 or lot.status in ("SOLD", "DELIVERED", "SETTLED", "PAID", "DISPOSED"):
             continue
-        prior_ops = [op for op in ws.list_rescue_operations(lot_id=lot.lot_id) if op.status in ("APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED")]
+        prior_ops = [
+            op for op in ws.list_rescue_operations(lot_id=lot.lot_id)
+            if op.status in ("APPROVED", "DISPATCHED", "IN_TRANSIT", "COMPLETED", "DISPOSED")
+        ]
         already_rescued = lot.status == "RESCUED" or lot.rescue_tier_applied is not None or len(prior_ops) > 0
         safety = assess_lot_safety_eligibility(lot)
+        eval_lot = lot.model_copy(update={"quantity_q": avail_q})
         options = compute_rescue_cascade_options(
-            lot=lot,
+            lot=eval_lot,
             markets=state_mgr.markets,
             buyers=state_mgr.secondary_buyers,
             crops_cfg=state_mgr.crops_cfg,
             forecast=forecast,
+            allow_human_food=bool(safety["human_edible_eligible"]),
+            allow_processing=bool(safety["processing_eligible"]),
+            allow_feed=bool(safety["feed_eligible"]),
         )
         # Annotate options with safety suitability & live persisted remaining capacity
         annotated_opts: List[Dict[str, Any]] = []
+        lot_has_eligible_opt = False
         for o in options:
             d = o.model_dump()
             buyer = next((b for b in state_mgr.secondary_buyers if b.buyer_id == o.target_id), None)
@@ -1985,9 +2727,23 @@ def list_rescue_surplus_overview(
             elif o.tier == 4 and buyer and buyer.category == "food_bank" and not safety["human_edible_eligible"]:
                 eligible_safe = False
                 safety_note = "Blocked for human food bank redistribution; use non-food feed or disposal."
-            d["eligible_for_safety"] = eligible_safe and (buyer is None or d.get("remaining_capacity_q", 999) >= avail_q - 1e-6)
+            elif o.tier == 4 and buyer and buyer.category == "animal_feed" and not safety["feed_eligible"]:
+                eligible_safe = False
+                safety_note = "Blocked for animal feed; use Tier-5 bio-compost disposal."
+            has_cap = buyer is None or d.get("remaining_capacity_q", 999.0) >= avail_q - 1e-6
+            if not has_cap and eligible_safe:
+                safety_note = f"Insufficient remaining capacity ({d.get('remaining_capacity_q', 0):.1f}q < {avail_q:.1f}q required)."
+            d["eligible_for_safety"] = bool(eligible_safe and has_cap)
             d["safety_note"] = safety_note
+            if d["feasible"] and d["eligible_for_safety"]:
+                lot_has_eligible_opt = True
             annotated_opts.append(d)
+
+        if not already_rescued:
+            if lot.risk_status in ("RED", "AMBER"):
+                at_risk_q += avail_q
+            if lot_has_eligible_opt:
+                eligible_q += avail_q
 
         surplus_lots.append({
             "lot_id": lot.lot_id,
@@ -2004,16 +2760,61 @@ def list_rescue_surplus_overview(
         })
 
     ops = [op.model_dump() for op in ws.list_rescue_operations()]
+    if farmer_id:
+        farmer_lots = {lid for lid, lt in state_mgr.lots.items() if lt.is_real_batch and lt.farmer_id == farmer_id}
+        ops = [o for o in ops if o["lot_id"] in farmer_lots]
+
+    proposed_q = round(sum(o["quantity_q"] for o in ops if o["status"] == "OFFERED"), 2)
+    accepted_q = round(sum(o["quantity_q"] for o in ops if o["status"] in ("APPROVED", "DISPATCHED", "IN_TRANSIT")), 2)
+    dispatched_q = round(sum(o["quantity_q"] for o in ops if o["status"] in ("DISPATCHED", "IN_TRANSIT")), 2)
+    received_q = round(
+        sum(
+            (o["received_qty_q"] if o.get("received_qty_q") is not None else o["quantity_q"])
+            for o in ops
+            if o["status"] == "COMPLETED"
+        ),
+        2,
+    )
+    confirmed_val = round(
+        sum(
+            (o["recovered_value_inr"] if o.get("recovered_value_inr") is not None else o["salvage_value_inr"])
+            for o in ops
+            if o["status"] == "COMPLETED"
+        ),
+        2,
+    )
+    potential_val = round(
+        sum(o["salvage_value_inr"] for o in ops if o["status"] in ("APPROVED", "DISPATCHED", "IN_TRANSIT")),
+        2,
+    )
     return {
         "surplus_lots": surplus_lots,
         "buyer_capacities": [c.model_dump() for c in caps.values()],
         "rescue_operations": ops,
         "totals": {
-            "recovered_qty_q": round(sum(o["quantity_q"] for o in ops if o["status"] in ("APPROVED", "COMPLETED")), 2),
-            "value_recovered_inr": round(sum(o["salvage_value_inr"] for o in ops if o["status"] in ("APPROVED", "COMPLETED")), 2),
+            "at_risk_q": round(at_risk_q, 2),
+            "eligible_q": round(eligible_q, 2),
+            "proposed_q": proposed_q,
+            "accepted_q": accepted_q,
+            "committed_qty_q": accepted_q,
+            "dispatched_q": dispatched_q,
+            "received_q": received_q,
+            "recovered_qty_q": received_q,
+            "confirmed_value_recovered_inr": confirmed_val,
+            "value_recovered_inr": confirmed_val,
+            "potential_recovery_value_inr": potential_val,
             "disposed_spoilage_q": round(sum(o["spoilage_loss_q"] for o in ops), 2),
         },
     }
+
+
+_RESCUE_ALLOWED_TRANSITIONS: Dict[str, set] = {
+    "OFFERED": {"APPROVED", "CANCELLED"},
+    "QUARANTINED": {"DISPOSED", "CANCELLED"},
+    "APPROVED": {"DISPATCHED", "IN_TRANSIT", "COMPLETED", "CANCELLED"},
+    "DISPATCHED": {"IN_TRANSIT", "COMPLETED", "CANCELLED"},
+    "IN_TRANSIT": {"COMPLETED", "CANCELLED"},
+}
 
 
 def execute_rescue_operation(
@@ -2031,8 +2832,32 @@ def execute_rescue_operation(
         raise HTTPException(status_code=403, detail="You may only approve rescue actions for your own crop lot.")
 
     with inv._TX_LOCK:
+        # Idempotent retry support with strict payload parity validation
+        if req.idempotency_key:
+            existing_idem = ws.get_rescue_by_idempotency_key(req.idempotency_key)
+            if existing_idem is not None:
+                if existing_idem.lot_id != lot_id or int(existing_idem.tier) != int(req.tier):
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Idempotency key already committed to a different lot/tier ({existing_idem.lot_id}, tier {existing_idem.tier}).",
+                    )
+                if req.quantity_q is not None and abs(float(req.quantity_q) - float(existing_idem.quantity_q)) > 1e-4:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Idempotency key quantity mismatch ({req.quantity_q}q != {existing_idem.quantity_q}q).",
+                    )
+                if req.target_id and req.target_id != existing_idem.target_id:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Idempotency key destination mismatch ({req.target_id} != {existing_idem.target_id}).",
+                    )
+                return existing_idem
+
         # Strict repeat-rescue prevention
-        prior_ops = [op for op in ws.list_rescue_operations(lot_id=lot_id) if op.status in ("APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED")]
+        prior_ops = [
+            op for op in ws.list_rescue_operations(lot_id=lot_id)
+            if op.status in ("APPROVED", "DISPATCHED", "IN_TRANSIT", "COMPLETED", "DISPOSED")
+        ]
         if lot.status in ("RESCUED", "DISPOSED") or lot.rescue_tier_applied is not None or prior_ops:
             raise HTTPException(
                 status_code=409,
@@ -2043,7 +2868,9 @@ def execute_rescue_operation(
             lot_id=lot.lot_id, farmer_id=lot.farmer_id, crop=lot.crop, grade=lot.grade,
             quantity_q=lot.quantity_q, location=lot.location.node_id, status=lot.status,
         )
-        qty = req.quantity_q if req.quantity_q is not None else float(inv_lot.available_qty_q)
+        inv_snapshot = inv_lot
+        prev_lot_state = (lot.status, lot.rescue_tier_applied, lot.destination_id)
+        qty = round(req.quantity_q if req.quantity_q is not None else float(inv_lot.available_qty_q), 2)
         if qty <= 0 or qty > inv_lot.available_qty_q + 1e-6:
             raise HTTPException(
                 status_code=409,
@@ -2052,42 +2879,147 @@ def execute_rescue_operation(
 
         safety = assess_lot_safety_eligibility(lot)
 
-        # Tier 5: Record unavoidable spoilage / composting disposal
+        # Tier 5: Destination-specific disposal & quarantine safety
         if req.tier == 5 or req.action == "DISPOSE":
-            inv.adjust_inventory_lot(
-                lot_id=lot_id,
-                adjustment_type="spoilage_loss",
-                qty_q=qty,
-                reason=req.notes or "Recorded unavoidable post-harvest spoilage / safe disposal",
-                actor_id=actor_id,
-                actor_role=actor_role,
+            eff_mode = req.disposal_mode or (
+                "AUTHORIZED_DISPOSAL"
+                if req.target_id and "HAZARD" in req.target_id.upper()
+                else "COMPOST"
             )
-            lot.status = "DISPOSED"
-            _persist_lot(lot)
-            rec = ws.create_rescue_operation(
-                lot_id=lot_id,
-                tier=5,
-                target_id="DISPOSAL-COMPOST",
-                target_name="Bio-Compost / Safe Disposal Log",
-                target_category="disposal",
-                quantity_q=qty,
-                unit_price_inr_q=0.0,
-                salvage_value_inr=0.0,
-                loss_avoided_inr=0.0,
-                food_saved_kg=0.0,
-                edibility_class=safety["safety_tier"],
-                status="DISPOSED",
-                spoilage_loss_q=qty,
-                actor_id=actor_id,
-                notes=req.notes or "Unavoidable spoilage logged safely",
-            )
-            _record_lot_and_workflow_event(
-                state_mgr, "rescue_operation", rec.rescue_id, "RESCUE_DISPOSAL_LOGGED",
-                actor_id, actor_role, f"Logged {qty}q spoilage/disposal ({rec.notes})", lot_id=lot_id,
-            )
-            return rec
+            if eff_mode == "QUARANTINE":
+                created_quar_rid: Optional[str] = None
+                try:
+                    lot.status = "QUARANTINED"
+                    _persist_lot(lot)
+                    rec = ws.create_rescue_operation(
+                        lot_id=lot_id,
+                        tier=5,
+                        target_id="QUARANTINE-HOLD",
+                        target_name="Controlled Quarantine Hold (Awaiting Inspection / Disposal Clearance)",
+                        target_category="quarantine",
+                        quantity_q=qty,
+                        unit_price_inr_q=0.0,
+                        salvage_value_inr=0.0,
+                        loss_avoided_inr=0.0,
+                        food_saved_kg=0.0,
+                        edibility_class=safety["operational_state"],
+                        status="QUARANTINED",
+                        spoilage_loss_q=0.0,
+                        actor_id=actor_id,
+                        notes=req.notes or "Held under controlled quarantine pending inspection / disposal clearance",
+                        idempotency_key=req.idempotency_key or "",
+                    )
+                    created_quar_rid = rec.rescue_id
+                    _record_lot_and_workflow_event(
+                        state_mgr, "rescue_operation", rec.rescue_id, "LOT_QUARANTINED",
+                        actor_id, actor_role, f"Quarantined {qty}q ({rec.notes})", lot_id=lot_id,
+                    )
+                    return rec
+                except Exception:
+                    if created_quar_rid:
+                        try:
+                            ws.delete_rescue_operation(created_quar_rid)
+                        except Exception:
+                            pass
+                    lot.status, lot.rescue_tier_applied, lot.destination_id = prev_lot_state
+                    try:
+                        _persist_lot(lot)
+                    except Exception:
+                        pass
+                    raise
 
-        # Tier 1-4 safety gating
+            if eff_mode == "AUTHORIZED_DISPOSAL":
+                if actor_role != "operator":
+                    raise HTTPException(
+                        status_code=403,
+                        detail="Only an authorized Network Operator may approve hazardous/authorized disposal.",
+                    )
+                auth_ref = (req.authorized_disposal_ref or "").strip()
+                if len(auth_ref) < 4:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="No verified authorized disposal permit/manifest reference provided (`authorized_disposal_ref`); batch must remain quarantined.",
+                    )
+                target_id_eff = req.target_id or "DISPOSAL-HAZARD-AUTH"
+                target_name_eff = f"Authorized Hazardous Disposal ({auth_ref})"
+                target_cat_eff = "authorized_disposal"
+            else:
+                # Ordinary COMPOST
+                if safety["authorized_disposal_required"]:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Ordinary composting blocked: chemical/toxic contamination requires authorized hazardous disposal or quarantine.",
+                    )
+                if safety["inspection_required"]:
+                    raise HTTPException(
+                        status_code=409,
+                        detail="Physical inspection required before ordinary composting: record an inspection confirming absence of contamination or place the lot under quarantine.",
+                    )
+                if not safety["compost_eligible"]:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"Batch is not eligible for ordinary composting ({safety['operational_state']}).",
+                    )
+                target_id_eff = "DISPOSAL-COMPOST"
+                target_name_eff = "Bio-Compost / Organic Disposal Log"
+                target_cat_eff = "disposal"
+
+            created_disposal_rid: Optional[str] = None
+            latest_inv_ts: Optional[str] = None
+            try:
+                adj_inv = inv.adjust_inventory_lot(
+                    lot_id=lot_id,
+                    adjustment_type="spoilage_loss",
+                    qty_q=qty,
+                    reason=req.notes or f"Recorded {target_cat_eff} ({target_id_eff})",
+                    actor_id=actor_id,
+                    actor_role=actor_role,
+                )
+                latest_inv_ts = adj_inv.updated_at
+                lot.status = "DISPOSED"
+                _persist_lot(lot)
+                rec = ws.create_rescue_operation(
+                    lot_id=lot_id,
+                    tier=5,
+                    target_id=target_id_eff,
+                    target_name=target_name_eff,
+                    target_category=target_cat_eff,
+                    quantity_q=qty,
+                    unit_price_inr_q=0.0,
+                    salvage_value_inr=0.0,
+                    loss_avoided_inr=0.0,
+                    food_saved_kg=0.0,
+                    edibility_class=safety["operational_state"],
+                    status="DISPOSED",
+                    spoilage_loss_q=qty,
+                    actor_id=actor_id,
+                    notes=req.notes or target_name_eff,
+                    idempotency_key=req.idempotency_key or "",
+                )
+                created_disposal_rid = rec.rescue_id
+                _record_lot_and_workflow_event(
+                    state_mgr, "rescue_operation", rec.rescue_id, "RESCUE_DISPOSAL_LOGGED",
+                    actor_id, actor_role, f"Logged {qty}q {target_cat_eff} ({rec.notes})", lot_id=lot_id,
+                )
+                return rec
+            except Exception:
+                if created_disposal_rid:
+                    try:
+                        ws.delete_rescue_operation(created_disposal_rid)
+                    except Exception:
+                        pass
+                try:
+                    inv.restore_lot_snapshot(inv_snapshot, expected_updated_at=latest_inv_ts)
+                except Exception:
+                    pass
+                lot.status, lot.rescue_tier_applied, lot.destination_id = prev_lot_state
+                try:
+                    _persist_lot(lot)
+                except Exception:
+                    pass
+                raise
+
+        # Tier 1-4 independent destination safety gating (no unsafe fallback)
         if req.tier in (1, 2) and not safety["human_edible_eligible"]:
             raise HTTPException(
                 status_code=409,
@@ -2098,17 +3030,46 @@ def execute_rescue_operation(
                 status_code=409,
                 detail=f"Safety gate rejected Tier 3 processing: {'; '.join(safety['reasons'])}",
             )
+        if req.tier == 4 and not safety["human_edible_eligible"] and not safety["feed_eligible"]:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Safety gate rejected Tier 4 (neither human food nor animal feed safe): {'; '.join(safety['reasons'])}. Use Tier-5 disposal.",
+            )
 
+        eval_lot = lot.model_copy(update={"quantity_q": qty})
         forecast = state_mgr.get_availability_forecast()
         options = compute_rescue_cascade_options(
-            lot=lot, markets=state_mgr.markets, buyers=state_mgr.secondary_buyers,
+            lot=eval_lot, markets=state_mgr.markets, buyers=state_mgr.secondary_buyers,
             crops_cfg=state_mgr.crops_cfg, forecast=forecast,
+            allow_human_food=bool(safety["human_edible_eligible"]),
+            allow_processing=bool(safety["processing_eligible"]),
+            allow_feed=bool(safety["feed_eligible"]),
         )
         chosen = next((o for o in options if o.tier == req.tier), None)
         eff_target_id = req.target_id or (chosen.target_id if chosen else "")
         buyer = next((b for b in state_mgr.secondary_buyers if b.buyer_id == eff_target_id), None)
+        mkt = next((m for m in state_mgr.markets if m.market_id == eff_target_id), None) if buyer is None else None
 
+        if req.target_id and buyer is None and mkt is None:
+            raise HTTPException(status_code=404, detail=f"Rescue destination '{req.target_id}' not found.")
+        if eff_target_id == "NONE_SAFE":
+            raise HTTPException(
+                status_code=409,
+                detail=f"No biologically safe Tier {req.tier} destination exists for lot '{lot_id}'; use Tier-5 bio-compost disposal.",
+            )
+
+        capacity_deducted = False
         if buyer is not None:
+            if buyer.tier != req.tier:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Destination {buyer.name} belongs to Tier {buyer.tier}, not Tier {req.tier}.",
+                )
+            if lot.crop not in buyer.accepted_crops:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Destination {buyer.name} does not accept crop '{lot.crop}'.",
+                )
             if buyer.category == "food_bank" and not safety["human_edible_eligible"]:
                 raise HTTPException(
                     status_code=409,
@@ -2116,75 +3077,130 @@ def execute_rescue_operation(
                 )
             if req.tier == 4 and buyer.category == "animal_feed" and not safety["feed_eligible"]:
                 raise HTTPException(status_code=409, detail="Lot flagged unsafe for animal feed; use Tier-5 disposal.")
+            if chosen and chosen.target_id == buyer.buyer_id and not chosen.feasible:
+                raise HTTPException(status_code=409, detail=f"Rescue destination unreachable: {chosen.reason}")
             try:
                 cap_after = ws.adjust_buyer_capacity(buyer.buyer_id, qty)
                 buyer.intake_capacity_q = cap_after.remaining_capacity_q
+                capacity_deducted = True
             except ValueError as exc:
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
             target_name = buyer.name
             target_cat = buyer.category
             unit_p = float(buyer.offer_inr_per_q.get(lot.crop, chosen.unit_price_inr_per_q if chosen else 0.0))
+            if chosen and chosen.target_id == buyer.buyer_id:
+                salvage_val = round(chosen.salvage_value_inr, 2)
+                loss_avoid = round(chosen.loss_avoided_inr, 2)
+            else:
+                transport_est = 0.0 if req.tier == 4 else round(max(250.0, 12.0 * 20.0), 2)
+                salvage_val = round(max(0.0, unit_p * qty - transport_est), 2)
+                loss_avoid = salvage_val
+        elif mkt is not None and chosen is not None and req.tier == 1:
+            if not chosen.feasible:
+                raise HTTPException(status_code=409, detail=f"Rescue tier {req.tier} infeasible: {chosen.reason}")
+            target_name = chosen.target_name if eff_target_id == chosen.target_id else mkt.name
+            target_cat = "apmc_mandi"
+            unit_p = chosen.unit_price_inr_per_q
+            salvage_val = round(chosen.salvage_value_inr, 2)
+            loss_avoid = round(chosen.loss_avoided_inr, 2)
         elif chosen is not None:
             if not chosen.feasible:
                 raise HTTPException(status_code=409, detail=f"Rescue tier {req.tier} infeasible: {chosen.reason}")
             target_name = chosen.target_name
             target_cat = "apmc_mandi"
             unit_p = chosen.unit_price_inr_per_q
+            salvage_val = round(chosen.salvage_value_inr, 2)
+            loss_avoid = round(chosen.loss_avoided_inr, 2)
         else:
             raise HTTPException(status_code=404, detail=f"No valid rescue destination found for tier {req.tier}")
 
-        salvage_val = round(unit_p * qty, 2)
-        loss_avoid = round(chosen.loss_avoided_inr * (qty / max(0.1, lot.quantity_q)), 2) if chosen else salvage_val
         food_kg = round(qty * 100.0, 1) if (safety["human_edible_eligible"] or safety["processing_eligible"]) else 0.0
 
-        inv.reserve_inventory_resource(
-            lot_id=lot_id,
-            resource_type="consignment",
-            resource_id=f"RESCUE-T{req.tier}-{eff_target_id}",
-            quantity_q=qty,
-            requester_id=eff_target_id or actor_id,
-            requester_role=actor_role,
-            status="CONFIRMED",
-            external_ref_id=f"RSC-HOLD-{lot_id}",
-            reason=f"Surplus rescue allocation ({qty}q -> {target_name})",
-        )
-
-        final_status = "COMPLETED" if req.action == "COMPLETE" else "APPROVED"
-        if req.action == "COMPLETE":
-            inv.record_dispatch_and_delivery(
-                lot_id=lot_id, phase="DELIVERED", qty_q=qty,
-                actor_id=actor_id, actor_role=actor_role,
-                location=target_name, received_qty_q=qty,
-                reason=f"Rescue fulfilled at {target_name}",
+        created_rid: Optional[str] = None
+        latest_inv_ts: Optional[str] = None
+        try:
+            inv.reserve_inventory_resource(
+                lot_id=lot_id,
+                resource_type="consignment",
+                resource_id=f"RESCUE-T{req.tier}-{eff_target_id}",
+                quantity_q=qty,
+                requester_id=eff_target_id or actor_id,
+                requester_role=actor_role,
+                status="CONFIRMED",
+                external_ref_id=f"RSC-HOLD-{lot_id}",
+                reason=f"Surplus rescue allocation ({qty}q -> {target_name})",
             )
+            res_lot_row = inv.get_inventory_lot(lot_id)
+            latest_inv_ts = res_lot_row.updated_at if res_lot_row else None
 
-        rec = ws.create_rescue_operation(
-            lot_id=lot_id,
-            tier=req.tier,
-            target_id=eff_target_id,
-            target_name=target_name,
-            target_category=target_cat,
-            quantity_q=qty,
-            unit_price_inr_q=unit_p,
-            salvage_value_inr=salvage_val,
-            loss_avoided_inr=loss_avoid,
-            food_saved_kg=food_kg,
-            edibility_class=safety["safety_tier"],
-            status=final_status,
-            spoilage_loss_q=0.0,
-            actor_id=actor_id,
-            notes=req.notes or (chosen.reason if chosen else "Surplus recovery"),
-        )
-        lot.status = "RESCUED"
-        lot.rescue_tier_applied = req.tier
-        lot.destination_id = eff_target_id or lot.destination_id
-        _persist_lot(lot)
-        _record_lot_and_workflow_event(
-            state_mgr, "rescue_operation", rec.rescue_id, f"RESCUE_TIER_{req.tier}_{final_status}",
-            actor_id, actor_role, f"Rescued {qty}q to {target_name} (est salvage ₹{salvage_val:,.0f})",
-            lot_id=lot_id,
-        )
-        return rec
+            final_status = "COMPLETED" if req.action == "COMPLETE" else "APPROVED"
+            if req.action == "COMPLETE":
+                deliv_row = inv.record_dispatch_and_delivery(
+                    lot_id=lot_id, phase="DELIVERED", qty_q=qty,
+                    actor_id=actor_id, actor_role=actor_role,
+                    location=target_name, received_qty_q=qty,
+                    delivery_outcome="RESCUED",
+                    reason=f"Rescue fulfilled at {target_name}",
+                )
+                latest_inv_ts = deliv_row.updated_at
+
+            rec = ws.create_rescue_operation(
+                lot_id=lot_id,
+                tier=req.tier,
+                target_id=eff_target_id,
+                target_name=target_name,
+                target_category=target_cat,
+                quantity_q=qty,
+                unit_price_inr_q=unit_p,
+                salvage_value_inr=salvage_val,
+                loss_avoided_inr=loss_avoid,
+                food_saved_kg=food_kg,
+                edibility_class=safety["safety_tier"],
+                status=final_status,
+                spoilage_loss_q=0.0,
+                received_qty_q=qty if final_status == "COMPLETED" else None,
+                recovered_value_inr=salvage_val if final_status == "COMPLETED" else None,
+                actor_id=actor_id,
+                notes=req.notes or (chosen.reason if chosen else "Surplus recovery"),
+                idempotency_key=req.idempotency_key or "",
+            )
+            created_rid = rec.rescue_id
+            lot.status = "RESCUED"
+            lot.rescue_tier_applied = req.tier
+            lot.destination_id = eff_target_id or lot.destination_id
+            _persist_lot(lot)
+            _record_lot_and_workflow_event(
+                state_mgr, "rescue_operation", rec.rescue_id, f"RESCUE_TIER_{req.tier}_{final_status}",
+                actor_id, actor_role, f"Rescued {qty}q to {target_name} (est net salvage ₹{salvage_val:,.0f})",
+                lot_id=lot_id,
+            )
+            return rec
+        except Exception:
+            if created_rid:
+                try:
+                    ws.delete_rescue_operation(created_rid)
+                except Exception:
+                    pass
+            try:
+                inv.restore_lot_snapshot(
+                    inv_snapshot,
+                    cancel_external_ref_id=f"RSC-HOLD-{lot_id}",
+                    expected_updated_at=latest_inv_ts,
+                )
+            except Exception:
+                pass
+            lot.status, lot.rescue_tier_applied, lot.destination_id = prev_lot_state
+            try:
+                _persist_lot(lot)
+            except Exception:
+                pass
+            if capacity_deducted and buyer is not None:
+                try:
+                    restored = ws.adjust_buyer_capacity(buyer.buyer_id, -qty)
+                    buyer.intake_capacity_q = restored.remaining_capacity_q
+                except Exception:
+                    pass
+            raise
 
 
 def update_rescue_operation_svc(
@@ -2194,52 +3210,150 @@ def update_rescue_operation_svc(
     notes: str,
     actor_id: str,
     actor_role: ProductRole,
+    received_qty_q: Optional[float] = None,
+    spoilage_loss_q: Optional[float] = None,
+    receiver_name: str = "",
+    proof_note: str = "",
+    idempotency_key: str = "",
 ) -> RescueOperationRecord:
+    clean_idem = (idempotency_key or "").strip()
     with inv._TX_LOCK:
         ops = ws.list_rescue_operations()
         cur = next((o for o in ops if o.rescue_id == rescue_id), None)
         if not cur:
             raise HTTPException(status_code=404, detail=f"Rescue operation '{rescue_id}' not found")
-        if cur.status == status:
+        if clean_idem and getattr(cur, "receipt_idempotency_key", "") == clean_idem and cur.status == status:
+            if received_qty_q is not None and cur.received_qty_q is not None and abs(float(received_qty_q) - float(cur.received_qty_q)) > 1e-4:
+                raise HTTPException(status_code=409, detail="Receipt idempotency key mismatch on received_qty_q.")
             return cur
         if cur.status in ("COMPLETED", "DISPOSED", "CANCELLED"):
             raise HTTPException(status_code=409, detail=f"Rescue operation '{rescue_id}' is already finalized ({cur.status}).")
+        if cur.status == status:
+            return cur
+        allowed = _RESCUE_ALLOWED_TRANSITIONS.get(cur.status, set())
+        if status not in allowed:
+            raise HTTPException(
+                status_code=409,
+                detail=f"Invalid rescue transition {cur.status} -> {status} (allowed: {', '.join(sorted(allowed))}).",
+            )
 
-        if status == "COMPLETED":
-            inv.record_dispatch_and_delivery(
-                lot_id=cur.lot_id, phase="DELIVERED", qty_q=cur.quantity_q,
-                actor_id=actor_id, actor_role=actor_role,
-                location=cur.target_name, received_qty_q=cur.quantity_q,
-                reason=f"Completed rescue recovery {rescue_id} at {cur.target_name}",
+        eff_rec: Optional[float] = None
+        eff_spoil: Optional[float] = None
+        eff_val: Optional[float] = None
+        inv_before = inv.get_inventory_lot(cur.lot_id)
+        latest_inv_ts: Optional[str] = inv_before.updated_at if inv_before else None
+        prev_lot_state = (
+            (state_mgr.lots[cur.lot_id].status, state_mgr.lots[cur.lot_id].rescue_tier_applied)
+            if cur.lot_id in state_mgr.lots
+            else None
+        )
+        capacity_restored = False
+        buyer_for_restore = next((b for b in state_mgr.secondary_buyers if b.buyer_id == cur.target_id), None)
+        rescue_row_updated = False
+
+        try:
+            if status in ("DISPATCHED", "IN_TRANSIT"):
+                if cur.status not in ("DISPATCHED", "IN_TRANSIT"):
+                    disp_inv = inv.record_dispatch_and_delivery(
+                        lot_id=cur.lot_id, phase="DISPATCHED", qty_q=cur.quantity_q,
+                        actor_id=actor_id, actor_role=actor_role,
+                        location=f"In transit -> {cur.target_name}",
+                        reason=notes or f"Dispatched rescue {rescue_id} to {cur.target_name}",
+                    )
+                    latest_inv_ts = disp_inv.updated_at
+            elif status == "COMPLETED":
+                eff_rec = round(received_qty_q if received_qty_q is not None else cur.quantity_q, 2)
+                if eff_rec < 0 or eff_rec > cur.quantity_q + 1e-6:
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"received_qty_q ({eff_rec}q) must be between 0 and rescue quantity ({cur.quantity_q}q).",
+                    )
+                eff_spoil = round(
+                    spoilage_loss_q if spoilage_loss_q is not None else max(0.0, cur.quantity_q - eff_rec),
+                    2,
+                )
+                if eff_rec + eff_spoil > cur.quantity_q + 1e-6:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="received_qty_q + spoilage_loss_q cannot exceed committed rescue quantity.",
+                    )
+                ret_q = round(max(0.0, cur.quantity_q - eff_rec - eff_spoil), 2)
+                eff_val = round(cur.salvage_value_inr * (eff_rec / max(0.1, cur.quantity_q)), 2)
+                deliv_inv = inv.record_dispatch_and_delivery(
+                    lot_id=cur.lot_id, phase="DELIVERED", qty_q=cur.quantity_q,
+                    actor_id=actor_id, actor_role=actor_role,
+                    location=cur.target_name, received_qty_q=eff_rec,
+                    returned_qty_q=ret_q,
+                    delivery_outcome="RESCUED",
+                    reason=proof_note or notes or f"Confirmed rescue receipt {eff_rec}q at {cur.target_name}",
+                )
+                latest_inv_ts = deliv_inv.updated_at
+            elif status == "CANCELLED":
+                if cur.status != "QUARANTINED":
+                    inv.transition_reservation(
+                        external_ref_id=f"RSC-HOLD-{cur.lot_id}",
+                        resource_type="consignment",
+                        new_status="CANCELLED",
+                        actor_id=actor_id,
+                        actor_role=actor_role,
+                        reason=notes or "Rescue operation cancelled",
+                    )
+                    cur_inv_after_cancel = inv.get_inventory_lot(cur.lot_id)
+                    latest_inv_ts = cur_inv_after_cancel.updated_at if cur_inv_after_cancel else latest_inv_ts
+                if buyer_for_restore is not None:
+                    cap_after = ws.adjust_buyer_capacity(buyer_for_restore.buyer_id, -cur.quantity_q)
+                    buyer_for_restore.intake_capacity_q = cap_after.remaining_capacity_q
+                    capacity_restored = True
+                if cur.lot_id in state_mgr.lots:
+                    lot = state_mgr.lots[cur.lot_id]
+                    lot.status = "HARVESTED"
+                    lot.rescue_tier_applied = None
+                    _persist_lot(lot)
+
+            upd = ws.update_rescue_operation_status(
+                rescue_id,
+                status,
+                notes=notes,
+                received_qty_q=eff_rec,
+                recovered_value_inr=eff_val,
+                spoilage_loss_q=eff_spoil,
+                receiver_name=receiver_name,
+                proof_note=proof_note,
+                receipt_idempotency_key=clean_idem,
             )
-        elif status == "CANCELLED":
-            inv.transition_reservation(
-                external_ref_id=f"RSC-HOLD-{cur.lot_id}",
-                resource_type="consignment",
-                new_status="CANCELLED",
-                actor_id=actor_id,
-                actor_role=actor_role,
-                reason=notes or "Rescue operation cancelled",
+            rescue_row_updated = True
+            _record_lot_and_workflow_event(
+                state_mgr, "rescue_operation", upd.rescue_id, f"RESCUE_{status}",
+                actor_id, actor_role,
+                f"Rescue {rescue_id} -> {status}" + (f" (confirmed {eff_rec}q)" if eff_rec is not None else ""),
+                lot_id=cur.lot_id,
             )
-            buyer = next((b for b in state_mgr.secondary_buyers if b.buyer_id == cur.target_id), None)
-            if buyer is not None:
+            return upd
+        except Exception:
+            if rescue_row_updated:
                 try:
-                    cap_after = ws.adjust_buyer_capacity(buyer.buyer_id, -cur.quantity_q)
-                    buyer.intake_capacity_q = cap_after.remaining_capacity_q
+                    ws.restore_rescue_operation(cur)
                 except Exception:
                     pass
-            if cur.lot_id in state_mgr.lots:
+            if inv_before is not None:
+                try:
+                    inv.restore_lot_snapshot(inv_before, expected_updated_at=latest_inv_ts)
+                except Exception:
+                    pass
+            if capacity_restored and buyer_for_restore is not None:
+                try:
+                    cap_reverted = ws.adjust_buyer_capacity(buyer_for_restore.buyer_id, cur.quantity_q)
+                    buyer_for_restore.intake_capacity_q = cap_reverted.remaining_capacity_q
+                except Exception:
+                    pass
+            if prev_lot_state is not None and cur.lot_id in state_mgr.lots:
                 lot = state_mgr.lots[cur.lot_id]
-                lot.status = "HARVESTED"
-                lot.rescue_tier_applied = None
-                _persist_lot(lot)
-
-        upd = ws.update_rescue_operation_status(rescue_id, status, notes=notes)
-        _record_lot_and_workflow_event(
-            state_mgr, "rescue_operation", upd.rescue_id, f"RESCUE_{status}",
-            actor_id, actor_role, f"Rescue {rescue_id} -> {status}", lot_id=cur.lot_id,
-        )
-        return upd
+                lot.status, lot.rescue_tier_applied = prev_lot_state
+                try:
+                    _persist_lot(lot)
+                except Exception:
+                    pass
+            raise
 
 
 def build_digital_twin_snapshot(
@@ -2275,6 +3389,9 @@ def build_digital_twin_snapshot(
     bottlenecks: List[Dict[str, Any]] = []
 
     for h in state_mgr.hubs:
+        if location_filter and location_filter != "all":
+            if location_filter.lower() not in f"{h.hub_id} {h.name} {h.block}".lower():
+                continue
         cap = sum(c.capacity_q for c in h.chambers) or 1.0
         occ = sum(c.occupied_q for c in h.chambers)
         res_q = sum(c.reserved_q for c in h.chambers)
@@ -2339,24 +3456,69 @@ def build_digital_twin_snapshot(
         for c in all_crops
     ]
 
+    filtered_lot_ids = {l.lot_id for l in filtered_lots}
+    any_lot_filter = any(
+        f and f != "all" for f in (crop_filter, location_filter, risk_filter, status_filter)
+    ) or (actor_role == "farmer" and bool(farmer_ctx_id))
+    filtered_hub_ids = {h["hub_id"] for h in hubs_summary}
+
     lot_nodes = [
         {
             "lot_id": l.lot_id,
+            "farmer_id": l.farmer_id,
             "farmer_name": l.farmer_name,
             "crop": l.crop,
+            "grade": l.grade,
             "quantity_q": l.quantity_q,
             "available_qty_q": inv_by_id[l.lot_id].available_qty_q if l.lot_id in inv_by_id else l.quantity_q,
             "status": l.status,
             "risk_status": l.risk_status,
+            "rsl_hours": l.rsl_hours,
             "effective_rsl_hours": l.effective_rsl_hours,
+            "temp_c": l.temp_c,
+            "rh_pct": l.rh_pct,
+            "eta_hours": l.eta_hours,
             "lat": l.location.lat,
             "lng": l.location.lng,
+            "location": {"lat": l.location.lat, "lng": l.location.lng, "node_id": l.location.node_id},
             "location_node": l.location.node_id,
             "destination_id": l.destination_id,
             "data_origin": "LIVE_REAL" if l.is_real_batch else "SEEDED_DEMO",
         }
         for l in filtered_lots
     ]
+
+    filtered_trucks = [
+        {**t.model_dump(), "data_origin": "SIMULATED_TELEMETRY" if state_mgr.virtual_mode else "LIVE_IOT"}
+        for t in state_mgr.trucks.values()
+        if not any_lot_filter or any(lid in filtered_lot_ids for lid in t.lot_ids)
+    ]
+    filtered_trips = [
+        t.model_dump()
+        for t in ws.list_trips()
+        if not any_lot_filter or any(lid in filtered_lot_ids for lid in t.lot_ids)
+    ]
+    filtered_shared_trips = [
+        s.model_dump()
+        for s in state_mgr.get_shared_trips()
+        if (
+            not crop_filter
+            or crop_filter == "all"
+            or not getattr(s, "cargo_breakdown", None)
+            or any(getattr(cb, "crop", "") == crop_filter for cb in s.cargo_breakdown)
+        )
+        and (not location_filter or location_filter == "all" or location_filter.lower() in f"{s.origin_id} {s.destination_id}".lower())
+    ]
+    filtered_markets = [
+        {**m.model_dump(), "data_origin": "HISTORICAL_AND_OSRM_GEO"}
+        for m in state_mgr.markets
+        if not location_filter or location_filter == "all" or location_filter.lower() in f"{m.market_id} {m.name}".lower() or any(l.destination_id == m.market_id for l in filtered_lots)
+    ]
+    if actor_role != "operator":
+        bottlenecks = [
+            b for b in bottlenecks
+            if b["target_id"] in filtered_lot_ids or b["target_id"] in filtered_hub_ids
+        ]
 
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(),
@@ -2370,19 +3532,15 @@ def build_digital_twin_snapshot(
         },
         "lots": lot_nodes,
         "hubs": hubs_summary,
-        "markets": [
-            {**m.model_dump(), "data_origin": "HISTORICAL_AND_OSRM_GEO"} for m in state_mgr.markets
-        ],
+        "markets": filtered_markets,
         "buyers": [
             {**b.model_dump(), "data_origin": "SEEDED_CORRIDOR_BUYER"} for b in state_mgr.secondary_buyers
+            if not crop_filter or crop_filter == "all" or crop_filter in (b.accepted_crops or [])
         ],
         "buyer_demands": [d.model_dump() for d in demands],
-        "trucks": [
-            {**t.model_dump(), "data_origin": "SIMULATED_TELEMETRY" if state_mgr.virtual_mode else "LIVE_IOT"}
-            for t in state_mgr.trucks.values()
-        ],
-        "trips": [t.model_dump() for t in ws.list_trips()],
-        "shared_trips": [s.model_dump() for s in state_mgr.get_shared_trips()],
+        "trucks": filtered_trucks,
+        "trips": filtered_trips,
+        "shared_trips": filtered_shared_trips,
         "collectives": [c.model_dump() for c in ws.list_collectives(farmer_id=farmer_ctx_id if actor_role == "farmer" else None)],
         "supply_vs_demand": supply_vs_demand,
         "bottlenecks": bottlenecks,

@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Button, Card, EmptyState, ErrorState, Input, PageHeader, Select, StatusPill, Tabs } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 
@@ -16,11 +16,14 @@ const CRISIS_OPTIONS = [
 ];
 
 export const SimulatorSandboxPage: React.FC = () => {
-  const { lots } = useShelfZeroState();
+  const { lots, markets } = useShelfZeroState();
   const [tab, setTab] = useState<'whatif' | 'crisis'>('whatif');
 
   const [lotId, setLotId] = useState<string>('');
   const [holdDays, setHoldDays] = useState<number>(3);
+  const [targetMarketId, setTargetMarketId] = useState<string>('');
+  const [storageTier, setStorageTier] = useState<string>('');
+  const [includeWeather, setIncludeWeather] = useState<boolean>(false);
   const [whatIfRes, setWhatIfRes] = useState<Record<string, any> | null>(null);
 
   const [scenario, setScenario] = useState<string>('compressor_fail');
@@ -28,6 +31,7 @@ export const SimulatorSandboxPage: React.FC = () => {
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoRanRef = useRef(false);
 
   useEffect(() => {
     if (!lotId && lots.length > 0) {
@@ -35,19 +39,35 @@ export const SimulatorSandboxPage: React.FC = () => {
     }
   }, [lotId, lots]);
 
-  const runWhatIf = async () => {
-    if (!lotId) return;
-    setBusy(true);
-    setError(null);
-    try {
-      const res = await shelfZeroApi.simulateWhatIf({ lot_id: lotId, hold_days: holdDays });
-      setWhatIfRes(res);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to run What-If simulation');
-    } finally {
-      setBusy(false);
+  const runWhatIf = useCallback(
+    async (overrideOpts?: { holdDays?: number; targetMarketId?: string; storageTier?: string; includeWeather?: boolean }) => {
+      if (!lotId) return;
+      setBusy(true);
+      setError(null);
+      try {
+        const res = await shelfZeroApi.simulateWhatIf({
+          lot_id: lotId,
+          hold_days: overrideOpts?.holdDays ?? holdDays,
+          target_market_id: (overrideOpts?.targetMarketId ?? targetMarketId) || undefined,
+          storage_tier: (overrideOpts?.storageTier ?? storageTier) || undefined,
+          include_weather_disruption: overrideOpts?.includeWeather ?? includeWeather,
+        });
+        setWhatIfRes(res);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : 'Failed to run What-If simulation');
+      } finally {
+        setBusy(false);
+      }
+    },
+    [lotId, holdDays, targetMarketId, storageTier, includeWeather],
+  );
+
+  useEffect(() => {
+    if (!autoRanRef.current && lotId) {
+      autoRanRef.current = true;
+      void runWhatIf();
     }
-  };
+  }, [lotId, runWhatIf]);
 
   const runCrisisSandbox = async () => {
     setBusy(true);
@@ -73,63 +93,87 @@ export const SimulatorSandboxPage: React.FC = () => {
         HYPOTHETICAL SANDBOX ONLY: Simulations run against isolated in-memory copies and NEVER modify real lots, reservations, bookings, or settlements.
       </div>
 
-      {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} />}
 
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={() => setTab('whatif')}
-          className={`rounded-full px-4 py-2 text-sm font-bold ${
-            tab === 'whatif' ? 'bg-moss text-surface' : 'border border-border bg-surface text-ink'
-          }`}
-        >
-          What-If Decision Simulator (7 Scenarios)
-        </button>
-        <button
-          type="button"
-          onClick={() => setTab('crisis')}
-          className={`rounded-full px-4 py-2 text-sm font-bold ${
-            tab === 'crisis' ? 'bg-moss text-surface' : 'border border-border bg-surface text-ink'
-          }`}
-        >
-          Crisis & Disruption Sandbox (9 Scenarios)
-        </button>
-      </div>
+      <Tabs
+        variant="segmented"
+        ariaLabel="Simulation workbench modes"
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        items={[
+          { id: 'whatif', label: 'What-If Decision Simulator (7 Scenarios)' },
+          { id: 'crisis', label: 'Crisis & Disruption Sandbox (9 Scenarios)' },
+        ]}
+      />
 
       {tab === 'whatif' && (
         <Card title="Compare Post-Harvest Scenarios">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="block">
-              <span className="text-xs font-bold text-ink-muted">Target Lot</span>
-              <select
-                value={lotId}
-                onChange={(e) => setLotId(e.target.value)}
-                className="mt-1 block min-h-[40px] rounded border border-border bg-bg px-3 text-sm font-semibold text-ink"
-              >
-                {lots.map((l) => (
-                  <option key={l.lot_id} value={l.lot_id}>
-                    {l.lot_id} • {l.crop} ({l.quantity_q}q)
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="block">
-              <span className="text-xs font-bold text-ink-muted">Hold Days (if storing)</span>
+            <Select
+              label="Target Lot"
+              value={lotId}
+              onChange={(e) => setLotId(e.target.value)}
+              options={lots.map((l) => ({
+                value: l.lot_id,
+                label: `${l.lot_id} • ${l.crop} (${l.quantity_q}q)`,
+              }))}
+              wrapperClassName="min-w-[240px]"
+            />
+            <Input
+              label="Hold Days (if storing)"
+              type="number"
+              min={1}
+              max={14}
+              value={holdDays}
+              onChange={(e) => setHoldDays(Number(e.target.value) || 3)}
+              wrapperClassName="w-32"
+            />
+            <Select
+              label="Target Market"
+              value={targetMarketId}
+              onChange={(e) => setTargetMarketId(e.target.value)}
+              options={[
+                { value: '', label: 'Lot default destination' },
+                ...markets.map((m) => ({ value: m.market_id, label: m.name })),
+              ]}
+              wrapperClassName="min-w-[180px]"
+            />
+            <Select
+              label="Storage Tier"
+              value={storageTier}
+              onChange={(e) => setStorageTier(e.target.value)}
+              options={[
+                { value: '', label: 'Crop-recommended tier' },
+                { value: 'solar', label: 'Solar Cooling Hub' },
+                { value: 'evaporative', label: 'Evaporative Fan-Pad' },
+                { value: 'zecc', label: 'ZECC Clay Store' },
+                { value: 'cold', label: 'Cold Room (4C)' },
+              ]}
+              wrapperClassName="min-w-[180px]"
+            />
+            <label className="flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink">
               <input
-                type="number"
-                min={1}
-                max={14}
-                value={holdDays}
-                onChange={(e) => setHoldDays(Number(e.target.value) || 3)}
-                className="mt-1 block min-h-[40px] w-24 rounded border border-border bg-bg px-3 text-sm font-semibold text-ink"
+                type="checkbox"
+                checked={includeWeather}
+                onChange={(e) => setIncludeWeather(e.target.checked)}
               />
+              <span>Stress Weather Delay</span>
             </label>
             <Button onClick={() => void runWhatIf()} disabled={busy || !lotId}>
               {busy ? 'Simulating...' : 'Run Hypothetical Comparison'}
+            </Button>
+            <Button
+              variant="secondary"
+              disabled={busy || !lotId}
+              onClick={() => {
+                setHoldDays(3);
+                setTargetMarketId('');
+                setStorageTier('');
+                setIncludeWeather(false);
+                void runWhatIf({ holdDays: 3, targetMarketId: '', storageTier: '', includeWeather: false });
+              }}
+            >
+              Reset Baseline
             </Button>
           </div>
 
@@ -139,8 +183,13 @@ export const SimulatorSandboxPage: React.FC = () => {
             </div>
           ) : (
             <div className="mt-5 space-y-3">
-              <div className="text-xs font-semibold text-ink-muted">
-                {whatIfRes.hypothetical_notice}
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-ink-muted">
+                <span>{whatIfRes.hypothetical_notice}</span>
+                {whatIfRes.baseline_summary && (
+                  <span className="rounded-full border border-border bg-bg px-3 py-1 text-ink">
+                    Baseline (Sell Now): ₹{Number(whatIfRes.baseline_summary.baseline_net_inr).toLocaleString('en-IN')} · Est. RSL {whatIfRes.current_rsl_hours}h
+                  </span>
+                )}
               </div>
               <div className="grid gap-3 md:grid-cols-2">
                 {(whatIfRes.scenarios ?? []).map((sc: Record<string, any>) => (
@@ -173,8 +222,17 @@ export const SimulatorSandboxPage: React.FC = () => {
                       <div>RSL Left: <b>{sc.projected_rsl_hours}h</b></div>
                     </div>
                     <p className="mt-2 text-xs text-ink-muted">
-                      Range: ₹{sc.uncertainty_band_inr?.low}–₹{sc.uncertainty_band_inr?.high}. {sc.trade_offs}
+                      Range: ₹{sc.uncertainty_band_inr?.low}–₹{sc.uncertainty_band_inr?.high}
+                      {sc.delta_vs_sell_now_inr !== undefined && sc.scenario_id !== 'SELL_NOW'
+                        ? ` · Δ vs Sell Now: ${sc.delta_vs_sell_now_inr >= 0 ? '+' : ''}₹${Number(sc.delta_vs_sell_now_inr).toLocaleString('en-IN')}`
+                        : ''}
+                      . {sc.trade_offs}
                     </p>
+                    {sc.changed_assumptions && sc.scenario_id !== 'SELL_NOW' && (
+                      <div className="mt-1 text-[11px] text-ink-muted">
+                        Assumptions: {sc.assumptions?.temp_c}°C ({sc.changed_assumptions.temp_delta_c >= 0 ? '+' : ''}{sc.changed_assumptions.temp_delta_c}°C) · Hold {sc.assumptions?.hold_hours}h ({sc.changed_assumptions.hold_delta_h >= 0 ? '+' : ''}{sc.changed_assumptions.hold_delta_h}h)
+                      </div>
+                    )}
                     {sc.infeasibility_reason && (
                       <p className="mt-1 text-xs font-bold text-brick">{sc.infeasibility_reason}</p>
                     )}
@@ -189,20 +247,13 @@ export const SimulatorSandboxPage: React.FC = () => {
       {tab === 'crisis' && (
         <Card title="Disruption Stress Test (Non-Mutating Sandbox)">
           <div className="flex flex-wrap items-end gap-3">
-            <label className="block min-w-[260px]">
-              <span className="text-xs font-bold text-ink-muted">Disruption Scenario</span>
-              <select
-                value={scenario}
-                onChange={(e) => setScenario(e.target.value)}
-                className="mt-1 block min-h-[40px] w-full rounded border border-border bg-bg px-3 text-sm font-semibold text-ink"
-              >
-                {CRISIS_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              label="Disruption Scenario"
+              value={scenario}
+              onChange={(e) => setScenario(e.target.value)}
+              options={CRISIS_OPTIONS.map((opt) => ({ value: opt.id, label: opt.label }))}
+              wrapperClassName="min-w-[260px]"
+            />
             <Button onClick={() => void runCrisisSandbox()} disabled={busy}>
               {busy ? 'Simulating...' : 'Run Sandbox Stress Test'}
             </Button>
