@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Breadcrumbs, Button, Card, DataTable, EmptyState, ErrorState, Input, MetricStrip, PageHeader, Select, SkeletonCard, StatusBadge, StatusPill, Tabs, ToastBanner } from '../components/ui';
+import { Breadcrumbs, Button, DataTable, EmptyState, ErrorState, Input, PageHeader, Select, SkeletonCard, StatusBadge, StatusPill, Tabs, ToastBanner } from '../components/ui';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -165,14 +165,15 @@ export const NotificationsGovernancePage: React.FC = () => {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
-      <Breadcrumbs items={[{ label: 'Governance', to: '/' }, { label: 'Alerts & Governance' }]} />
+    <div className="sz-shell">
+      <Breadcrumbs items={[{ label: 'Governance', to: '/' }, { label: 'Alerts & Privacy' }]} />
       <PageHeader
-        title="Notifications, Preferences & Governance"
-        subtitle={`Scoped strictly for ${authSession?.farmer_name ?? productRole} (${authSession?.org_id ?? authSession?.farmer_id ?? productRole}).`}
+        eyebrow={deliveryInfo.external_whatsapp_enabled ? 'In-App + WhatsApp Ready' : 'In-App Feed Active'}
+        title="Alerts, Privacy & Governance"
+        subtitle={`Notification settings, privacy consents, and disputes for ${authSession?.farmer_name ?? productRole}.`}
         action={
           <Button variant="secondary" onClick={() => void loadAll()}>
-            Refresh Center
+            Refresh
           </Button>
         }
       />
@@ -182,31 +183,27 @@ export const NotificationsGovernancePage: React.FC = () => {
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      <MetricStrip
-        columns={4}
-        items={[
-          { label: 'Active Feed', value: notifications.length, sublabel: 'In-app scoped notifications', tone: notifications.length > 0 ? 'info' : 'default' },
-          { label: 'High Priority', value: notifications.filter((n) => n.severity === 'CRITICAL' || n.severity === 'HIGH').length, sublabel: 'Urgent freshness / disruptions', tone: notifications.some((n) => n.severity === 'CRITICAL') ? 'brick' : 'default' },
-          { label: 'Recorded Disputes', value: disputes.length, sublabel: 'Quality & settlement escalations', tone: disputes.length > 0 ? 'ochre' : 'default' },
-          { label: 'Audit Entries', value: auditLogs.length, sublabel: 'Role & consent governance log' },
-        ]}
-      />
-
-      {/* Honest External Channel Disclosure */}
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div className="flex items-center gap-2">
-            <StatusPill
-              status={deliveryInfo.external_whatsapp_enabled ? 'GREEN' : 'AMBER'}
-              label={deliveryInfo.external_whatsapp_enabled ? 'In-App + WhatsApp Ready' : 'In-App Active Only'}
-            />
-            <span className="font-semibold text-ink">
-              External WhatsApp/SMS: {deliveryInfo.external_whatsapp_enabled ? 'Configured' : 'Not Configured'}
-            </span>
-          </div>
-          <span className="text-ink-muted">{deliveryInfo.disclosure}</span>
+      {/* Compact 1-Row Hairline Summary Strip */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Alerts</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{notifications.length}</div>
         </div>
-      </Card>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">High Priority</div>
+          <div className={`mt-1 sz-num text-2xl font-extrabold ${notifications.some((n) => n.severity === 'CRITICAL') ? 'text-brick' : 'text-ink'}`}>
+            {notifications.filter((n) => n.severity === 'CRITICAL' || n.severity === 'HIGH').length}
+          </div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Disputes</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ochre">{disputes.length}</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Audit Log</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{auditLogs.length}</div>
+        </div>
+      </div>
 
       {/* Tabs */}
       <Tabs
@@ -215,16 +212,16 @@ export const NotificationsGovernancePage: React.FC = () => {
         activeId={tab}
         onChange={(id) => setTab(id as typeof tab)}
         items={[
-          { id: 'notifications', label: 'Notifications', badge: notifications.length },
+          { id: 'notifications', label: 'Alerts', badge: notifications.length },
           { id: 'preferences', label: 'Preferences' },
-          { id: 'governance', label: 'Consents, Disputes & Audit Log' },
+          { id: 'governance', label: 'Privacy & Disputes' },
         ]}
       />
 
       {tab === 'notifications' && (
-        <Card>
-          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-            <h2 className="font-heading text-base font-bold text-ink">In-App Notification Feed</h2>
+        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
+            <h2 className="font-heading text-base font-bold text-ink">Alert Feed</h2>
             <div className="flex flex-wrap items-center gap-3">
               <Select
                 aria-label="Filter category"
@@ -234,7 +231,7 @@ export const NotificationsGovernancePage: React.FC = () => {
                   value: c,
                   label: c === 'all' ? 'All Categories' : c.replace(/_/g, ' '),
                 }))}
-                wrapperClassName="min-w-[180px]"
+                wrapperClassName="min-w-[165px]"
               />
               <Select
                 aria-label="Filter lifecycle state"
@@ -247,144 +244,95 @@ export const NotificationsGovernancePage: React.FC = () => {
                   { value: 'RESOLVED', label: 'Resolved' },
                   { value: 'EXPIRED', label: 'Expired' },
                 ]}
-                wrapperClassName="min-w-[150px]"
+                wrapperClassName="min-w-[135px]"
               />
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-moss"
-                  checked={unreadOnly}
-                  onChange={(e) => setUnreadOnly(e.target.checked)}
-                />
+              <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+                <input type="checkbox" className="h-4 w-4 accent-moss" checked={unreadOnly} onChange={(e) => setUnreadOnly(e.target.checked)} />
                 Unread only
               </label>
-              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 accent-moss"
-                  checked={includeArchived}
-                  onChange={(e) => setIncludeArchived(e.target.checked)}
-                />
-                Include Archived / Expired
+              <label className="flex min-h-[40px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+                <input type="checkbox" className="h-4 w-4 accent-moss" checked={includeArchived} onChange={(e) => setIncludeArchived(e.target.checked)} />
+                Archived
               </label>
             </div>
           </div>
+
           {notifications.length === 0 && !error && Object.keys(deliveryInfo).length === 0 ? (
-            <SkeletonCard rows={4} />
+            <div className="p-5"><SkeletonCard rows={4} /></div>
           ) : notifications.length === 0 ? (
-            <EmptyState title="No notifications" description="No active alerts match your selected filter." />
+            <div className="p-5"><EmptyState title="No alerts" description="No notifications match your current filters." /></div>
           ) : (
-            <div className="space-y-2.5">
+            <div className="divide-y divide-border/70">
               {notifications.map((n) => {
                 const nStatus = String(n.status || 'ACTIVE').toUpperCase();
                 return (
                   <div
                     key={n.notification_id}
-                    className={`rounded-sm border p-3.5 ${
+                    className={`px-5 py-4 transition-colors ${
                       nStatus === 'RESOLVED' || nStatus === 'EXPIRED'
-                        ? 'border-border/70 bg-bg/35 opacity-80'
+                        ? 'opacity-65'
                         : n.read_at
-                          ? 'border-border bg-bg/50'
-                          : 'border-moss bg-moss-tint/30'
+                          ? ''
+                          : 'bg-moss-tint/25'
                     }`}
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <StatusPill
-                          status={
-                            n.priority === 'CRITICAL'
-                              ? 'RED'
-                              : n.priority === 'HIGH'
-                                ? 'AMBER'
-                                : 'GREEN'
-                          }
-                          label={`${n.priority} · ${String(n.category).replace(/_/g, ' ')}`}
+                          status={n.priority === 'CRITICAL' ? 'RED' : n.priority === 'HIGH' ? 'AMBER' : 'GREEN'}
+                          label={String(n.priority)}
                         />
                         <StatusBadge
-                          tone={
-                            nStatus === 'RESOLVED'
-                              ? 'success'
-                              : nStatus === 'EXPIRED'
-                                ? 'neutral'
-                                : nStatus === 'ACKNOWLEDGED'
-                                  ? 'info'
-                                  : 'warning'
-                          }
+                          tone={nStatus === 'RESOLVED' ? 'success' : nStatus === 'EXPIRED' ? 'neutral' : nStatus === 'ACKNOWLEDGED' ? 'info' : 'warning'}
                           label={nStatus}
                         />
-                        <span className="font-bold text-ink">{n.title}</span>
+                        <span className="font-heading text-sm font-bold text-ink">{n.title}</span>
                       </div>
-                      <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-1.5">
                         {n.action_url && (
-                          <Button variant="secondary" onClick={() => navigate(String(n.action_url))}>
-                            Open Record →
+                          <Button variant="secondary" size="sm" onClick={() => navigate(String(n.action_url))}>
+                            Open →
                           </Button>
                         )}
                         {nStatus === 'ACTIVE' && (
-                          <Button
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => void handleMarkNotification(n.notification_id, { read: true, status: 'ACKNOWLEDGED' })}
-                          >
+                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleMarkNotification(n.notification_id, { read: true, status: 'ACKNOWLEDGED' })}>
                             Acknowledge
                           </Button>
                         )}
                         {nStatus !== 'RESOLVED' && nStatus !== 'EXPIRED' && (
-                          <Button
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => void handleMarkNotification(n.notification_id, { status: 'RESOLVED' })}
-                          >
+                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleMarkNotification(n.notification_id, { status: 'RESOLVED' })}>
                             Resolve
                           </Button>
                         )}
                         {!n.archived && (
-                          <Button
-                            variant="secondary"
-                            disabled={busy}
-                            onClick={() => void handleMarkNotification(n.notification_id, { archive: true })}
-                          >
+                          <Button variant="secondary" size="sm" disabled={busy} onClick={() => void handleMarkNotification(n.notification_id, { archive: true })}>
                             Archive
                           </Button>
                         )}
                       </div>
                     </div>
-                    <p className="mt-1.5 text-sm text-ink">
-                      {language === 'mr' && n.message_mr
-                        ? n.message_mr
-                        : language === 'hi' && n.message_hi
-                          ? n.message_hi
-                          : n.message}
+                    <p className="mt-1.5 text-sm text-ink-muted">
+                      {language === 'mr' && n.message_mr ? n.message_mr : language === 'hi' && n.message_hi ? n.message_hi : n.message}
                     </p>
-                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
-                      <span>Source: In-App Notification Feed</span>
-                      <span>Ref: {n.entity_type || 'system'}{n.entity_id ? ` (${n.entity_id})` : ''}</span>
-                      <span>Created: {n.created_at ? new Date(n.created_at).toLocaleString('en-IN') : 'Just now'}</span>
-                    </div>
                   </div>
                 );
               })}
             </div>
           )}
-        </Card>
+        </section>
       )}
 
       {tab === 'preferences' && (
-        <Card>
-          <h2 className="mb-3 font-heading text-base font-bold text-ink">Notification Category Preferences</h2>
-          <div className="grid gap-2.5 sm:grid-cols-2">
+        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <div className="border-b border-border/70 px-5 py-4">
+            <h2 className="font-heading text-base font-bold text-ink">Alert Categories</h2>
+          </div>
+          <div className="divide-y divide-border/70">
             {prefs.map((p) => (
-              <div
-                key={p.category}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-bg p-3 text-sm"
-              >
+              <div key={p.category} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
                 <div>
-                  <div className="font-bold capitalize text-ink">
-                    {String(p.category).replace(/_/g, ' ')}
-                  </div>
-                  <div className="text-xs text-ink-muted">
-                    Lang: {p.preferred_language} • Min Priority: {p.min_priority}
-                  </div>
+                  <div className="font-bold capitalize text-ink">{String(p.category).replace(/_/g, ' ')}</div>
+                  <div className="text-xs text-ink-muted">Lang: {p.preferred_language} · Minimum priority: {p.min_priority}</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <select
@@ -392,80 +340,51 @@ export const NotificationsGovernancePage: React.FC = () => {
                     disabled={busy}
                     value={p.min_priority}
                     onChange={(e) => void handlePriorityChange(p, e.target.value)}
-                    className="h-9 rounded-sm border border-border bg-surface px-2 text-xs font-semibold text-ink"
+                    className="h-9 rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink"
                   >
                     {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((lvl) => (
-                      <option key={lvl} value={lvl}>
-                        {lvl}
-                      </option>
+                      <option key={lvl} value={lvl}>{lvl}</option>
                     ))}
                   </select>
-                  <Button
-                    variant={p.in_app_enabled ? 'primary' : 'secondary'}
-                    disabled={busy}
-                    onClick={() => void handleTogglePref(p)}
-                  >
+                  <Button variant={p.in_app_enabled ? 'primary' : 'secondary'} size="sm" disabled={busy} onClick={() => void handleTogglePref(p)}>
                     {p.in_app_enabled ? 'Enabled' : 'Muted'}
                   </Button>
                 </div>
               </div>
             ))}
           </div>
-        </Card>
+        </section>
       )}
 
       {tab === 'governance' && (
-        <div className="space-y-5">
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card>
-              <h2 className="mb-3 font-heading text-base font-bold text-ink">
+        <div className="space-y-6">
+          <div className="grid gap-6 lg:grid-cols-2">
+            <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
+              <h2 className="border-b border-border/70 pb-3 font-heading text-base font-bold text-ink">
                 Order &amp; Quality Disputes ({disputes.length})
               </h2>
               {['farmer', 'aggregator', 'buyer', 'operator'].includes(productRole) && (
-                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mb-4 space-y-2.5 rounded-[12px] border border-border bg-bg p-3.5">
+                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mt-4 space-y-2.5 rounded-[14px] bg-wash p-4">
                   <div className="text-xs font-bold uppercase text-ink-muted">Raise New Dispute</div>
-                  <Input
-                    aria-label="Order or consignment ID"
-                    type="text"
-                    placeholder="Order or Consignment ID (optional)"
-                    value={dspOrderId}
-                    onChange={(e) => setDspOrderId(e.target.value)}
-                  />
-                  <Input
-                    aria-label="Dispute discrepancy details"
-                    type="text"
-                    required
-                    placeholder="Describe quantity/quality discrepancy..."
-                    value={dspReason}
-                    onChange={(e) => setDspReason(e.target.value)}
-                  />
-                  <Button type="submit" disabled={busy}>
-                    Submit Dispute
-                  </Button>
+                  <Input aria-label="Order or consignment ID" type="text" placeholder="Order ID (optional)" value={dspOrderId} onChange={(e) => setDspOrderId(e.target.value)} />
+                  <Input aria-label="Dispute discrepancy details" type="text" required placeholder="Describe weight/quality issue..." value={dspReason} onChange={(e) => setDspReason(e.target.value)} />
+                  <Button type="submit" size="sm" disabled={busy}>Submit Dispute</Button>
                 </form>
               )}
-
               {disputes.length === 0 ? (
-                <EmptyState title="No disputes recorded" description="Disputes submitted on buyer orders or settlements appear here." />
+                <div className="mt-4"><EmptyState title="No disputes recorded" description="Disputes submitted on buyer orders appear here." /></div>
               ) : (
-                <div className="space-y-2">
+                <div className="mt-4 divide-y divide-border/70">
                   {disputes.map((d) => (
-                    <div key={d.dispute_id} className="rounded-sm border border-border bg-bg p-3 text-sm">
+                    <div key={d.dispute_id} className="py-3 text-sm first:pt-0 last:pb-0">
                       <div className="flex items-center justify-between">
                         <span className="font-mono font-bold text-ink">{d.dispute_id}</span>
                         <StatusPill status={d.status === 'RESOLVED' ? 'GREEN' : 'AMBER'} label={d.status} />
                       </div>
                       <p className="mt-1 text-xs text-ink">{d.reason}</p>
-                      <div className="mt-1 text-[11px] text-ink-muted">
-                        By {d.raised_by} ({d.raised_role}) • Order: {d.order_id || '-'}
-                      </div>
+                      <div className="mt-1 text-[11px] text-ink-muted">By {d.raised_by} ({d.raised_role}) · Order: {d.order_id || '-'}</div>
                       {productRole === 'operator' && d.status !== 'RESOLVED' && (
-                        <Button
-                          variant="secondary"
-                          className="mt-2"
-                          disabled={busy}
-                          onClick={() => void handleResolveDispute(d.dispute_id)}
-                        >
+                        <Button variant="secondary" size="sm" className="mt-2" disabled={busy} onClick={() => void handleResolveDispute(d.dispute_id)}>
                           Mark Resolved
                         </Button>
                       )}
@@ -473,87 +392,59 @@ export const NotificationsGovernancePage: React.FC = () => {
                   ))}
                 </div>
               )}
-            </Card>
+            </section>
 
-            <Card>
-              <h2 className="mb-3 font-heading text-base font-bold text-ink">
-                Consent Registry (Collective &amp; Passport Privacy)
+            <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
+              <h2 className="border-b border-border/70 pb-3 font-heading text-base font-bold text-ink">
+                Privacy &amp; Pool Consents
               </h2>
-              <div className="space-y-3 text-xs">
+              <div className="mt-4 space-y-4 text-xs">
                 <div>
-                  <div className="mb-1.5 font-bold uppercase text-ink-muted">
-                    Passport Privacy Consents ({(consents.passport_consents ?? []).length})
+                  <div className="mb-1.5 font-bold uppercase text-ink-muted">QR Passport Privacy ({(consents.passport_consents ?? []).length})</div>
+                  <div className="divide-y divide-border/60">
+                    {(consents.passport_consents ?? []).slice(0, 6).map((p: Record<string, any>) => (
+                      <div key={p.lot_id} className="flex items-center justify-between py-2">
+                        <span className="font-mono font-bold text-ink">{p.lot_id} ({p.crop})</span>
+                        <span className="text-ink-muted">
+                          Name: {p.consent?.share_farmer_name ? 'Public' : 'Hidden'} · Village: {p.consent?.share_village ? 'Public' : 'District Only'}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                  {(consents.passport_consents ?? []).slice(0, 5).map((p: Record<string, any>) => (
-                    <div key={p.lot_id} className="mb-1 flex items-center justify-between rounded border border-border bg-bg p-2">
-                      <span className="font-mono font-bold text-ink">{p.lot_id} ({p.crop})</span>
-                      <span className="text-ink-muted">
-                        Name public: {p.consent?.share_farmer_name ? 'Yes' : 'Redacted'} • Village: {p.consent?.share_village ? 'Yes' : 'District Only'}
-                      </span>
-                    </div>
-                  ))}
                 </div>
                 <div>
-                  <div className="mb-1.5 font-bold uppercase text-ink-muted">
-                    Collective Selling Consents ({(consents.collective_consents ?? []).length})
+                  <div className="mb-1.5 font-bold uppercase text-ink-muted">Collective Consents ({(consents.collective_consents ?? []).length})</div>
+                  <div className="divide-y divide-border/60">
+                    {(consents.collective_consents ?? []).slice(0, 6).map((c: Record<string, any>, idx: number) => (
+                      <div key={`${c.collective_id}-${c.lot_id}-${idx}`} className="flex items-center justify-between py-2">
+                        <span className="font-bold text-ink">{c.title} ({c.lot_id})</span>
+                        <StatusPill status={c.consent_status === 'CONSENTED' ? 'GREEN' : 'AMBER'} label={c.consent_status} />
+                      </div>
+                    ))}
                   </div>
-                  {(consents.collective_consents ?? []).slice(0, 5).map((c: Record<string, any>, idx: number) => (
-                    <div key={`${c.collective_id}-${c.lot_id}-${idx}`} className="mb-1 flex items-center justify-between rounded border border-border bg-bg p-2">
-                      <span className="font-bold text-ink">{c.title} ({c.lot_id})</span>
-                      <StatusPill status={c.consent_status === 'CONSENTED' ? 'GREEN' : 'AMBER'} label={c.consent_status} />
-                    </div>
-                  ))}
                 </div>
               </div>
-            </Card>
+            </section>
           </div>
 
-          <Card>
+          <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
             <h2 className="mb-3 font-heading text-base font-bold text-ink">
-              Organization Access &amp; Action Audit Log ({auditLogs.length})
+              Access &amp; Action Audit Log ({auditLogs.length})
             </h2>
             <DataTable
               rows={auditLogs.slice(0, 20)}
               rowKey={(a) => String(a.audit_id)}
               emptyTitle="No audit events yet"
-              emptyDescription="Actions on buyer orders, disputes, and IoT auth checks are logged here."
+              emptyDescription="Actions on orders, disputes, and auth checks are logged here."
               columns={[
-                {
-                  key: 'ts',
-                  header: 'Time',
-                  sortValue: (a) => String(a.ts),
-                  render: (a) => <span className="font-mono text-xs">{new Date(String(a.ts)).toLocaleTimeString()}</span>,
-                },
-                {
-                  key: 'actor',
-                  header: 'Actor',
-                  sortValue: (a) => String(a.actor_id),
-                  render: (a) => <span className="font-semibold">{a.actor_id} ({a.actor_role})</span>,
-                },
-                {
-                  key: 'action',
-                  header: 'Action',
-                  render: (a) => <span className="font-mono text-xs">{a.action}</span>,
-                },
-                {
-                  key: 'resource',
-                  header: 'Resource',
-                  render: (a) => <span>{a.resource_type} {a.resource_id}</span>,
-                },
-                {
-                  key: 'outcome',
-                  header: 'Outcome',
-                  render: (a) => (
-                    <StatusBadge
-                      tone={String(a.outcome).toUpperCase().includes('DENY') ? 'danger' : 'success'}
-                      label={String(a.outcome)}
-                      dot
-                    />
-                  ),
-                },
+                { key: 'ts', header: 'Time', sortValue: (a) => String(a.ts), render: (a) => <span className="font-mono text-xs">{new Date(String(a.ts)).toLocaleTimeString()}</span> },
+                { key: 'actor', header: 'Actor', sortValue: (a) => String(a.actor_id), render: (a) => <span className="font-semibold">{a.actor_id} ({a.actor_role})</span> },
+                { key: 'action', header: 'Action', render: (a) => <span className="font-mono text-xs">{a.action}</span> },
+                { key: 'resource', header: 'Resource', render: (a) => <span>{a.resource_type} {a.resource_id}</span> },
+                { key: 'outcome', header: 'Outcome', render: (a) => <StatusBadge tone={String(a.outcome).toUpperCase().includes('DENY') ? 'danger' : 'success'} label={String(a.outcome)} dot /> },
               ]}
             />
-          </Card>
+          </section>
         </div>
       )}
     </div>

@@ -88,9 +88,14 @@
 
   h1,
   h2,
-  h3 {
+  h3,
+  h4 {
     font-family: 'Plus Jakarta Sans', 'Noto Sans Devanagari', sans-serif;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
   }
 
   button:focus-visible,
@@ -143,10 +148,19 @@
     @apply font-sans text-xs font-semibold uppercase tracking-wider text-ink-muted;
   }
   .sz-type-kpi {
-    @apply font-heading tabular-nums text-2xl font-bold tracking-tight text-ink;
+    @apply font-heading tabular-nums text-2xl font-extrabold tracking-tight text-ink;
+  }
+  .sz-num {
+    @apply font-heading tabular-nums tracking-tight;
   }
   .sz-page {
-    @apply mx-auto w-full max-w-content space-y-5 px-4 py-4 sm:px-6 sm:py-6;
+    @apply mx-auto w-full max-w-[1320px] space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8;
+  }
+  .sz-shell {
+    @apply mx-auto w-full max-w-[1320px] space-y-6 px-4 py-5 sm:px-6 sm:py-6 lg:px-8;
+  }
+  .sz-card {
+    @apply rounded-[20px] bg-surface shadow-[0_1px_2px_rgba(15,28,20,0.04),0_10px_28px_-14px_rgba(15,28,20,0.09)] ring-1 ring-inset ring-border/75;
   }
 }
 

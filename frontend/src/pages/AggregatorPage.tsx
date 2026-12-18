@@ -8,7 +8,6 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  MetricStrip,
   PageHeader,
   Select,
   StatusPill,
@@ -287,7 +286,7 @@ export const AggregatorPage: React.FC = () => {
     .reduce((acc, c) => acc + c.accepted_qty_q, 0);
 
   return (
-    <div className="w-full space-y-6 p-4 sm:p-6 lg:p-8">
+    <div className="sz-shell">
       <Breadcrumbs
         items={[
           { label: 'FPO / Aggregator', to: '/agg/listings' },
@@ -328,34 +327,25 @@ export const AggregatorPage: React.FC = () => {
         />
       )}
 
-      {/* Unified MetricStrip */}
-      <MetricStrip
-        columns={4}
-        items={[
-          {
-            label: 'Awaiting Collection',
-            value: pendingReqCount,
-            sublabel: 'Incoming farmer requests',
-            tone: pendingReqCount > 0 ? 'ochre' : 'default',
-          },
-          {
-            label: 'Collected Qty',
-            value: `${acceptedQty} q`,
-            sublabel: 'Accepted & ready to pool',
-            tone: 'moss',
-          },
-          {
-            label: 'Pooled Consignments',
-            value: consignments.length,
-            sublabel: 'Buyer-ready manifests',
-          },
-          {
-            label: 'Settlements Tracked',
-            value: settlements.length,
-            sublabel: 'Per-farmer ledger splits',
-          },
-        ]}
-      />
+      {/* Hairline FPO Consignment Telemetry */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Awaiting Collection</div>
+          <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Collected Qty</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{acceptedQty} q</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Consignments</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{consignments.length}</div>
+        </div>
+        <div className="px-5 py-4">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Settlements Tracked</div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{settlements.length}</div>
+        </div>
+      </div>
 
       {/* Stage Filter Tabs */}
       <Tabs
@@ -721,7 +711,7 @@ export const AggregatorPage: React.FC = () => {
                   />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
-                  <div className="font-mono text-xs text-ink-muted">
+                  <div className="text-xs text-ink-muted">
                     {(() => {
                       const selCon = consignments.find((c) => c.consignment_id === orderConId);
                       const rateNum = Number(orderRate);

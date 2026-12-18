@@ -105,7 +105,7 @@ export const AggregatorListingsPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'FPO / Aggregator', to: '/agg/listings' }, { label: 'Farmer Listings' }]} />
 
       <PageHeader
@@ -137,30 +137,30 @@ export const AggregatorListingsPage: React.FC = () => {
       {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
       <nav
         aria-label="FPO workflow stages"
-        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
-        <div className="flex items-center justify-between bg-moss-tint/55 px-4 py-3.5">
-          <div>
+        <div className="flex items-center justify-between gap-3 bg-moss-tint/55 px-5 py-4">
+          <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
               1. Intake Requests
             </div>
-            <div className="mt-0.5 font-mono text-sm font-extrabold text-ink tabular-nums">
+            <div className="mt-0.5 sz-num text-sm font-bold text-ink">
               {listings.filter((l) => l.status === 'LISTED').length} pending ·{' '}
               {listings.filter((l) => l.status === 'ACCEPTED').length} pickup
             </div>
           </div>
-          <StatusBadge tone="success" label="Active" dot={false} />
+          <StatusBadge tone="success" label="Active" dot={false} className="shrink-0" />
         </div>
 
         <Link
           to="/agg/stock"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+          className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               2. Collected Stock
             </div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+            <div className="mt-0.5 sz-num text-sm font-semibold text-ink">
               {listings
                 .filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK')
                 .reduce((s, l) => s + Number(l.collected_quantity_q ?? l.quantity_q ?? 0), 0)
@@ -168,22 +168,22 @@ export const AggregatorListingsPage: React.FC = () => {
               q in warehouse
             </div>
           </div>
-          <span className="text-xs font-bold text-moss">Open →</span>
+          <span className="shrink-0 text-xs font-bold text-moss">Open →</span>
         </Link>
 
         <Link
           to="/aggregator"
-          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+          className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
               3. Consignments &amp; Payouts
             </div>
-            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+            <div className="mt-0.5 sz-num text-sm font-semibold text-ink">
               {listings.filter((l) => l.status === 'SOLD').length} settled · Pool &amp; sell
             </div>
           </div>
-          <span className="text-xs font-bold text-moss">Open →</span>
+          <span className="shrink-0 text-xs font-bold text-moss">Open →</span>
         </Link>
       </nav>
 
@@ -231,8 +231,8 @@ export const AggregatorListingsPage: React.FC = () => {
                         <CropVisual crop={rec.crop} size="md" />
                         <div>
                           <div className="flex flex-wrap items-center gap-2">
-                            <h2 className="font-heading text-lg font-extrabold capitalize text-ink">
-                              {rec.crop} · <span className="font-mono">{rec.quantity_q} q</span>
+                            <h2 className="font-heading text-lg font-extrabold text-ink">
+                              {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)} · <span className="sz-num">{rec.quantity_q} q</span>
                             </h2>
                             <StatusPill
                               status={
@@ -255,8 +255,8 @@ export const AggregatorListingsPage: React.FC = () => {
                       <div className="flex items-center gap-4">
                         <div className="rounded-[12px] bg-wash px-4 py-2 text-right">
                           <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">Expected Benchmark</div>
-                          <div className="font-mono text-lg font-bold tabular-nums text-moss">
-                            ₹{rec.expected_price_inr_q}/q
+                          <div className="sz-num text-lg font-extrabold text-moss">
+                            ₹{Number(rec.expected_price_inr_q ?? 0).toLocaleString('en-IN')}/q
                           </div>
                         </div>
                       </div>
@@ -328,30 +328,42 @@ export const AggregatorListingsPage: React.FC = () => {
 
         {/* Sticky Right FPO Intake Mix & Benchmark Rail */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
-          <div className="rounded-[18px] bg-wash p-5 ring-1 ring-inset ring-moss/15">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
-              {activeAggObj ? activeAggObj.name : activeAggId}
+          <div className="overflow-hidden rounded-[20px] bg-wash ring-1 ring-inset ring-moss/15 shadow-xs">
+            <div className="relative h-36 w-full overflow-hidden bg-moss-dark">
+              <img
+                src="/images/fpo-collection-center.jpg"
+                alt="Maharashtra FPO cooperative produce collection courtyard"
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-[#0D2E1B]/90 via-[#0D2E1B]/30 to-transparent" />
+              <div className="absolute bottom-3 left-4 right-4 text-white">
+                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
+                  {activeAggObj ? activeAggObj.name : activeAggId}
+                </div>
+                <div className="font-heading text-base font-bold leading-snug">
+                  Intake Volume by Crop
+                </div>
+              </div>
             </div>
-            <div className="mt-1 font-heading text-base font-bold text-ink">
-              Intake Volume by Crop
-            </div>
-            <p className="mt-0.5 text-xs text-ink-muted">
-              Accept farmer batches and inspect live collected weights per crop.
-            </p>
-            <div className="mt-4 space-y-2.5">
-              {(['tomato', 'onion', 'potato'] as const).map((c) => {
-                const sumQ = listings
-                  .filter((l) => l.crop === c && l.status !== 'REJECTED')
-                  .reduce((s, l) => s + Number(l.quantity_q || 0), 0);
-                return (
-                  <div key={c} className="flex items-center justify-between rounded-[12px] bg-surface px-3.5 py-2.5 text-sm shadow-xs">
-                    <span className="font-semibold capitalize text-ink">{c}</span>
-                    <span className="font-mono font-bold tabular-nums text-moss">
-                      {sumQ.toFixed(1)} q
-                    </span>
-                  </div>
-                );
-              })}
+            <div className="p-5">
+              <p className="text-xs text-ink-muted">
+                Accept farmer batches and inspect live collected weights per crop.
+              </p>
+              <div className="mt-3.5 space-y-2.5">
+                {(['tomato', 'onion', 'potato'] as const).map((c) => {
+                  const sumQ = listings
+                    .filter((l) => l.crop === c && l.status !== 'REJECTED')
+                    .reduce((s, l) => s + Number(l.quantity_q || 0), 0);
+                  return (
+                    <div key={c} className="flex items-center justify-between rounded-[12px] bg-surface px-3.5 py-2.5 text-sm shadow-xs">
+                      <span className="font-semibold capitalize text-ink">{c}</span>
+                      <span className="sz-num font-bold text-moss">
+                        {sumQ.toFixed(1)} q
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </aside>

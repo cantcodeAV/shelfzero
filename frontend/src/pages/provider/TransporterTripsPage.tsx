@@ -116,7 +116,7 @@ export const TransporterTripsPage: React.FC = () => {
   };
 
   return (
-    <div className="w-full space-y-5 p-4 sm:p-6">
+    <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'My Trips' }]} />
       <PageHeader
         eyebrow="Fleet & Route Operations"
@@ -152,37 +152,65 @@ export const TransporterTripsPage: React.FC = () => {
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      {/* Hairline Fleet Telemetry Bar */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
-        <div className="px-4 py-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">{trips.length}</div>
-          <div className="text-[11px] text-ink-muted">Published corridor runs</div>
-        </div>
-        <div className="px-4 py-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">
-            {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
+      {/* Sahyadri Corridor Visual Strip + Hairline Fleet Telemetry Bar */}
+      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0E3621] px-6 py-5 text-white">
+          <img
+            src="/images/reefer-freight-corridor.jpg"
+            alt="Refrigerated agricultural freight corridor along Sahyadri hills"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-65 sm:w-2/3"
+          />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2B1A] via-[#0E3621]/92 to-[#0E3621]/25" />
+          <div className="relative z-10">
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+              Sahyadri Cold Freight Corridor
+            </div>
+            <div className="mt-0.5 sz-editorial-title text-xl font-bold tracking-tight sm:text-2xl">
+              {activeTrObj ? activeTrObj.name : 'Active Corridor Fleet'}
+            </div>
+            <p className="mt-0.5 text-xs text-emerald-100/90">
+              Pooled pickup routes linking Nashik harvest hubs directly to Pune &amp; Mumbai markets.
+            </p>
           </div>
-          <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+          <Link
+            to="/transport/bookings"
+            className="relative z-10 inline-flex min-h-[38px] items-center rounded-full border border-white/25 bg-black/25 px-4 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#0E3621]"
+          >
+            Open Dispatch Queue →
+          </Link>
         </div>
-        <div className="px-4 py-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
-          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">
-            {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
-            {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
+
+        <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-4 sm:divide-y-0">
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{trips.length}</div>
+            <div className="text-[11px] text-ink-muted">Published corridor runs</div>
           </div>
-          <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
-        </div>
-        <div className="flex items-center justify-between px-4 py-3">
-          <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
-            <Link to="/transport/bookings" className="mt-0.5 inline-block text-sm font-bold text-moss hover:underline">
-              Open Booking Requests →
-            </Link>
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-moss">
+              {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
+            </div>
+            <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
+              {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
+              {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
+            </div>
+            <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
+          </div>
+          <div className="flex items-center justify-between px-5 py-4">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
+              <Link to="/transport/bookings" className="mt-1 inline-block text-sm font-bold text-moss hover:underline">
+                Open Booking Requests →
+              </Link>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Add Trip Modal */}
       <Modal
