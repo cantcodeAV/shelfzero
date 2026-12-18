@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DemoExplorerPanel, getRoleHomeRoute } from '../components/auth/DemoExplorerPanel';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
+import { Button, ErrorState, Input, Tabs } from '../components/ui';
 import { Icon } from '../components/ui/Icon';
 import { useShelfZeroContext } from '../context/ShelfZeroContext';
 import type { FarmerLanguage, ProductRole } from '../types/shelfzero';
@@ -115,7 +116,7 @@ export const FarmerLoginPage: React.FC = () => {
                 <Icon name="sprout" className="h-5 w-5" />
               </div>
               <div className="text-left text-white">
-                <h1 className="font-heading text-xl font-bold tracking-tight">ShelfZero</h1>
+                <h1 className="sz-editorial-title text-2xl font-bold tracking-tight">ShelfZero</h1>
                 <p className="text-xs text-white/85">{t.loginSubtitle}</p>
               </div>
             </div>
@@ -124,48 +125,26 @@ export const FarmerLoginPage: React.FC = () => {
           <div className="p-6 sm:p-7">
 
           {/* Sign In / Create Account Tabs */}
-          <div className="grid grid-cols-2 rounded-[10px] border border-border/70 bg-bg p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('login');
-                setErrorMsg(null);
-              }}
-              className={`min-h-[42px] rounded-[9px] text-sm font-bold transition-colors ${
-                tab === 'login' ? 'bg-[#2D6A3E] text-surface shadow-sm' : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.loginTab}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('register');
-                setErrorMsg(null);
-                setInfoMsg(null);
-              }}
-              className={`min-h-[42px] rounded-[9px] text-sm font-bold transition-colors ${
-                tab === 'register'
-                  ? 'bg-[#2D6A3E] text-surface shadow-sm'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {t.registerTab}
-            </button>
-          </div>
+          <Tabs
+            variant="segmented"
+            ariaLabel="Account access mode"
+            activeId={tab}
+            onChange={(id) => {
+              setTab(id as 'login' | 'register');
+              setErrorMsg(null);
+              if (id === 'register') setInfoMsg(null);
+            }}
+            items={[
+              { id: 'login', label: t.loginTab },
+              { id: 'register', label: t.registerTab },
+            ]}
+          />
 
-          {errorMsg && (
-            <div
-              role="alert"
-              className="mt-4 rounded-[10px] border border-brick bg-brick-tint px-3.5 py-2.5 text-sm font-semibold text-brick"
-            >
-              {errorMsg}
-            </div>
-          )}
+          {errorMsg && <ErrorState variant="inline" className="mt-4" message={errorMsg} />}
           {infoMsg && (
             <div
               role="status"
-              className="mt-4 rounded-[10px] border border-[#2D6A3E] bg-moss-tint px-3.5 py-2.5 text-sm font-semibold text-[#1E4D2B]"
+              className="mt-4 rounded-[12px] border border-moss bg-moss-tint px-3.5 py-2.5 text-sm font-semibold text-moss-dark"
             >
               {infoMsg}
             </div>
@@ -175,74 +154,64 @@ export const FarmerLoginPage: React.FC = () => {
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-4 space-y-3.5">
             {tab === 'register' && (
               <>
-                <label className="block">
-                  <span className="text-sm font-semibold text-ink">{t.newFarmerNamePlaceholder}</span>
-                  <input
-                    type="text"
-                    required
-                    value={farmerName}
-                    onChange={(e) => setFarmerName(e.target.value)}
-                    placeholder={t.newFarmerNamePlaceholder}
-                    className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 text-base text-ink focus:border-[#2D6A3E] focus:outline-none"
-                  />
-                </label>
+                <Input
+                  label={t.newFarmerNamePlaceholder}
+                  type="text"
+                  required
+                  value={farmerName}
+                  onChange={(e) => setFarmerName(e.target.value)}
+                  placeholder={t.newFarmerNamePlaceholder}
+                />
 
-                <label className="block">
-                  <span className="text-sm font-semibold text-ink">{t.newFarmerVillagePlaceholder}</span>
-                  <input
-                    type="text"
-                    value={village}
-                    onChange={(e) => setVillage(e.target.value)}
-                    placeholder={t.newFarmerVillagePlaceholder}
-                    className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 text-base text-ink focus:border-[#2D6A3E] focus:outline-none"
-                  />
-                </label>
+                <Input
+                  label={t.newFarmerVillagePlaceholder}
+                  type="text"
+                  value={village}
+                  onChange={(e) => setVillage(e.target.value)}
+                  placeholder={t.newFarmerVillagePlaceholder}
+                />
               </>
             )}
 
-            <label className="block">
-              <span className="text-sm font-semibold text-ink">{t.emailLabel}</span>
-              <input
-                type="email"
+            <Input
+              label={t.emailLabel}
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder={t.emailPlaceholder}
+              autoComplete="email"
+            />
+
+            <div>
+              <Input
+                label={t.passwordLabel}
+                type={showPw ? 'text' : 'password'}
                 required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder={t.emailPlaceholder}
-                autoComplete="email"
-                className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 text-base text-ink focus:border-[#2D6A3E] focus:outline-none"
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder={t.passwordPlaceholder}
+                autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
+                hint={tab === 'register' ? t.passwordHint : undefined}
+                rightAdornment={
+                  <button
+                    type="button"
+                    onClick={() => setShowPw((s) => !s)}
+                    className="text-xs font-bold text-moss hover:underline"
+                  >
+                    {showPw ? t.hidePassword : t.showPassword}
+                  </button>
+                }
               />
-            </label>
+            </div>
 
-            <label className="block">
-              <span className="text-sm font-semibold text-ink">{t.passwordLabel}</span>
-              <div className="relative mt-1">
-                <input
-                  type={showPw ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder={t.passwordPlaceholder}
-                  autoComplete={tab === 'login' ? 'current-password' : 'new-password'}
-                  className="min-h-[44px] w-full rounded-[10px] border border-border bg-bg px-3.5 pr-16 text-base text-ink focus:border-[#2D6A3E] focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPw((s) => !s)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-[#2D6A3E] hover:underline"
-                >
-                  {showPw ? t.hidePassword : t.showPassword}
-                </button>
-              </div>
-              {tab === 'register' && (
-                <span className="mt-1 block text-xs text-ink-muted">{t.passwordHint}</span>
-              )}
-            </label>
-
-            <button
+            <Button
               type="submit"
-              disabled={busy}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-[10px] bg-moss px-6 text-base font-bold text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-60"
+              variant="primary"
+              size="lg"
+              loading={busy}
+              className="w-full"
             >
               <Icon name="shield" className="h-4 w-4" />
               <span>
@@ -254,7 +223,7 @@ export const FarmerLoginPage: React.FC = () => {
                     ? t.creatingAccountBtn
                     : t.createAccountBtn}
               </span>
-            </button>
+            </Button>
           </form>
 
           {/* Encrypted Storage Status Badge */}

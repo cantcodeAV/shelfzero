@@ -75,9 +75,16 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
     <div className="rounded-[16px] bg-moss-tint/55 p-5" data-testid="market-risk-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3 className="font-heading text-base font-bold text-ink">Price &amp; Risk Guide (Next 7 Days)</h3>
+          <div className="flex flex-wrap items-center gap-2">
+            <h3 className="font-heading text-base font-bold text-ink">Price &amp; Risk Guide (Next 7 Days)</h3>
+            {data.is_stale !== false && (
+              <span className="rounded-[6px] border border-ochre/40 bg-ochre-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ochre">
+                Historical Archive ({friendlyDate(series.as_of)})
+              </span>
+            )}
+          </div>
           <p className="mt-0.5 text-xs text-ink-muted">
-            Observed {inr(series.price_today_inr_q)}/q on {friendlyDate(series.as_of)} · Expected week range:{' '}
+            {data.is_stale !== false ? 'Archive baseline' : 'Observed'} {inr(series.price_today_inr_q)}/q on {friendlyDate(series.as_of)} · Expected week range:{' '}
             <strong className="text-ink tabular-nums">{inr(last.p10)} – {inr(last.p90)}/q</strong>
           </p>
         </div>

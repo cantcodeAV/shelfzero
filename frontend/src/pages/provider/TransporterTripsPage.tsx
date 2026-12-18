@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CropVisual, EmptyState, Modal, ModalCloseButton, PageHeader, StatusPill } from '../../components/ui';
+import { AgriRadarMap } from '../../components/map/AgriRadarMap';
+import { Breadcrumbs, Button, Card, CropVisual, EmptyState, ErrorState, Input, Modal, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, ToastBanner } from '../../components/ui';
 
 function formatLocalDatetimeOffset(hoursAhead: number): string {
   const dt = new Date(Date.now() + hoursAhead * 3600_000);
@@ -13,13 +14,14 @@ import type { CropType, SharedTripView, TransporterInfo } from '../../types/shel
 import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
 
 export const TransporterTripsPage: React.FC = () => {
-  const { authSession, markets, providerIds, setProviderId, tickCount } = useShelfZeroState();
+  const { authSession, lots, hubs, markets, trucks, secondaryBuyers, setSelectedLotId, providerIds, setProviderId, tickCount } = useShelfZeroState();
   const isLockedOrg = Boolean(authSession?.role === 'transport' && authSession?.org_id);
   const activeOwnerId = isLockedOrg && authSession?.org_id ? authSession.org_id : providerIds.transporterId;
 
   const [transporters, setTransporters] = useState<TransporterInfo[]>([]);
   const activeTrObj = transporters.find((tr) => tr.owner_id === activeOwnerId);
   const [trips, setTrips] = useState<SharedTripView[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
   const [creatingTrip, setCreatingTrip] = useState<boolean>(false);
   const [addModalOpen, setAddModalOpen] = useState<boolean>(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -50,8 +52,11 @@ export const TransporterTripsPage: React.FC = () => {
       ]);
       setTransporters(trns);
       setTrips(list);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load trips');
+    } finally {
+      setLoading(false);
     }
   }, [activeOwnerId]);
 
@@ -112,6 +117,7 @@ export const TransporterTripsPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'My Trips' }]} />
       <PageHeader
         eyebrow="Fleet & Route Operations"
         title="My Trips"
@@ -123,21 +129,16 @@ export const TransporterTripsPage: React.FC = () => {
                 {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
               </span>
             ) : (
-              <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
-                <span className="text-ink-muted">Fleet:</span>
-                <select
-                  aria-label="Viewing as transporter"
-                  value={activeOwnerId}
-                  onChange={(e) => setProviderId('transporterId', e.target.value)}
-                  className="bg-transparent text-ink outline-none"
-                >
-                  {transporters.map((tr) => (
-                    <option key={tr.owner_id} value={tr.owner_id}>
-                      {tr.name} ({tr.village})
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                aria-label="Viewing as transporter"
+                value={activeOwnerId}
+                onChange={(e) => setProviderId('transporterId', e.target.value)}
+                options={transporters.map((tr) => ({
+                  value: tr.owner_id,
+                  label: `${tr.name} (${tr.village})`,
+                }))}
+                wrapperClassName="min-w-[240px]"
+              />
             )}
             <Button variant="primary" onClick={() => setAddModalOpen(true)}>
               + Schedule New Trip
@@ -146,44 +147,41 @@ export const TransporterTripsPage: React.FC = () => {
         }
       />
 
-      {error && (
-        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
       {notice && (
-        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
-          {notice}
-        </div>
+        <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      {/* Fleet Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/75 bg-surface px-5 py-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-6 text-sm">
-          <div>
-            <span className="text-ink-muted">Active Trips: </span>
-            <strong className="tabular-nums text-ink">{trips.length}</strong>
+      {/* Hairline Fleet Telemetry Bar */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">{trips.length}</div>
+          <div className="text-[11px] text-ink-muted">Published corridor runs</div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">
+            {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
           </div>
-          <div>
-            <span className="text-ink-muted">Total Free Capacity: </span>
-            <strong className="tabular-nums text-moss-dark">
-              {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
-            </strong>
+          <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">
+            {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
+            {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
           </div>
+          <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3">
           <div>
-            <span className="text-ink-muted">Fleet Utilized: </span>
-            <strong className="tabular-nums text-ink">
-              {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
-              {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
-            </strong>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
+            <Link to="/transport/bookings" className="mt-0.5 inline-block text-sm font-bold text-moss hover:underline">
+              Open Booking Requests →
+            </Link>
           </div>
         </div>
-        <Link
-          to="/transport/bookings"
-          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
-        >
-          Booking Requests →
-        </Link>
       </div>
 
       {/* Add Trip Modal */}
@@ -202,148 +200,119 @@ export const TransporterTripsPage: React.FC = () => {
             <ModalCloseButton onClick={() => setAddModalOpen(false)} />
           </div>
           <form onSubmit={(e) => void handleCreateTrip(e)} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="text-xs font-semibold text-ink-muted">
-            Starting village
-            <input
-              type="text"
-              value={originVillage}
-              onChange={(e) => setOriginVillage(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Destination mandi
-            <select
-              value={destId}
-              onChange={(e) => setDestId(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-            >
-              {markets.length > 0 ? (
-                markets.map((m) => (
-                  <option key={m.market_id} value={m.market_id}>
-                    {m.name}
-                  </option>
-                ))
-              ) : (
-                <>
-                  <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
-                  <option value="APMC-MUM">Mumbai Vashi Mandi</option>
-                  <option value="APMC-NSK">Nashik Mandi</option>
-                  <option value="APMC-LSG">Lasalgaon Mandi</option>
-                </>
-              )}
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Departure time
-            <input
-              type="datetime-local"
-              value={departureTs}
-              onChange={(e) => setDepartureTs(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Expected arrival
-            <input
-              type="datetime-local"
-              value={arrivalTs}
-              onChange={(e) => setArrivalTs(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Capacity (q)
-            <input
-              type="number"
-              min="1"
-              value={capacityQ}
-              onChange={(e) => setCapacityQ(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Price ₹/quintal
-            <input
-              type="number"
-              min="0"
-              value={priceQ}
-              onChange={(e) => {
-                setPriceQ(e.target.value);
-                setPriceCrate(String(Math.round((Number(e.target.value) || 0) * 0.25)));
-              }}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Price ₹/crate (25kg)
-            <input
-              type="number"
-              min="0"
-              value={priceCrate}
-              onChange={(e) => setPriceCrate(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Mode
-            <select
-              value={tripMode}
-              onChange={(e) => setTripMode(e.target.value as 'Solo' | 'Shared')}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-            >
-              <option value="Shared">Shared</option>
-              <option value="Solo">Solo</option>
-            </select>
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Driver name
-            <input
-              type="text"
-              value={driverName}
-              onChange={(e) => setDriverName(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Driver phone
-            <input
-              type="text"
-              value={driverPhone}
-              onChange={(e) => setDriverPhone(e.target.value)}
-              className="mt-1 min-h-[44px] w-full rounded-[12px] border border-border bg-bg px-3 text-sm text-ink"
-              required
-            />
-          </label>
-          <label className="text-xs font-semibold text-ink-muted">
-            Loaded cargo (crop &amp; q)
-            <div className="mt-1 flex gap-1.5">
-              <select
+          <Input
+            label="Starting village"
+            type="text"
+            value={originVillage}
+            onChange={(e) => setOriginVillage(e.target.value)}
+            required
+          />
+          <Select
+            label="Destination mandi"
+            value={destId}
+            onChange={(e) => setDestId(e.target.value)}
+            options={
+              markets.length > 0
+                ? markets.map((m) => ({ value: m.market_id, label: m.name }))
+                : [
+                    { value: 'APMC-PUNE', label: 'Pune Gultekdi Mandi' },
+                    { value: 'APMC-MUM', label: 'Mumbai Vashi Mandi' },
+                    { value: 'APMC-NSK', label: 'Nashik Mandi' },
+                    { value: 'APMC-LSG', label: 'Lasalgaon Mandi' },
+                  ]
+            }
+          />
+          <Input
+            label="Departure time"
+            type="datetime-local"
+            value={departureTs}
+            onChange={(e) => setDepartureTs(e.target.value)}
+            required
+          />
+          <Input
+            label="Expected arrival"
+            type="datetime-local"
+            value={arrivalTs}
+            onChange={(e) => setArrivalTs(e.target.value)}
+            required
+          />
+          <Input
+            label="Capacity (q)"
+            type="number"
+            min="1"
+            value={capacityQ}
+            onChange={(e) => setCapacityQ(e.target.value)}
+            required
+          />
+          <Input
+            label="Price ₹/quintal"
+            type="number"
+            min="0"
+            value={priceQ}
+            onChange={(e) => {
+              setPriceQ(e.target.value);
+              setPriceCrate(String(Math.round((Number(e.target.value) || 0) * 0.25)));
+            }}
+            required
+          />
+          <Input
+            label="Price ₹/crate (25kg)"
+            type="number"
+            min="0"
+            value={priceCrate}
+            onChange={(e) => setPriceCrate(e.target.value)}
+            required
+          />
+          <Select
+            label="Mode"
+            value={tripMode}
+            onChange={(e) => setTripMode(e.target.value as 'Solo' | 'Shared')}
+            options={[
+              { value: 'Shared', label: 'Shared' },
+              { value: 'Solo', label: 'Solo' },
+            ]}
+          />
+          <Input
+            label="Driver name"
+            type="text"
+            value={driverName}
+            onChange={(e) => setDriverName(e.target.value)}
+            required
+          />
+          <Input
+            label="Driver phone"
+            type="text"
+            value={driverPhone}
+            onChange={(e) => setDriverPhone(e.target.value)}
+            required
+          />
+          <div>
+            <span className="mb-1.5 block text-xs font-semibold text-ink-muted">
+              Loaded cargo (crop &amp; q)
+            </span>
+            <div className="flex gap-1.5">
+              <Select
+                aria-label="Loaded cargo crop"
                 value={cargoCrop}
                 onChange={(e) => setCargoCrop(e.target.value as CropType)}
-                className="min-h-[44px] flex-1 rounded-[12px] border border-border bg-bg px-2 text-sm text-ink"
-              >
-                <option value="tomato">Tomato</option>
-                <option value="onion">Onion</option>
-                <option value="potato">Potato</option>
-              </select>
-              <input
+                options={[
+                  { value: 'tomato', label: 'Tomato' },
+                  { value: 'onion', label: 'Onion' },
+                  { value: 'potato', label: 'Potato' },
+                ]}
+                wrapperClassName="flex-1"
+              />
+              <Input
+                aria-label="Loaded cargo quantity"
                 type="number"
                 min="0"
                 step="0.5"
                 value={cargoQty}
                 onChange={(e) => setCargoQty(e.target.value)}
-                className="min-h-[44px] w-20 rounded-[12px] border border-border bg-bg px-2 text-sm text-ink"
+                wrapperClassName="w-24"
               />
             </div>
-          </label>
+          </div>
           <div className="flex items-end gap-2">
             <Button variant="secondary" type="button" onClick={() => setAddModalOpen(false)}>
               Cancel
@@ -356,11 +325,40 @@ export const TransporterTripsPage: React.FC = () => {
         </div>
       </Modal>
 
-      {/* Trip Cards */}
-      {trips.length === 0 ? (
-        <EmptyState title="No trips yet" description="Click Schedule New Trip above to add your first trip." />
-      ) : (
-        <div className={`grid grid-cols-1 gap-5 ${trips.length > 1 ? 'md:grid-cols-2' : ''}`}>
+      {/* Map-Anchored Corridor Fleet Workbench (5/7 Split) */}
+      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
+        {/* Left 5 Cols: Corridor Route Map */}
+        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:sticky xl:top-20 xl:col-span-5">
+          <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
+            <div>
+              <h2 className="font-heading text-sm font-bold text-ink">Nashik — Pune/Mumbai Route Map</h2>
+              <p className="text-[11px] text-ink-muted">Pickup hubs, APMC markets &amp; scheduled route links</p>
+            </div>
+            <StatusPill status="GREEN" label="Corridor View" />
+          </div>
+          <div className="h-[460px] w-full">
+            <AgriRadarMap
+              lots={lots}
+              hubs={hubs}
+              markets={markets}
+              trucks={trucks}
+              secondaryBuyers={secondaryBuyers}
+              onSelectLot={(id) => setSelectedLotId(id)}
+            />
+          </div>
+        </section>
+
+        {/* Right 7 Cols: Scheduled Trip Manifests */}
+        <section className="space-y-4 xl:col-span-7">
+          {loading ? (
+            <div className="space-y-3">
+              <SkeletonCard />
+              <SkeletonCard />
+            </div>
+          ) : trips.length === 0 ? (
+            <EmptyState title="No trips yet" description="Click Schedule New Trip above to add your first trip." />
+          ) : (
+            <div className="space-y-4">
           {trips.map((tr) => {
             const usedQ = Math.max(0, tr.capacity_q - tr.free_q);
             const loadPct = Math.min(100, Math.round((usedQ / Math.max(1, tr.capacity_q)) * 100));
@@ -449,20 +447,22 @@ export const TransporterTripsPage: React.FC = () => {
               </div>
 
               {editingId === tr.trip_id ? (
-                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
-                  <input
+                <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
+                  <Input
+                    label="Capacity (q)"
                     type="number"
                     placeholder="Capacity (q)"
                     value={editCap}
                     onChange={(e) => setEditCap(e.target.value)}
-                    className="min-h-[44px] w-28 rounded-[12px] border border-border bg-bg px-3 text-sm"
+                    wrapperClassName="w-28"
                   />
-                  <input
+                  <Input
+                    label="Price ₹/q"
                     type="number"
                     placeholder="Price ₹/q"
                     value={editPriceQ}
                     onChange={(e) => setEditPriceQ(e.target.value)}
-                    className="min-h-[44px] w-28 rounded-[12px] border border-border bg-bg px-3 text-sm"
+                    wrapperClassName="w-28"
                   />
                   <Button variant="primary" onClick={() => void handleSaveEdit(tr.trip_id)}>
                     Save
@@ -488,8 +488,10 @@ export const TransporterTripsPage: React.FC = () => {
             </Card>
             );
           })}
-        </div>
-      )}
+            </div>
+          )}
+        </section>
+      </div>
     </div>
   );
 };

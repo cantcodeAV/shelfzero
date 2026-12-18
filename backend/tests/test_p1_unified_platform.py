@@ -50,6 +50,7 @@ def _assert_balance(lot_id: str) -> dict:
         + row.allocated_qty_q
         + row.dispatched_qty_q
         + row.sold_qty_q
+        + row.rescued_qty_q
         + row.spoilage_loss_q
     )
     assert abs(total - row.harvested_qty_q) < 0.01
@@ -59,6 +60,7 @@ def _assert_balance(lot_id: str) -> dict:
         row.allocated_qty_q,
         row.dispatched_qty_q,
         row.sold_qty_q,
+        row.rescued_qty_q,
         row.spoilage_loss_q,
     ):
         assert val >= 0.0
@@ -528,8 +530,11 @@ def test_11_and_12_buyer_isolation_and_order_delivery_confirmation():
     assert r_ord.status_code == 201, r_ord.text
     oid = r_ord.json()["order_id"]
 
-    # Buyer 2 cannot confirm Buyer 1's order
+    # Buyer 2 cannot confirm Buyer 1's order; Buyer 1 cannot self-accept; Aggregator approves first
     assert client.patch(f"/api/buyer-orders/{oid}", headers=h_b2, json={"status": "COMPLETED"}).status_code == 403
+    assert client.patch(f"/api/buyer-orders/{oid}", headers=h_b1, json={"status": "ACCEPTED"}).status_code == 403
+    assert client.patch(f"/api/buyer-orders/{oid}", headers=h_b1, json={"status": "COMPLETED"}).status_code == 409
+    assert client.patch(f"/api/buyer-orders/{oid}", headers=h_agg, json={"status": "ACCEPTED"}).status_code == 200
 
     r_conf = client.patch(
         f"/api/buyer-orders/{oid}",
@@ -582,11 +587,16 @@ def test_13_and_14_settlements_and_cross_role_activity():
         headers=h_b1,
         json={"buyer_id": "BUY-HOT-01", "agreed_rate_inr_q": 2000.0, "agreed_qty_q": 40.0},
     ).json()
-    client.patch(
+    assert client.patch(
+        f"/api/buyer-orders/{ord_rec['order_id']}",
+        headers=h_agg,
+        json={"status": "ACCEPTED"},
+    ).status_code == 200
+    assert client.patch(
         f"/api/buyer-orders/{ord_rec['order_id']}",
         headers=h_b1,
         json={"status": "COMPLETED", "received_qty_q": 40.0},
-    )
+    ).status_code == 200
 
     # Gross = 40 * 2000 = 80,000; fees = 2000 transport + 1000 storage + 1000 handling + 4% comm (3200) + 800 other = 8,000
     # Net = 72,000 split 1:3 -> FRM-1001 gets 18,000 net, FRM-1002 gets 54,000 net

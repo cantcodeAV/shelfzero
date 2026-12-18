@@ -61,7 +61,9 @@ def compute_spoilage_pct(rsl_hours: float, base_rsl_hours: float) -> float:
     if rsl_hours <= 0.0:
         return 100.0
     life_used = max(0.0, min(1.0, 1.0 - (rsl_hours / max(base_rsl_hours, 1.0))))
-    base_loss = 1.0 + 7.5 * (life_used ** 1.3)
+    if life_used <= 0.0:
+        return 0.0
+    base_loss = 8.5 * (life_used ** 1.3)
     cliff_loss = 0.0
     if rsl_hours < 6.0:
         cliff_loss = ((6.0 - rsl_hours) / 6.0) ** 2 * 45.0

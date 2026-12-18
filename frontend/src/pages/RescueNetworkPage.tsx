@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Card, ConfirmationDialog, CropVisual, EmptyState, MetricStrip, PageHeader, StatusPill, ToastBanner } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { SurplusOverviewResponse } from '../types/shelfzero';
@@ -12,6 +12,28 @@ export const RescueNetworkPage: React.FC = () => {
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [pendingRescue, setPendingRescue] = useState<{
+    kind: 'execute';
+    lotId: string;
+    tier: 1 | 2 | 3 | 4 | 5;
+    targetId?: string;
+    targetName: string;
+    action: 'APPROVE' | 'COMPLETE' | 'DISPOSE';
+    disposalMode?: 'COMPOST' | 'AUTHORIZED_DISPOSAL' | 'QUARANTINE';
+    qtyQ: number;
+    salvageInr: number;
+  } | {
+    kind: 'update';
+    rescueId: string;
+    status: 'DISPATCHED' | 'COMPLETED' | 'CANCELLED';
+    label: string;
+    maxQtyQ?: number;
+  } | null>(null);
+  const [receiptQty, setReceiptQty] = useState<string>('');
+  const [receiptSpoilage, setReceiptSpoilage] = useState<string>('0');
+  const [receiverName, setReceiverName] = useState<string>('');
+  const [receiptProof, setReceiptProof] = useState<string>('');
+  const [authDisposalRef, setAuthDisposalRef] = useState<string>('');
 
   const load = useCallback(async () => {
     try {
@@ -34,6 +56,8 @@ export const RescueNetworkPage: React.FC = () => {
     tier: 1 | 2 | 3 | 4 | 5,
     targetId?: string,
     action: 'APPROVE' | 'COMPLETE' | 'DISPOSE' = 'APPROVE',
+    disposalMode?: 'COMPOST' | 'AUTHORIZED_DISPOSAL' | 'QUARANTINE',
+    authorizedDisposalRef?: string,
   ) => {
     setBusyKey(`${lotId}-${tier}`);
     setError(null);
@@ -43,10 +67,14 @@ export const RescueNetworkPage: React.FC = () => {
         tier,
         target_id: targetId,
         action,
+        disposal_mode: disposalMode,
+        authorized_disposal_ref: authorizedDisposalRef,
       });
       setNotice(
-        rec.status === 'DISPOSED'
-          ? `Logged safe disposal (${rec.spoilage_loss_q}q) for ${lotId}.`
+        rec.status === 'QUARANTINED'
+          ? `Placed ${lotId} under controlled quarantine (${rec.rescue_id}) awaiting inspection/disposal clearance.`
+          : rec.status === 'DISPOSED'
+          ? `Logged ${disposalMode === 'AUTHORIZED_DISPOSAL' ? 'authorized hazardous disposal' : 'bio-compost'} (${rec.spoilage_loss_q}q) for ${lotId}.`
           : `Approved Tier ${tier} rescue (${rec.rescue_id}) to ${rec.target_name} — ${rec.quantity_q}q reserved & destination capacity updated.`,
       );
       await Promise.all([load(), refreshState()]);
@@ -57,11 +85,15 @@ export const RescueNetworkPage: React.FC = () => {
     }
   };
 
-  const handleUpdateOp = async (rescueId: string, status: string) => {
+  const handleUpdateOp = async (
+    rescueId: string,
+    status: string,
+    extras?: { received_qty_q?: number; spoilage_loss_q?: number; receiver_name?: string; proof_note?: string },
+  ) => {
     setBusyKey(rescueId);
     setError(null);
     try {
-      await shelfZeroApi.updateRescueOperation(rescueId, { status });
+      await shelfZeroApi.updateRescueOperation(rescueId, { status, ...extras });
       setNotice(`Updated rescue operation ${rescueId} -> ${status}.`);
       await Promise.all([load(), refreshState()]);
     } catch (e) {
@@ -76,6 +108,7 @@ export const RescueNetworkPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Recovery', to: '/' }, { label: 'Surplus Rescue Network' }]} />
       <PageHeader
         title="Surplus Rescue Network"
         subtitle="Prioritized unsold/at-risk stock recovery across commercial buyers, discounted liquidation, processors, food banks/feed, and audited disposal."
@@ -92,9 +125,7 @@ export const RescueNetworkPage: React.FC = () => {
         </div>
       )}
       {notice && (
-        <div className="rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
-          {notice}
-        </div>
+        <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
       {loading || !data ? (
@@ -103,23 +134,37 @@ export const RescueNetworkPage: React.FC = () => {
         </Card>
       ) : (
         <>
-          {/* Quiet Recovery Totals Strip */}
-          <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-            <div className="p-4">
-              <div className="text-xs font-medium text-ink-muted">Quantity Recovered / Committed</div>
-              <div className="mt-1 tabular-nums text-2xl font-extrabold text-moss-dark">{data.totals.recovered_qty_q} q</div>
-            </div>
-            <div className="p-4">
-              <div className="text-xs font-medium text-ink-muted">Estimated Salvage Value Recovered</div>
-              <div className="mt-1 tabular-nums text-2xl font-extrabold text-ink">
-                ₹{data.totals.value_recovered_inr.toLocaleString('en-IN')}
-              </div>
-            </div>
-            <div className="p-4">
-              <div className="text-xs font-medium text-ink-muted">Audited Spoilage / Disposal Logged</div>
-              <div className="mt-1 tabular-nums text-2xl font-extrabold text-brick">{data.totals.disposed_spoilage_q} q</div>
-            </div>
-          </div>
+          {/* Truthful Rescue Funnel Totals */}
+          <MetricStrip
+            columns={4}
+            items={[
+              {
+                label: 'At-Risk / Eligible Surplus',
+                value: `${(data.totals.at_risk_q ?? 0).toFixed(1)} q`,
+                sublabel: `Eligible for rescue: ${(data.totals.eligible_q ?? 0).toFixed(1)} q`,
+              },
+              {
+                label: 'Committed / In Transit',
+                value: `${(data.totals.committed_qty_q ?? 0).toFixed(1)} q`,
+                sublabel: `Est. potential salvage: ₹${(data.totals.potential_recovery_value_inr ?? 0).toLocaleString('en-IN')}`,
+                tone: 'ochre',
+                provenance: 'MODELED_Q10',
+              },
+              {
+                label: 'Confirmed Recovered',
+                value: `${(data.totals.received_q ?? data.totals.recovered_qty_q).toFixed(1)} q`,
+                sublabel: `Confirmed value: ₹${(data.totals.confirmed_value_recovered_inr ?? data.totals.value_recovered_inr).toLocaleString('en-IN')}`,
+                tone: 'moss',
+                provenance: 'ACTUAL_LEDGER',
+              },
+              {
+                label: 'Audited Spoilage / Disposal',
+                value: `${data.totals.disposed_spoilage_q} q`,
+                sublabel: 'Tier 5 & arrival shrinkage',
+                tone: data.totals.disposed_spoilage_q > 0 ? 'brick' : 'default',
+              },
+            ]}
+          />
 
           {/* 4-Tier Cascade Funnel Overview */}
           <div className="grid grid-cols-2 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface text-xs shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
@@ -185,26 +230,94 @@ export const RescueNetworkPage: React.FC = () => {
                             </span>
                             <StatusPill status={s.risk_status} />
                             <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 text-xs font-semibold text-soil">
-                              {s.safety_eligibility.safety_tier}
+                              {s.safety_eligibility.operational_state ?? s.safety_eligibility.safety_tier}
                             </span>
                             {s.already_rescued && <StatusPill status="GREEN" label="ALREADY RESCUED" />}
                           </div>
                           <p className="mt-0.5 text-xs text-ink-muted">
-                            Farmer: {s.farmer_name} · Est. Effective RSL: {s.effective_rsl_hours.toFixed(1)}h · Edible:{' '}
-                            {s.safety_eligibility.human_edible_eligible ? 'Yes' : 'Blocked'} · Processing:{' '}
-                            {s.safety_eligibility.processing_eligible ? 'Yes' : 'Blocked'}
+                            Farmer: {s.farmer_name} · Est. Effective RSL: {s.effective_rsl_hours.toFixed(1)}h · Permitted:{' '}
+                            {(s.safety_eligibility.eligible_states ?? []).join(', ') || s.safety_eligibility.safety_tier}
+                            {s.safety_eligibility.latest_inspector_id
+                              ? ` · Inspected by ${s.safety_eligibility.latest_inspector_id} (${s.safety_eligibility.inspection_status})`
+                              : ` · Inspection: ${s.safety_eligibility.inspection_status}`}
                           </p>
+                          {(s.safety_eligibility.blocked_destinations?.length ?? 0) > 0 && (
+                            <p className="mt-1 text-[11px] font-medium text-brick">
+                              Blocked routes: {s.safety_eligibility.blocked_destinations?.join(' · ')}
+                            </p>
+                          )}
+                          {(s.safety_eligibility.inspection_required || s.safety_eligibility.authorized_disposal_required) && (
+                            <p className="mt-0.5 text-[11px] font-semibold text-ochre">
+                              Required next step: {s.safety_eligibility.next_safe_action ?? 'Inspect or quarantine lot before disposal'}
+                            </p>
+                          )}
                         </div>
                       </div>
 
                       {!s.already_rescued && canExecute && (
-                        <Button
-                          variant="warn"
-                          disabled={busyKey === `${s.lot_id}-5`}
-                          onClick={() => void handleExecuteRescue(s.lot_id, 5, undefined, 'DISPOSE')}
-                        >
-                          Log Spoilage / Compost (Tier 5)
-                        </Button>
+                        <div className="flex flex-wrap items-center gap-2">
+                          {s.safety_eligibility.compost_eligible !== false && !s.safety_eligibility.authorized_disposal_required && !s.safety_eligibility.inspection_required && (
+                            <Button
+                              variant="warn"
+                              disabled={busyKey === `${s.lot_id}-5`}
+                              onClick={() =>
+                                setPendingRescue({
+                                  kind: 'execute',
+                                  lotId: s.lot_id,
+                                  tier: 5,
+                                  targetName: 'Bio-Compost / Organic Disposal',
+                                  action: 'DISPOSE',
+                                  disposalMode: 'COMPOST',
+                                  qtyQ: s.available_qty_q,
+                                  salvageInr: 0,
+                                })
+                              }
+                            >
+                              Log Bio-Compost (Tier 5)
+                            </Button>
+                          )}
+                          {(s.safety_eligibility.inspection_required || s.safety_eligibility.authorized_disposal_required) && s.status !== 'QUARANTINED' && (
+                            <Button
+                              variant="secondary"
+                              disabled={busyKey === `${s.lot_id}-5`}
+                              onClick={() =>
+                                setPendingRescue({
+                                  kind: 'execute',
+                                  lotId: s.lot_id,
+                                  tier: 5,
+                                  targetName: 'Controlled Quarantine Hold',
+                                  action: 'DISPOSE',
+                                  disposalMode: 'QUARANTINE',
+                                  qtyQ: s.available_qty_q,
+                                  salvageInr: 0,
+                                })
+                              }
+                            >
+                              Quarantine Hold
+                            </Button>
+                          )}
+                          {s.safety_eligibility.authorized_disposal_required && productRole === 'operator' && (
+                            <Button
+                              variant="warn"
+                              disabled={busyKey === `${s.lot_id}-5`}
+                              onClick={() => {
+                                setAuthDisposalRef('');
+                                setPendingRescue({
+                                  kind: 'execute',
+                                  lotId: s.lot_id,
+                                  tier: 5,
+                                  targetName: 'Authorized Hazardous Disposal Facility',
+                                  action: 'DISPOSE',
+                                  disposalMode: 'AUTHORIZED_DISPOSAL',
+                                  qtyQ: s.available_qty_q,
+                                  salvageInr: 0,
+                                });
+                              }}
+                            >
+                              Authorized Disposal (Operator)
+                            </Button>
+                          )}
+                        </div>
                       )}
                     </div>
 
@@ -228,15 +341,36 @@ export const RescueNetworkPage: React.FC = () => {
                             )}
                           </div>
                           <div className="text-right">
-                            <div className="tabular-nums font-bold text-moss">
-                              ₹{opt.salvage_value_inr.toLocaleString('en-IN')}
-                            </div>
+                            {!opt.feasible || !opt.eligible_for_safety ? (
+                              <span className="inline-block rounded-full bg-brick-tint px-2 py-0.5 text-[11px] font-semibold text-brick">
+                                Blocked / Infeasible
+                              </span>
+                            ) : opt.tier === 4 && opt.salvage_value_inr === 0 ? (
+                              <div className="text-xs font-semibold text-moss-dark">
+                                Non-cash donation · {opt.food_saved_kg.toFixed(0)} kg saved
+                              </div>
+                            ) : (
+                              <div className="tabular-nums font-bold text-moss">
+                                Est. net ₹{opt.salvage_value_inr.toLocaleString('en-IN')}
+                              </div>
+                            )}
                             {!s.already_rescued && canExecute && opt.feasible && opt.eligible_for_safety && (
                               <Button
                                 variant="primary"
                                 className="mt-1"
                                 disabled={busyKey === `${s.lot_id}-${opt.tier}`}
-                                onClick={() => void handleExecuteRescue(s.lot_id, opt.tier as 1 | 2 | 3 | 4, opt.target_id, 'APPROVE')}
+                                onClick={() =>
+                                  setPendingRescue({
+                                    kind: 'execute',
+                                    lotId: s.lot_id,
+                                    tier: opt.tier as 1 | 2 | 3 | 4,
+                                    targetId: opt.target_id,
+                                    targetName: opt.target_name,
+                                    action: 'APPROVE',
+                                    qtyQ: s.available_qty_q,
+                                    salvageInr: opt.salvage_value_inr,
+                                  })
+                                }
                               >
                                 Approve Rescue
                               </Button>
@@ -261,8 +395,13 @@ export const RescueNetworkPage: React.FC = () => {
                 {data.rescue_operations.map((op) => (
                   <div key={op.rescue_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-bg px-3 py-2">
                     <div>
-                      <strong>{op.rescue_id}</strong> · {op.lot_id} → {op.target_name} (Tier {op.tier}, {op.quantity_q}q · ₹{op.salvage_value_inr.toLocaleString('en-IN')}) ·{' '}
+                      <strong>{op.rescue_id}</strong> · {op.lot_id} → {op.target_name} (Tier {op.tier}, {op.quantity_q}q ·{' '}
+                      {op.status === 'COMPLETED'
+                        ? `Confirmed ${op.received_qty_q ?? op.quantity_q}q · ₹${(op.recovered_value_inr ?? op.salvage_value_inr).toLocaleString('en-IN')}`
+                        : `Est. net ₹${op.salvage_value_inr.toLocaleString('en-IN')}`}
+                      {op.spoilage_loss_q > 0 ? ` · Loss ${op.spoilage_loss_q}q` : ''}) ·{' '}
                       <span className="text-ink-muted">{friendlyDateTime(op.created_at)}</span>
+                      {op.receiver_name ? <span className="text-ink-muted"> · Receiver: {op.receiver_name}</span> : null}
                     </div>
                     <div className="flex items-center gap-2">
                       <StatusPill
@@ -270,11 +409,54 @@ export const RescueNetworkPage: React.FC = () => {
                         label={friendlyStatus(op.status)}
                       />
                       {canUpdateStatus && op.status === 'APPROVED' && (
+                        <Button
+                          variant="secondary"
+                          disabled={busyKey === op.rescue_id}
+                          onClick={() =>
+                            setPendingRescue({
+                              kind: 'update',
+                              rescueId: op.rescue_id,
+                              status: 'DISPATCHED',
+                              label: `Mark rescue ${op.rescue_id} (${op.quantity_q}q -> ${op.target_name}) as dispatched?`,
+                            })
+                          }
+                        >
+                          Dispatch
+                        </Button>
+                      )}
+                      {canUpdateStatus && (op.status === 'APPROVED' || op.status === 'DISPATCHED' || op.status === 'IN_TRANSIT') && (
                         <>
-                          <Button variant="primary" disabled={busyKey === op.rescue_id} onClick={() => void handleUpdateOp(op.rescue_id, 'COMPLETED')}>
-                            Mark Delivered
+                          <Button
+                            variant="primary"
+                            disabled={busyKey === op.rescue_id}
+                            onClick={() => {
+                              setReceiptQty(String(op.quantity_q));
+                              setReceiptSpoilage('0');
+                              setReceiverName('');
+                              setReceiptProof('');
+                              setPendingRescue({
+                                kind: 'update',
+                                rescueId: op.rescue_id,
+                                status: 'COMPLETED',
+                                label: `Confirm receipt of rescue ${op.rescue_id} at ${op.target_name} (committed ${op.quantity_q}q).`,
+                                maxQtyQ: op.quantity_q,
+                              });
+                            }}
+                          >
+                            Confirm Receipt
                           </Button>
-                          <Button variant="warn" disabled={busyKey === op.rescue_id} onClick={() => void handleUpdateOp(op.rescue_id, 'CANCELLED')}>
+                          <Button
+                            variant="warn"
+                            disabled={busyKey === op.rescue_id}
+                            onClick={() =>
+                              setPendingRescue({
+                                kind: 'update',
+                                rescueId: op.rescue_id,
+                                status: 'CANCELLED',
+                                label: `Cancel rescue ${op.rescue_id} and release destination capacity?`,
+                              })
+                            }
+                          >
                             Cancel
                           </Button>
                         </>
@@ -287,6 +469,119 @@ export const RescueNetworkPage: React.FC = () => {
           )}
         </>
       )}
+      <ConfirmationDialog
+        open={Boolean(pendingRescue)}
+        onClose={() => {
+          if (!busyKey) setPendingRescue(null);
+        }}
+        onConfirm={async () => {
+          if (!pendingRescue) return;
+          const act = pendingRescue;
+          setPendingRescue(null);
+          if (act.kind === 'execute') {
+            await handleExecuteRescue(
+              act.lotId,
+              act.tier,
+              act.targetId,
+              act.action,
+              act.disposalMode,
+              act.disposalMode === 'AUTHORIZED_DISPOSAL' ? authDisposalRef.trim() : undefined,
+            );
+          } else if (act.status === 'COMPLETED') {
+            await handleUpdateOp(act.rescueId, act.status, {
+              received_qty_q: Number(receiptQty) || 0,
+              spoilage_loss_q: Number(receiptSpoilage) || 0,
+              receiver_name: receiverName.trim(),
+              proof_note: receiptProof.trim(),
+            });
+          } else {
+            await handleUpdateOp(act.rescueId, act.status);
+          }
+        }}
+        title={
+          pendingRescue?.kind === 'execute'
+            ? pendingRescue.action === 'DISPOSE'
+              ? `Confirm Tier 5 Disposal (${pendingRescue.lotId})`
+              : `Confirm Tier ${pendingRescue.tier} Rescue (${pendingRescue.lotId})`
+            : pendingRescue?.status === 'COMPLETED'
+              ? `Confirm Rescue Delivery Receipt (${pendingRescue.rescueId})`
+              : 'Confirm Rescue Status Update'
+        }
+        message={
+          pendingRescue?.kind === 'execute'
+            ? `${pendingRescue.qtyQ}q -> ${pendingRescue.targetName}${
+                pendingRescue.action === 'APPROVE'
+                  ? ` (est. net salvage ₹${pendingRescue.salvageInr.toLocaleString('en-IN')})`
+                  : ' (recorded as spoilage disposal)'
+              }`
+            : pendingRescue?.label ?? ''
+        }
+        variant={pendingRescue?.kind === 'execute' && pendingRescue.action === 'DISPOSE' ? 'danger' : 'primary'}
+        confirmLabel="Confirm Action"
+        details={
+          pendingRescue?.kind === 'execute' && pendingRescue.disposalMode === 'AUTHORIZED_DISPOSAL' ? (
+            <label className="block text-left text-xs">
+              <span className="font-semibold text-ink-muted">Authorized Hazardous Disposal Manifest / Permit Ref (required)</span>
+              <input
+                type="text"
+                placeholder="e.g. MPCB-HAZ-2026-041"
+                value={authDisposalRef}
+                onChange={(e) => setAuthDisposalRef(e.target.value)}
+                className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+              />
+            </label>
+          ) : pendingRescue?.kind === 'update' && pendingRescue.status === 'COMPLETED' ? (
+            <div className="space-y-2 text-left text-xs">
+              <div className="grid grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="font-semibold text-ink-muted">Received Qty (q)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={pendingRescue.maxQtyQ}
+                    step="0.1"
+                    value={receiptQty}
+                    onChange={(e) => setReceiptQty(e.target.value)}
+                    className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                  />
+                </label>
+                <label className="block">
+                  <span className="font-semibold text-ink-muted">Transit Spoilage Loss (q)</span>
+                  <input
+                    type="number"
+                    min={0}
+                    max={pendingRescue.maxQtyQ}
+                    step="0.1"
+                    value={receiptSpoilage}
+                    onChange={(e) => setReceiptSpoilage(e.target.value)}
+                    className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                  />
+                </label>
+              </div>
+              <label className="block">
+                <span className="font-semibold text-ink-muted">Receiver / Weighbridge Contact</span>
+                <input
+                  type="text"
+                  placeholder="e.g. Sahyadri Intake Supervisor"
+                  value={receiverName}
+                  onChange={(e) => setReceiverName(e.target.value)}
+                  className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="font-semibold text-ink-muted">Receipt Proof / Note (optional)</span>
+                <input
+                  type="text"
+                  placeholder="Slip / quality check reference"
+                  value={receiptProof}
+                  onChange={(e) => setReceiptProof(e.target.value)}
+                  className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                />
+              </label>
+            </div>
+          ) : undefined
+        }
+      />
     </div>
   );
 };

@@ -5,6 +5,7 @@ interface CropVisualProps {
   crop: CropType | string;
   size?: 'sm' | 'md' | 'lg';
   className?: string;
+  loading?: 'lazy' | 'eager';
 }
 
 const SIZE_MAP = {
@@ -15,10 +16,9 @@ const SIZE_MAP = {
 
 /**
  * Editorial crop media tile.
- * Uses studio crop photography for tomato & onion (with graceful SVG fallback),
- * plus crisp botanical illustration for potato.
+ * Uses studio crop photography for tomato, onion & potato (with graceful SVG fallback).
  */
-export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', className = '' }) => {
+export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', className = '', loading = 'eager' }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const c = crop.toLowerCase();
 
@@ -34,14 +34,15 @@ export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', class
   if (photoUrl && !imgFailed) {
     return (
       <div
-        className={`overflow-hidden rounded-[12px] bg-[#F4F1E8] ring-1 ring-inset ring-black/5 ${SIZE_MAP[size]} ${className}`}
+        className={`overflow-hidden rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
       >
         <img
           src={photoUrl}
           alt={crop}
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
-          loading="lazy"
+          loading={loading}
+          decoding="sync"
         />
       </div>
     );
@@ -49,7 +50,7 @@ export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', class
 
   return (
     <div
-      className={`flex items-center justify-center rounded-[12px] bg-[#F4F1E8] ring-1 ring-inset ring-black/5 ${SIZE_MAP[size]} ${className}`}
+      className={`flex items-center justify-center rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
     >
       {c === 'tomato' ? (
         <svg viewBox="0 0 64 48" className="h-10 w-12" aria-hidden="true">

@@ -28,6 +28,7 @@ import type {
   VoiceTranscribeResponse,
   BuyerDemandRecord,
   BuyerOrderRecord,
+  ChamberHealthResponse,
   CollectionRequestRecord,
   CollectiveRecord,
   ConsignmentRecord,
@@ -448,10 +449,17 @@ export const shelfZeroApi = {
       body: JSON.stringify(payload),
     }),
 
-  listConsignments: (lotId?: string): Promise<ConsignmentRecord[]> =>
-    request<ConsignmentRecord[]>(
-      lotId ? `/api/consignments?lot_id=${encodeURIComponent(lotId)}` : '/api/consignments',
-    ),
+  listConsignments: (
+    lotId?: string,
+    opts?: { availableOnly?: boolean; includeClosed?: boolean },
+  ): Promise<ConsignmentRecord[]> => {
+    const q = new URLSearchParams();
+    if (lotId) q.set('lot_id', lotId);
+    if (opts?.availableOnly) q.set('available_only', 'true');
+    if (opts?.includeClosed) q.set('include_closed', 'true');
+    const qs = q.toString();
+    return request<ConsignmentRecord[]>(qs ? `/api/consignments?${qs}` : '/api/consignments');
+  },
 
   createConsignment: (payload: {
     allocations: { lot_id: string; allocated_qty_q: number }[];
@@ -618,6 +626,27 @@ export const shelfZeroApi = {
   listIncidents: (): Promise<OperatorIncidentRecord[]> =>
     request<OperatorIncidentRecord[]>('/api/operator/incidents'),
 
+  createIncident: (payload: {
+    target_id: string;
+    entity_kind?: 'lot' | 'chamber' | 'trip' | 'consignment' | 'corridor';
+    crisis_type?: string;
+    severity?: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
+    title: string;
+    summary: string;
+    source?: string;
+    status_reason?: string;
+    affected_lot_ids?: string[];
+    trip_id?: string | null;
+    chamber_id?: string | null;
+    consignment_id?: string | null;
+    assigned_role?: ProductRole | null;
+    assigned_action?: string | null;
+  }): Promise<OperatorIncidentRecord> =>
+    request<OperatorIncidentRecord>('/api/operator/incidents', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
   actOnIncident: (
     incidentId: string,
     payload: {
@@ -626,6 +655,7 @@ export const shelfZeroApi = {
       assigned_action?: string;
       rescue_tier?: number;
       outcome?: string;
+      status_reason?: string;
     },
   ): Promise<OperatorIncidentRecord> =>
     request<OperatorIncidentRecord>(`/api/operator/incidents/${encodeURIComponent(incidentId)}/actions`, {
@@ -697,13 +727,21 @@ export const shelfZeroApi = {
     return request<SharedTripView[]>(`/api/trips?${q.toString()}`);
   },
 
-  getStorageOptions: (crop: CropType, quantityQ: number): Promise<StorageOptionView[]> =>
-    request<StorageOptionView[]>(
-      `/api/storage/options?crop=${encodeURIComponent(crop)}&quantity_q=${encodeURIComponent(String(quantityQ))}`,
-    ),
+  getStorageOptions: (crop: CropType, quantityQ: number, durationDays = 7, lotId?: string): Promise<StorageOptionView[]> => {
+    const q = new URLSearchParams({
+      crop,
+      quantity_q: String(quantityQ),
+      duration_days: String(durationDays),
+    });
+    if (lotId) q.set('lot_id', lotId);
+    return request<StorageOptionView[]>(`/api/storage/options?${q.toString()}`);
+  },
 
   getFarmerActivity: (): Promise<FarmerActivityItem[]> =>
     request<FarmerActivityItem[]>('/api/farmer/activity'),
+
+  getChamberHealth: (chamberId: string): Promise<ChamberHealthResponse> =>
+    request<ChamberHealthResponse>(`/api/storage/chambers/${encodeURIComponent(chamberId)}/health`),
 
   // -------------------------------------------------------------------------
   // Provider Views: Aggregator, Storage Owner, Transporter
@@ -942,7 +980,17 @@ export const shelfZeroApi = {
         destination_id: string;
         effective_rsl_hours: number;
         risk_status: string;
+        storage_tier?: string;
       }[];
+    }[];
+    excluded_lots?: {
+      lot_id: string;
+      farmer_name: string;
+      crop: string;
+      grade: string;
+      status: string;
+      available_qty_q: number;
+      reason: string;
     }[];
     open_buyer_demands: BuyerDemandRecord[];
     available_vehicles: TransportVehicleRecord[];
@@ -1013,7 +1061,10 @@ export const shelfZeroApi = {
       target_id?: string;
       quantity_q?: number;
       action?: 'APPROVE' | 'COMPLETE' | 'DISPOSE';
+      disposal_mode?: 'COMPOST' | 'AUTHORIZED_DISPOSAL' | 'QUARANTINE';
+      authorized_disposal_ref?: string;
       notes?: string;
+      idempotency_key?: string;
     },
   ): Promise<RescueOperationRecord> =>
     request<RescueOperationRecord>(`/api/rescue/lots/${encodeURIComponent(lotId)}/execute`, {
@@ -1023,7 +1074,15 @@ export const shelfZeroApi = {
 
   updateRescueOperation: (
     rescueId: string,
-    payload: { status: string; notes?: string },
+    payload: {
+      status: string;
+      notes?: string;
+      received_qty_q?: number;
+      spoilage_loss_q?: number;
+      receiver_name?: string;
+      proof_note?: string;
+      idempotency_key?: string;
+    },
   ): Promise<RescueOperationRecord> =>
     request<RescueOperationRecord>(`/api/rescue/operations/${encodeURIComponent(rescueId)}`, {
       method: 'PATCH',
@@ -1062,20 +1121,24 @@ export const shelfZeroApi = {
       body: JSON.stringify({ query, language }),
     }),
 
-  getNotifications: (params?: { category?: string; unread_only?: boolean; include_archived?: boolean }): Promise<{
+  getNotifications: (params?: { category?: string; status?: string; unread_only?: boolean; include_archived?: boolean }): Promise<{
     notifications: Record<string, any>[];
     unread_count: number;
     delivery_channels: Record<string, any>;
   }> => {
     const q = new URLSearchParams();
     if (params?.category) q.set('category', params.category);
+    if (params?.status) q.set('status', params.status);
     if (params?.unread_only) q.set('unread_only', 'true');
     if (params?.include_archived) q.set('include_archived', 'true');
     const qs = q.toString();
     return request(qs ? `/api/notifications?${qs}` : '/api/notifications');
   },
 
-  updateNotification: (notificationId: string, body: { read?: boolean; archive?: boolean }): Promise<Record<string, any>> =>
+  updateNotification: (
+    notificationId: string,
+    body: { read?: boolean; archive?: boolean; status?: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'EXPIRED' },
+  ): Promise<Record<string, any>> =>
     request<Record<string, any>>(`/api/notifications/${encodeURIComponent(notificationId)}`, {
       method: 'PATCH',
       body: JSON.stringify(body),

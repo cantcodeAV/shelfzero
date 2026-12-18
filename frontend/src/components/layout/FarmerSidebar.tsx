@@ -129,7 +129,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
               end={item.to === '/farmer'}
               onClick={onCloseMobile}
               className={({ isActive }) =>
-                `flex min-h-[46px] items-center gap-3 rounded-[10px] px-3.5 py-2 text-[15px] font-medium transition-colors ${
+                `flex min-h-[46px] items-center gap-3 rounded-sm px-3.5 py-2 text-[15px] font-medium transition-colors ${
                   isActive
                     ? 'border border-moss/15 bg-moss-tint font-bold text-moss'
                     : 'text-ink-muted hover:bg-bg hover:text-ink'
@@ -155,7 +155,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
             type="button"
             aria-expanded={moreOpen}
             onClick={() => setMoreOpen((v) => !v)}
-            className="flex min-h-[42px] w-full items-center justify-between rounded-[10px] px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted hover:bg-bg hover:text-ink"
+            className="flex min-h-[44px] w-full items-center justify-between rounded-sm px-3.5 py-2 text-xs font-bold uppercase tracking-wider text-ink-muted hover:bg-bg hover:text-ink"
           >
             <span>{MORE_HELP_LABEL[language]}</span>
             <Icon
@@ -219,7 +219,7 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
       {/* Mobile slide-over drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Farmer navigation menu">
-          <div className="fixed inset-0 bg-ink/40" aria-hidden="true" onClick={onCloseMobile} />
+          <div className="fixed inset-0 bg-backdrop/50" aria-hidden="true" onClick={onCloseMobile} />
           <div className="relative z-10 flex h-full">
             {navContent}
             <button

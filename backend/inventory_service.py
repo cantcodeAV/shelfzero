@@ -66,6 +66,7 @@ class InventoryLotRecord(BaseModel):
     allocated_qty_q: float = 0.0
     dispatched_qty_q: float = 0.0
     sold_qty_q: float = 0.0
+    rescued_qty_q: float = 0.0
     spoilage_loss_q: float = 0.0
     returned_qty_q: float = 0.0
     current_location: str = ""
@@ -92,6 +93,8 @@ class InventoryMovementRecord(BaseModel):
     after_dispatched_q: float
     before_sold_q: float
     after_sold_q: float
+    before_rescued_q: float = 0.0
+    after_rescued_q: float = 0.0
     before_spoilage_q: float
     after_spoilage_q: float
     location: str = ""
@@ -172,6 +175,7 @@ def _init_schema(conn: sqlite3.Connection) -> None:
             allocated_qty_q REAL NOT NULL DEFAULT 0 CHECK(allocated_qty_q >= 0),
             dispatched_qty_q REAL NOT NULL DEFAULT 0 CHECK(dispatched_qty_q >= 0),
             sold_qty_q REAL NOT NULL DEFAULT 0 CHECK(sold_qty_q >= 0),
+            rescued_qty_q REAL NOT NULL DEFAULT 0 CHECK(rescued_qty_q >= 0),
             spoilage_loss_q REAL NOT NULL DEFAULT 0 CHECK(spoilage_loss_q >= 0),
             returned_qty_q REAL NOT NULL DEFAULT 0 CHECK(returned_qty_q >= 0),
             current_location TEXT NOT NULL DEFAULT '',
@@ -200,6 +204,8 @@ def _init_schema(conn: sqlite3.Connection) -> None:
             after_dispatched_q REAL NOT NULL,
             before_sold_q REAL NOT NULL,
             after_sold_q REAL NOT NULL,
+            before_rescued_q REAL NOT NULL DEFAULT 0,
+            after_rescued_q REAL NOT NULL DEFAULT 0,
             before_spoilage_q REAL NOT NULL,
             after_spoilage_q REAL NOT NULL,
             before_returned_q REAL NOT NULL DEFAULT 0,
@@ -234,11 +240,18 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         CREATE INDEX IF NOT EXISTS idx_res_ext ON reservations(external_ref_id);
         """
     )
+    lot_cols = {r[1] for r in conn.execute("PRAGMA table_info(inventory_lots)").fetchall()}
+    if "rescued_qty_q" not in lot_cols:
+        conn.execute("ALTER TABLE inventory_lots ADD COLUMN rescued_qty_q REAL NOT NULL DEFAULT 0")
     cols = {r[1] for r in conn.execute("PRAGMA table_info(inventory_movements)").fetchall()}
     if "before_returned_q" not in cols:
         conn.execute("ALTER TABLE inventory_movements ADD COLUMN before_returned_q REAL NOT NULL DEFAULT 0")
     if "after_returned_q" not in cols:
         conn.execute("ALTER TABLE inventory_movements ADD COLUMN after_returned_q REAL NOT NULL DEFAULT 0")
+    if "before_rescued_q" not in cols:
+        conn.execute("ALTER TABLE inventory_movements ADD COLUMN before_rescued_q REAL NOT NULL DEFAULT 0")
+    if "after_rescued_q" not in cols:
+        conn.execute("ALTER TABLE inventory_movements ADD COLUMN after_rescued_q REAL NOT NULL DEFAULT 0")
 
 
 def _round_q(val: float) -> float:
@@ -252,6 +265,7 @@ def _assert_lot_balance(row: Dict[str, Any]) -> None:
         + float(row["allocated_qty_q"])
         + float(row["dispatched_qty_q"])
         + float(row["sold_qty_q"])
+        + float(row.get("rescued_qty_q", 0.0))
         + float(row["spoilage_loss_q"])
     )
     harvested = float(row["harvested_qty_q"])
@@ -285,10 +299,11 @@ def _record_movement(
             movement_id, lot_id, parent_lot_id, reservation_id, plan_group_id, movement_type, qty_delta_q,
             before_available_q, after_available_q, before_reserved_q, after_reserved_q,
             before_allocated_q, after_allocated_q, before_dispatched_q, after_dispatched_q,
-            before_sold_q, after_sold_q, before_spoilage_q, after_spoilage_q,
+            before_sold_q, after_sold_q, before_rescued_q, after_rescued_q,
+            before_spoilage_q, after_spoilage_q,
             before_returned_q, after_returned_q,
             location, actor_id, actor_role, reason, idempotency_key, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
             mid,
@@ -308,6 +323,8 @@ def _record_movement(
             round(float(after["dispatched_qty_q"]), 4),
             round(float(before["sold_qty_q"]), 4),
             round(float(after["sold_qty_q"]), 4),
+            round(float(before.get("rescued_qty_q", 0.0)), 4),
+            round(float(after.get("rescued_qty_q", 0.0)), 4),
             round(float(before["spoilage_loss_q"]), 4),
             round(float(after["spoilage_loss_q"]), 4),
             round(float(before.get("returned_qty_q", 0.0)), 4),
@@ -372,6 +389,7 @@ def ensure_inventory_lot(
                 "allocated_qty_q": 0.0,
                 "dispatched_qty_q": 0.0,
                 "sold_qty_q": 0.0,
+                "rescued_qty_q": 0.0,
                 "spoilage_loss_q": 0.0,
                 "returned_qty_q": 0.0,
                 "current_location": location,
@@ -384,9 +402,9 @@ def ensure_inventory_lot(
                 INSERT INTO inventory_lots (
                     lot_id, parent_lot_id, root_lot_id, farmer_id, org_id, crop, grade, unit,
                     harvested_qty_q, available_qty_q, reserved_qty_q, allocated_qty_q, dispatched_qty_q,
-                    sold_qty_q, spoilage_loss_q, returned_qty_q, current_location, inventory_status,
+                    sold_qty_q, rescued_qty_q, spoilage_loss_q, returned_qty_q, current_location, inventory_status,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'q', ?, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'q', ?, ?, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?, ?)
                 """,
                 (
                     lot_id, parent_lot_id, eff_root, farmer_id, eff_org, crop, grade,
@@ -547,8 +565,8 @@ def _update_lot_row(conn: sqlite3.Connection, row: Dict[str, Any]) -> None:
         """
         UPDATE inventory_lots
         SET org_id = ?, harvested_qty_q = ?, available_qty_q = ?, reserved_qty_q = ?,
-            allocated_qty_q = ?, dispatched_qty_q = ?, sold_qty_q = ?, spoilage_loss_q = ?,
-            returned_qty_q = ?, current_location = ?, inventory_status = ?, updated_at = ?
+            allocated_qty_q = ?, dispatched_qty_q = ?, sold_qty_q = ?, rescued_qty_q = ?,
+            spoilage_loss_q = ?, returned_qty_q = ?, current_location = ?, inventory_status = ?, updated_at = ?
         WHERE lot_id = ?
         """,
         (
@@ -559,6 +577,7 @@ def _update_lot_row(conn: sqlite3.Connection, row: Dict[str, Any]) -> None:
             round(float(row["allocated_qty_q"]), 4),
             round(float(row["dispatched_qty_q"]), 4),
             round(float(row["sold_qty_q"]), 4),
+            round(float(row.get("rescued_qty_q", 0.0)), 4),
             round(float(row["spoilage_loss_q"]), 4),
             round(float(row["returned_qty_q"]), 4),
             row["current_location"],
@@ -653,20 +672,21 @@ def reserve_inventory_resource(
 
             # Check resource-level capacity atomically under BEGIN IMMEDIATE
             if resource_capacity_q is not None:
-                res_statuses = (
-                    "('REQUESTED', 'APPROVED', 'CONFIRMED', 'ACTIVE')"
-                    if resource_type == "transport_trip"
-                    else "('REQUESTED', 'APPROVED', 'CONFIRMED')"
-                )
-                existing_res_q = conn.execute(
-                    f"""
-                    SELECT COALESCE(SUM(quantity_q), 0.0)
-                    FROM reservations
-                    WHERE resource_type = ? AND resource_id = ?
-                      AND status IN {res_statuses}
-                    """,
-                    (resource_type, resource_id),
-                ).fetchone()[0]
+                if resource_type == "storage_chamber":
+                    existing_res_q = _chamber_reserved_qty_in_conn(conn, resource_id, exclude_external_ref=external_ref_id or None)
+                else:
+                    existing_res_q = float(
+                        conn.execute(
+                            """
+                            SELECT COALESCE(SUM(quantity_q), 0.0)
+                            FROM reservations
+                            WHERE resource_type = ? AND resource_id = ?
+                              AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED', 'ACTIVE')
+                            """,
+                            (resource_type, resource_id),
+                        ).fetchone()[0]
+                        or 0.0
+                    )
                 free_cap = max(0.0, float(resource_capacity_q) - float(resource_occupied_q) - float(existing_res_q))
                 if qty > free_cap + 1e-6:
                     raise ValueError(
@@ -679,7 +699,12 @@ def reserve_inventory_resource(
 
             if resource_type in SERVICE_TYPES:
                 # Storage / transport can share the same produce lifecycle, but neither can exceed physical remaining produce
-                physical_left = _round_q(float(before["harvested_qty_q"]) - float(before["sold_qty_q"]) - float(before["spoilage_loss_q"]))
+                physical_left = _round_q(
+                    float(before["harvested_qty_q"])
+                    - float(before["sold_qty_q"])
+                    - float(before.get("rescued_qty_q", 0.0))
+                    - float(before["spoilage_loss_q"])
+                )
                 already_service = _active_service_qty(conn, lot_id, resource_type)
                 if already_service + qty > physical_left + 1e-6:
                     raise ValueError(
@@ -749,38 +774,59 @@ def reserve_inventory_resource(
                 if convert_from_collections or avail < qty - 1e-6:
                     convertible_rows = conn.execute(
                         """
-                        SELECT reservation_id, quantity_q FROM reservations
+                        SELECT reservation_id, quantity_q, status FROM reservations
                         WHERE lot_id = ? AND resource_type IN ('collection', 'listing')
                           AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED', 'ACTIVE')
                         ORDER BY created_at ASC
                         """,
                         (lot_id,),
                     ).fetchall()
-                    need_from_res = max(0.0, qty - avail)
-                    max_convertible = sum(float(cr["quantity_q"]) for cr in convertible_rows)
-                    if need_from_res > max_convertible + 1e-6:
+                    accepted_rows = [
+                        cr for cr in convertible_rows
+                        if str(cr["status"] or "").upper() in ("APPROVED", "CONFIRMED", "ACTIVE")
+                    ]
+                    requested_rows = [
+                        cr for cr in convertible_rows
+                        if str(cr["status"] or "").upper() == "REQUESTED"
+                    ]
+                    accepted_convertible = sum(float(cr["quantity_q"]) for cr in accepted_rows)
+                    requested_convertible = sum(float(cr["quantity_q"]) for cr in requested_rows)
+                    max_convertible = accepted_convertible + requested_convertible
+
+                    if convert_from_collections:
+                        # Convert already-accepted/collected holds into consignment allocation before touching open stock,
+                        # but only draw from unaccepted REQUESTED holds if open stock cannot cover the remainder.
+                        need_from_accepted = min(qty, accepted_convertible)
+                        need_from_requested = max(0.0, (qty - need_from_accepted) - avail)
+                    else:
+                        need_from_accepted = min(max(0.0, qty - avail), accepted_convertible)
+                        need_from_requested = max(0.0, (qty - avail) - need_from_accepted)
+
+                    if need_from_requested > requested_convertible + 1e-6 or (avail + max_convertible) < qty - 1e-6:
                         raise ValueError(
                             f"Lot {lot_id} only has {avail + max_convertible:.2f}q unallocated; cannot allocate {qty:.2f}q."
                         )
-                    rem_to_convert = need_from_res
-                    for cr in convertible_rows:
-                        if rem_to_convert <= 1e-6:
-                            break
-                        cr_q = float(cr["quantity_q"])
-                        take = min(cr_q, rem_to_convert)
-                        rem_to_convert = _round_q(rem_to_convert - take)
-                        from_reserved = _round_q(from_reserved + take)
-                        new_cr_q = _round_q(cr_q - take)
-                        if new_cr_q <= 1e-6:
-                            conn.execute(
-                                "UPDATE reservations SET status = 'COMPLETED', updated_at = ? WHERE reservation_id = ?",
-                                (now, cr["reservation_id"]),
-                            )
-                        else:
-                            conn.execute(
-                                "UPDATE reservations SET quantity_q = ?, updated_at = ? WHERE reservation_id = ?",
-                                (new_cr_q, now, cr["reservation_id"]),
-                            )
+
+                    for rows_bucket, bucket_need in ((accepted_rows, need_from_accepted), (requested_rows, need_from_requested)):
+                        rem_bucket = bucket_need
+                        for cr in rows_bucket:
+                            if rem_bucket <= 1e-6:
+                                break
+                            cr_q = float(cr["quantity_q"])
+                            take = min(cr_q, rem_bucket)
+                            rem_bucket = _round_q(rem_bucket - take)
+                            from_reserved = _round_q(from_reserved + take)
+                            new_cr_q = _round_q(cr_q - take)
+                            if new_cr_q <= 1e-6:
+                                conn.execute(
+                                    "UPDATE reservations SET status = 'COMPLETED', updated_at = ? WHERE reservation_id = ?",
+                                    (now, cr["reservation_id"]),
+                                )
+                            else:
+                                conn.execute(
+                                    "UPDATE reservations SET quantity_q = ?, updated_at = ? WHERE reservation_id = ?",
+                                    (new_cr_q, now, cr["reservation_id"]),
+                                )
                     from_avail = _round_q(qty - from_reserved)
                 else:
                     from_avail = qty
@@ -904,6 +950,13 @@ def transition_reservation(
                         after["reserved_qty_q"] = _round_q(float(before["reserved_qty_q"]) - restore)
                         after["available_qty_q"] = _round_q(float(before["available_qty_q"]) + restore)
                         after["org_id"] = after["farmer_id"]
+                        if (
+                            float(after["allocated_qty_q"]) <= 1e-6
+                            and float(after["dispatched_qty_q"]) <= 1e-6
+                            and float(after["sold_qty_q"]) <= 1e-6
+                            and float(after.get("rescued_qty_q", 0.0)) <= 1e-6
+                        ):
+                            after["inventory_status"] = "RESERVED" if float(after["reserved_qty_q"]) > 1e-6 else "HARVESTED"
                         _update_lot_row(conn, after)
                         _record_movement(
                             conn,
@@ -922,9 +975,13 @@ def transition_reservation(
                         rem_cancel = _round_q(res_qty - from_alloc)
                         from_disp = min(rem_cancel, float(before["dispatched_qty_q"]))
                         restored = _round_q(from_alloc + from_disp)
-                        if restored + 1e-6 < res_qty and (float(before["sold_qty_q"]) > 0 or float(before["spoilage_loss_q"]) > 0):
+                        if restored + 1e-6 < res_qty and (
+                            float(before["sold_qty_q"]) > 0
+                            or float(before.get("rescued_qty_q", 0.0)) > 0
+                            or float(before["spoilage_loss_q"]) > 0
+                        ):
                             raise ValueError(
-                                f"Cannot cancel consignment reservation {row['reservation_id']}: {res_qty - restored:.2f}q already sold/spoiled."
+                                f"Cannot cancel consignment reservation {row['reservation_id']}: {res_qty - restored:.2f}q already sold/rescued/spoiled."
                             )
                         after["allocated_qty_q"] = _round_q(float(before["allocated_qty_q"]) - from_alloc)
                         after["dispatched_qty_q"] = _round_q(float(before["dispatched_qty_q"]) - from_disp)
@@ -932,6 +989,13 @@ def transition_reservation(
                         if from_disp > 0:
                             after["returned_qty_q"] = _round_q(float(before.get("returned_qty_q", 0.0)) + from_disp)
                         after["org_id"] = after["farmer_id"]
+                        if (
+                            float(after["allocated_qty_q"]) <= 1e-6
+                            and float(after["dispatched_qty_q"]) <= 1e-6
+                            and float(after["sold_qty_q"]) <= 1e-6
+                            and float(after.get("rescued_qty_q", 0.0)) <= 1e-6
+                        ):
+                            after["inventory_status"] = "RESERVED" if float(after["reserved_qty_q"]) > 1e-6 else "HARVESTED"
                         _update_lot_row(conn, after)
                         _record_movement(
                             conn,
@@ -982,7 +1046,10 @@ def transition_reservation(
                     )
                     # Expire unconfirmed service holds if no physical produce remains on the lot
                     rem_phys = _round_q(
-                        float(after["harvested_qty_q"]) - float(after["sold_qty_q"]) - float(after["spoilage_loss_q"])
+                        float(after["harvested_qty_q"])
+                        - float(after["sold_qty_q"])
+                        - float(after.get("rescued_qty_q", 0.0))
+                        - float(after["spoilage_loss_q"])
                     )
                     if rem_phys <= 1e-6:
                         conn.execute(
@@ -1047,6 +1114,7 @@ def record_dispatch_and_delivery(
     returned_qty_q: float = 0.0,
     reason: str = "",
     plan_group_id: Optional[str] = None,
+    delivery_outcome: Literal["SOLD", "RESCUED"] = "SOLD",
 ) -> Optional[InventoryLotRecord]:
     """Update inventory lot balances monotonically when lots dispatch, deliver, suffer spoilage discrepancy, or return."""
     qty = _round_q(qty_q)
@@ -1106,15 +1174,31 @@ def record_dispatch_and_delivery(
                 after["reserved_qty_q"] = _round_q(res - take_res)
                 after["available_qty_q"] = _round_q((avail - take_avail) + ret_q)
                 after["returned_qty_q"] = _round_q(float(before.get("returned_qty_q", 0.0)) + ret_q)
-                after["sold_qty_q"] = _round_q(float(before["sold_qty_q"]) + rec_q)
+                if delivery_outcome == "RESCUED":
+                    after["rescued_qty_q"] = _round_q(float(before.get("rescued_qty_q", 0.0)) + rec_q)
+                    mv_type = "RESCUED_DELIVERED"
+                else:
+                    after["sold_qty_q"] = _round_q(float(before["sold_qty_q"]) + rec_q)
+                    mv_type = "DELIVERED"
                 after["spoilage_loss_q"] = _round_q(float(before["spoilage_loss_q"]) + spoilage_q)
-                after["inventory_status"] = "PARTIALLY_RETURNED" if ret_q > 0 else "DELIVERED"
+                rem_active = _round_q(
+                    float(after["available_qty_q"])
+                    + float(after["reserved_qty_q"])
+                    + float(after["allocated_qty_q"])
+                    + float(after["dispatched_qty_q"])
+                )
+                if ret_q > 0:
+                    after["inventory_status"] = "PARTIALLY_RETURNED"
+                elif rem_active > 1e-6:
+                    after["inventory_status"] = "PARTIALLY_RESCUED" if delivery_outcome == "RESCUED" else "PARTIALLY_DELIVERED"
+                else:
+                    after["inventory_status"] = "RESCUED" if delivery_outcome == "RESCUED" else "DELIVERED"
                 if location:
                     after["current_location"] = location
                 _update_lot_row(conn, after)
                 _record_movement(
-                    conn, before, after, "DELIVERED", rec_q, actor_id, actor_role,
-                    reason or f"Delivered {rec_q:.2f}q (returned {ret_q:.2f}q, loss {spoilage_q:.2f}q)",
+                    conn, before, after, mv_type, rec_q, actor_id, actor_role,
+                    reason or f"{'Rescued' if delivery_outcome == 'RESCUED' else 'Delivered'} {rec_q:.2f}q (returned {ret_q:.2f}q, loss {spoilage_q:.2f}q)",
                     plan_group_id=plan_group_id, location=location,
                 )
             elif phase == "RETURNED":
@@ -1192,6 +1276,7 @@ def split_inventory_lot(
                 "allocated_qty_q": 0.0,
                 "dispatched_qty_q": 0.0,
                 "sold_qty_q": 0.0,
+                "rescued_qty_q": 0.0,
                 "spoilage_loss_q": 0.0,
                 "returned_qty_q": 0.0,
                 "current_location": before_p["current_location"],
@@ -1204,9 +1289,9 @@ def split_inventory_lot(
                 INSERT INTO inventory_lots (
                     lot_id, parent_lot_id, root_lot_id, farmer_id, org_id, crop, grade, unit,
                     harvested_qty_q, available_qty_q, reserved_qty_q, allocated_qty_q, dispatched_qty_q,
-                    sold_qty_q, spoilage_loss_q, returned_qty_q, current_location, inventory_status,
+                    sold_qty_q, rescued_qty_q, spoilage_loss_q, returned_qty_q, current_location, inventory_status,
                     created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'q', ?, ?, 0, 0, 0, 0, 0, 0, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, 'q', ?, ?, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?, ?)
                 """,
                 (
                     new_child_id, parent_lot_id, before_p["root_lot_id"], before_p["farmer_id"],
@@ -1354,20 +1439,145 @@ def get_max_lot_seq(prefix: str = "LOT-NSK-") -> int:
             conn.close()
 
 
-def get_chamber_reserved_qty(chamber_id: str) -> float:
+def _chamber_reserved_qty_in_conn(
+    conn: sqlite3.Connection,
+    chamber_id: str,
+    exclude_external_ref: Optional[str] = None,
+) -> float:
+    params: list[Any] = [chamber_id]
+    excl_res = ""
+    if exclude_external_ref:
+        excl_res = " AND external_ref_id != ?"
+        params.append(exclude_external_ref)
+    res_q = float(
+        conn.execute(
+            f"""
+            SELECT COALESCE(SUM(quantity_q), 0.0)
+            FROM reservations
+            WHERE resource_type = 'storage_chamber' AND resource_id = ?
+              AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED'){excl_res}
+            """,
+            tuple(params),
+        ).fetchone()[0]
+        or 0.0
+    )
+    unbacked_sb_q = 0.0
+    has_sb = conn.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='storage_bookings'"
+    ).fetchone()
+    if has_sb:
+        sb_params: list[Any] = [chamber_id]
+        sb_excl = ""
+        if exclude_external_ref:
+            sb_excl = " AND sb.booking_id != ?"
+            sb_params.append(exclude_external_ref)
+        unbacked_sb_q = float(
+            conn.execute(
+                f"""
+                SELECT COALESCE(SUM(sb.requested_qty_q), 0.0)
+                FROM storage_bookings sb
+                WHERE sb.chamber_id = ? AND sb.status IN ('REQUESTED', 'APPROVED'){sb_excl}
+                  AND NOT EXISTS (
+                      SELECT 1 FROM reservations r
+                      WHERE r.external_ref_id = sb.booking_id AND r.resource_type = 'storage_chamber'
+                  )
+                """,
+                tuple(sb_params),
+            ).fetchone()[0]
+            or 0.0
+        )
+    return round(res_q + unbacked_sb_q, 4)
+
+
+def get_chamber_reserved_qty(chamber_id: str, exclude_external_ref: Optional[str] = None) -> float:
     with _TX_LOCK:
         conn = _connect()
         try:
-            row = conn.execute(
+            _init_schema(conn)
+            return _chamber_reserved_qty_in_conn(conn, chamber_id, exclude_external_ref=exclude_external_ref)
+        finally:
+            conn.close()
+
+
+def get_chamber_active_lot_quantities(chamber_id: str) -> Dict[str, float]:
+    """Return active stored lot_id -> quantity_q held inside a storage chamber."""
+    with _TX_LOCK:
+        conn = _connect()
+        try:
+            _init_schema(conn)
+            rows = conn.execute(
                 """
-                SELECT COALESCE(SUM(quantity_q), 0.0)
+                SELECT lot_id, COALESCE(SUM(quantity_q), 0.0) AS qty
                 FROM reservations
-                WHERE resource_type = 'storage_chamber' AND resource_id = ?
-                  AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED')
+                WHERE resource_type = 'storage_chamber' AND resource_id = ? AND status = 'ACTIVE'
+                GROUP BY lot_id
                 """,
                 (chamber_id,),
+            ).fetchall()
+            return {str(r["lot_id"]): round(float(r["qty"] or 0.0), 4) for r in rows}
+        finally:
+            conn.close()
+
+
+def get_chamber_capacity_summary(
+    chamber_id: str,
+    capacity_q: float,
+    occupied_q: float = 0.0,
+    exclude_external_ref: Optional[str] = None,
+) -> Dict[str, float]:
+    reserved_q = round(get_chamber_reserved_qty(chamber_id, exclude_external_ref=exclude_external_ref), 2)
+    occ = round(max(0.0, float(occupied_q)), 2)
+    cap = round(max(0.0, float(capacity_q)), 2)
+    avail = round(max(0.0, cap - occ - reserved_q), 2)
+    return {
+        "capacity_q": cap,
+        "occupied_q": occ,
+        "reserved_q": reserved_q,
+        "available_q": avail,
+    }
+
+
+def reassign_storage_reservation_chamber(
+    external_ref_id: str,
+    new_chamber_id: str,
+    new_capacity_q: float,
+    new_occupied_q: float,
+) -> None:
+    """Atomically verify target chamber capacity & reassign a pending/approved storage reservation."""
+    with _TX_LOCK:
+        conn = _connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            row = conn.execute(
+                """
+                SELECT * FROM reservations
+                WHERE external_ref_id = ? AND resource_type = 'storage_chamber'
+                  AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED')
+                ORDER BY created_at DESC LIMIT 1
+                """,
+                (external_ref_id,),
             ).fetchone()
-            return round(float(row[0] or 0.0), 4)
+            if row is None:
+                conn.execute("COMMIT")
+                return
+            if row["resource_id"] == new_chamber_id:
+                conn.execute("COMMIT")
+                return
+            qty = float(row["quantity_q"])
+            existing_target_res = _chamber_reserved_qty_in_conn(conn, new_chamber_id, exclude_external_ref=external_ref_id)
+            free_cap = max(0.0, float(new_capacity_q) - float(new_occupied_q) - existing_target_res)
+            if qty > free_cap + 1e-6:
+                raise ValueError(
+                    f"Insufficient capacity on {new_chamber_id}: {free_cap:.2f}q available < {qty:.2f}q requested."
+                )
+            conn.execute(
+                "UPDATE reservations SET resource_id = ?, updated_at = ? WHERE reservation_id = ?",
+                (new_chamber_id, _now_iso(), row["reservation_id"]),
+            )
+            conn.execute("COMMIT")
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
         finally:
             conn.close()
 
@@ -1391,7 +1601,7 @@ def audit_inventory_invariants(lot_id: Optional[str] = None) -> Dict[str, Any]:
                 for field in (
                     "harvested_qty_q", "available_qty_q", "reserved_qty_q",
                     "allocated_qty_q", "dispatched_qty_q", "sold_qty_q",
-                    "spoilage_loss_q", "returned_qty_q",
+                    "rescued_qty_q", "spoilage_loss_q", "returned_qty_q",
                 ):
                     if float(d.get(field, 0.0)) < -1e-6:
                         violations.append({"lot_id": d["lot_id"], "error": f"Negative {field}={d.get(field)}"})
@@ -1400,5 +1610,86 @@ def audit_inventory_invariants(lot_id: Optional[str] = None) -> Dict[str, Any]:
                 "all_valid": len(violations) == 0,
                 "violations": violations,
             }
+        finally:
+            conn.close()
+
+
+def restore_lot_snapshot(
+    snapshot: InventoryLotRecord,
+    *,
+    cancel_external_ref_id: Optional[str] = None,
+    restore_external_ref_status: Optional[tuple[str, str]] = None,
+    expected_updated_at: Optional[str] = None,
+) -> None:
+    """Compensating atomic rollback helper when a downstream multi-store operation fails mid-transaction.
+
+    When `expected_updated_at` is provided, refuses to overwrite newer concurrent commits.
+    """
+    with _TX_LOCK:
+        conn = _connect()
+        try:
+            conn.execute("BEGIN IMMEDIATE")
+            if expected_updated_at is not None:
+                cur_row = conn.execute(
+                    "SELECT updated_at FROM inventory_lots WHERE lot_id = ?",
+                    (snapshot.lot_id,),
+                ).fetchone()
+                if cur_row is not None and str(cur_row["updated_at"]) != str(expected_updated_at):
+                    raise ValueError(
+                        f"Concurrent inventory update detected on {snapshot.lot_id}; refusing stale snapshot rollback."
+                    )
+            cur = conn.execute(
+                """
+                UPDATE inventory_lots
+                SET org_id = ?, harvested_qty_q = ?, available_qty_q = ?, reserved_qty_q = ?,
+                    allocated_qty_q = ?, dispatched_qty_q = ?, sold_qty_q = ?, rescued_qty_q = ?,
+                    spoilage_loss_q = ?, returned_qty_q = ?, current_location = ?, inventory_status = ?, updated_at = ?
+                WHERE lot_id = ?
+                """ + (" AND updated_at = ?" if expected_updated_at is not None else ""),
+                (
+                    snapshot.org_id,
+                    round(float(snapshot.harvested_qty_q), 4),
+                    round(float(snapshot.available_qty_q), 4),
+                    round(float(snapshot.reserved_qty_q), 4),
+                    round(float(snapshot.allocated_qty_q), 4),
+                    round(float(snapshot.dispatched_qty_q), 4),
+                    round(float(snapshot.sold_qty_q), 4),
+                    round(float(snapshot.rescued_qty_q), 4),
+                    round(float(snapshot.spoilage_loss_q), 4),
+                    round(float(snapshot.returned_qty_q), 4),
+                    snapshot.current_location,
+                    snapshot.inventory_status,
+                    _now_iso(),
+                    snapshot.lot_id,
+                    *( (expected_updated_at,) if expected_updated_at is not None else () ),
+                ),
+            )
+            if cur.rowcount == 0:
+                raise ValueError(f"Could not roll back {snapshot.lot_id}: version conflict or missing row.")
+            if cancel_external_ref_id:
+                conn.execute(
+                    """
+                    UPDATE reservations
+                    SET status = 'CANCELLED', reason = 'Rolled back after downstream failure', updated_at = ?
+                    WHERE external_ref_id = ? AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED', 'ACTIVE')
+                    """,
+                    (_now_iso(), cancel_external_ref_id),
+                )
+            if restore_external_ref_status:
+                ext_ref, prev_status = restore_external_ref_status
+                conn.execute(
+                    """
+                    UPDATE reservations
+                    SET status = ?, updated_at = ?
+                    WHERE reservation_id = (
+                        SELECT reservation_id FROM reservations WHERE external_ref_id = ? ORDER BY created_at DESC LIMIT 1
+                    )
+                    """,
+                    (prev_status, _now_iso(), ext_ref),
+                )
+            conn.commit()
+        except Exception:
+            conn.execute("ROLLBACK")
+            raise
         finally:
             conn.close()

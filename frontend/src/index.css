@@ -6,44 +6,68 @@
 
 :root,
 [data-theme='light'] {
-  --sz-bg: 250 250 247;
+  --sz-bg: 248 247 242;
   --sz-surface: 255 255 255;
   --sz-surface-elevated: 255 255 255;
-  --sz-border: 229 233 226;
-  --sz-ink: 17 28 20;
-  --sz-ink-muted: 75 94 80;
-  --sz-moss: 21 87 52;
-  --sz-moss-dark: 15 63 37;
-  --sz-moss-tint: 242 247 243;
+  --sz-border: 222 228 218;
+  --sz-border-strong: 188 202 184;
+  --sz-ink: 15 28 20;
+  --sz-ink-muted: 71 91 77;
+  --sz-disabled: 238 241 236;
+  --sz-disabled-ink: 118 134 123;
+  --sz-backdrop: 15 28 20;
+  --sz-focus: 19 78 46;
+  --sz-moss: 19 78 46;
+  --sz-moss-dark: 13 58 34;
+  --sz-moss-tint: 238 246 240;
+  --sz-on-moss: 255 255 255;
   --sz-soil: 36 60 42;
-  --sz-soil-dark: 17 28 20;
-  --sz-soil-tint: 243 245 240;
+  --sz-soil-dark: 15 28 20;
+  --sz-soil-tint: 238 243 238;
   --sz-sand: 130 163 114;
-  --sz-ochre: 217 119 6;
+  --sz-ochre: 180 83 9;
   --sz-ochre-tint: 254 247 232;
-  --sz-brick: 220 38 38;
+  --sz-brick: 185 28 28;
   --sz-brick-tint: 254 242 242;
+  --sz-info: 14 116 144;
+  --sz-info-tint: 236 254 255;
+  --sz-radius-sm: 8px;
+  --sz-radius-md: 12px;
+  --sz-radius-lg: 16px;
+  --sz-radius-xl: 20px;
   color-scheme: light;
 }
 
 [data-theme='dark'] {
-  --sz-bg: 9 16 12;
-  --sz-surface: 15 26 20;
-  --sz-surface-elevated: 21 36 27;
-  --sz-border: 34 56 44;
-  --sz-ink: 238 246 240;
-  --sz-ink-muted: 148 173 156;
+  --sz-bg: 7 13 10;
+  --sz-surface: 12 21 16;
+  --sz-surface-elevated: 18 32 25;
+  --sz-border: 29 50 39;
+  --sz-border-strong: 48 80 62;
+  --sz-ink: 240 247 242;
+  --sz-ink-muted: 156 181 164;
+  --sz-disabled: 24 38 30;
+  --sz-disabled-ink: 108 130 116;
+  --sz-backdrop: 3 7 5;
+  --sz-focus: 52 211 153;
   --sz-moss: 52 211 153;
   --sz-moss-dark: 16 185 129;
   --sz-moss-tint: 16 44 31;
+  --sz-on-moss: 7 13 10;
   --sz-soil: 205 231 213;
-  --sz-soil-dark: 238 246 240;
-  --sz-soil-tint: 20 35 27;
+  --sz-soil-dark: 240 247 242;
+  --sz-soil-tint: 16 29 22;
   --sz-sand: 110 231 183;
-  --sz-ochre: 245 158 11;
+  --sz-ochre: 251 191 36;
   --sz-ochre-tint: 48 33 10;
   --sz-brick: 248 113 113;
   --sz-brick-tint: 51 21 21;
+  --sz-info: 56 189 248;
+  --sz-info-tint: 12 45 64;
+  --sz-radius-sm: 8px;
+  --sz-radius-md: 12px;
+  --sz-radius-lg: 16px;
+  --sz-radius-xl: 20px;
   color-scheme: dark;
 }
 
@@ -73,8 +97,10 @@
   a:focus-visible,
   input:focus-visible,
   select:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid rgb(var(--sz-moss));
+  textarea:focus-visible,
+  [role='tab']:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 2px solid rgb(var(--sz-focus));
     outline-offset: 2px;
   }
 
@@ -94,6 +120,36 @@
   }
 }
 
+@layer components {
+  .sz-type-display {
+    @apply font-heading text-3xl font-extrabold tracking-tight text-ink sm:text-5xl;
+    line-height: 1.12;
+  }
+  .sz-type-h1 {
+    @apply font-heading text-2xl font-bold tracking-tight text-ink sm:text-[28px];
+    line-height: 1.2;
+  }
+  .sz-type-h2 {
+    @apply font-heading text-base font-bold tracking-tight text-ink sm:text-[17px];
+    line-height: 1.3;
+  }
+  .sz-type-body {
+    @apply font-sans text-[15px] leading-relaxed text-ink;
+  }
+  .sz-type-secondary {
+    @apply font-sans text-sm leading-normal text-ink-muted;
+  }
+  .sz-type-label {
+    @apply font-sans text-xs font-semibold uppercase tracking-wider text-ink-muted;
+  }
+  .sz-type-kpi {
+    @apply font-heading tabular-nums text-2xl font-bold tracking-tight text-ink;
+  }
+  .sz-page {
+    @apply mx-auto w-full max-w-content space-y-5 px-4 py-4 sm:px-6 sm:py-6;
+  }
+}
+
 /* Semantic Leaflet Theme Styling (Light + Operator Dark) */
 .leaflet-container {
   background: rgb(var(--sz-soil-tint)) !important;
@@ -110,7 +166,7 @@
   color: rgb(var(--sz-ink)) !important;
   border: 1px solid rgb(var(--sz-border));
   box-shadow: 0 10px 25px -10px rgba(0, 0, 0, 0.25) !important;
-  border-radius: 14px !important;
+  border-radius: var(--sz-radius-md) !important;
 }
 
 .leaflet-control-zoom a {
@@ -219,6 +275,20 @@
   animation: sz-route-flow 1.8s linear infinite;
 }
 
+.sz-editorial-title {
+  font-family: 'Fraunces', 'Noto Sans Devanagari', Georgia, serif;
+  letter-spacing: -0.025em;
+  line-height: 1.06;
+}
+
+.sz-spotlight-lift {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sz-spotlight-lift:hover {
+  transform: translateY(-2px);
+}
+
 .sz-pulse-red {
   border-width: 2px;
 }
@@ -233,6 +303,21 @@
   background-size: 200% 100%;
   animation: sz-shimmer 1.6s ease-in-out infinite;
   border-radius: 10px;
+}
+
+.sz-card-divider {
+  border-top: 1px solid rgb(var(--sz-border) / 0.72);
+}
+
+.sz-panel-surface {
+  background-color: rgb(var(--sz-surface));
+  border: 1px solid rgb(var(--sz-border));
+  border-radius: 14px;
+}
+
+:lang(mr),
+:lang(hi) {
+  line-height: 1.62;
 }
 
 @media (prefers-reduced-motion: reduce) {

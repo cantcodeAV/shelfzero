@@ -134,8 +134,7 @@ export const ProviderSidebar: React.FC<ProviderSidebarProps> = ({
 
   const navContent = (
     <div
-      data-no-translate="true"
-      className="flex h-full w-64 flex-col justify-between overflow-y-auto border-r border-border/75 bg-surface/80 px-3.5 py-5 text-ink"
+      className="flex h-full w-64 flex-col justify-between overflow-y-auto border-r border-border/80 bg-surface px-3.5 py-5 text-ink"
     >
       <div className="space-y-5">
         <div className="border-b border-border/70 px-3 pb-3 text-[11px] font-bold uppercase tracking-widest text-moss">
@@ -153,9 +152,9 @@ export const ProviderSidebar: React.FC<ProviderSidebarProps> = ({
                   to={item.to}
                   onClick={onCloseMobile}
                   className={({ isActive }) =>
-                    `flex min-h-[42px] items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
+                    `flex min-h-[44px] items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium transition-colors ${
                       isActive
-                        ? 'bg-moss-tint font-semibold text-moss-dark ring-1 ring-inset ring-moss/20'
+                        ? 'bg-moss-tint font-semibold text-moss ring-1 ring-inset ring-moss/25'
                         : 'text-ink-muted hover:bg-soil-tint/70 hover:text-ink'
                     }`
                   }
@@ -183,7 +182,7 @@ export const ProviderSidebar: React.FC<ProviderSidebarProps> = ({
       <aside className="hidden shrink-0 lg:block">{navContent}</aside>
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden" role="dialog" aria-modal="true" aria-label="Workspace navigation">
-          <div className="fixed inset-0 bg-ink/40" aria-hidden="true" onClick={onCloseMobile} />
+          <div className="fixed inset-0 bg-backdrop/45" aria-hidden="true" onClick={onCloseMobile} />
           <div className="relative z-10 flex h-full">
             {navContent}
             <button

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
@@ -64,6 +64,20 @@ const ShelfZeroShell: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const isPublicVerifyRoute = location.pathname.startsWith('/public/verify');
+  const isAuthShellActive =
+    !isPublicVerifyRoute &&
+    location.pathname !== '/' &&
+    location.pathname !== '/login' &&
+    !authChecking &&
+    !loginModalOpen &&
+    Boolean(authConfig?.demo_mode_enabled || authSession);
+  const activeTheme: 'light' | 'dark' =
+    isAuthShellActive && productRole === 'operator' ? 'dark' : 'light';
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', activeTheme);
+  }, [activeTheme]);
+
   if (isPublicVerifyRoute) {
     return (
       <div data-theme="light" className="min-h-screen bg-bg text-ink">
@@ -113,7 +127,7 @@ const ShelfZeroShell: React.FC = () => {
 
   return (
     <div
-      data-theme={productRole === 'operator' ? 'dark' : 'light'}
+      data-theme={activeTheme}
       className="flex min-h-screen flex-col bg-bg text-ink transition-colors duration-200"
     >
       {/* Persistent Top Bar */}
@@ -157,7 +171,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/buyer" element={<BuyerPortalPage />} />
             <Route path="/store/details" element={<StorageDetailsPage />} />
             <Route path="/store/bookings" element={<StorageBookingsPage />} />
-            <Route path="/transport" element={<TransportPage />} />
+            <Route path="/transport" element={isFarmerMode ? <Navigate to="/dispatch" replace /> : <TransportPage />} />
             <Route path="/transport/trips" element={<TransporterTripsPage />} />
             <Route path="/transport/bookings" element={<TransporterBookingsPage />} />
             <Route path="/command" element={<CommandCenter />} />

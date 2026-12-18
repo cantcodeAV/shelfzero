@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import math
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Any, Dict, List, Optional
 
@@ -9,11 +9,56 @@ import numpy as np
 import pandas as pd
 
 from data_loader import (
+    clear_all_caches,
     load_ceda_daily_df,
     load_domain_config,
     load_live_mandi_records,
     load_ogd_snapshot,
 )
+
+
+def _compute_date_freshness(
+    obs_date_str: Optional[str],
+    stale_threshold_days: int = 2,
+) -> Dict[str, Any]:
+    """Evaluate age and staleness of an observed market date against today."""
+    raw = str(obs_date_str or "").strip()
+    parsed: Optional[date] = None
+    for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%Y/%m/%d"):
+        try:
+            parsed = datetime.strptime(raw[:10], fmt).date()
+            break
+        except ValueError:
+            continue
+    if parsed is None:
+        return {
+            "arrival_date": raw or "UNKNOWN",
+            "age_days": None,
+            "is_stale": True,
+            "freshness_status": "UNVERIFIED_DATE",
+        }
+    today_d = datetime.now(timezone.utc).date()
+    age_days = max(0, (today_d - parsed).days)
+    is_stale = age_days > stale_threshold_days
+    return {
+        "arrival_date": parsed.strftime("%Y-%m-%d"),
+        "age_days": age_days,
+        "is_stale": is_stale,
+        "freshness_status": "STALE_SNAPSHOT" if is_stale else "LIVE_RECENT",
+    }
+
+
+def invalidate_market_caches() -> None:
+    """Clear data_loader, price_forecaster, and ML market outlook caches after refresh."""
+    clear_all_caches()
+    train_and_forecast_crop.cache_clear()
+    get_mandi_intelligence.cache_clear()
+    try:
+        from engines.ml_inference import _load_market_outlook
+
+        _load_market_outlook.cache_clear()
+    except Exception:
+        pass
 
 
 def _build_feature_frame(df: pd.DataFrame) -> pd.DataFrame:
@@ -121,6 +166,10 @@ def train_and_forecast_crop(crop: str, horizon_days: int = 7) -> Dict[str, Any]:
         (str(r.get("arrival_date", "")) for r in live_recs if r.get("arrival_date")),
         default="2026-12-09",
     )
+    live_provenance = str(live.get("provenance") or ("OBSERVED_CEDA_ARCHIVE" if not anchor_price else "UNAVAILABLE"))
+    live_meta = live.get("meta") if isinstance(live.get("meta"), dict) else {}
+    fetched_at = str(live_meta.get("fetched_at") or "")
+    anchor_fresh = _compute_date_freshness(latest_live_date if anchor_price else None)
 
     if df.empty or len(df) < 120:
         return {
@@ -195,8 +244,12 @@ def train_and_forecast_crop(crop: str, horizon_days: int = 7) -> Dict[str, Any]:
         "training_source": f"ceda_{crop_key}_maharashtra_state_2019_2025.csv",
         "training_observations": int(len(df)),
         "training_date_range": [df["date"].iloc[0].strftime("%Y-%m-%d"), last_ceda_date],
-        "anchor_source": "LIVE_API_FETCHED_2026_12_10" if anchor_price else "OBSERVED_CEDA_ARCHIVE",
+        "anchor_source": live_provenance if anchor_price else "OBSERVED_CEDA_ARCHIVE",
         "anchor_date": latest_live_date if anchor_price else last_ceda_date,
+        "anchor_fetched_at": fetched_at or None,
+        "anchor_age_days": anchor_fresh["age_days"],
+        "anchor_is_stale": anchor_fresh["is_stale"] if anchor_price else True,
+        "anchor_freshness_status": anchor_fresh["freshness_status"] if anchor_price else "STALE_ARCHIVE",
         "anchor_median_price_inr_q": round(anchor_price, 1) if anchor_price else round(last_ceda_price, 1),
         "mean_calibration_mae_inr_q": round(float(np.mean(maes)), 2),
         "mean_calibration_rmse_inr_q": round(float(np.mean(rmses)), 2),
@@ -278,24 +331,33 @@ def get_mandi_intelligence(crop: str = "tomato") -> Dict[str, Any]:
             )
 
     # 2) Live market comparisons (group by market, take most recent arrival_date)
+    live_provenance = str(live.get("provenance") or "UNAVAILABLE")
+    live_source_url = str(live.get("source") or "local_snapshot")
+    live_meta = live.get("meta") if isinstance(live.get("meta"), dict) else {}
+    fetched_at = str(live_meta.get("fetched_at") or "")
     by_market: Dict[str, Dict[str, Any]] = {}
     for rec in live_recs:
         mkt = str(rec.get("market") or "").strip()
         if not mkt:
             continue
         dt_str = str(rec.get("arrival_date") or "")
+        fresh_info = _compute_date_freshness(dt_str)
+        norm_dt = fresh_info["arrival_date"] if fresh_info["arrival_date"] != "UNKNOWN" else dt_str
         prev = by_market.get(mkt)
-        if prev is None or dt_str >= prev["arrival_date"]:
+        if prev is None or norm_dt >= prev["arrival_date"]:
             by_market[mkt] = {
                 "market": mkt,
                 "district": str(rec.get("district") or ""),
-                "variety": str(rec.get("variety") or "Local"),
-                "arrival_date": dt_str,
+                "variety": str(rec.get("variety") or "Unrecorded"),
+                "arrival_date": norm_dt,
+                "age_days": fresh_info["age_days"],
+                "is_stale": fresh_info["is_stale"],
+                "freshness_status": fresh_info["freshness_status"],
                 "min_price_inr_q": float(rec.get("min_price") or 0),
                 "max_price_inr_q": float(rec.get("max_price") or 0),
                 "modal_price_inr_q": float(rec.get("modal_price") or 0),
-                "data_type": "OBSERVED_RECENT",
-                "provenance": "LIVE_API_FETCHED_2026_12_10",
+                "data_type": "OBSERVED_RECENT" if not fresh_info["is_stale"] else "STALE_SNAPSHOT",
+                "provenance": live_provenance,
             }
     market_comparisons = sorted(
         by_market.values(),
@@ -308,6 +370,9 @@ def get_mandi_intelligence(crop: str = "tomato") -> Dict[str, Any]:
     corridor_markets = [
         m for m in market_comparisons if m["district"].lower() in corridor_districts
     ]
+
+    latest_mkt_date = max((m["arrival_date"] for m in market_comparisons if m.get("arrival_date")), default=None)
+    overall_fresh = _compute_date_freshness(latest_mkt_date or forecast.get("anchor_date"))
 
     # 3) OGD Sept 2026 snapshot summary
     ogd_mh_recs = ogd_mh.get("records") if isinstance(ogd_mh, dict) else (ogd_mh if isinstance(ogd_mh, list) else [])
@@ -335,6 +400,28 @@ def get_mandi_intelligence(crop: str = "tomato") -> Dict[str, Any]:
             "ogd_snapshot_mh_count": len(ogd_mh_recs) if isinstance(ogd_mh_recs, list) else 0,
             "ogd_snapshot_national_count": len(ogd_nat_recs) if isinstance(ogd_nat_recs, list) else 0,
             "ogd_snapshot_date": "2026-09-03",
+            "latest_arrival_date": overall_fresh["arrival_date"],
+            "is_stale": overall_fresh["is_stale"],
+            "freshness_status": overall_fresh["freshness_status"],
+        },
+        "data_freshness": {
+            "latest_arrival_date": overall_fresh["arrival_date"],
+            "fetched_at": fetched_at or None,
+            "age_days": overall_fresh["age_days"],
+            "is_stale": overall_fresh["is_stale"],
+            "freshness_status": overall_fresh["freshness_status"],
+            "source": live_source_url,
+            "provenance_code": live_provenance,
+            "warning": (
+                f"Observed market snapshot from {overall_fresh['arrival_date']} "
+                f"({overall_fresh['age_days']}d old — stale historical snapshot, not live today)."
+                if overall_fresh["is_stale"] and overall_fresh["age_days"] is not None
+                else (
+                    "Market arrival timestamp unavailable — treat as unverified snapshot."
+                    if overall_fresh["is_stale"]
+                    else None
+                )
+            ),
         },
         "forecast_7d": forecast,
         "market_comparisons": market_comparisons[:25],
@@ -348,7 +435,7 @@ def get_mandi_intelligence(crop: str = "tomato") -> Dict[str, Any]:
         "seasonality_config_source": seasonality_cfg.get("source", "mandi_arrival_seasonality.json"),
         "provenance": {
             "historical_series": "OBSERVED_CEDA_ARCHIVE (2019-2025)",
-            "recent_market_spreads": "LIVE_API_FETCHED_2026_12_10 (mandi-api.onrender.com)",
+            "recent_market_spreads": f"{live_provenance} ({live_source_url})",
             "gov_snapshot": "OBSERVED_GOV_SNAPSHOT_2026_09_03 (data.gov.in)",
             "short_term_forecast": "CQR_MODEL_TRAINED_ON_OBSERVED_CEDA",
         },
