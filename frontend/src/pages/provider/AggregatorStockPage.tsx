@@ -8,7 +8,6 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  MetricStrip,
   Modal,
   ModalCloseButton,
   PageHeader,
@@ -210,8 +209,11 @@ export const AggregatorStockPage: React.FC = () => {
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      {/* Pipeline Navigation Strip */}
-      <div className="grid grid-cols-1 divide-y divide-border/60 rounded-lg border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
+      <nav
+        aria-label="FPO workflow stages"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      >
         <Link
           to="/agg/listings"
           className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
@@ -220,13 +222,13 @@ export const AggregatorStockPage: React.FC = () => {
             <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
             <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
           </div>
-          <span className="text-xs font-semibold text-moss">← Back</span>
+          <span className="text-xs font-bold text-moss">← Back</span>
         </Link>
-        <div className="flex items-center justify-between bg-moss-tint/50 px-4 py-3.5">
+        <div className="flex items-center justify-between bg-moss-tint/55 px-4 py-3.5">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss">2. Collected Stock</div>
-            <div className="mt-0.5 text-sm font-bold text-ink tabular-nums">
-              {activeStock.length} active ({activeStockQ.toFixed(1)} q) · {soldStock.length} sold ({soldStockQ.toFixed(1)} q)
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">2. Collected Stock</div>
+            <div className="mt-0.5 font-mono text-sm font-extrabold text-ink tabular-nums">
+              Ready {activeStockQ.toFixed(1)}q ({activeStock.length}) · Sold {soldStockQ.toFixed(1)}q ({soldStock.length})
             </div>
           </div>
           <StatusBadge tone="success" label="Active" dot={false} />
@@ -239,35 +241,9 @@ export const AggregatorStockPage: React.FC = () => {
             <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
             <div className="mt-0.5 text-sm font-semibold text-ink">Pool loads &amp; settle buyers</div>
           </div>
-          <span className="text-xs font-semibold text-moss">Open →</span>
+          <span className="text-xs font-bold text-moss">Open →</span>
         </Link>
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <MetricStrip
-          className="flex-1"
-          columns={3}
-          items={[
-            {
-              label: 'Ready to Sell',
-              value: `${activeStockQ.toFixed(1)} q`,
-              sublabel: `${activeStock.length} unsold collected batch(es)`,
-              tone: activeStock.length > 0 ? 'moss' : 'default',
-            },
-            {
-              label: 'Sold / Dispatched',
-              value: `${soldStockQ.toFixed(1)} q`,
-              sublabel: `${soldStock.length} closed sale(s)`,
-            },
-            {
-              label: 'Tracked Mandi Benchmarks',
-              value: Object.keys(mandiPrices).length,
-              sublabel: 'Live / latest corridor references',
-              provenance: 'LIVE_OBSERVED',
-            },
-          ]}
-        />
-      </div>
+      </nav>
 
       {stockItems.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">

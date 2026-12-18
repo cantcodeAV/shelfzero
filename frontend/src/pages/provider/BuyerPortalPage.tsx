@@ -10,7 +10,6 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  MetricStrip,
   Modal,
   ModalCloseButton,
   PageHeader,
@@ -287,35 +286,35 @@ export const BuyerPortalPage: React.FC = () => {
         />
       )}
 
-      {/* Light Precision Procurement Overview Strip */}
-      <MetricStrip
-        columns={4}
-        items={[
-          {
-            label: 'Pooled Supply Lots',
-            value: availableConsignments.length,
-            sublabel: `${availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)} q ready to bid`,
-            tone: 'moss',
-          },
-          {
-            label: 'Open Requirements',
-            value: demands.filter((d) => d.status === 'OPEN').length,
-            sublabel: 'Direct contract specs',
-          },
-          {
-            label: 'Active Orders',
-            value: openOrders.length,
-            sublabel: 'Pending acceptance / delivery',
-            tone: openOrders.length > 0 ? 'ochre' : 'default',
-          },
-          {
-            label: 'Confirmed Receipts',
-            value: completedOrders.length,
-            sublabel: 'Completed settlements linked',
-            tone: 'moss',
-          },
-        ]}
-      />
+      {/* Hairline Commercial Procurement Telemetry Bar */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-4 py-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Supply Lots</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">{availableConsignments.length}</div>
+          <div className="text-[11px] text-ink-muted">
+            {availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)} q ready to bid
+          </div>
+        </div>
+        <div className="px-4 py-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Open Requirements</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">
+            {demands.filter((d) => d.status === 'OPEN').length}
+          </div>
+          <div className="text-[11px] text-ink-muted">Direct contract specs</div>
+        </div>
+        <div className="px-4 py-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Orders</div>
+          <div className={`mt-0.5 font-mono text-xl font-bold tabular-nums ${openOrders.length > 0 ? 'text-ochre' : 'text-ink'}`}>
+            {openOrders.length}
+          </div>
+          <div className="text-[11px] text-ink-muted">Pending acceptance / delivery</div>
+        </div>
+        <div className="px-4 py-3.5">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Confirmed Receipts</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">{completedOrders.length}</div>
+          <div className="text-[11px] text-ink-muted">Completed settlements linked</div>
+        </div>
+      </div>
 
       <Tabs
         variant="underline"
@@ -571,8 +570,8 @@ export const BuyerPortalPage: React.FC = () => {
           )}
         </section>
 
-        {/* Right 5 Cols: Demand Spec Sheet & Posted Specs */}
-        <aside className="space-y-5 lg:col-span-5">
+        {/* Right 5 Cols: Sticky Demand Spec Sheet & Posted Specs */}
+        <aside className="space-y-5 lg:sticky lg:top-20 lg:col-span-5">
           <Card
             title="Post Produce Requirement"
             subtitle="Direct commercial buyer demand (separate from open APMC mandi arrivals)."

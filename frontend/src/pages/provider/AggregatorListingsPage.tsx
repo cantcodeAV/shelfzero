@@ -8,7 +8,6 @@ import {
   EmptyState,
   ErrorState,
   Input,
-  MetricStrip,
   PageHeader,
   Select,
   SkeletonCard,
@@ -135,43 +134,61 @@ export const AggregatorListingsPage: React.FC = () => {
 
       {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
-      <MetricStrip
-        columns={4}
-        items={[
-          {
-            label: 'Pending Requests',
-            value: listings.filter((l) => l.status === 'LISTED').length,
-            sublabel: 'Awaiting pickup confirmation',
-            tone: listings.some((l) => l.status === 'LISTED') ? 'ochre' : 'default',
-          },
-          {
-            label: 'Scheduled Pickup',
-            value: `${listings
-              .filter((l) => l.status === 'ACCEPTED')
-              .reduce((s, l) => s + Number(l.quantity_q || 0), 0)
-              .toFixed(1)} q`,
-            sublabel: `${listings.filter((l) => l.status === 'ACCEPTED').length} accepted batches`,
-            tone: 'info',
-          },
-          {
-            label: 'In FPO Stock',
-            value: `${listings
-              .filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK')
-              .reduce((s, l) => s + Number(l.collected_quantity_q ?? l.quantity_q ?? 0), 0)
-              .toFixed(1)} q`,
-            sublabel: `${listings.filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK').length} collected lots`,
-            tone: 'moss',
-          },
-          {
-            label: 'Sold / Settled',
-            value: listings.filter((l) => l.status === 'SOLD').length,
-            sublabel: 'Closed farmer listings',
-          },
-        ]}
-      />
+      {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
+      <nav
+        aria-label="FPO workflow stages"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      >
+        <div className="flex items-center justify-between bg-moss-tint/55 px-4 py-3.5">
+          <div>
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
+              1. Intake Requests
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-extrabold text-ink tabular-nums">
+              {listings.filter((l) => l.status === 'LISTED').length} pending ·{' '}
+              {listings.filter((l) => l.status === 'ACCEPTED').length} pickup
+            </div>
+          </div>
+          <StatusBadge tone="success" label="Active" dot={false} />
+        </div>
 
-      {/* Asymmetric FPO Intake & Consolidation Flow (8/4 Split) */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <Link
+          to="/agg/stock"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+        >
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              2. Collected Stock
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+              {listings
+                .filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK')
+                .reduce((s, l) => s + Number(l.collected_quantity_q ?? l.quantity_q ?? 0), 0)
+                .toFixed(1)}{' '}
+              q in warehouse
+            </div>
+          </div>
+          <span className="text-xs font-bold text-moss">Open →</span>
+        </Link>
+
+        <Link
+          to="/aggregator"
+          className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
+        >
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              3. Consignments &amp; Payouts
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+              {listings.filter((l) => l.status === 'SOLD').length} settled · Pool &amp; sell
+            </div>
+          </div>
+          <span className="text-xs font-bold text-moss">Open →</span>
+        </Link>
+      </nav>
+
+      {/* Asymmetric FPO Intake Workbench (8/4 Split) */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-4 lg:col-span-8">
           {/* Underline Filter Tabs */}
           <Tabs
@@ -309,69 +326,19 @@ export const AggregatorListingsPage: React.FC = () => {
           )}
         </div>
 
-        {/* Sticky Right FPO Pipeline Flow Rail */}
-        <aside className="space-y-4 lg:col-span-4">
-          <div className="rounded-[20px] bg-gradient-to-br from-[#0E3A22] to-[#165332] p-5 text-white shadow-sm">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-200/80">
-              Consolidation Pipeline
-            </div>
-            <h3 className="mt-1 font-heading text-xl font-bold">
+        {/* Sticky Right FPO Intake Mix & Benchmark Rail */}
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+          <div className="rounded-[18px] bg-wash p-5 ring-1 ring-inset ring-moss/15">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
               {activeAggObj ? activeAggObj.name : activeAggId}
-            </h3>
-            <p className="mt-0.5 text-xs text-emerald-100/85">
-              Track village intake &rarr; graded stock &rarr; buyer consignments without losing farmer provenance.
-            </p>
-
-            <div className="mt-4 space-y-2.5">
-              <div className="flex items-center justify-between rounded-[12px] bg-white/10 px-3.5 py-2.5 backdrop-blur-sm">
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
-                    1. Incoming Listings
-                  </div>
-                  <div className="font-mono text-sm font-bold">
-                    {listings.filter((l) => l.status === 'LISTED').length} pending ·{' '}
-                    {listings.filter((l) => l.status === 'ACCEPTED').length} pickup
-                  </div>
-                </div>
-                <StatusBadge tone="success" label="Active" dot={false} />
-              </div>
-
-              <Link
-                to="/agg/stock"
-                className="flex items-center justify-between rounded-[12px] bg-white/10 px-3.5 py-2.5 transition-colors hover:bg-white/20"
-              >
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
-                    2. Collected Stock
-                  </div>
-                  <div className="font-mono text-sm font-bold">
-                    {listings.filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK' || l.status === 'SOLD').length}{' '}
-                    handled batches
-                  </div>
-                </div>
-                <span className="text-xs font-bold text-amber-300">Open →</span>
-              </Link>
-
-              <Link
-                to="/aggregator"
-                className="flex items-center justify-between rounded-[12px] bg-white/10 px-3.5 py-2.5 transition-colors hover:bg-white/20"
-              >
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200">
-                    3. Consignments &amp; Payouts
-                  </div>
-                  <div className="text-xs text-emerald-50">Pool loads &amp; settle farmers</div>
-                </div>
-                <span className="text-xs font-bold text-amber-300">Open →</span>
-              </Link>
             </div>
-          </div>
-
-          <div className="rounded-[18px] bg-wash p-5">
-            <div className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+            <div className="mt-1 font-heading text-base font-bold text-ink">
               Intake Volume by Crop
             </div>
-            <div className="mt-3 space-y-2.5">
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Accept farmer batches and inspect live collected weights per crop.
+            </p>
+            <div className="mt-4 space-y-2.5">
               {(['tomato', 'onion', 'potato'] as const).map((c) => {
                 const sumQ = listings
                   .filter((l) => l.crop === c && l.status !== 'REJECTED')

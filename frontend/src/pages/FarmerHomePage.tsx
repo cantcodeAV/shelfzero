@@ -567,7 +567,14 @@ export const FarmerHomePage: React.FC = () => {
     const ratio = q > 0 ? Math.max(0, Math.min(1, openQtyOf(lot) / q)) : 1;
     return Math.round(Number(lot.shelfzero_net_inr || 0) * ratio);
   };
-  const sortedBatches = [...realBatches].sort((a, b) => b.harvest_ts.localeCompare(a.harvest_ts));
+  const riskOrder: Record<string, number> = { RED: 0, AMBER: 1, GREEN: 2 };
+  const sortedBatches = [...realBatches].sort((a, b) => {
+    const rDiff = (riskOrder[a.risk_status] ?? 9) - (riskOrder[b.risk_status] ?? 9);
+    if (rDiff !== 0) return rDiff;
+    const hDiff = Number(a.effective_rsl_hours ?? 999) - Number(b.effective_rsl_hours ?? 999);
+    if (Math.abs(hDiff) > 0.1) return hDiff;
+    return b.harvest_ts.localeCompare(a.harvest_ts);
+  });
   const activeBatches = sortedBatches.filter((b) => openQtyOf(b) > 0.05);
   const completedBatches = sortedBatches.filter((b) => openQtyOf(b) <= 0.05);
   const batchesForDisplay = activeBatches.length > 0 ? activeBatches : [];
@@ -671,18 +678,19 @@ export const FarmerHomePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/passport')}
-                    className="rounded-[12px] border border-white/15 bg-white/10 px-3.5 py-2 text-left transition-colors hover:bg-white/15"
+                    className="group text-left transition-opacity hover:opacity-90"
                   >
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/85">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
                       {language === 'mr' ? 'पेमेंट्स' : language === 'hi' ? 'भुगतान स्थिति' : 'Settlements'}
                     </div>
-                    <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-white">
+                    <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-white sm:text-lg">
                       {language === 'mr' ? 'जमा' : language === 'hi' ? 'प्राप्त' : 'Paid'} ₹{fmtDigits(Math.round(paidPayoutInr).toLocaleString('en-IN'), language)}
                       {pendingPayoutInr > 0 && (
                         <span className="ml-2 text-amber-300">
                           · {language === 'mr' ? 'बाकी' : language === 'hi' ? 'बाकी' : 'Due'} ₹{fmtDigits(Math.round(pendingPayoutInr).toLocaleString('en-IN'), language)}
                         </span>
                       )}
+                      <span className="ml-1.5 text-xs text-emerald-200 group-hover:translate-x-0.5">→</span>
                     </div>
                   </button>
                 )}
@@ -750,88 +758,9 @@ export const FarmerHomePage: React.FC = () => {
         />
       )}
 
-      {/* B. PRIORITY CROP GUIDANCE RIBBON */}
-      {adviceLot && (() => {
-        const isRed = adviceLot.risk_status === 'RED';
-        const isGreen = adviceLot.risk_status === 'GREEN';
-        const recAct = adviceReport?.recommended_action?.action ?? adviceLot.recommended_action?.action ?? 'SELL_NOW';
-        const plainFarmerReason =
-          isGreen && pricesRising
-            ? t.adviceReasonWait
-            : recAct === 'STORE_THEN_SELL'
-              ? language === 'mr'
-                ? 'थंड गोदामात काही वेळ साठवणूक करा — बाजारभाव चांगला मिळू शकतो.'
-                : language === 'hi'
-                  ? 'ठंडे गोदाम में कुछ समय रखें — आगे बेहतर भाव मिल सकता है।'
-                  : 'Keep cool in nearby storage briefly to preserve freshness and fetch a better price.'
-              : isRed
-                ? language === 'mr'
-                  ? 'ही बॅच सर्वात आधी विका किंवा थंड गोदामात हलवा — गरमीमुळे नुकसान होऊ शकते.'
-                  : language === 'hi'
-                    ? 'यह बैच सबसे पहले बेचें या कोल्ड स्टोरेज में रखें — गर्मी से नुकसान हो सकता है।'
-                    : 'Your tomatoes are getting less fresh — sell this batch first or cool today.'
-                : language === 'mr'
-                  ? `विक्रीसाठी चांगली वेळ आहे (अंदाजे ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)}).`
-                  : language === 'hi'
-                    ? `बिक्री का अच्छा समय है (अनुमानित ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)})।`
-                    : `Good condition to sell or schedule pickup (est. ₹${openEstNetInr(adviceLot).toLocaleString('en-IN')}).`;
-
-        return (
-          <section
-            className={`flex flex-col gap-3 rounded-[18px] px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
-              isRed ? 'border border-brick/35 bg-brick-tint/70' : 'bg-wash'
-            }`}
-          >
-            <div className="flex min-w-0 items-start gap-3 sm:flex-1">
-              <span
-                className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  isRed ? 'bg-brick text-white' : 'bg-moss text-on-moss'
-                }`}
-              >
-                <Icon name={isRed ? 'alert' : 'sprout'} className="h-4 w-4" />
-              </span>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                  <span>{t.assistantTitle}</span>
-                  <span>·</span>
-                  <span className="text-ink">
-                    {cropName(adviceLot.crop, language)} · {fmtDigits(openQtyOf(adviceLot), language)} {t.quintalsUnit}
-                  </span>
-                </div>
-                <p className="mt-0.5 text-sm font-bold leading-snug text-ink sm:text-base">{plainFarmerReason}</p>
-              </div>
-            </div>
-
-            <div className="flex shrink-0 flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  isRed
-                    ? void openRescueModalForLot(adviceLot.lot_id)
-                    : navigate(`/decisions?lot=${encodeURIComponent(adviceLot.lot_id)}`)
-                }
-                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] px-4 text-sm font-bold text-white shadow-xs transition-colors ${
-                  isRed ? 'bg-brick hover:bg-brick/90' : 'bg-moss text-on-moss hover:bg-moss-dark'
-                }`}
-              >
-                <Icon name="store" className="h-4 w-4" />
-                <span>{isRed ? t.sellNowBtn : t.cardFindBuyers}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => navigate(`/storage?lot=${encodeURIComponent(adviceLot.lot_id)}`)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:border-moss"
-              >
-                <span>{t.cardFindStorage}</span>
-              </button>
-            </div>
-          </section>
-        );
-      })()}
-
-      {/* 3. FULL-WIDTH VISUAL CROP STORY CANVAS */}
-      <div className="space-y-6">
-        <div className="space-y-6">
+      {/* 3. 8/4 MORNING FARM WORKBENCH (Left: Priority Spotlight + Open Roster | Right: Voice Helper & Activity Rail) */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-8">
           {/* Focused Guided Harvest Modal (opens cleanly on demand) */}
           <Modal
             open={harvestModalOpen}
@@ -1337,140 +1266,246 @@ export const FarmerHomePage: React.FC = () => {
                 }
               />
             ) : (
-              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                {visibleBatches.map((lot) => {
-                  const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
-                  const statusText =
-                    lot.risk_status === 'RED'
+              <div className="space-y-4">
+                {/* #1 Priority Spotlight Card */}
+                {(() => {
+                  const spotlightLot = adviceLot ?? visibleBatches[0];
+                  if (!spotlightLot) return null;
+                  const isRed = spotlightLot.risk_status === 'RED';
+                  const isAmber = spotlightLot.risk_status === 'AMBER';
+                  const baseRsl = BASE_RSL_BY_CROP[spotlightLot.crop] ?? 72;
+                  const invRec = invLotsMap[spotlightLot.lot_id];
+                  const qtyLabel =
+                    invRec && Math.abs(invRec.available_qty_q - spotlightLot.quantity_q) > 0.05
+                      ? `${fmtDigits(invRec.available_qty_q, language)}/${fmtDigits(spotlightLot.quantity_q, language)} ${t.quintalsUnit}`
+                      : `${fmtDigits(spotlightLot.quantity_q, language)} ${t.quintalsUnit}`;
+                  const spotlightHeadline = isRed
+                    ? language === 'mr'
+                      ? 'तातडीचे प्राधान्य — सर्वात आधी विका किंवा थंड गोदामात हलवा'
+                      : language === 'hi'
+                        ? 'तुरंत प्राथमिकता — सबसे पहले बेचें या कोल्ड स्टोरेज भेजें'
+                        : 'Priority #1 — Act first to avoid heat loss'
+                    : isAmber
                       ? language === 'mr'
-                        ? 'लवकर विका'
+                        ? 'ताजेपणा कमी होत आहे — लवकर विक्री किंवा साठवणूक करा'
                         : language === 'hi'
-                          ? 'जल्द बेचें'
-                          : 'Sell this crop first'
-                      : lot.risk_status === 'AMBER'
-                        ? language === 'mr'
-                          ? 'ताजेपणा कमी होत आहे'
-                          : language === 'hi'
-                            ? 'ताज़गी कम हो रही है'
-                            : 'Getting less fresh'
-                        : language === 'mr'
-                          ? 'ताजे आणि सुरक्षित'
-                          : language === 'hi'
-                            ? 'ताज़ा और सुरक्षित'
-                            : 'Fresh & Safe';
-                  const statusIcon =
-                    lot.risk_status === 'RED' ? 'alert' : lot.risk_status === 'AMBER' ? 'info' : 'check';
-                  const badgeCls =
-                    lot.risk_status === 'RED'
-                      ? 'bg-brick-tint text-brick'
-                      : lot.risk_status === 'AMBER'
-                        ? 'bg-ochre-tint text-ochre'
-                        : 'bg-moss-tint text-moss-dark';
-                  const isSelectedCard = adviceLot?.lot_id === lot.lot_id;
+                          ? 'ताज़गी घट रही है — जल्द बिक्री या भंडारण चुनें'
+                          : 'Priority #1 — Plan sale or cool storage soon'
+                      : language === 'mr'
+                        ? 'ताजे आणि सुरक्षित — आजचे भाव तपासा'
+                        : language === 'hi'
+                          ? 'ताज़ा और सुरक्षित — आज के मंडी भाव देखें'
+                          : 'Fresh & Safe — Compare buyers or hold cool';
 
                   return (
                     <article
-                      key={lot.lot_id}
-                      className={`sz-spotlight-lift flex flex-col justify-between overflow-hidden rounded-[20px] bg-surface shadow-sm ring-1 ${
-                        isSelectedCard ? 'ring-2 ring-moss' : 'ring-border/75'
+                      className={`overflow-hidden rounded-[20px] bg-surface shadow-sm ring-1 ${
+                        isRed ? 'ring-brick/50' : isAmber ? 'ring-ochre/45' : 'ring-moss/35'
                       }`}
                     >
-                      <div>
-                        <div className="relative h-44 w-full overflow-hidden bg-wash">
-                          <CropVisual crop={lot.crop} size="lg" className="h-44 w-full rounded-none ring-0" />
-                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/25 to-transparent" />
+                      <div className="grid grid-cols-1 sm:grid-cols-12">
+                        <div className="relative min-h-[170px] overflow-hidden bg-wash sm:col-span-4">
+                          <CropVisual crop={spotlightLot.crop} size="lg" className="h-full min-h-[170px] w-full rounded-none ring-0" />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
                           <span
-                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-xs ${badgeCls}`}
+                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-xs ${
+                              isRed ? 'bg-brick text-white' : isAmber ? 'bg-ochre text-white' : 'bg-moss text-white'
+                            }`}
                           >
-                            <Icon name={statusIcon} className="h-3.5 w-3.5 shrink-0" />
-                            <span>{statusText}</span>
+                            <Icon name={isRed ? 'alert' : isAmber ? 'info' : 'check'} className="h-3 w-3" />
+                            <span>
+                              {isRed
+                                ? language === 'mr' ? 'लवकर विका' : language === 'hi' ? 'जल्द बेचें' : 'Urgent FEFO'
+                                : isAmber
+                                  ? language === 'mr' ? 'लक्ष द्या' : language === 'hi' ? 'ध्यान दें' : 'Watch'
+                                  : language === 'mr' ? 'ताजे' : language === 'hi' ? 'ताज़ा' : 'Fresh'}
+                            </span>
                           </span>
-                          <span className="absolute right-3 top-3 rounded-full bg-surface/95 px-3 py-1 font-mono text-xs font-bold text-ink shadow-xs backdrop-blur-sm">
-                            {(() => {
-                              const invRec = invLotsMap[lot.lot_id];
-                              if (invRec && Math.abs(invRec.available_qty_q - lot.quantity_q) > 0.05) {
-                                return `${fmtDigits(invRec.available_qty_q, language)}/${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`;
-                              }
-                              return `${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`;
-                            })()}
-                          </span>
-                          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between text-white">
-                            <div>
-                              <h3 className="font-heading text-xl font-extrabold leading-tight drop-shadow-sm">
-                                {cropName(lot.crop, language)}
-                              </h3>
-                              <p className="mt-0.5 text-xs font-medium text-white/90">
-                                {lot.village || lot.location?.node_id || 'Corridor'} ·{' '}
-                                {fmtDigits(lot.temp_c.toFixed(1), language)}°C
-                              </p>
-                            </div>
-                            <span className="rounded-[6px] bg-black/40 px-2 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-sm">
-                              {lot.lot_id}
+                          <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between text-white">
+                            <span className="font-mono text-xs font-bold">{spotlightLot.lot_id}</span>
+                            <span className="rounded-full bg-black/45 px-2.5 py-0.5 font-mono text-xs font-bold backdrop-blur-sm">
+                              {qtyLabel}
                             </span>
                           </div>
                         </div>
 
-                        <div className="flex items-center justify-between gap-4 p-4">
-                          <div className="flex items-center gap-3">
-                            <FreshnessGauge
-                              hoursLeft={lot.effective_rsl_hours}
-                              baseHours={baseRsl}
-                              riskStatus={lot.risk_status}
-                              size={56}
-                              label={`${Math.round(lot.effective_rsl_hours)} ${t.hrsLeft}`}
-                            />
+                        <div className="flex flex-col justify-between p-4 sm:col-span-8 sm:p-5">
+                          <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                                {t.colFreshness}
+                              <div className={`text-[11px] font-bold uppercase tracking-wider ${isRed ? 'text-brick' : 'text-moss-dark'}`}>
+                                {spotlightHeadline}
                               </div>
-                              <div className="mt-0.5 text-sm font-bold text-ink">
-                                {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft}
+                              <h3 className="mt-1 font-heading text-xl font-extrabold text-ink sm:text-2xl">
+                                {cropName(spotlightLot.crop, language)} · {qtyLabel}
+                              </h3>
+                              <p className="mt-0.5 text-xs text-ink-muted">
+                                {spotlightLot.village || spotlightLot.location?.node_id || 'Corridor'} ·{' '}
+                                {fmtDigits(spotlightLot.temp_c.toFixed(1), language)}°C
+                              </p>
+                            </div>
+
+                            <div className="flex items-center gap-3">
+                              <FreshnessGauge
+                                hoursLeft={spotlightLot.effective_rsl_hours}
+                                baseHours={baseRsl}
+                                riskStatus={spotlightLot.risk_status}
+                                size={54}
+                                label={`${Math.round(spotlightLot.effective_rsl_hours)} ${t.hrsLeft}`}
+                              />
+                              <div className="text-right tabular-nums">
+                                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                                  {t.colEstValue}
+                                </div>
+                                <div className="font-mono text-xl font-extrabold text-moss">
+                                  ₹{fmtDigits(openEstNetInr(spotlightLot).toLocaleString('en-IN'), language)}
+                                </div>
                               </div>
                             </div>
                           </div>
 
-                          <div className="text-right tabular-nums">
-                            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                              {t.colEstValue}
-                            </div>
-                            <div className="mt-0.5 font-mono text-xl font-bold text-moss">
-                              ₹{fmtDigits(openEstNetInr(lot).toLocaleString('en-IN'), language)}
-                            </div>
+                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                isRed
+                                  ? void openRescueModalForLot(spotlightLot.lot_id)
+                                  : navigate(`/decisions?lot=${encodeURIComponent(spotlightLot.lot_id)}`)
+                              }
+                              className={`inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[10px] px-4 text-sm font-bold text-white shadow-xs transition-colors ${
+                                isRed ? 'bg-brick hover:bg-brick/90' : 'bg-moss hover:bg-moss-dark'
+                              }`}
+                            >
+                              <span>{isRed ? t.sellNowBtn : t.cardFindBuyers}</span>
+                              <span>→</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/storage?lot=${encodeURIComponent(spotlightLot.lot_id)}`)}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink hover:border-moss"
+                            >
+                              {t.cardFindStorage}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/passport/${encodeURIComponent(spotlightLot.lot_id)}`)}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted hover:bg-wash hover:text-moss"
+                            >
+                              {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
+                            </button>
                           </div>
                         </div>
                       </div>
-
-                      <div className="flex flex-wrap items-center justify-between gap-2 bg-wash/60 px-4 py-3">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/decisions?lot=${encodeURIComponent(lot.lot_id)}`)}
-                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-moss px-4 text-sm font-bold text-on-moss transition-colors hover:bg-moss-dark"
-                        >
-                          <span>{lot.risk_status === 'RED' ? t.sellNowBtn : t.cardFindBuyers}</span>
-                          <span>→</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
-                        >
-                          {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedAdviceLotId(lot.lot_id);
-                            setSelectedLotId(lot.lot_id);
-                            setAssistantDrawerOpen(true);
-                          }}
-                          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
-                        >
-                          {t.viewBtn}
-                        </button>
-                      </div>
                     </article>
                   );
-                })}
+                })()}
+
+                {/* Remaining Open Batches as Compact Clean Hairline Roster */}
+                {(() => {
+                  const spotlightId = (adviceLot ?? visibleBatches[0])?.lot_id;
+                  const restBatches = visibleBatches.filter((l) => l.lot_id !== spotlightId);
+                  if (restBatches.length === 0) return null;
+                  return (
+                    <div className="divide-y divide-border/70 overflow-hidden rounded-[18px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+                      {restBatches.map((lot) => {
+                        const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
+                        const statusText =
+                          lot.risk_status === 'RED'
+                            ? language === 'mr' ? 'लवकर विका' : language === 'hi' ? 'जल्द बेचें' : 'Sell first'
+                            : lot.risk_status === 'AMBER'
+                              ? language === 'mr' ? 'लक्ष द्या' : language === 'hi' ? 'ध्यान दें' : 'Getting less fresh'
+                              : language === 'mr' ? 'ताजे व सुरक्षित' : language === 'hi' ? 'ताज़ा व सुरक्षित' : 'Fresh & Safe';
+                        const badgeCls =
+                          lot.risk_status === 'RED'
+                            ? 'bg-brick-tint text-brick'
+                            : lot.risk_status === 'AMBER'
+                              ? 'bg-ochre-tint text-ochre'
+                              : 'bg-moss-tint text-moss-dark';
+                        const invRec = invLotsMap[lot.lot_id];
+                        const qtyStr =
+                          invRec && Math.abs(invRec.available_qty_q - lot.quantity_q) > 0.05
+                            ? `${fmtDigits(invRec.available_qty_q, language)}/${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`
+                            : `${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`;
+
+                        return (
+                          <div
+                            key={lot.lot_id}
+                            className="flex flex-col gap-3 px-4 py-3.5 transition-colors hover:bg-bg/45 sm:flex-row sm:items-center sm:justify-between"
+                          >
+                            <div className="flex min-w-0 items-center gap-3.5">
+                              <CropVisual crop={lot.crop} size="sm" className="h-14 w-16 shrink-0 rounded-[12px]" />
+                              <div className="min-w-0">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="font-heading text-base font-bold text-ink">
+                                    {cropName(lot.crop, language)} · {qtyStr}
+                                  </h3>
+                                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${badgeCls}`}>
+                                    {statusText}
+                                  </span>
+                                </div>
+                                <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+                                  <span className="font-mono">{lot.lot_id}</span>
+                                  <span>·</span>
+                                  <span>{lot.village || lot.location?.node_id || 'Corridor'}</span>
+                                  <span>·</span>
+                                  <span>{fmtDigits(lot.temp_c.toFixed(1), language)}°C</span>
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="flex flex-wrap items-center justify-between gap-4 sm:justify-end">
+                              <div className="flex items-center gap-3">
+                                <FreshnessGauge
+                                  hoursLeft={lot.effective_rsl_hours}
+                                  baseHours={baseRsl}
+                                  riskStatus={lot.risk_status}
+                                  size={44}
+                                  label={`${Math.round(lot.effective_rsl_hours)} ${t.hrsLeft}`}
+                                />
+                                <div className="text-right tabular-nums">
+                                  <div className="text-[11px] font-semibold text-ink-muted">
+                                    {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft}
+                                  </div>
+                                  <div className="font-mono text-base font-bold text-moss">
+                                    ₹{fmtDigits(openEstNetInr(lot).toLocaleString('en-IN'), language)}
+                                  </div>
+                                </div>
+                              </div>
+
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/decisions?lot=${encodeURIComponent(lot.lot_id)}`)}
+                                  className="inline-flex min-h-[40px] items-center gap-1 rounded-[10px] bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
+                                >
+                                  <span>{lot.risk_status === 'RED' ? t.sellNowBtn : t.cardFindBuyers}</span>
+                                  <span>→</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
+                                  className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-moss"
+                                >
+                                  {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedAdviceLotId(lot.lot_id);
+                                    setSelectedLotId(lot.lot_id);
+                                    setAssistantDrawerOpen(true);
+                                  }}
+                                  className="inline-flex min-h-[40px] items-center rounded-[10px] px-2 text-xs font-semibold text-ink-muted hover:bg-wash hover:text-moss"
+                                >
+                                  {t.viewBtn}
+                                </button>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })()}
               </div>
             )}
 
@@ -1568,32 +1603,84 @@ export const FarmerHomePage: React.FC = () => {
               )}
             </div>
           )}
+        </div>
 
-          <div className="rounded-[16px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/70">
+        {/* Right Sticky Helper & Quick Activity Rail (4 cols) */}
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+          <div className="rounded-[20px] bg-wash/80 p-4 ring-1 ring-inset ring-moss/15 sm:p-5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">
+                {language === 'mr' ? 'शेतकरी सहाय्यक' : language === 'hi' ? 'किसान सहायक' : 'Farm Helper'}
+              </div>
+              <button
+                type="button"
+                onClick={() => setAssistantDrawerOpen(true)}
+                className="text-xs font-bold text-moss hover:underline"
+              >
+                {t.viewBtn} →
+              </button>
+            </div>
+            <p className="mt-1.5 text-sm font-semibold text-ink">
+              {language === 'mr'
+                ? 'मराठी/हिंदीत बोलून पीक व भाव विचारा किंवा वाहतूक जोडा.'
+                : language === 'hi'
+                  ? 'बोलकर भाव पूछें, या स्टोरेज व ट्रक बुकिंग देखें।'
+                  : 'Ask market questions in English/Marathi/Hindi or launch transport & storage directly.'}
+            </p>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setAssistantDrawerOpen(true)}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[10px] bg-moss px-3 text-xs font-bold text-on-moss hover:bg-moss-dark"
+              >
+                <Icon name="mic" className="h-3.5 w-3.5" />
+                <span>{language === 'mr' ? 'बोलून विचारा' : language === 'hi' ? 'बोलकर पूछें' : 'Ask Voice'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/dispatch')}
+                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-moss"
+              >
+                <Icon name="truck" className="h-3.5 w-3.5 text-moss" />
+                <span>{t.navTransport}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="rounded-[20px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75">
             <button
               type="button"
               onClick={() => setShowActivitySection((v) => !v)}
-              className="flex min-h-[40px] w-full items-center justify-between text-left"
+              className="flex min-h-[36px] w-full items-center justify-between gap-2 text-left"
             >
-              <span className="font-heading text-sm font-bold text-ink">
-                {language === 'mr'
-                  ? 'मागील व्यवहार आणि नोंदी पहा'
-                  : language === 'hi'
-                    ? 'पिछले लेन-देन व रिकॉर्ड देखें'
-                    : 'View Recent Activity & Requests'}
-              </span>
+              <div>
+                <div className="font-heading text-sm font-bold text-ink">
+                  {language === 'mr'
+                    ? 'मागील व्यवहार आणि नोंदी'
+                    : language === 'hi'
+                      ? 'हाल के लेन-देन व रिकॉर्ड'
+                      : 'Recent Activity & Requests'}
+                </div>
+                <div className="text-[11px] text-ink-muted">
+                  {language === 'mr'
+                    ? 'विक्री, साठवणूक व वाहतूक स्थिती पहा'
+                    : language === 'hi'
+                      ? 'बिक्री, भंडारण और वाहन स्थिति देखें'
+                      : 'Tap to inspect listings, storage & payout status'}
+                </div>
+              </div>
               <Icon
                 name="chevron-down"
-                className={`h-4 w-4 text-ink-muted transition-transform ${showActivitySection ? 'rotate-180' : ''}`}
+                className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${showActivitySection ? 'rotate-180' : ''}`}
               />
             </button>
             {showActivitySection && (
-              <div className="mt-3">
+              <div className="mt-3 border-t border-border/60 pt-2">
                 <MyActivity refreshKey={activityRefreshKey} />
               </div>
             )}
           </div>
-        </div>
+        </aside>
 
         {/* D. ON-DEMAND ASSISTANT & VOICE DRAWER (No permanent box cluttering crop cards) */}
         <Drawer

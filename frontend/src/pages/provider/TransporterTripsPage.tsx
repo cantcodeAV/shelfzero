@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AgriRadarMap } from '../../components/map/AgriRadarMap';
-import { Breadcrumbs, Button, Card, CropVisual, EmptyState, ErrorState, Input, MetricStrip, Modal, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, ToastBanner } from '../../components/ui';
+import { Breadcrumbs, Button, Card, CropVisual, EmptyState, ErrorState, Input, Modal, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, ToastBanner } from '../../components/ui';
 
 function formatLocalDatetimeOffset(hoursAhead: number): string {
   const dt = new Date(Date.now() + hoursAhead * 3600_000);
@@ -152,33 +152,37 @@ export const TransporterTripsPage: React.FC = () => {
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      {/* Light Precision Fleet Telemetry Strip */}
-      <MetricStrip
-        columns={4}
-        items={[
-          { label: 'Active Trips', value: trips.length, sublabel: 'Published corridor runs' },
-          {
-            label: 'Free Capacity',
-            value: `${trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q`,
-            sublabel: 'Open space for farmer pooling',
-            tone: 'moss',
-          },
-          {
-            label: 'Fleet Utilized',
-            value: `${trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} / ${trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q`,
-            sublabel: 'Assigned cargo weight',
-          },
-          {
-            label: 'Dispatch Queue',
-            value: (
-              <Link to="/transport/bookings" className="text-base font-bold text-moss underline">
-                Open Booking Requests →
-              </Link>
-            ),
-            sublabel: 'Accept requests & update POD',
-          },
-        ]}
-      />
+      {/* Hairline Fleet Telemetry Bar */}
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">{trips.length}</div>
+          <div className="text-[11px] text-ink-muted">Published corridor runs</div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-moss tabular-nums">
+            {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
+          </div>
+          <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+        </div>
+        <div className="px-4 py-3">
+          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
+          <div className="mt-0.5 font-mono text-xl font-bold text-ink tabular-nums">
+            {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
+            {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
+          </div>
+          <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
+        </div>
+        <div className="flex items-center justify-between px-4 py-3">
+          <div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
+            <Link to="/transport/bookings" className="mt-0.5 inline-block text-sm font-bold text-moss hover:underline">
+              Open Booking Requests →
+            </Link>
+          </div>
+        </div>
+      </div>
 
       {/* Add Trip Modal */}
       <Modal

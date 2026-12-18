@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../components/ui/Icon';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
-import { Breadcrumbs, Button, ConfirmationDialog, CropVisual, MetricStrip, ProvenanceBadge, Select, StatusPill, Tabs, ToastBanner } from '../components/ui';
+import { Breadcrumbs, Button, ConfirmationDialog, CropVisual, ProvenanceBadge, Select, StatusPill, ToastBanner } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import { friendlyDateTime, friendlyPlace, friendlyStage, friendlyStatus } from '../utils/friendlyNames';
@@ -126,71 +126,74 @@ export const CommandCenter: React.FC = () => {
     <div className="w-full space-y-4 p-4 sm:p-5">
       <Breadcrumbs items={[{ label: 'Network Operator', to: '/command' }, { label: 'Command Center' }]} />
 
-      {/* Compact Mission Control Telemetry Header (keeps Corridor Map First-Class) */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/80 bg-surface px-4 py-3.5 shadow-sm">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-moss" />
-            <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-moss">
-              Obsidian Corridor Mission Control
-            </span>
-            <ProvenanceBadge kind="MODELED_Q10" text="Corridor Digital Twin" />
+      {/* Unified Obsidian Mission Control Bar (Header + Hairline Telemetry in One Surface) */}
+      <div className="overflow-hidden rounded-[16px] border border-border/80 bg-surface shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="h-2 w-2 rounded-full bg-moss" />
+              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-moss">
+                Obsidian Corridor Mission Control
+              </span>
+              <ProvenanceBadge kind="MODELED_Q10" text="Corridor Digital Twin" />
+            </div>
+            <h1 className="mt-0.5 font-heading text-xl font-bold tracking-tight text-ink sm:text-2xl">
+              Live Maharashtra Post-Harvest Network
+            </h1>
           </div>
-          <h1 className="mt-0.5 font-heading text-xl font-bold tracking-tight text-ink sm:text-2xl">
-            Live Maharashtra Post-Harvest Network
-          </h1>
+
+          {overview && productRole === 'operator' && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowExtraKpis((v) => !v)}
+                className="min-h-[38px] rounded-[10px] border border-border bg-elevated px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-moss hover:text-ink"
+              >
+                {showExtraKpis ? 'Compact ▲' : 'Metrics & Legend ▼'}
+              </button>
+              <Button variant="secondary" size="sm" onClick={() => void loadOperatorDesk()}>
+                Refresh
+              </Button>
+            </div>
+          )}
         </div>
 
         {overview && productRole === 'operator' && (
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowExtraKpis((v) => !v)}
-              className="min-h-[40px] rounded-[10px] border border-border bg-elevated px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-moss hover:text-ink"
-            >
-              {showExtraKpis ? 'Compact ▲' : 'Metrics & Legend ▼'}
-            </button>
-            <Button variant="secondary" size="sm" onClick={() => void loadOperatorDesk()}>
-              Refresh
-            </Button>
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/70 border-t border-border/70 bg-bg/35 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Lots</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-ink tabular-nums">{overview.counts.active_lots}</div>
+            </div>
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Freshness Alerts</div>
+              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${(overview.counts.freshness_risk_alerts ?? redLots.length) > 0 ? 'text-brick' : 'text-moss'}`}>
+                {overview.counts.freshness_risk_alerts ?? redLots.length}
+                <span className="ml-1.5 font-sans text-[10px] font-normal text-ink-muted">Q10 red</span>
+              </div>
+            </div>
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Weather Warnings</div>
+              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${(overview.counts.weather_warnings ?? 0) > 0 ? 'text-ochre' : 'text-ink'}`}>
+                {overview.counts.weather_warnings ?? 0}
+              </div>
+            </div>
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Open Incidents</div>
+              <div className={`mt-0.5 font-mono text-lg font-bold tabular-nums ${overview.counts.open_incidents > 0 ? 'text-brick' : 'text-ink'}`}>
+                {overview.counts.open_incidents}
+              </div>
+            </div>
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Storage Used</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-moss tabular-nums">{overview.counts.storage_utilization_pct}%</div>
+            </div>
+            <div className="px-4 py-2.5">
+              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+              <div className="mt-0.5 font-mono text-lg font-bold text-sky-400 tabular-nums">{overview.counts.active_trips}</div>
+            </div>
           </div>
         )}
       </div>
-
-      {overview && productRole === 'operator' && (
-        <MetricStrip
-          columns={6}
-          items={[
-            { label: 'Active Lots', value: overview.counts.active_lots, sublabel: 'Trackable farm batches' },
-            {
-              label: 'Freshness Alerts',
-              value: overview.counts.freshness_risk_alerts ?? redLots.length,
-              sublabel: 'Modeled Q10 red urgency',
-              tone: (overview.counts.freshness_risk_alerts ?? redLots.length) > 0 ? 'brick' : 'moss',
-              provenance: 'MODELED_Q10',
-            },
-            {
-              label: 'Weather Warnings',
-              value: overview.counts.weather_warnings ?? 0,
-              sublabel: 'Observed + forecast hazards',
-              tone: (overview.counts.weather_warnings ?? 0) > 0 ? 'ochre' : 'default',
-            },
-            {
-              label: 'Open Incidents',
-              value: overview.counts.open_incidents,
-              sublabel: 'Confirmed / escalated faults',
-              tone: overview.counts.open_incidents > 0 ? 'brick' : 'default',
-            },
-            {
-              label: 'Storage Used',
-              value: `${overview.counts.storage_utilization_pct}%`,
-              sublabel: 'Across network chambers',
-              tone: 'moss',
-            },
-            { label: 'Active Trips', value: overview.counts.active_trips, sublabel: 'Shared corridor runs', tone: 'info' },
-          ]}
-        />
-      )}
 
       {rescueNotice && (
         <ToastBanner tone="success" message={rescueNotice} onDismiss={() => setRescueNotice(null)} />
@@ -319,14 +322,13 @@ export const CommandCenter: React.FC = () => {
 
         <div className="flex flex-col xl:col-span-5 xl:h-[640px] 2xl:col-span-4">
           <div className="flex h-full flex-col rounded-[16px] border border-border/80 bg-surface p-4 shadow-sm">
-            {/* Underline Rail Tabs */}
-            <Tabs
-              variant="underline"
-              ariaLabel="Command rail views"
-              activeId={railTab}
-              onChange={(id) => setRailTab(id as typeof railTab)}
-              className="mb-3"
-              items={[
+            {/* Single-Row Compact Rail Tabs (never wraps Activity onto 2nd line) */}
+            <div
+              role="tablist"
+              aria-label="Command rail views"
+              className="mb-3 grid grid-cols-4 gap-1 border-b border-border/70 pb-2"
+            >
+              {[
                 { id: 'batches', label: 'Batches', badge: filteredLots.length },
                 ...(productRole === 'operator' && overview
                   ? [
@@ -335,8 +337,29 @@ export const CommandCenter: React.FC = () => {
                       { id: 'activity', label: 'Activity', badge: overview.recent_events?.length ?? 0 },
                     ]
                   : []),
-              ]}
-            />
+              ].map((tab) => {
+                const active = railTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setRailTab(tab.id as typeof railTab)}
+                    className={`flex min-h-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-[8px] px-1.5 text-[11px] font-bold transition-colors ${
+                      active
+                        ? 'bg-moss/20 text-moss ring-1 ring-inset ring-moss/40'
+                        : 'text-ink-muted hover:bg-elevated hover:text-ink'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    <span className="rounded-full bg-bg/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+                      {tab.badge}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
 
             {railTab === 'batches' && (
               <>
