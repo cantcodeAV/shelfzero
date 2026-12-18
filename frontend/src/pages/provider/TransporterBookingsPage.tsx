@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '../../components/ui';
+import { Breadcrumbs, Button, Card, ConfirmationDialog, CropVisual, EmptyState, ErrorState, MetricStrip, PageHeader, Select, SkeletonCard, StatusPill, Tabs } from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, TransporterInfo } from '../../types/shelfzero';
@@ -14,6 +14,9 @@ export const TransporterBookingsPage: React.FC = () => {
   const [transporters, setTransporters] = useState<TransporterInfo[]>([]);
   const activeTrObj = transporters.find((tr) => tr.owner_id === activeOwnerId);
   const [bookings, setBookings] = useState<FarmerBookingRecord[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [rejectConfirm, setRejectConfirm] = useState<FarmerBookingRecord | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -25,8 +28,11 @@ export const TransporterBookingsPage: React.FC = () => {
       ]);
       setTransporters(trns);
       setBookings(list);
+      setError(null);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load bookings');
+    } finally {
+      setLoading(false);
     }
   }, [activeOwnerId]);
 
@@ -54,84 +60,83 @@ export const TransporterBookingsPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'Bookings & Delivery' }]} />
       <PageHeader
         title="Bookings & Delivery"
         subtitle="Accept or reject shared truck requests and update delivery progress (Booked → In Transit → Delivered)."
         action={
-          isLockedOrg ? (
-            <span className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-              {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
-            </span>
-          ) : (
-            <label className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-              <span>Viewing as:</span>
-              <select
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/transport/trips"
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss transition-colors hover:bg-moss hover:text-on-moss"
+            >
+              ← Manage Trips &amp; Fleet
+            </Link>
+            {isLockedOrg ? (
+              <span className="inline-flex min-h-[44px] max-w-full items-center truncate rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
+                {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
+              </span>
+            ) : (
+              <Select
                 aria-label="Viewing as transporter"
                 value={activeOwnerId}
                 onChange={(e) => setProviderId('transporterId', e.target.value)}
-                className="bg-transparent text-ink outline-none"
-              >
-                {transporters.map((tr) => (
-                  <option key={tr.owner_id} value={tr.owner_id}>
-                    {tr.name} ({tr.village})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
+                options={transporters.map((tr) => ({
+                  value: tr.owner_id,
+                  label: `${tr.name} (${tr.village})`,
+                }))}
+                wrapperClassName="min-w-[240px]"
+              />
+            )}
+          </div>
         }
       />
 
-      {error && (
-        <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
-      {/* Dispatch Queue Summary */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/75 bg-surface px-5 py-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-6 text-sm">
-          <div>
-            <span className="text-ink-muted">New Requests: </span>
-            <strong className="tabular-nums text-ochre">
-              {bookings.filter((b) => b.status === 'REQUESTED').length}
-            </strong>
-          </div>
-          <div>
-            <span className="text-ink-muted">Booked: </span>
-            <strong className="tabular-nums text-ink">
-              {bookings.filter((b) => b.status === 'BOOKED').length}
-            </strong>
-          </div>
-          <div>
-            <span className="text-ink-muted">In Transit: </span>
-            <strong className="tabular-nums text-moss-dark">
-              {bookings.filter((b) => b.status === 'IN_TRANSIT').length}
-            </strong>
-          </div>
-          <div>
-            <span className="text-ink-muted">Delivered: </span>
-            <strong className="tabular-nums text-ink">
-              {bookings.filter((b) => b.status === 'DELIVERED').length}
-            </strong>
-          </div>
-        </div>
-        <Link
-          to="/transport/trips"
-          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
-        >
-          ← Manage Trips &amp; Fleet
-        </Link>
-      </div>
+      <MetricStrip
+        columns={4}
+        items={[
+          { label: 'New Requests', value: bookings.filter((b) => b.status === 'REQUESTED').length, sublabel: 'Awaiting driver acceptance', tone: bookings.some((b) => b.status === 'REQUESTED') ? 'ochre' : 'default' },
+          { label: 'Booked', value: bookings.filter((b) => b.status === 'BOOKED').length, sublabel: 'Ready for pickup' },
+          { label: 'In Transit', value: bookings.filter((b) => b.status === 'IN_TRANSIT').length, sublabel: 'On road to mandi/hub', tone: 'info' },
+          { label: 'Delivered', value: bookings.filter((b) => b.status === 'DELIVERED').length, sublabel: 'Completed drops', tone: 'moss' },
+        ]}
+      />
 
-      {bookings.length === 0 ? (
+      <Tabs
+        variant="segmented"
+        ariaLabel="Filter transport bookings"
+        activeId={statusFilter}
+        onChange={setStatusFilter}
+        items={[
+          { id: 'ALL', label: 'All Bookings', badge: bookings.length },
+          { id: 'REQUESTED', label: 'New Requests', badge: bookings.filter((b) => b.status === 'REQUESTED').length },
+          { id: 'ACTIVE', label: 'Booked / Transit', badge: bookings.filter((b) => b.status === 'BOOKED' || b.status === 'IN_TRANSIT').length },
+          { id: 'DELIVERED', label: 'Delivered', badge: bookings.filter((b) => b.status === 'DELIVERED').length },
+        ]}
+      />
+
+      {loading ? (
+        <div className="space-y-3">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
+      ) : bookings.length === 0 ? (
         <EmptyState
           title="No transport requests yet"
           description="When a farmer or aggregator books space on one of your trips, the request appears here."
         />
       ) : (
         <div className="space-y-3">
-          {bookings.map((b) => (
+          {bookings
+            .filter((b) => {
+              if (statusFilter === 'REQUESTED') return b.status === 'REQUESTED';
+              if (statusFilter === 'ACTIVE') return b.status === 'BOOKED' || b.status === 'IN_TRANSIT';
+              if (statusFilter === 'DELIVERED') return b.status === 'DELIVERED';
+              return true;
+            })
+            .map((b) => (
             <Card key={b.booking_id}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-start gap-3">
@@ -181,7 +186,7 @@ export const TransporterBookingsPage: React.FC = () => {
                       <Button
                         variant="warn"
                         disabled={busyId === b.booking_id}
-                        onClick={() => void handleStatus(b.booking_id, 'REJECTED')}
+                        onClick={() => setRejectConfirm(b)}
                       >
                         Reject
                       </Button>
@@ -213,6 +218,26 @@ export const TransporterBookingsPage: React.FC = () => {
           ))}
         </div>
       )}
+
+      <ConfirmationDialog
+        open={Boolean(rejectConfirm)}
+        onClose={() => setRejectConfirm(null)}
+        onConfirm={async () => {
+          if (!rejectConfirm) return;
+          const id = rejectConfirm.booking_id;
+          setRejectConfirm(null);
+          await handleStatus(id, 'REJECTED');
+        }}
+        title="Reject transport request?"
+        message={
+          rejectConfirm
+            ? `Decline ${rejectConfirm.quantity_q} q of ${rejectConfirm.crop} requested by ${rejectConfirm.requester_name || rejectConfirm.farmer_id}? Reserved truck capacity will be released back to free space.`
+            : ''
+        }
+        confirmLabel="Reject Booking"
+        variant="danger"
+        loading={Boolean(rejectConfirm && busyId === rejectConfirm.booking_id)}
+      />
     </div>
   );
 };

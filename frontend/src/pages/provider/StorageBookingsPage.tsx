@@ -1,6 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '../../components/ui';
+import {
+  Breadcrumbs,
+  Button,
+  Card,
+  ConfirmationDialog,
+  CropVisual,
+  EmptyState,
+  ErrorState,
+  MetricStrip,
+  PageHeader,
+  SegmentedControl,
+  Select,
+  SkeletonCard,
+  StatusPill,
+} from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, StorageBookingRecord } from '../../types/shelfzero';
@@ -16,6 +30,9 @@ export const StorageBookingsPage: React.FC = () => {
   const [wfBookings, setWfBookings] = useState<StorageBookingRecord[]>([]);
   const [chamberChoices, setChamberChoices] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'REQUESTED' | 'ACTIVE' | 'CLOSED'>('ALL');
+  const [initialLoading, setInitialLoading] = useState(true);
+  const [rejectTarget, setRejectTarget] = useState<{ kind: 'farmer' | 'wf'; id: string; label: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const loadBookings = useCallback(async () => {
@@ -25,10 +42,14 @@ export const StorageBookingsPage: React.FC = () => {
         shelfZeroApi.getHubBookings(hub.hub_id),
         shelfZeroApi.listStorageBookings().catch(() => [] as StorageBookingRecord[]),
       ]);
-      setBookings(list);
-      setWfBookings(allWf.filter((b) => b.hub_id === hub.hub_id));
+      const activeWfList = allWf.filter((b) => b.hub_id === hub.hub_id);
+      const wfKeys = new Set(activeWfList.map((b) => `${b.lot_id}:${Number(b.requested_qty_q).toFixed(1)}`));
+      setBookings(list.filter((b) => !wfKeys.has(`${b.lot_id}:${Number(b.quantity_q).toFixed(1)}`)));
+      setWfBookings(activeWfList);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load bookings');
+    } finally {
+      setInitialLoading(false);
     }
   }, [hub]);
 
@@ -69,83 +90,88 @@ export const StorageBookingsPage: React.FC = () => {
 
   if (!hub) return null;
 
+  const pendingReqCount =
+    bookings.filter((b) => b.status === 'REQUESTED').length +
+    wfBookings.filter((wb) => wb.status === 'REQUESTED').length;
+  const activeStoredCount =
+    bookings.filter((b) => b.status === 'BOOKED' || b.status === 'STORED').length +
+    wfBookings.filter((wb) => wb.status === 'APPROVED' || wb.status === 'RECEIVED_IN_STORAGE').length;
+  const usedLoadQ = hub.chambers.reduce((s, c) => s + c.occupied_q + Number(c.reserved_q ?? 0), 0);
+  const totalCapQ = hub.chambers.reduce((s, c) => s + c.capacity_q, 0);
+
+  const matchesFilter = (st: string) => {
+    if (statusFilter === 'REQUESTED') return st === 'REQUESTED';
+    if (statusFilter === 'ACTIVE') return ['BOOKED', 'STORED', 'APPROVED', 'RECEIVED_IN_STORAGE', 'RELEASE_REQUESTED'].includes(st);
+    if (statusFilter === 'CLOSED') return ['TAKEN_OUT', 'RELEASED', 'REJECTED', 'CANCELLED'].includes(st);
+    return true;
+  };
+  const visibleFarmerBookings = bookings.filter((b) => matchesFilter(b.status));
+  const visibleWfBookings = wfBookings.filter((wb) => matchesFilter(wb.status));
+
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Storage Facility', to: '/store/details' }, { label: 'Storage Bookings' }]} />
       <PageHeader
         title="Storage Bookings"
         subtitle="Review incoming storage requests from farmers and aggregators, confirm intake, and mark taken out."
         action={
-          isLockedOrg ? (
-            <span className="inline-flex min-h-[44px] items-center rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-              {hub.name} ({hub.block})
-            </span>
-          ) : (
-            <label className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold text-soil">
-              <span>Viewing as:</span>
-              <select
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              to="/store/details"
+              className="inline-flex min-h-[44px] items-center rounded-sm border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss transition-colors hover:bg-moss hover:text-on-moss"
+            >
+              Chambers &amp; Tariffs →
+            </Link>
+            {isLockedOrg ? (
+              <span className="inline-flex min-h-[44px] max-w-full items-center truncate rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-soil">
+                {hub.name} ({hub.block})
+              </span>
+            ) : (
+              <Select
                 aria-label="Viewing as storage hub"
                 value={hub.hub_id}
                 onChange={(e) => setProviderId('hubId', e.target.value)}
-                className="bg-transparent text-ink outline-none"
-              >
-                {hubs.map((h) => (
-                  <option key={h.hub_id} value={h.hub_id}>
-                    {h.name} ({h.block})
-                  </option>
-                ))}
-              </select>
-            </label>
-          )
+                wrapperClassName="min-w-[230px]"
+                options={hubs.map((h) => ({ value: h.hub_id, label: `${h.name} (${h.block})` }))}
+              />
+            )}
+          </div>
         }
       />
 
-      {/* Bookings Summary Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] border border-border/75 bg-surface px-5 py-4 shadow-xs">
-        <div className="flex flex-wrap items-center gap-6 text-sm">
-          <div>
-            <span className="text-ink-muted">Pending Requests: </span>
-            <strong className="tabular-nums text-ochre">
-              {bookings.filter((b) => b.status === 'REQUESTED').length +
-                wfBookings.filter((wb) => wb.status === 'REQUESTED').length}
-            </strong>
-          </div>
-          <div>
-            <span className="text-ink-muted">Booked / Stored: </span>
-            <strong className="tabular-nums text-moss-dark">
-              {bookings.filter((b) => b.status === 'BOOKED' || b.status === 'STORED').length +
-                wfBookings.filter((wb) => wb.status === 'APPROVED' || wb.status === 'RECEIVED_IN_STORAGE').length}
-            </strong>
-          </div>
-          <div>
-            <span className="text-ink-muted">Active Space Load: </span>
-            <strong className="tabular-nums text-ink">
-              {hub.chambers.reduce((s, c) => s + c.occupied_q + Number(c.reserved_q ?? 0), 0).toFixed(1)} /{' '}
-              {hub.chambers.reduce((s, c) => s + c.capacity_q, 0).toFixed(1)} q
-            </strong>
-          </div>
-        </div>
-        <Link
-          to="/store/details"
-          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
-        >
-          Chambers &amp; Tariffs →
-        </Link>
-      </div>
+      <MetricStrip
+        columns={3}
+        items={[
+          { label: 'Pending Requests', value: pendingReqCount, sublabel: 'Awaiting intake decision', tone: pendingReqCount > 0 ? 'ochre' : 'default' },
+          { label: 'Booked / Stored', value: activeStoredCount, sublabel: 'Active reservations & intake', tone: 'moss' },
+          { label: 'Active Space Load', value: `${usedLoadQ.toFixed(1)} / ${totalCapQ.toFixed(1)} q`, sublabel: 'Occupied + Reserved capacity' },
+        ]}
+      />
 
-      {error && (
-        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      <SegmentedControl
+        ariaLabel="Filter storage bookings by status"
+        value={statusFilter}
+        onChange={setStatusFilter}
+        options={[
+          { id: 'ALL', label: 'All Bookings', badge: bookings.length + wfBookings.length },
+          { id: 'REQUESTED', label: 'Pending', badge: pendingReqCount },
+          { id: 'ACTIVE', label: 'Stored / Approved', badge: activeStoredCount },
+          { id: 'CLOSED', label: 'Released / Closed' },
+        ]}
+      />
 
-      {bookings.length === 0 && wfBookings.length === 0 ? (
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadBookings()} />}
+
+      {initialLoading && bookings.length === 0 && wfBookings.length === 0 ? (
+        <SkeletonCard rows={4} />
+      ) : visibleFarmerBookings.length === 0 && visibleWfBookings.length === 0 ? (
         <EmptyState
-          title="No booking requests for this hub"
-          description="Incoming storage requests from farmers or aggregators will appear here."
+          title="No matching storage bookings"
+          description="Incoming storage requests from farmers or aggregators appear here."
         />
-      ) : bookings.length > 0 ? (
+      ) : visibleFarmerBookings.length > 0 ? (
         <div className="space-y-3">
-          {bookings.map((b) => {
+          {visibleFarmerBookings.map((b) => {
             const ch = hub.chambers.find((c) => c.chamber_id === b.provider_id);
             const hubFree = hub.chambers.reduce(
               (s, c) => s + Math.max(0, c.capacity_q - c.occupied_q - (c.reserved_q ?? 0)),
@@ -201,7 +227,13 @@ export const StorageBookingsPage: React.FC = () => {
                         <Button
                           variant="warn"
                           disabled={busyId === b.booking_id}
-                          onClick={() => void handleStatus(b.booking_id, 'REJECTED')}
+                          onClick={() =>
+                            setRejectTarget({
+                              kind: 'farmer',
+                              id: b.booking_id,
+                              label: `${b.quantity_q}q ${b.crop} (${b.requester_name || b.farmer_id})`,
+                            })
+                          }
                         >
                           Reject
                         </Button>
@@ -225,12 +257,12 @@ export const StorageBookingsPage: React.FC = () => {
         </div>
       ) : null}
 
-      {wfBookings.length > 0 && (
+      {visibleWfBookings.length > 0 && (
         <div className="space-y-3 pt-2">
           <h2 className="font-heading text-base font-semibold text-soil">
-            Consignment &amp; Direct Storage Requests ({wfBookings.length})
+            Consignment &amp; Direct Storage Requests ({visibleWfBookings.length})
           </h2>
-          {wfBookings.map((wb) => (
+          {visibleWfBookings.map((wb) => (
             <Card key={wb.booking_id}>
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -257,25 +289,24 @@ export const StorageBookingsPage: React.FC = () => {
                 <div className="flex flex-wrap items-center gap-2">
                   {wb.status === 'REQUESTED' && (
                     <>
-                      <select
+                      <Select
                         aria-label={`Assign chamber for ${wb.booking_id}`}
                         value={chamberChoices[wb.booking_id] ?? wb.chamber_id}
                         onChange={(e) =>
                           setChamberChoices((prev) => ({ ...prev, [wb.booking_id]: e.target.value }))
                         }
-                        className="min-h-[38px] rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink"
-                      >
-                        {hub.chambers.map((c) => {
+                        wrapperClassName="min-w-[210px]"
+                        options={hub.chambers.map((c) => {
                           const free = Math.max(0, c.capacity_q - c.occupied_q - (c.reserved_q ?? 0));
-                          return (
-                            <option key={c.chamber_id} value={c.chamber_id}>
-                              {c.name} ({c.temp_c}°C • {free.toFixed(0)}q free)
-                            </option>
-                          );
+                          return {
+                            value: c.chamber_id,
+                            label: `${c.name} (${c.temp_c}°C • ${free.toFixed(0)}q free)`,
+                          };
                         })}
-                      </select>
+                      />
                       <Button
                         variant="primary"
+                        loading={busyId === wb.booking_id}
                         disabled={busyId === wb.booking_id}
                         onClick={() => void handleWfStatus(wb.booking_id, 'APPROVED', chamberChoices[wb.booking_id] ?? wb.chamber_id)}
                       >
@@ -284,7 +315,13 @@ export const StorageBookingsPage: React.FC = () => {
                       <Button
                         variant="warn"
                         disabled={busyId === wb.booking_id}
-                        onClick={() => void handleWfStatus(wb.booking_id, 'REJECTED')}
+                        onClick={() =>
+                          setRejectTarget({
+                            kind: 'wf',
+                            id: wb.booking_id,
+                            label: `${wb.requested_qty_q}q ${wb.crop} (${wb.farmer_name})`,
+                          })
+                        }
                       >
                         Reject
                       </Button>
@@ -293,6 +330,7 @@ export const StorageBookingsPage: React.FC = () => {
                   {wb.status === 'APPROVED' && (
                     <Button
                       variant="primary"
+                      loading={busyId === wb.booking_id}
                       disabled={busyId === wb.booking_id}
                       onClick={() => void handleWfStatus(wb.booking_id, 'RECEIVED_IN_STORAGE')}
                     >
@@ -302,6 +340,7 @@ export const StorageBookingsPage: React.FC = () => {
                   {(wb.status === 'RECEIVED_IN_STORAGE' || wb.status === 'RELEASE_REQUESTED') && (
                     <Button
                       variant="secondary"
+                      loading={busyId === wb.booking_id}
                       disabled={busyId === wb.booking_id}
                       onClick={() => void handleWfStatus(wb.booking_id, 'RELEASED')}
                     >
@@ -313,6 +352,31 @@ export const StorageBookingsPage: React.FC = () => {
             </Card>
           ))}
         </div>
+      )}
+
+      {rejectTarget && (
+        <ConfirmationDialog
+          open={Boolean(rejectTarget)}
+          onClose={() => {
+            if (!busyId) setRejectTarget(null);
+          }}
+          onConfirm={async () => {
+            const target = rejectTarget;
+            if (target.kind === 'farmer') {
+              await handleStatus(target.id, 'REJECTED');
+            } else {
+              await handleWfStatus(target.id, 'REJECTED');
+            }
+            setRejectTarget(null);
+          }}
+          title="Reject Storage Request"
+          message={`Reject storage booking request for ${rejectTarget.label}? Reserved chamber space will be released.`}
+          confirmLabel="Reject Booking"
+          cancelLabel="Keep Pending"
+          variant="warn"
+          loading={busyId === rejectTarget.id}
+          error={error}
+        />
       )}
     </div>
   );

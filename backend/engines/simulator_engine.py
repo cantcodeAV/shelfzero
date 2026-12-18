@@ -99,15 +99,14 @@ def run_what_if_simulation(
         base_price_override: Optional[float] = None,
     ) -> Dict[str, Any]:
         af = compute_acceleration_factor(sim_temp_c, sim_rh_pct, crop_cfg)
-        base_eff_rsl = max(0.5, float(lot.rsl_hours))
-        current_af = max(0.25, compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg))
-        scaled_rsl_h = round(base_eff_rsl * (current_af / max(0.25, af)), 1)
-        projected_rsl_h = round(max(0.0, scaled_rsl_h - hold_h), 1)
-        # Chilling injury penalty if tomato below min safe temp
-        min_safe = float(crop_cfg.get("chilling_threshold_c", 10.0))
-        chilling_risk = sim_temp_c < min_safe and lot.crop == "tomato"
+        # True Q10 physics: biological reference RSL divides by target condition acceleration factor (never multiplied by current_af!)
+        wall_clock_rsl_h = compute_effective_rsl(float(lot.rsl_hours), af)
+        projected_rsl_h = round(max(0.0, wall_clock_rsl_h - hold_h), 1)
+        # Chilling injury penalty if crop stored below crop chilling floor (e.g. tomato <10C, potato <4C)
+        min_safe = float(crop_cfg.get("chilling_injury_temp_c") or crop_cfg.get("chilling_threshold_c") or -5.0)
+        chilling_risk = sim_temp_c < min_safe and lot.crop in ("tomato", "potato")
 
-        deterioration_pct = round(min(45.0, (hold_h / max(scaled_rsl_h, 1.0)) * 22.0 + (8.0 if chilling_risk else 0.0)), 1)
+        deterioration_pct = round(min(45.0, (hold_h / max(wall_clock_rsl_h, 1.0)) * 22.0 + (8.0 if chilling_risk else 0.0)), 1)
         salable_qty = max(0.0, qty * (1.0 - deterioration_pct / 100.0))
         unit_price = (base_price_override if base_price_override is not None else base_price_q * price_mult) * grade_mult
         gross_rev = round(salable_qty * unit_price, 2)
@@ -263,13 +262,33 @@ def run_what_if_simulation(
         ),
     ]
 
+    sell_now_sc = next((s for s in scenarios if s["scenario_id"] == "SELL_NOW"), scenarios[0])
+    baseline_net = float(sell_now_sc["net_realization_inr"])
+    baseline_rsl = float(sell_now_sc["projected_rsl_hours"])
+    for sc in scenarios:
+        sc["delta_vs_sell_now_inr"] = round(float(sc["net_realization_inr"]) - baseline_net, 2)
+        sc["changed_assumptions"] = {
+            "temp_delta_c": round(float(sc["assumptions"]["temp_c"]) - float(lot.temp_c), 1),
+            "hold_delta_h": round(float(sc["assumptions"]["hold_hours"]) - float(eta_prim), 1),
+            "freight_delta_inr": round(float(sc["transport_cost_inr"]) - float(sell_now_sc["transport_cost_inr"]), 2),
+        }
+
     scenarios_sorted = sorted(scenarios, key=lambda s: (not s["feasible"], -s["net_realization_inr"]))
     return {
         "lot_id": lot.lot_id,
         "crop": lot.crop,
         "quantity_q": qty,
         "grade": lot.grade,
-        "current_rsl_hours": round(float(lot.rsl_hours), 1),
+        "current_rsl_hours": round(float(lot.effective_rsl_hours or compute_effective_rsl(lot.rsl_hours, lot.acceleration_factor)), 1),
+        "baseline_summary": {
+            "baseline_scenario_id": "SELL_NOW",
+            "baseline_net_inr": baseline_net,
+            "baseline_projected_rsl_hours": baseline_rsl,
+            "lot_temp_c": round(float(lot.temp_c), 1),
+            "lot_rh_pct": round(float(lot.rh_pct), 1),
+            "primary_market_id": primary_mkt.market_id,
+            "storage_tier": chosen_tier_id,
+        },
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "hypothetical_notice": "HYPOTHETICAL WHAT-IF SIMULATION: Values below are modeled estimates and NEVER modify real inventory, bookings, or settlements.",
         "weather_context": {
@@ -367,8 +386,9 @@ def run_crisis_sandbox_simulation(
         crop_cfg = state_mgr.crops_cfg[lot.crop]
         cur_af = max(0.25, compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg))
         new_af = compute_acceleration_factor(new_t, new_rh, crop_cfg) * (1.8 if clean_scenario == "ethylene_exposure" else 1.0)
-        sim_rsl = round(max(0.0, (lot.rsl_hours * (cur_af / max(0.25, new_af))) - extra_delay), 1)
-        sim_risk = evaluate_risk_status(sim_rsl, lot.eta_hours + extra_delay)
+        sim_bio_rsl = max(0.0, float(lot.rsl_hours) - (extra_delay * new_af))
+        sim_rsl = round(compute_effective_rsl(sim_bio_rsl, new_af), 1)
+        sim_risk = evaluate_risk_status(sim_bio_rsl, lot.eta_hours + extra_delay, af=new_af)
         est_value = float(lot.shelfzero_net_inr or lot.quantity_q * float(crop_cfg["reference_price_inr_per_q"]))
         loss_at_risk = round(est_value * (0.45 if sim_risk == "RED" else (0.18 if sim_risk == "AMBER" else 0.05)), 2)
 
@@ -379,6 +399,7 @@ def run_crisis_sandbox_simulation(
                 "crop": lot.crop,
                 "quantity_q": lot.quantity_q,
                 "baseline_rsl_hours": round(lot.rsl_hours, 1),
+                "baseline_effective_rsl_hours": round(float(lot.effective_rsl_hours or compute_effective_rsl(lot.rsl_hours, cur_af)), 1),
                 "simulated_rsl_hours": sim_rsl,
                 "baseline_risk": lot.risk_status,
                 "simulated_risk": sim_risk,

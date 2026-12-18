@@ -50,6 +50,45 @@ def get_external_delivery_config() -> Dict[str, Any]:
     }
 
 
+def _infer_action_url(entity_type: str, entity_id: str, category: str) -> str:
+    et = (entity_type or "").lower()
+    cat = (category or "").lower()
+    eid = (entity_id or "").strip()
+    if cat == "surplus_rescue_opportunity" or et == "rescue":
+        return f"/rescue?lot={eid}" if eid else "/rescue"
+    if et == "lot" and eid:
+        return f"/passport/{eid}"
+    if et in ("storage_booking", "chamber"):
+        return "/storage/bookings"
+    if et in ("trip", "transport_trip", "truck"):
+        return "/transport/trips"
+    if et in ("buyer_order", "consignment", "order"):
+        return "/buyer"
+    if et == "collective":
+        return "/collectives"
+    if et == "settlement":
+        return "/aggregator"
+    return ""
+
+
+def _serialize_notification(row: sqlite3.Row) -> Dict[str, Any]:
+    d = dict(row)
+    if not d.get("status"):
+        if int(d.get("archived") or 0) == 1 and d.get("expires_at") and str(d["expires_at"]) < _now_iso():
+            d["status"] = "EXPIRED"
+        elif d.get("read_at"):
+            d["status"] = "ACKNOWLEDGED"
+        else:
+            d["status"] = "ACTIVE"
+    if not d.get("action_url"):
+        d["action_url"] = _infer_action_url(
+            str(d.get("entity_type") or ""),
+            str(d.get("entity_id") or ""),
+            str(d.get("category") or ""),
+        )
+    return d
+
+
 def emit_notification(
     *,
     category: str,
@@ -64,7 +103,9 @@ def emit_notification(
     entity_type: str = "",
     entity_id: str = "",
     event_ref: str = "",
+    action_url: Optional[str] = None,
     dedupe_key: Optional[str] = None,
+    update_existing_on_conflict: bool = False,
     ttl_hours: int = 168,
 ) -> Dict[str, Any]:
     """Create a notification idempotently with strict org targeting & honest external status."""
@@ -74,6 +115,7 @@ def emit_notification(
     now = datetime.now(timezone.utc)
     expires_at = (now + timedelta(hours=max(1, ttl_hours))).isoformat()
     key = dedupe_key or f"{cat}:{recipient_role}:{recipient_org_id}:{entity_type}:{entity_id}:{event_ref or title}"
+    resolved_action_url = action_url if action_url is not None else _infer_action_url(entity_type, entity_id, cat)
     ext_cfg = get_external_delivery_config()
     ext_status = "provider_ready" if ext_cfg["external_whatsapp_enabled"] else "not_configured"
 
@@ -96,8 +138,9 @@ def emit_notification(
                     notification_id, category, recipient_role, recipient_org_id, recipient_actor_id,
                     title, message, message_mr, message_hi, priority,
                     entity_type, entity_id, event_ref, dedupe_key,
+                    status, action_url, acknowledged_at, resolved_at,
                     read_at, archived, expires_at, delivery_channel, external_status, created_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, 0, ?, 'in_app', ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', ?, NULL, NULL, NULL, 0, ?, 'in_app', ?, ?)
                 """,
                 (
                     nid,
@@ -114,6 +157,7 @@ def emit_notification(
                     entity_id,
                     event_ref,
                     key,
+                    resolved_action_url,
                     expires_at,
                     ext_status,
                     now.isoformat(),
@@ -122,17 +166,43 @@ def emit_notification(
             conn.commit()
         except sqlite3.IntegrityError:
             row = conn.execute("SELECT * FROM notifications WHERE dedupe_key = ?", (key,)).fetchone()
-            return dict(row) if row else {"dedupe_key": key, "duplicate": True}
+            if row and update_existing_on_conflict and str(row["status"] or "ACTIVE") in ("ACTIVE", "ACKNOWLEDGED"):
+                conn.execute(
+                    """
+                    UPDATE notifications
+                    SET category = ?, title = ?, message = ?, message_mr = ?, message_hi = ?,
+                        priority = ?, action_url = ?, expires_at = ?
+                    WHERE notification_id = ?
+                    """,
+                    (
+                        cat,
+                        title,
+                        message,
+                        message_mr or message,
+                        message_hi or message,
+                        prio,
+                        resolved_action_url,
+                        expires_at,
+                        row["notification_id"],
+                    ),
+                )
+                conn.commit()
+                row = conn.execute("SELECT * FROM notifications WHERE notification_id = ?", (row["notification_id"],)).fetchone()
+            return _serialize_notification(row) if row else {"dedupe_key": key, "duplicate": True}
 
         row = conn.execute("SELECT * FROM notifications WHERE notification_id = ?", (nid,)).fetchone()
-        return dict(row) if row else {"notification_id": nid}
+        return _serialize_notification(row) if row else {"notification_id": nid}
 
 
 def archive_expired_notifications() -> int:
     now_iso = _now_iso()
     with wf._connect() as conn:
         cur = conn.execute(
-            "UPDATE notifications SET archived = 1 WHERE archived = 0 AND expires_at IS NOT NULL AND expires_at < ?",
+            """
+            UPDATE notifications
+            SET status = 'EXPIRED', archived = 1
+            WHERE status IN ('ACTIVE', 'ACKNOWLEDGED') AND expires_at IS NOT NULL AND expires_at < ?
+            """,
             (now_iso,),
         )
         conn.commit()
@@ -145,6 +215,7 @@ def list_notifications_for_actor(
     org_id: str,
     actor_id: str,
     category: Optional[str] = None,
+    status_filter: Optional[str] = None,
     unread_only: bool = False,
     include_archived: bool = False,
 ) -> List[Dict[str, Any]]:
@@ -154,21 +225,33 @@ def list_notifications_for_actor(
     if role != "operator":
         sql += " AND recipient_role = ? AND (recipient_org_id = ? OR recipient_actor_id = ? OR recipient_org_id = '*')"
         params.extend([role, org_id, actor_id])
+    else:
+        sql += " AND recipient_role IN ('operator', 'all', '*')"
     if category:
         sql += " AND category = ?"
         params.append(category)
+    if status_filter and status_filter.upper() in ("ACTIVE", "ACKNOWLEDGED", "RESOLVED", "EXPIRED"):
+        sql += " AND UPPER(status) = ?"
+        params.append(status_filter.upper())
     if unread_only:
-        sql += " AND read_at IS NULL"
+        sql += " AND read_at IS NULL AND status = 'ACTIVE'"
     if not include_archived:
         sql += " AND archived = 0"
     sql += " ORDER BY created_at DESC LIMIT 120"
     with wf._connect() as conn:
         rows = conn.execute(sql, params).fetchall()
-    return [dict(r) for r in rows]
+    return [_serialize_notification(r) for r in rows]
 
 
 def mark_notification_read(
-    notification_id: str, *, role: str, org_id: str, actor_id: str, archive: bool = False
+    notification_id: str,
+    *,
+    role: str,
+    org_id: str,
+    actor_id: str,
+    read: Optional[bool] = None,
+    archive: Optional[bool] = None,
+    status: Optional[str] = None,
 ) -> Dict[str, Any]:
     with wf._connect() as conn:
         row = conn.execute("SELECT * FROM notifications WHERE notification_id = ?", (notification_id,)).fetchone()
@@ -177,13 +260,59 @@ def mark_notification_read(
         if role != "operator" and row["recipient_org_id"] not in (org_id, actor_id, "*"):
             raise PermissionError("Not authorized to update another organization's notification")
         now_iso = _now_iso()
+        cur_status = str(row["status"] or "ACTIVE").upper()
+        next_status = status.upper() if status and status.upper() in ("ACTIVE", "ACKNOWLEDGED", "RESOLVED", "EXPIRED") else cur_status
+        next_read_at = row["read_at"]
+        next_ack = row["acknowledged_at"]
+        next_resolved = row["resolved_at"]
+
+        if read is True and status is None and cur_status == "ACTIVE":
+            next_status = "ACKNOWLEDGED"
+        elif read is False and status is None and cur_status == "ACKNOWLEDGED":
+            next_status = "ACTIVE"
+
+        if next_status == "ACKNOWLEDGED":
+            next_read_at = next_read_at or now_iso
+            next_ack = next_ack or now_iso
+        elif next_status == "RESOLVED":
+            next_read_at = next_read_at or now_iso
+            next_resolved = next_resolved or now_iso
+        elif next_status == "ACTIVE":
+            if read is False:
+                next_read_at = None
+
+        next_arch = int(row["archived"] or 0)
+        if archive is True:
+            next_arch = 1
+        elif archive is False:
+            next_arch = 0
+
         conn.execute(
-            "UPDATE notifications SET read_at = COALESCE(read_at, ?), archived = CASE WHEN ? THEN 1 ELSE archived END WHERE notification_id = ?",
-            (now_iso, 1 if archive else 0, notification_id),
+            """
+            UPDATE notifications
+            SET status = ?, read_at = ?, acknowledged_at = ?, resolved_at = ?, archived = ?
+            WHERE notification_id = ?
+            """,
+            (next_status, next_read_at, next_ack, next_resolved, next_arch, notification_id),
         )
         conn.commit()
         updated = conn.execute("SELECT * FROM notifications WHERE notification_id = ?", (notification_id,)).fetchone()
-        return dict(updated)
+        return _serialize_notification(updated)
+
+
+def resolve_notifications_by_entity(entity_type: str, entity_id: str) -> int:
+    now_iso = _now_iso()
+    with wf._connect() as conn:
+        cur = conn.execute(
+            """
+            UPDATE notifications
+            SET status = 'RESOLVED', resolved_at = COALESCE(resolved_at, ?), read_at = COALESCE(read_at, ?)
+            WHERE entity_type = ? AND entity_id = ? AND status IN ('ACTIVE', 'ACKNOWLEDGED')
+            """,
+            (now_iso, now_iso, entity_type, entity_id),
+        )
+        conn.commit()
+        return cur.rowcount
 
 
 def get_preferences(actor_id: str) -> List[Dict[str, Any]]:
@@ -380,47 +509,64 @@ def resolve_dispute(
 
 def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, Any]] = None) -> None:
     """Idempotently mirror lot freshness risks and weather warnings into actor-isolated in-app notifications."""
+    import inventory_service as inv
+
     for lot in state_mgr.lots.values():
         if not lot.is_real_batch:
             continue
+        inv_lot = inv.get_inventory_lot(lot.lot_id)
+        avail_q = float(inv_lot.available_qty_q) if inv_lot is not None else float(lot.quantity_q)
+        is_terminal = lot.status in ("RESCUED", "SOLD", "DELIVERED", "DISPOSED", "SETTLED", "PAID") or avail_q <= 1e-6
+
+        if is_terminal:
+            resolve_notifications_by_entity("lot", lot.lot_id)
+            continue
+
         if lot.risk_status in ("RED", "AMBER"):
             is_red = lot.risk_status == "RED"
+            rsl_disp = round(float(lot.effective_rsl_hours or lot.rsl_hours), 1)
             emit_notification(
-                category="lot_freshness_risk",
+                category="surplus_rescue_opportunity" if is_red else "lot_freshness_risk",
                 recipient_role="farmer",
                 recipient_org_id=lot.farmer_id,
-                title=f"{'Urgent' if is_red else 'Monitor'}: {lot.crop.title()} ({lot.lot_id})",
+                title=f"{'Urgent Action' if is_red else 'Monitor'}: {lot.crop.title()} ({lot.lot_id})",
                 message=(
-                    f"{lot.quantity_q}q Grade-{lot.grade} {lot.crop} has ~{round(lot.rsl_hours, 1)}h modeled freshness left "
+                    f"{avail_q:.1f}q open Grade-{lot.grade} {lot.crop} has ~{rsl_disp}h modeled freshness left "
+                    f"({lot.spoilage_pct:.1f}% estimated risk). Open Surplus Rescue or sell immediately."
+                    if is_red
+                    else f"{avail_q:.1f}q open Grade-{lot.grade} {lot.crop} has ~{rsl_disp}h modeled freshness left "
                     f"({lot.spoilage_pct:.1f}% estimated loss risk)."
                 ),
                 message_mr=(
-                    f"{lot.quantity_q} क्विंटल {lot.crop} ({lot.lot_id}) चा ताजेपणा अंदाजे {round(lot.rsl_hours, 1)} तास शिल्लक आहे. "
-                    f"कृपया त्वरित विक्री किंवा थंड साठवण निवडा."
+                    f"{avail_q:.1f} क्विंटल {lot.crop} ({lot.lot_id}) चा ताजेपणा अंदाजे {rsl_disp} तास शिल्लक आहे. "
+                    f"कृपया त्वरित विक्री, थंड साठवण किंवा Surplus Rescue निवडा."
                 ),
                 message_hi=(
-                    f"{lot.quantity_q} क्विंटल {lot.crop} ({lot.lot_id}) की अनुमानित ताजगी {round(lot.rsl_hours, 1)} घंटे शेष है। "
-                    f"कृपया तुरंत बिक्री या कोल्ड स्टोरेज चुनें।"
+                    f"{avail_q:.1f} क्विंटल {lot.crop} ({lot.lot_id}) की अनुमानित ताजगी {rsl_disp} घंटे शेष है। "
+                    f"कृपया तुरंत बिक्री, कोल्ड स्टोरेज या Surplus Rescue चुनें।"
                 ),
                 priority="CRITICAL" if is_red else "HIGH",
                 entity_type="lot",
                 entity_id=lot.lot_id,
-                dedupe_key=f"lot_risk:{lot.lot_id}:{lot.risk_status}",
+                action_url=f"/rescue?lot={lot.lot_id}" if is_red else f"/passport/{lot.lot_id}",
+                dedupe_key=f"lot_priority:{lot.lot_id}",
+                update_existing_on_conflict=True,
             )
-            if is_red:
-                emit_notification(
-                    category="surplus_rescue_opportunity",
-                    recipient_role="farmer",
-                    recipient_org_id=lot.farmer_id,
-                    title=f"Rescue Recommended: {lot.lot_id}",
-                    message=f"Open Surplus Rescue to divert {lot.quantity_q}q {lot.crop} before spoilage accelerates.",
-                    message_mr=f"{lot.lot_id} वाचवण्यासाठी Surplus Rescue पर्याय पहा.",
-                    message_hi=f"{lot.lot_id} बचाने के लिए Surplus Rescue विकल्प देखें।",
-                    priority="HIGH",
-                    entity_type="lot",
-                    entity_id=lot.lot_id,
-                    dedupe_key=f"rescue_opp:{lot.lot_id}",
-                )
+            emit_notification(
+                category="surplus_rescue_opportunity" if is_red else "lot_freshness_risk",
+                recipient_role="operator",
+                recipient_org_id="*",
+                title=f"{'Urgent Rescue Priority' if is_red else 'Watch Batch'}: {lot.crop.title()} ({lot.lot_id})",
+                message=f"{lot.farmer_name} ({avail_q:.1f}q open): ~{rsl_disp}h modeled freshness left.",
+                priority="HIGH" if is_red else "MEDIUM",
+                entity_type="lot",
+                entity_id=lot.lot_id,
+                action_url=f"/rescue?lot={lot.lot_id}" if is_red else f"/intelligence/{lot.lot_id}",
+                dedupe_key=f"op_lot_priority:{lot.lot_id}",
+                update_existing_on_conflict=True,
+            )
+        elif lot.risk_status == "GREEN":
+            resolve_notifications_by_entity("lot", lot.lot_id)
 
     if weather_report:
         for w in weather_report.get("warnings", []):
@@ -437,7 +583,9 @@ def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, 
                     priority="HIGH" if w.get("severity") == "HIGH" else "MEDIUM",
                     entity_type="lot",
                     entity_id=str(w.get("entity_id", "")),
+                    action_url="/weather",
                     dedupe_key=f"wx:{w.get('warning_id')}",
+                    update_existing_on_conflict=True,
                 )
             elif scope == "STORAGE":
                 emit_notification(
@@ -446,10 +594,12 @@ def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, 
                     recipient_org_id=str(w.get("entity_id", "")),
                     title=f"Storage Weather Alert: {w.get('location_name', '')}",
                     message=str(w.get("summary", "")),
-                    priority="MEDIUM",
+                    priority="HIGH" if w.get("severity") == "HIGH" else "MEDIUM",
                     entity_type="hub",
                     entity_id=str(w.get("entity_id", "")),
+                    action_url="/weather",
                     dedupe_key=f"wx:{w.get('warning_id')}",
+                    update_existing_on_conflict=True,
                 )
             elif scope == "TRANSPORT":
                 emit_notification(
@@ -458,8 +608,24 @@ def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, 
                     recipient_org_id="*",
                     title=f"Corridor Transit Advisory: {w.get('location_name', '')}",
                     message=str(w.get("summary", "")),
-                    priority="MEDIUM",
+                    priority="HIGH" if w.get("severity") == "HIGH" else "MEDIUM",
                     entity_type="truck",
                     entity_id=str(w.get("entity_id", "")),
+                    action_url="/weather",
                     dedupe_key=f"wx:{w.get('warning_id')}",
+                    update_existing_on_conflict=True,
                 )
+                if w.get("owner_id"):
+                    emit_notification(
+                        category="trip_disruption",
+                        recipient_role="transport",
+                        recipient_org_id=str(w["owner_id"]),
+                        title=f"Trip Weather Advisory: {w.get('location_name', '')}",
+                        message=str(w.get("summary", "")),
+                        priority="HIGH" if w.get("severity") == "HIGH" else "MEDIUM",
+                        entity_type="trip",
+                        entity_id=str(w.get("entity_id", "")),
+                        action_url="/weather",
+                        dedupe_key=f"wx:trn:{w.get('warning_id')}",
+                        update_existing_on_conflict=True,
+                    )

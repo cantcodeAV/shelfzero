@@ -1,9 +1,23 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Button, Card, EmptyState, Modal, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import {
+  Breadcrumbs,
+  Button,
+  Card,
+  EmptyState,
+  ErrorState,
+  Input,
+  Modal,
+  ModalCloseButton,
+  PageHeader,
+  SearchableSelect,
+  SkeletonCard,
+  StatusPill,
+  ToastBanner,
+} from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
-import type { MarketMatchingReport } from '../types/shelfzero';
+import type { InventoryLotRecord, MarketMatchingReport } from '../types/shelfzero';
 
 type MarketMatchOption = MarketMatchingReport['matches'][number];
 import { friendlyCrop } from '../utils/friendlyNames';
@@ -13,6 +27,7 @@ export const MarketMatchingPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [selectedLotId, setSelectedLotId] = useState<string>(searchParams.get('lotId') ?? lots[0]?.lot_id ?? '');
   const [report, setReport] = useState<MarketMatchingReport | null>(null);
+  const [availQtyMap, setAvailQtyMap] = useState<Record<string, number>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [confirmMatch, setConfirmMatch] = useState<{ opt: MarketMatchOption; qty: number } | null>(null);
@@ -34,7 +49,21 @@ export const MarketMatchingPage: React.FC = () => {
       return;
     }
     try {
-      const data = await shelfZeroApi.getMarketMatchesForLot(selectedLotId);
+      const [data, oppsList, invList] = await Promise.all([
+        shelfZeroApi.getMarketMatchesForLot(selectedLotId),
+        shelfZeroApi.listMatchingOpportunities().catch(() => [] as MarketMatchingReport[]),
+        productRole === 'buyer'
+          ? Promise.resolve([] as InventoryLotRecord[])
+          : shelfZeroApi.listInventoryLots().catch(() => [] as InventoryLotRecord[]),
+      ]);
+      const nextAvail: Record<string, number> = { [data.lot_id]: data.available_qty_q };
+      for (const opp of oppsList) {
+        nextAvail[opp.lot_id] = opp.available_qty_q;
+      }
+      for (const r of invList) {
+        nextAvail[r.lot_id] = r.available_qty_q;
+      }
+      setAvailQtyMap(nextAvail);
       setReport(data);
       setError(null);
     } catch (e) {
@@ -42,7 +71,7 @@ export const MarketMatchingPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [selectedLotId]);
+  }, [selectedLotId, productRole]);
 
   useEffect(() => {
     void loadMatches();
@@ -71,6 +100,7 @@ export const MarketMatchingPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Markets', to: '/' }, { label: 'Intelligent Market Matching' }]} />
       <PageHeader
         title="Intelligent Market Matching"
         subtitle="Compare verified commercial buyer demands against registered buyers, discounted liquidation, store-then-sell strategies, and APMC modal supply benchmarks."
@@ -84,34 +114,33 @@ export const MarketMatchingPage: React.FC = () => {
                 Post Buyer Demand →
               </Link>
             )}
-            <select
-              aria-label="Select lot to match"
+            <SearchableSelect
               value={selectedLotId}
-              onChange={(e) => {
-                setSelectedLotId(e.target.value);
-                setSearchParams({ lotId: e.target.value });
+              placeholder="Choose supply lot..."
+              searchPlaceholder="Search lot, farmer, crop..."
+              className="min-w-[290px]"
+              onChange={(val) => {
+                setSelectedLotId(val);
+                setSearchParams({ lotId: val });
               }}
-              className="min-h-[44px] rounded-full border border-border bg-surface px-4 text-sm font-semibold text-ink"
-            >
-              {lots.map((l) => (
-                <option key={l.lot_id} value={l.lot_id}>
-                  {l.lot_id} · {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q Grade {l.grade})
-                </option>
-              ))}
-            </select>
+              options={lots.map((l) => {
+                const availQ = availQtyMap[l.lot_id];
+                const availTxt =
+                  availQ !== undefined ? `${availQ}q / ${l.quantity_q}q avail` : `${l.quantity_q}q total`;
+                return {
+                  value: l.lot_id,
+                  label: `${l.lot_id} · ${friendlyCrop(l.crop)} (${availTxt})`,
+                  subtitle: `${l.farmer_name} · Grade ${l.grade}`,
+                };
+              })}
+            />
           </div>
         }
       />
 
-      {error && (
-        <div className="rounded-[14px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadMatches()} />}
       {notice && (
-        <div className="rounded-[14px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss">
-          {notice}
-        </div>
+        <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
       {loading ? (
@@ -126,13 +155,34 @@ export const MarketMatchingPage: React.FC = () => {
           {/* Sell Now vs Store & Sell Later Comparison */}
           <Card>
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border/60 pb-2.5">
-              <h2 className="font-heading text-lg font-bold text-ink">
-                Sell Now vs Store &amp; Sell Later ({friendlyCrop(report.crop)} · {report.available_qty_q}q Available)
-              </h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="font-heading text-lg font-bold text-ink">
+                  Sell Now vs Store &amp; Sell Later ({friendlyCrop(report.crop)} · {report.available_qty_q}q Available
+                  {report.total_lot_qty_q !== undefined && report.total_lot_qty_q !== report.available_qty_q
+                    ? ` of ${report.total_lot_qty_q}q`
+                    : ''}
+                  )
+                </h2>
+                {report.available_qty_q <= 0 && (
+                  <StatusPill
+                    status="RED"
+                    label={report.has_inventory_record === false ? 'Missing Ledger' : '0q Available'}
+                  />
+                )}
+              </div>
               <span className="rounded-[8px] border border-ochre/35 bg-ochre-tint px-2.5 py-1 text-[11px] font-semibold text-ochre">
                 Mandi quotes ≠ buyer demand · No auto-allocation
               </span>
             </div>
+            {report.available_qty_q <= 0 && (
+              <div
+                role="status"
+                className="mb-3 rounded-[12px] border border-brick/40 bg-brick-tint/60 px-4 py-2.5 text-xs font-semibold text-brick"
+              >
+                {report.availability_note ||
+                  'Zero unallocated inventory remains on this lot; matching offers are disabled.'}
+              </div>
+            )}
             <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[12px] border border-border/75 bg-bg/50 md:grid-cols-2 md:divide-x md:divide-y-0">
               <div className="p-4 text-sm">
                 <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Sell Immediately</div>
@@ -166,82 +216,147 @@ export const MarketMatchingPage: React.FC = () => {
             </div>
           </Card>
 
-          {/* Ranked Channels & Transparent Explanations */}
-          <Card>
-            <h2 className="mb-3 border-b border-border/60 pb-2.5 font-heading text-lg font-bold text-ink">
-              Ranked Buyer Demands, Direct Channels &amp; Mandi Benchmarks ({report.matches.length})
-            </h2>
-            <div className="space-y-3">
-              {report.matches.map((m) => (
-                <div
-                  key={m.match_id}
-                  className={`rounded-[14px] border p-4 text-sm ${
-                    m.feasible ? 'border-border/80 bg-bg/50' : 'border-border/60 bg-surface opacity-65'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-heading text-base font-bold text-ink">{m.target_name}</span>
-                        <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 text-xs font-semibold text-soil">
-                          Score {m.matching_score}/100
-                        </span>
-                        <StatusPill
-                          status={
-                            m.demand_classification === 'REAL_BUYER_DEMAND'
-                              ? 'GREEN'
-                              : m.demand_classification === 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND'
-                                ? 'AMBER'
-                                : 'GREEN'
-                          }
-                          label={
-                            m.demand_classification === 'REAL_BUYER_DEMAND'
-                              ? 'REAL BUYER DEMAND'
-                              : m.demand_classification === 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND'
-                                ? 'MANDI SUPPLY BENCHMARK'
-                                : m.channel.replace('_', ' ').toUpperCase()
-                          }
-                        />
-                      </div>
-                      <p className="mt-1 text-xs text-ink-muted">{m.why_it_matches}</p>
-                      {m.why_lower_ranked && (
-                        <p className="mt-0.5 text-xs text-ochre">{m.why_lower_ranked}</p>
-                      )}
-                      <div className="mt-2 flex flex-wrap gap-3 text-xs text-ink-muted">
-                        <span>Qty: <strong>{m.matched_qty_q}q</strong> ({m.quantity_compatibility})</span>
-                        <span>Feasibility: <strong>{m.delivery_feasibility}</strong></span>
-                        <span>Transport: ₹{m.cost_breakdown.transport_inr.toLocaleString('en-IN')} ({m.cost_breakdown.route_km} km, {m.cost_breakdown.eta_hours}h)</span>
-                        <span>Handling: ₹{m.cost_breakdown.handling_inr.toLocaleString('en-IN')}</span>
-                        {m.cost_breakdown.apmc_fee_inr > 0 && (
-                          <span>APMC Fee: ₹{m.cost_breakdown.apmc_fee_inr.toLocaleString('en-IN')}</span>
-                        )}
-                        <span>Source: {m.data_freshness}</span>
-                      </div>
-                    </div>
+          {/* Separate Verified Demands, Alternative Commercial Channels, Mandi Benchmarks & Infeasible Destinations */}
+          {(() => {
+            const verifiedDemands = report.verified_buyer_demands ?? report.matches.filter((m) => m.feasible && m.demand_classification === 'REAL_BUYER_DEMAND');
+            const altChannels = report.alternative_channels ?? report.matches.filter((m) => m.feasible && m.demand_classification !== 'REAL_BUYER_DEMAND' && m.demand_classification !== 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND');
+            const mandiRefs = report.mandi_benchmarks ?? report.matches.filter((m) => m.feasible && m.demand_classification === 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND');
+            const excludedInfeasible = report.excluded_infeasible ?? report.matches.filter((m) => !m.feasible);
 
-                    <div className="text-right">
-                      <div className="tabular-nums text-lg font-bold text-moss">
-                        Est. Net ₹{m.estimated_net_realization_inr.toLocaleString('en-IN')}
-                      </div>
-                      <div className="text-xs text-ink-muted">
-                        ₹{m.estimated_net_per_q.toLocaleString('en-IN')}/q (offer ₹{m.offer_rate_inr_q}/q)
-                      </div>
-                      {m.can_confirm_offer && m.demand_id && canConfirm && (
-                        <Button
-                          variant="primary"
-                          className="mt-2"
-                          disabled={busyId === m.demand_id}
-                          onClick={() => setConfirmMatch({ opt: m, qty: m.matched_qty_q })}
-                        >
-                          Select &amp; Confirm →
-                        </Button>
+            const renderChannelCard = (m: typeof report.matches[number]) => (
+              <div
+                key={m.match_id}
+                className="rounded-[14px] border border-border/80 bg-bg/50 p-4 text-sm"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-heading text-base font-bold text-ink">{m.target_name}</span>
+                      <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 text-xs font-semibold text-soil">
+                        Score {m.matching_score}/100
+                      </span>
+                      <StatusPill
+                        status={
+                          m.demand_classification === 'REAL_BUYER_DEMAND'
+                            ? 'GREEN'
+                            : m.demand_classification === 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND'
+                              ? 'AMBER'
+                              : 'GREEN'
+                        }
+                        label={
+                          m.demand_classification === 'REAL_BUYER_DEMAND'
+                            ? 'VERIFIED BUYER DEMAND'
+                            : m.demand_classification === 'MARKET_SUPPLY_BENCHMARK_NOT_DEMAND'
+                              ? 'MANDI SUPPLY REFERENCE (NOT DEMAND)'
+                              : m.channel.replace(/_/g, ' ').toUpperCase()
+                        }
+                      />
+                    </div>
+                    <p className="mt-1 text-xs text-ink-muted">{m.why_it_matches}</p>
+                    {m.why_lower_ranked && (
+                      <p className="mt-0.5 text-xs text-ochre">{m.why_lower_ranked}</p>
+                    )}
+                    <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink-muted">
+                      <span>Qty: <strong>{m.matched_qty_q}q</strong> ({m.quantity_compatibility})</span>
+                      {m.cost_breakdown.gross_value_inr != null && (
+                        <span>Gross: ₹{m.cost_breakdown.gross_value_inr.toLocaleString('en-IN')}</span>
                       )}
+                      <span>Transport: ₹{m.cost_breakdown.transport_inr.toLocaleString('en-IN')} ({m.cost_breakdown.route_km} km, {m.cost_breakdown.eta_hours}h)</span>
+                      <span>Handling: ₹{m.cost_breakdown.handling_inr.toLocaleString('en-IN')}</span>
+                      {m.cost_breakdown.apmc_fee_inr > 0 && (
+                        <span>APMC Fee: ₹{m.cost_breakdown.apmc_fee_inr.toLocaleString('en-IN')}</span>
+                      )}
+                      {(m.cost_breakdown.spoilage_loss_inr ?? 0) > 0 && (
+                        <span className="text-brick">
+                          Est. Spoilage Loss ({m.cost_breakdown.spoilage_pct}%): -₹{Number(m.cost_breakdown.spoilage_loss_inr).toLocaleString('en-IN')}
+                        </span>
+                      )}
+                      <span>Source: {m.data_freshness}</span>
+                      {m.offer_valid_until && <span>Window: {m.offer_valid_until}</span>}
                     </div>
                   </div>
+
+                  <div className="text-right">
+                    <div className="tabular-nums text-lg font-bold text-moss">
+                      Est. Net ₹{m.estimated_net_realization_inr.toLocaleString('en-IN')}
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      ₹{m.estimated_net_per_q.toLocaleString('en-IN')}/q (offer ₹{m.offer_rate_inr_q}/q)
+                    </div>
+                    {m.can_confirm_offer && m.demand_id && canConfirm && (
+                      <Button
+                        variant="primary"
+                        className="mt-2"
+                        disabled={busyId === m.demand_id}
+                        onClick={() => setConfirmMatch({ opt: m, qty: m.matched_qty_q })}
+                      >
+                        Select &amp; Confirm →
+                      </Button>
+                    )}
+                  </div>
                 </div>
-              ))}
-            </div>
-          </Card>
+              </div>
+            );
+
+            return (
+              <div className="space-y-4">
+                <Card>
+                  <h2 className="mb-3 border-b border-border/60 pb-2 font-heading text-lg font-bold text-ink">
+                    1. Verified Buyer Demands ({verifiedDemands.length})
+                  </h2>
+                  {verifiedDemands.length === 0 ? (
+                    <p className="text-xs text-ink-muted">No feasible open commercial buyer demand contracts currently match this batch's grade, quantity, and remaining shelf life.</p>
+                  ) : (
+                    <div className="space-y-3">{verifiedDemands.map(renderChannelCard)}</div>
+                  )}
+                </Card>
+
+                <Card>
+                  <h2 className="mb-3 border-b border-border/60 pb-2 font-heading text-lg font-bold text-ink">
+                    2. Alternative Commercial &amp; Processing Channels ({altChannels.length})
+                  </h2>
+                  {altChannels.length === 0 ? (
+                    <p className="text-xs text-ink-muted">No feasible registered discounted buyers or processors within remaining shelf life.</p>
+                  ) : (
+                    <div className="space-y-3">{altChannels.map(renderChannelCard)}</div>
+                  )}
+                </Card>
+
+                <Card>
+                  <h2 className="mb-2 border-b border-border/60 pb-2 font-heading text-lg font-bold text-ink">
+                    3. APMC Mandi Supply Reference Benchmarks ({mandiRefs.length})
+                  </h2>
+                  <p className="mb-3 text-xs text-ink-muted">{report.mandi_arrivals_disclaimer}</p>
+                  {mandiRefs.length === 0 ? (
+                    <p className="text-xs text-ink-muted">No APMC mandi routes are reachable within remaining shelf life.</p>
+                  ) : (
+                    <div className="space-y-3">{mandiRefs.map(renderChannelCard)}</div>
+                  )}
+                </Card>
+
+                {excludedInfeasible.length > 0 && (
+                  <details className="rounded-[16px] border border-border/75 bg-surface p-4 shadow-xs">
+                    <summary className="cursor-pointer font-heading text-sm font-bold text-brick">
+                      Excluded Infeasible Destinations ({excludedInfeasible.length}) — Not Viable / Blocked
+                    </summary>
+                    <div className="mt-3 space-y-2 text-xs">
+                      {excludedInfeasible.map((m) => (
+                        <div key={m.match_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border/60 bg-bg/50 px-3 py-2">
+                          <div>
+                            <strong className="text-ink">{m.target_name}</strong> ({m.cost_breakdown.route_km} km, {m.cost_breakdown.eta_hours}h road ETA)
+                            <div className="text-brick">{m.delivery_feasibility}</div>
+                          </div>
+                          <span className="rounded-[6px] bg-brick-tint px-2 py-0.5 font-semibold text-brick">
+                            Excluded
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
+                )}
+              </div>
+            );
+          })()}
 
           {report.rejected_demands.length > 0 && (
             <details className="rounded-[16px] border border-border/75 bg-surface p-4 shadow-xs">
@@ -265,33 +380,31 @@ export const MarketMatchingPage: React.FC = () => {
               title="Review & Confirm Buyer Match"
             >
               <div className="space-y-4 p-5 sm:p-6">
-                <div>
-                  <h2 className="font-heading text-lg font-bold text-ink">
-                    Confirm Buyer Demand Offer
-                  </h2>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    {confirmMatch.opt.target_name} · Lot <span className="font-mono">{report.lot_id}</span>
-                  </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="font-heading text-lg font-bold text-ink">
+                      Confirm Buyer Demand Offer
+                    </h2>
+                    <p className="mt-1 text-xs text-ink-muted">
+                      {confirmMatch.opt.target_name} · Lot <span className="font-mono">{report.lot_id}</span>
+                    </p>
+                  </div>
+                  <ModalCloseButton onClick={() => setConfirmMatch(null)} />
                 </div>
 
-                <label className="block">
-                  <span className="text-xs font-semibold text-ink-muted">
-                    Allocate Quantity (q, max {confirmMatch.opt.matched_qty_q} q)
-                  </span>
-                  <input
-                    type="number"
-                    min="0.5"
-                    step="0.5"
-                    max={confirmMatch.opt.matched_qty_q}
-                    value={confirmMatch.qty}
-                    onChange={(e) =>
-                      setConfirmMatch((prev) =>
-                        prev ? { ...prev, qty: Number(e.target.value) || 0 } : null,
-                      )
-                    }
-                    className="mt-1 min-h-[42px] w-full rounded-[10px] border border-border bg-bg px-3 text-sm font-semibold text-ink"
-                  />
-                </label>
+                <Input
+                  label={`Allocate Quantity (q, max ${confirmMatch.opt.matched_qty_q} q)`}
+                  type="number"
+                  min="0.5"
+                  step="0.5"
+                  max={confirmMatch.opt.matched_qty_q}
+                  value={confirmMatch.qty}
+                  onChange={(e) =>
+                    setConfirmMatch((prev) =>
+                      prev ? { ...prev, qty: Number(e.target.value) || 0 } : null,
+                    )
+                  }
+                />
 
                 <div className="space-y-1.5 rounded-[12px] border border-border bg-bg p-3.5 text-xs">
                   <div className="flex justify-between">

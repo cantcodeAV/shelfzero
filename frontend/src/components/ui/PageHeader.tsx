@@ -20,6 +20,6 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, subtitle, eyebrow
       </h1>
       {subtitle && <p className="mt-1.5 max-w-3xl text-sm text-ink-muted sm:text-[15px]">{subtitle}</p>}
     </div>
-    {action && <div className="flex flex-wrap items-center gap-2 shrink-0">{action}</div>}
+    {action && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{action}</div>}
   </div>
 );

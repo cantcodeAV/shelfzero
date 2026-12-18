@@ -17,68 +17,240 @@ DEFAULT_VARIETY_BY_CROP: Dict[str, str] = {
 }
 
 
+_TOXIC_OR_CONTAMINATED_TOKENS = (
+    "contaminat",
+    "pesticide",
+    "chemical",
+    "mycotoxin",
+    "aflatoxin",
+    "heavy_metal",
+    "heavy metal",
+    "poison",
+    "sewage",
+    "diesel",
+    "kerosene",
+    "toxic",
+)
+_SEVERE_SPOILAGE_DEFECT_TOKENS = ("fungal", "fungus", "mold", "mould", "rot", "rotten", "putrid", "slime")
+
+
 def assess_lot_safety_eligibility(
     lot: Lot,
     inspections: Optional[List[Any]] = None,
 ) -> Dict[str, Any]:
     """
-    Evaluate human consumption, commercial processing, and animal feed / compost suitability.
-    Returns explicit suitability flags and block reasons so unsafe produce is never diverted
-    into human food channels.
+    Independently evaluate safety suitability for all five operational routes:
+      1) Human fresh consumption (`human_edible_eligible`)
+      2) Commercial processing (`processing_eligible`)
+      3) Animal feed (`feed_eligible`)
+      4) Bio-composting (`compost_eligible` / `disposal_eligible` for uncontaminated organic waste only)
+      5) Authorized hazardous disposal (`authorized_disposal_required`)
+
+    Enforces deterministic safety bounds that cannot be overridden by optimistic inspection flags
+    or missing-inspection fallbacks. Never equates modeled RSL expiry with physical contamination.
     """
     insps = inspections if inspections is not None else ws.list_lot_inspections(lot.lot_id)
     latest_insp = insps[0] if insps else None
 
     eff_rsl = float(lot.effective_rsl_hours)
     spoil = float(lot.spoilage_pct)
+    lot_status_up = str(lot.status).upper()
     reasons: List[str] = []
+    blocked_destinations: List[str] = []
 
     human_edible = True
     processing_ok = True
     feed_ok = True
+    compost_ok = True
+    authorized_disposal_req = False
+    inspection_required = False
 
-    if eff_rsl <= 0.0 or spoil >= 60.0 or lot.status in ("SPOILED", "DISPOSED"):
+    defects_text = " ".join(str(d).lower() for d in (getattr(latest_insp, "defects", None) or []))
+    notes_text = str(getattr(latest_insp, "notes", "") or "").lower()
+    combined_text = f"{defects_text} {notes_text}".strip()
+
+    has_chemical_or_toxin = any(tok in combined_text for tok in _TOXIC_OR_CONTAMINATED_TOKENS)
+    has_severe_rot = any(tok in combined_text for tok in _SEVERE_SPOILAGE_DEFECT_TOKENS)
+
+    det_block_human = False
+    det_block_processing = False
+    det_block_feed = False
+    det_block_compost = False
+
+    # 1. Chemical / toxic contamination blocks ALL food, feed, and ordinary composting independently
+    if lot_status_up == "CONTAMINATED" or has_chemical_or_toxin:
         human_edible = False
-        reasons.append(
-            f"Unsuitable for direct human consumption (effective RSL {eff_rsl:.1f}h, modeled spoilage {spoil:.1f}%)."
-        )
-    if spoil >= 80.0 or lot.status == "DISPOSED":
         processing_ok = False
-        reasons.append(f"Past safe processing threshold ({spoil:.1f}% modeled deterioration).")
+        feed_ok = False
+        compost_ok = False
+        authorized_disposal_req = True
+        det_block_human = det_block_processing = det_block_feed = det_block_compost = True
+        msg = (
+            "Contamination/toxin detected: blocked independently for human consumption, "
+            "commercial processing, animal feed, and ordinary composting (authorized disposal required)."
+        )
+        reasons.append(msg)
+        blocked_destinations.extend([
+            "human_food: chemical/toxin contamination",
+            "processing: chemical/toxin contamination",
+            "animal_feed: chemical/toxin contamination",
+            "compost: chemical/toxin contamination (hazardous route required)",
+        ])
 
+    # 2. Biological thresholds & status blocks
+    if eff_rsl <= 0.0 or spoil >= 60.0 or lot_status_up in ("SPOILED", "DISPOSED", "CONTAMINATED", "QUARANTINED"):
+        human_edible = False
+        det_block_human = True
+        reasons.append(
+            f"Unsuitable for direct human consumption (modeled RSL {eff_rsl:.1f}h, spoilage {spoil:.1f}%, status {lot.status})."
+        )
+        blocked_destinations.append(f"human_food: RSL {eff_rsl:.1f}h / spoilage {spoil:.1f}% / status {lot.status}")
+
+    if spoil >= 80.0 or lot_status_up in ("SPOILED", "DISPOSED", "CONTAMINATED", "QUARANTINED"):
+        processing_ok = False
+        det_block_processing = True
+        reasons.append(f"Past safe processing threshold ({spoil:.1f}% modeled deterioration / status {lot.status}).")
+        blocked_destinations.append(f"processing: spoilage {spoil:.1f}% / status {lot.status}")
+
+    # 3. Severe rot or high spoilage blocks animal feed independently (no fallback from food rejection)
+    if has_severe_rot or spoil >= 90.0 or lot_status_up in ("SPOILED", "DISPOSED", "CONTAMINATED", "QUARANTINED"):
+        feed_ok = False
+        det_block_feed = True
+        reasons.append(
+            f"Unsuitable for animal feed ({'severe rot defect' if has_severe_rot else f'{spoil:.1f}% deterioration'} / status {lot.status})."
+        )
+        blocked_destinations.append("animal_feed: severe rot / spoilage / quarantine")
+
+    # 4. Missing physical inspection on expired/high-spoilage/quarantined stock triggers inspection/quarantine
+    # (never auto-approves animal feed OR ordinary composting; never invents physical contamination)
+    if latest_insp is None and (eff_rsl <= 0.0 or spoil >= 60.0 or lot_status_up in ("SPOILED", "QUARANTINED")):
+        inspection_required = True
+        feed_ok = False
+        compost_ok = False
+        det_block_feed = True
+        reasons.append(
+            "Missing verified physical inspection on expired/quarantined batch: physical inspection required before feed or compost routing (modeled RSL expiry alone is not proof of physical contamination)."
+        )
+        blocked_destinations.append("animal_feed: physical inspection required")
+        blocked_destinations.append("compost: physical inspection required to confirm absence of contamination")
+
+    # 5. Apply explicit verified inspection findings (cannot override deterministic restrictions upward)
     if latest_insp is not None:
         if not latest_insp.edible_ok:
             human_edible = False
             reasons.append(
-                f"Latest inspection ({latest_insp.inspection_id}) marked produce inedible for direct human channels."
+                f"Inspection ({latest_insp.inspection_id} by {latest_insp.inspector_id}) marked produce inedible for fresh human sale."
             )
+            blocked_destinations.append("human_food: inspection inedible")
+        elif det_block_human:
+            reasons.append("Human inspection edible_ok flag cannot override deterministic safety restrictions.")
+
         if not latest_insp.processing_ok:
             processing_ok = False
             reasons.append(
-                f"Latest inspection ({latest_insp.inspection_id}) blocked food processing use."
+                f"Inspection ({latest_insp.inspection_id} by {latest_insp.inspector_id}) blocked food processing use."
             )
+            blocked_destinations.append("processing: inspection blocked")
+        elif det_block_processing:
+            reasons.append("Human inspection processing_ok flag cannot override deterministic safety restrictions.")
+
         if not latest_insp.feed_ok:
             feed_ok = False
             reasons.append(
-                f"Latest inspection ({latest_insp.inspection_id}) marked lot unsafe for animal feed (compost/disposal only)."
+                f"Inspection ({latest_insp.inspection_id} by {latest_insp.inspector_id}) marked lot unsafe for animal feed."
             )
+            blocked_destinations.append("animal_feed: inspection unsafe for feed")
+        elif det_block_feed:
+            reasons.append("Human inspection feed_ok flag cannot override deterministic contamination/spoilage restrictions.")
+
+        if det_block_compost:
+            reasons.append("Ordinary bio-compost remains blocked under deterministic contamination restrictions.")
+
+    quarantined = lot_status_up == "QUARANTINED" or authorized_disposal_req or (
+        inspection_required and not human_edible and not processing_ok and not feed_ok and not compost_ok
+    )
+
+    eligible_states: List[str] = []
+    if human_edible:
+        eligible_states.append("HUMAN_FOOD_ELIGIBLE")
+    if processing_ok:
+        eligible_states.append("PROCESSING_ELIGIBLE")
+    if feed_ok:
+        eligible_states.append("ANIMAL_FEED_ELIGIBLE")
+    if compost_ok and not authorized_disposal_req and not inspection_required:
+        eligible_states.append("COMPOST_ELIGIBLE")
+    if authorized_disposal_req:
+        eligible_states.append("AUTHORIZED_DISPOSAL_REQUIRED")
+
+    if lot_status_up == "QUARANTINED":
+        operational_state = "QUARANTINED"
+    elif authorized_disposal_req:
+        operational_state = "AUTHORIZED_DISPOSAL_REQUIRED"
+    elif inspection_required:
+        operational_state = "INSPECTION_REQUIRED"
+    elif human_edible:
+        operational_state = "HUMAN_FOOD_ELIGIBLE"
+    elif processing_ok:
+        operational_state = "PROCESSING_ELIGIBLE"
+    elif feed_ok:
+        operational_state = "ANIMAL_FEED_ELIGIBLE"
+    elif compost_ok:
+        operational_state = "COMPOST_ELIGIBLE"
+    else:
+        operational_state = "NO_SAFE_DESTINATION"
+        if not eligible_states:
+            eligible_states.append("NO_SAFE_DESTINATION")
 
     if not human_edible and not processing_ok:
-        safety_tier = "NON_FOOD_FEED_OR_DISPOSAL" if feed_ok else "DISPOSAL_ONLY"
+        if authorized_disposal_req:
+            safety_tier = "AUTHORIZED_DISPOSAL_REQUIRED"
+        elif inspection_required:
+            safety_tier = "INSPECTION_REQUIRED"
+        elif feed_ok:
+            safety_tier = "NON_FOOD_FEED_OR_COMPOST"
+        elif compost_ok:
+            safety_tier = "COMPOST_ELIGIBLE"
+        else:
+            safety_tier = "NO_SAFE_DESTINATION"
     elif not human_edible:
-        safety_tier = "PROCESSING_OR_FEED_ONLY"
+        safety_tier = "PROCESSING_OR_FEED_ONLY" if feed_ok else "PROCESSING_ELIGIBLE"
     elif eff_rsl <= 12.0 or spoil >= 20.0:
         safety_tier = "URGENT_EDIBLE_SALVAGE"
     else:
         safety_tier = "FOOD_GRADE_OK"
 
+    if operational_state == "INSPECTION_REQUIRED":
+        next_safe_action = "RECORD_PHYSICAL_INSPECTION_OR_QUARANTINE"
+    elif operational_state == "AUTHORIZED_DISPOSAL_REQUIRED":
+        next_safe_action = "QUARANTINE_AND_AUTHORIZED_OPERATOR_DISPOSAL"
+    elif operational_state == "QUARANTINED":
+        next_safe_action = "AWAIT_INSPECTION_OR_AUTHORIZED_DISPOSAL_CLEARANCE"
+    elif operational_state == "COMPOST_ELIGIBLE":
+        next_safe_action = "COMPOST_VIA_TIER5"
+    elif operational_state == "NO_SAFE_DESTINATION":
+        next_safe_action = "QUARANTINE_NO_SAFE_DESTINATION"
+    else:
+        next_safe_action = "EVALUATE_ELIGIBLE_RESCUE_TIERS"
+
     return {
         "human_edible_eligible": human_edible,
         "processing_eligible": processing_ok,
         "feed_eligible": feed_ok,
+        "compost_eligible": compost_ok,
+        "disposal_eligible": compost_ok,
+        "authorized_disposal_required": authorized_disposal_req,
+        "inspection_required": inspection_required,
+        "quarantined": quarantined,
+        "operational_state": operational_state,
+        "eligible_states": eligible_states,
+        "blocked_destinations": sorted(set(blocked_destinations)),
+        "next_safe_action": next_safe_action,
         "safety_tier": safety_tier,
         "latest_inspection_id": latest_insp.inspection_id if latest_insp else None,
-        "inspection_status": "AVAILABLE" if latest_insp else "UNKNOWN",
+        "latest_inspector_id": latest_insp.inspector_id if latest_insp else None,
+        "latest_inspector_role": latest_insp.inspector_role if latest_insp else None,
+        "latest_inspection_ts": latest_insp.created_at if latest_insp else None,
+        "inspection_status": "AVAILABLE" if latest_insp else "INSPECTION_REQUIRED" if inspection_required else "UNKNOWN",
         "reasons": reasons,
     }
 
@@ -158,6 +330,7 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
     allocated_q = float(inv_lot.allocated_qty_q)
     dispatched_q = float(inv_lot.dispatched_qty_q)
     sold_q = float(inv_lot.sold_qty_q)
+    rescued_q = float(getattr(inv_lot, "rescued_qty_q", 0.0) or 0.0)
 
     # Evaluate feasible candidate next actions: SELL, STORE, TRANSPORT, PROCESS, INSPECT
     storage_opts = state_mgr.get_storage_options(lot.crop, max(0.5, available_q or lot.quantity_q))
@@ -194,7 +367,7 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "recommended_chamber_id": best_ch.chamber_id if best_ch else None,
     })
     # TRANSPORT
-    trp_feasible = (available_q > 0 or allocated_q > 0 or reserved_q > 0) and not has_active_transport and dispatched_q == 0 and sold_q < lot.quantity_q
+    trp_feasible = (available_q > 0 or allocated_q > 0 or reserved_q > 0) and not has_active_transport and dispatched_q == 0 and (sold_q + rescued_q) < lot.quantity_q
     actions.append({
         "action": "TRANSPORT",
         "feasible": trp_feasible,
@@ -260,6 +433,31 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
 
     passport = state_mgr.get_passport(lot_id)
 
+    # Combine in-memory Q10 tick history with any persisted chamber/lot IoT readings (never fabricated)
+    raw_hist = [pt.model_dump() for pt in lot.telemetry_history]
+    persisted_iot = (
+        ws.list_iot_readings(node_id=lot.chamber_id, limit=100, ascending=True)
+        if lot.chamber_id
+        else ws.list_iot_readings(lot_id=lot.lot_id, limit=100, ascending=True)
+    )
+    telemetry_points: List[Dict[str, Any]] = []
+    for pt in raw_hist:
+        telemetry_points.append({
+            **pt,
+            "source": "SIMULATED_TICK" if state_mgr.virtual_mode else "LIVE_STATE_TICK",
+            "is_live": not state_mgr.virtual_mode,
+        })
+    for row in persisted_iot:
+        telemetry_points.append({
+            "ts": row["reading_ts"],
+            "temp_c": row["temp_c"],
+            "rh_pct": row["rh_pct"],
+            "rsl_hours": float(lot.rsl_hours),
+            "effective_rsl_hours": float(lot.effective_rsl_hours),
+            "source": row.get("source") or ("PHYSICAL_SENSOR" if row.get("is_live") else "HISTORICAL_REPLAY"),
+            "is_live": bool(row.get("is_live")),
+        })
+
     return {
         "lot_id": lot.lot_id,
         "parent_lot_id": inv_lot.parent_lot_id,
@@ -282,6 +480,7 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
             "allocated_qty_q": inv_lot.allocated_qty_q,
             "dispatched_qty_q": inv_lot.dispatched_qty_q,
             "sold_qty_q": inv_lot.sold_qty_q,
+            "rescued_qty_q": float(getattr(inv_lot, "rescued_qty_q", 0.0) or 0.0),
             "spoilage_loss_q": inv_lot.spoilage_loss_q,
             "returned_qty_q": inv_lot.returned_qty_q,
             "inventory_status": inv_lot.inventory_status,
@@ -303,7 +502,13 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
             "ethylene_exposure_ppm": lot.ethylene_exposure,
             "door_open_sec": lot.door_open_sec,
             "sensor_excursion": lot.sensor_excursion,
-            "telemetry_history": [pt.model_dump() for pt in lot.telemetry_history],
+            "telemetry_history": telemetry_points,
+            "has_historical_series": len(telemetry_points) >= 2,
+            "condition_origin": (
+                "PHYSICAL_SENSOR"
+                if (persisted_iot and any(r.get("is_live") for r in persisted_iot))
+                else ("SIMULATED" if state_mgr.virtual_mode else "CURRENT_OBSERVED")
+            ),
         },
         "fefo_priority": {
             "rank": fefo_rank,
@@ -313,6 +518,7 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "safety_eligibility": safety,
         "suggested_next_action": suggested,
         "candidate_actions": actions,
+        "compatible_chambers": [o.model_dump() for o in compatible_chambers],
         "economics_report": dec_report.model_dump() if dec_report else None,
         "reservations": [r.model_dump() for r in reservations],
         "movements": [m.model_dump() for m in movements],

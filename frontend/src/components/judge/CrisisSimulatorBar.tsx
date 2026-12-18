@@ -172,7 +172,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                   onClick={closeAllMenus}
                   className={({ isActive }) =>
                     `block rounded-sm px-3 py-2 text-sm font-medium ${
-                      isActive ? 'bg-moss text-surface font-semibold' : 'text-ink hover:bg-soil-tint'
+                      isActive ? 'bg-moss text-on-moss font-semibold' : 'text-ink hover:bg-soil-tint'
                     }`
                   }
                 >
@@ -207,7 +207,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                   onClick={closeAllMenus}
                   className={({ isActive }) =>
                     `block rounded-sm px-3 py-2 text-sm font-medium ${
-                      isActive ? 'bg-moss text-surface font-semibold' : 'text-ink hover:bg-soil-tint'
+                      isActive ? 'bg-moss text-on-moss font-semibold' : 'text-ink hover:bg-soil-tint'
                     }`
                   }
                 >
@@ -228,15 +228,15 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
         data-no-translate="true"
         className="sticky top-0 z-40 border-b border-border bg-surface text-ink"
       >
-        <div className="flex min-h-[68px] items-center justify-between gap-2 px-3 py-2 sm:px-6 sm:py-2.5">
+        <div className="flex min-h-[68px] items-center justify-between gap-1 px-2.5 py-2 sm:gap-2 sm:px-6 sm:py-2.5">
           {/* Left: Mobile Menu + Brand */}
-          <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-3">
             {onToggleMobileMenu && (
               <button
                 type="button"
                 onClick={onToggleMobileMenu}
                 aria-label="Open menu"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-border bg-bg text-ink lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-bg text-ink lg:hidden sm:h-11 sm:w-11"
               >
                 <Icon name="menu" className="h-5 w-5" />
               </button>
@@ -244,14 +244,14 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
 
             <svg
               viewBox="0 0 32 32"
-              className="h-7 w-7 shrink-0 sm:h-8 sm:w-8"
+              className="h-6 w-6 shrink-0 sm:h-8 sm:w-8"
               aria-hidden="true"
             >
               <path d="M6 25C6 15.5 11.5 8 20 5C19 14.5 14 21.5 6 25Z" fill="#2D6A3E" />
               <path d="M14.5 10.5C21.5 13.5 25.5 20 26 27.5C19 24.5 14.5 18.5 14.5 10.5Z" fill="#7B5329" />
             </svg>
             <div className="min-w-0">
-              <span className="font-heading text-[15px] font-bold tracking-tight sm:text-2xl">
+              <span className="block whitespace-nowrap font-heading text-[15px] font-bold tracking-tight sm:text-2xl">
                 <span className="text-moss-dark">Shelf</span>
                 <span className="text-ochre">Zero</span>
               </span>
@@ -262,7 +262,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
           </div>
 
           {/* Right: Compact Mobile Controls -> Clean Desktop Controls */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
             {isDemoActive && (
               <>
                 <span className="hidden items-center gap-1.5 rounded-[8px] bg-ochre-tint px-2.5 py-1 text-[11px] font-bold tracking-wide text-ochre lg:inline-flex">
@@ -296,7 +296,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                   setLangMenuOpen(next);
                 }}
                 aria-label="Select language"
-                className="inline-flex h-10 items-center gap-1 rounded-[10px] border border-border bg-bg/70 px-2.5 text-xs font-semibold text-ink transition-colors hover:border-soil/40 hover:bg-surface sm:gap-1.5 sm:px-3.5 sm:text-sm"
+                className="inline-flex h-10 items-center gap-1 rounded-[10px] border border-border bg-bg/70 px-2 text-xs font-semibold text-ink transition-colors hover:border-soil/40 hover:bg-surface sm:gap-1.5 sm:px-3.5 sm:text-sm"
               >
                 <Icon name="globe" className="h-4 w-4 text-moss" />
                 <span className="hidden sm:inline">{currentLangShort}</span>
@@ -315,7 +315,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                         setLangMenuOpen(false);
                       }}
                       className={`flex w-full items-center justify-between rounded-sm px-3 py-2 text-left text-sm font-semibold ${language === l.code
-                        ? 'bg-moss text-surface'
+                        ? 'bg-moss text-on-moss'
                         : 'text-ink hover:bg-soil-tint'
                         }`}
                     >
@@ -482,21 +482,21 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
   return (
     <header className="sticky top-0 z-40 border-b border-border bg-surface/95 text-ink backdrop-blur-sm">
         {/* Top Row: Brand (Left) + Utilities & Profile (Right) — mobile & tablet safe */}
-        <div className="relative z-20 flex min-h-[68px] items-center justify-between gap-2 px-3 py-2 sm:gap-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <div className="relative z-20 flex min-h-[68px] items-center justify-between gap-1 px-2.5 py-2 sm:gap-3 sm:px-6">
+          <div className="flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2.5">
             {onToggleMobileMenu && productRole !== 'operator' && (
               <button
                 type="button"
                 onClick={onToggleMobileMenu}
                 aria-label="Open menu"
-                className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-border bg-bg text-ink lg:hidden"
+                className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-sm border border-border bg-bg text-ink lg:hidden sm:h-11 sm:w-11"
               >
                 <Icon name="menu" className="h-5 w-5" />
               </button>
             )}
             <svg
               viewBox="0 0 32 32"
-              className="h-7 w-7 shrink-0 sm:h-8 sm:w-8"
+              className="h-6 w-6 shrink-0 sm:h-8 sm:w-8"
               aria-hidden="true"
             >
               <path
@@ -509,7 +509,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
               />
             </svg>
             <div className="min-w-0">
-              <span className="font-heading text-[15px] font-bold tracking-tight sm:text-2xl">
+              <span className="block whitespace-nowrap font-heading text-[15px] font-bold tracking-tight sm:text-2xl">
                 <span className="text-ink">Shelf</span>
                 <span className="text-moss">Zero</span>
               </span>
@@ -520,7 +520,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
           </div>
 
           {/* Right: Language + Bell + Demo + Profile */}
-          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {/* Language Switcher Dropdown (English default/first) */}
           <div data-no-translate="true" className="relative">
             <button
@@ -551,7 +551,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                         setLangMenuOpen(false);
                       }}
                       className={`flex w-full items-center justify-between rounded-sm px-2.5 py-2 text-left text-sm font-medium ${language === l.code
-                        ? 'bg-moss font-semibold text-surface'
+                        ? 'bg-moss font-semibold text-on-moss'
                         : 'text-ink hover:bg-soil-tint'
                         }`}
                     >
@@ -694,7 +694,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
               }}
               className="inline-flex h-10 items-center gap-1.5 rounded-[10px] border border-border/80 bg-surface pl-1.5 pr-2.5 text-sm font-semibold text-ink transition-colors hover:border-moss/40 sm:gap-2 sm:pl-2 sm:pr-3"
             >
-              <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-moss text-surface">
+              <span className="flex h-7 w-7 items-center justify-center rounded-[8px] bg-moss text-on-moss">
                 <Icon name="user" className="h-4 w-4" />
               </span>
               <span className="hidden max-w-[140px] truncate md:inline">{displayFarmerName}</span>

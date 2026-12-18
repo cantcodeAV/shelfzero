@@ -170,6 +170,8 @@ class ConsignmentRecord(BaseModel):
     target_window: str
     status: ConsignmentStatus
     total_qty_q: float
+    remaining_qty_q: float = 0.0
+    procurement_eligible: bool = True
     items: List[ConsignmentItemRecord] = Field(default_factory=list)
     created_at: str
     updated_at: str
@@ -438,8 +440,26 @@ class OperatorIncidentRecord(BaseModel):
     assigned_action: Optional[str] = None
     rescue_tier: Optional[int] = None
     outcome: str = ""
+    source: str = "CORRIDOR_EVENT"
+    entity_kind: str = "corridor"
+    status_reason: str = ""
     created_at: str
     updated_at: str
+
+
+class OperatorIncidentCreateRequest(BaseModel):
+    crisis_type: str = "escalated_risk"
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "HIGH"
+    target_id: str
+    affected_lot_ids: List[str] = Field(default_factory=list)
+    consignment_id: Optional[str] = None
+    trip_id: Optional[str] = None
+    chamber_id: Optional[str] = None
+    title: str
+    summary: str
+    source: str = "OPERATOR_ESCALATION"
+    entity_kind: str = "lot"
+    status_reason: str = ""
 
 
 class IncidentActionRequest(BaseModel):
@@ -448,6 +468,7 @@ class IncidentActionRequest(BaseModel):
     assigned_action: str = ""
     rescue_tier: Optional[int] = None
     outcome: str = ""
+    status_reason: str = ""
 
 
 # ---------------------------------------------------------------------------
@@ -457,9 +478,9 @@ class IncidentActionRequest(BaseModel):
 class LotInspectionCreateRequest(BaseModel):
     grade: Optional[Literal["A", "B", "C"]] = None
     defects: List[str] = Field(default_factory=list)
-    edible_ok: bool = True
-    processing_ok: bool = True
-    feed_ok: bool = True
+    edible_ok: bool = False
+    processing_ok: bool = False
+    feed_ok: bool = False
     temp_c: Optional[float] = None
     rh_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
     notes: str = ""
@@ -564,7 +585,10 @@ class RescueExecuteRequest(BaseModel):
     target_id: Optional[str] = None
     quantity_q: Optional[float] = Field(default=None, gt=0.0)
     action: Literal["APPROVE", "COMPLETE", "DISPOSE"] = "APPROVE"
+    disposal_mode: Optional[Literal["COMPOST", "AUTHORIZED_DISPOSAL", "QUARANTINE"]] = None
+    authorized_disposal_ref: str = ""
     notes: str = ""
+    idempotency_key: Optional[str] = Field(default=None, max_length=128)
 
 
 class RescueOperationRecord(BaseModel):
@@ -580,8 +604,14 @@ class RescueOperationRecord(BaseModel):
     loss_avoided_inr: float
     food_saved_kg: float
     edibility_class: str
-    status: Literal["OFFERED", "APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED", "CANCELLED"]
+    status: Literal["OFFERED", "QUARANTINED", "APPROVED", "DISPATCHED", "IN_TRANSIT", "COMPLETED", "DISPOSED", "CANCELLED"]
     spoilage_loss_q: float = 0.0
+    received_qty_q: Optional[float] = None
+    recovered_value_inr: Optional[float] = None
+    receiver_name: str = ""
+    proof_note: str = ""
+    idempotency_key: str = ""
+    receipt_idempotency_key: str = ""
     actor_id: str
     notes: str = ""
     created_at: str

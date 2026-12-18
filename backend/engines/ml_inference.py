@@ -91,6 +91,17 @@ def get_market_outlook(crop: Optional[str] = None, market: Optional[str] = None)
             continue
         rows.append({"series": sid, **s})
     rows.sort(key=lambda r: (r["crop"], r["market"] != "MH_STATE", r["market"]))
+    as_of_dates = sorted({str(r.get("as_of") or "") for r in rows if r.get("as_of")})
+    latest_as_of = as_of_dates[-1] if as_of_dates else None
+    is_stale = True
+    if latest_as_of:
+        try:
+            from datetime import date, datetime, timezone
+
+            obs_d = datetime.strptime(latest_as_of[:10], "%Y-%m-%d").date()
+            is_stale = (datetime.now(timezone.utc).date() - obs_d).days > 2
+        except ValueError:
+            is_stale = True
     return {
         "available": True,
         "model_version": data["model_version"],
@@ -98,6 +109,9 @@ def get_market_outlook(crop: Optional[str] = None, market: Optional[str] = None)
         "point_forecast_note": data["point_forecast_note"],
         "interval_coverage_test": data["interval_coverage_test"],
         "event_thresholds": data["event_thresholds"],
+        "latest_as_of": latest_as_of,
+        "is_stale": is_stale,
+        "freshness_status": "STALE_ARCHIVE_SNAPSHOT" if is_stale else "RECENT_SNAPSHOT",
         "series": rows,
     }
 
@@ -174,23 +188,67 @@ def predict_thermal_rc(temp_c: float, door_open: bool = False) -> Dict[str, Any]
     }
 
 
-def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
-    """Run ONNX R3 tomato ripeness assessment on a base64-encoded RGB image."""
+MIN_VISION_CONFIDENCE = 0.70
+
+
+def assess_tomato_image_base64(
+    image_base64: str,
+    *,
+    lot_safety: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    """Run experimental ONNX R3 tomato ripeness assistance on a base64-encoded RGB image.
+
+    Safety policy: vision output CANNOT authorize human consumption, processing, animal feed,
+    composting, rescue eligibility, spoilage clearance, or quality grading.
+    """
+    if not (image_base64 or "").strip():
+        return {
+            "available": False,
+            "uncertain": True,
+            "experimental_assisted_only": True,
+            "safety_authorized": False,
+            "quality_grade_verified": False,
+            "inspection_required": True,
+            "rotten_detection_usable": False,
+            "status_label": "MISSING_IMAGE_MANUAL_INSPECTION_REQUIRED",
+            "reason": "No image uploaded. Physical inspection is required before quality grading or safety decisions.",
+        }
     sess, meta = _load_onnx_vision_session()
     if sess is None or meta is None:
         return {
             "available": False,
-            "reason": "No tomato vision ONNX artifact found or onnxruntime unavailable.",
+            "uncertain": True,
+            "experimental_assisted_only": True,
+            "safety_authorized": False,
+            "quality_grade_verified": False,
+            "inspection_required": True,
+            "rotten_detection_usable": False,
+            "status_label": "MODEL_UNAVAILABLE_MANUAL_INSPECTION_REQUIRED",
+            "reason": "Tomato vision ONNX artifact or runtime is unavailable; physical inspection required.",
         }
     from PIL import Image, ImageOps
 
-    if "," in image_base64[:100] and image_base64.lstrip().startswith("data:"):
-        image_base64 = image_base64.split(",", 1)[1]  # accept data URLs from the browser
-    raw_bytes = base64.b64decode(image_base64)
-    with Image.open(io.BytesIO(raw_bytes)) as im:
-        im = ImageOps.exif_transpose(im)  # phone photos carry rotation in EXIF
-        rgb = im.convert("RGB").resize((224, 224), Image.BILINEAR)  # matches torchvision Resize used in training
-        arr = np.asarray(rgb, dtype=np.float32) / 255.0
+    try:
+        if "," in image_base64[:100] and image_base64.lstrip().startswith("data:"):
+            image_base64 = image_base64.split(",", 1)[1]  # accept data URLs from the browser
+        raw_bytes = base64.b64decode(image_base64, validate=True)
+        with Image.open(io.BytesIO(raw_bytes)) as im:
+            im = ImageOps.exif_transpose(im)  # phone photos carry rotation in EXIF
+            rgb = im.convert("RGB").resize((224, 224), Image.BILINEAR)  # matches torchvision Resize used in training
+            arr = np.asarray(rgb, dtype=np.float32) / 255.0
+    except Exception as exc:
+        return {
+            "available": False,
+            "uncertain": True,
+            "experimental_assisted_only": True,
+            "safety_authorized": False,
+            "quality_grade_verified": False,
+            "inspection_required": True,
+            "rotten_detection_usable": False,
+            "status_label": "INVALID_IMAGE_MANUAL_INSPECTION_REQUIRED",
+            "reason": f"Could not decode uploaded image ({exc}); manual inspection required.",
+        }
+
     mean = np.array(meta["normalization"]["mean"], dtype=np.float32)
     std = np.array(meta["normalization"]["std"], dtype=np.float32)
     arr = ((arr - mean) / std).transpose(2, 0, 1)[None, :, :, :]
@@ -200,17 +258,38 @@ def assess_tomato_image_base64(image_base64: str) -> Dict[str, Any]:
     probs = (exp_l / exp_l.sum()).tolist()
     classes = meta["classes"]
     top_idx = int(np.argmax(probs))
+    conf = round(float(probs[top_idx]), 4)
     field_model = meta.get("artifact_tag") == "tomato-r3b-v1"
+    uncertain = bool(conf < MIN_VISION_CONFIDENCE or not field_model)
+    inspection_override = bool(
+        lot_safety is not None
+        and (not lot_safety.get("human_edible_eligible", True) or lot_safety.get("inspection_required", False))
+    )
     return {
         "available": True,
         "model": meta.get("artifact_tag"),
         "backbone": meta["backbone"],
         "predicted_class": classes[top_idx],
-        "confidence": round(float(probs[top_idx]), 4),
+        "confidence": conf,
+        "uncertain": uncertain,
+        "confidence_threshold": MIN_VISION_CONFIDENCE,
         "probabilities": {c: round(float(p), 4) for c, p in zip(classes, probs)},
-        "domain_warning": meta.get("reject_caveat") if field_model else
-        "In-domain greenhouse/lab model; smartphone field generalization is unproven. "
-        "Out-of-domain it labelled 210/212 rotten tomatoes as ripe: never use 'ripe' as proof a tomato is not rotten.",
+        "experimental_assisted_only": True,
+        "safety_authorized": False,
+        "quality_grade_verified": False,
+        "inspection_required": True,
+        "inspection_override_active": inspection_override,
+        "lot_safety_state": lot_safety.get("operational_state") if lot_safety else None,
+        "status_label": (
+            "UNCERTAIN_MANUAL_INSPECTION_REQUIRED"
+            if uncertain
+            else "EXPERIMENTAL_VISUAL_HINT_MANUAL_INSPECTION_REQUIRED"
+        ),
+        "domain_warning": (
+            (meta.get("reject_caveat") or "Out-of-source field macro-F1 drops to 0.5660; rotten_detection_usable is False.")
+            if field_model
+            else "In-domain greenhouse/lab model; smartphone field generalization is unproven. Out-of-source macro-F1 drops to 0.5660."
+        ) + " Advisory visual cue only — cannot verify quality grade or approve food/feed/compost safety.",
         "rotten_detection_usable": False,
     }
 

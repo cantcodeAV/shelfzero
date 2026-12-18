@@ -10,6 +10,7 @@ import db_store
 import inventory_service as inv
 import workflow_store as wf_store
 from demo_context import is_demo_db_active, resolve_demo_db_path, use_demo_db
+from engines.traceability import TraceabilityLedger
 from models import (
     AggregatorInfo,
     FarmerBookingRecord,
@@ -193,7 +194,7 @@ def build_demo_hubs() -> List[StorageHub]:
                     name="Evaporative Cool Chamber E1",
                     storage_tier="evaporative",
                     capacity_q=40.0,
-                    occupied_q=4.0,
+                    occupied_q=10.0,
                     temp_c=14.2,
                     rh_pct=88.0,
                     door_open_sec=0,
@@ -647,7 +648,10 @@ def _seed_demo_workflows_idempotent() -> None:
             quantity_q=4.0,
             collected_quantity_q=4.0,
             expected_price_inr_q=2980.0,
-            status="COLLECTED",
+            sale_price_inr_q=3150.0,
+            buyer_name="Pune FreshMart & Hospitality",
+            sold_ts=now_iso,
+            status="SOLD",
             created_ts=now_iso,
         )
     )
@@ -685,6 +689,7 @@ def _seed_demo_workflows_idempotent() -> None:
         aggregator_id="AGG-DEMO-01",
     )
     wf_store.update_collection_request(cr1.request_id, "ACCEPTED", accepted_qty_q=4.0)
+    wf_store.update_collection_request(cr1.request_id, "COLLECTED", accepted_qty_q=4.0)
 
     wf_store.create_collection_request(
         lot_id="LOT-DEMO-201",
@@ -721,7 +726,6 @@ def _seed_demo_workflows_idempotent() -> None:
         consignment_id="CON-DEMO-02",
     )
     with wf_store._connect() as conn:
-        conn.execute("UPDATE consignments SET status = 'IN_TRANSIT' WHERE consignment_id = ?", (con1.consignment_id,))
         conn.execute("UPDATE consignments SET status = 'READY_FOR_BUYER' WHERE consignment_id = ?", (con2.consignment_id,))
         conn.commit()
     inv.reserve_inventory_resource(
@@ -782,6 +786,7 @@ def _seed_demo_workflows_idempotent() -> None:
         notes="Cold-chain Grade A table potatoes",
     )
 
+    # Orders are created while consignments are READY_FOR_BUYER / ORDER_PENDING; CON-DEMO-01 then advances to ORDER_ACCEPTED / IN_TRANSIT
     ord1 = wf_store.create_buyer_order(
         consignment_id="CON-DEMO-01",
         buyer_id="BUY-DEMO-01",
@@ -792,6 +797,14 @@ def _seed_demo_workflows_idempotent() -> None:
         delivery_deadline="2026-12-17T18:00:00Z",
         terms="Payment on dockside grade inspection",
     )
+    wf_store.update_buyer_order(order_id=ord1.order_id, status="ACCEPTED")
+    wf_store.update_buyer_order(
+        order_id=ord1.order_id,
+        status="COMPLETED",
+        received_qty_q=4.0,
+        discrepancy_notes="Dockside Grade-A weight verified cleanly (4.0q / 4.0q)",
+    )
+    wf_store.update_consignment_status("CON-DEMO-01", "DELIVERED")
     wf_store.create_buyer_order(
         consignment_id="CON-DEMO-02",
         buyer_id="BUY-DEMO-02",
@@ -803,8 +816,9 @@ def _seed_demo_workflows_idempotent() -> None:
         terms="Vashi APMC bay 4 delivery",
     )
 
-    # Storage Bookings (workflow + legacy bookings mirror so Storage Owner pages match 100%)
-    wf_store.create_storage_booking(
+    # Storage Bookings:
+    # Slice A (4q CON-DEMO-01) was received into cooling & released onto dispatch trip.
+    sb1 = wf_store.create_storage_booking(
         lot_id="LOT-DEMO-101",
         consignment_id="CON-DEMO-01",
         farmer_id="FRM-DEMO-01",
@@ -818,6 +832,39 @@ def _seed_demo_workflows_idempotent() -> None:
         duration_days=3,
         tariff_inr_q_day=9.5,
     )
+    wf_store.update_storage_booking(sb1.booking_id, status="APPROVED")
+    wf_store.update_storage_booking(sb1.booking_id, status="RECEIVED_IN_STORAGE", received_qty_q=4.0)
+    wf_store.update_storage_booking(sb1.booking_id, status="RELEASED", released_qty_q=4.0, reason="Released onto CON-DEMO-01 Pune truck")
+    # Slice B (remaining 10q of LOT-DEMO-101) actively stored in CHM-DEMO-1A (available to Farmer for sale/dispatch)
+    sb_hold = wf_store.create_storage_booking(
+        lot_id="LOT-DEMO-101",
+        consignment_id=None,
+        farmer_id="FRM-DEMO-01",
+        farmer_name="Ramesh Patil (Demo)",
+        hub_id="HUB-DEMO-01",
+        chamber_id="CHM-DEMO-1A",
+        crop="tomato",
+        requested_qty_q=10.0,
+        chamber_capacity_q=40.0,
+        chamber_occupied_q=0.0,
+        duration_days=7,
+        tariff_inr_q_day=9.5,
+    )
+    wf_store.update_storage_booking(sb_hold.booking_id, status="APPROVED")
+    wf_store.update_storage_booking(sb_hold.booking_id, status="RECEIVED_IN_STORAGE", received_qty_q=10.0)
+    inv.reserve_inventory_resource(
+        lot_id="LOT-DEMO-101",
+        resource_type="storage_chamber",
+        resource_id="CHM-DEMO-1A",
+        quantity_q=10.0,
+        requester_id="FRM-DEMO-01",
+        requester_role="farmer",
+        status="ACTIVE",
+        external_ref_id=sb_hold.booking_id,
+        resource_capacity_q=40.0,
+        resource_occupied_q=0.0,
+        reason="Demo seed active storage hold for remaining 10.0q LOT-DEMO-101",
+    )
     db_store.save_booking(
         FarmerBookingRecord(
             booking_id="STB-DEMO-01",
@@ -830,16 +877,16 @@ def _seed_demo_workflows_idempotent() -> None:
             requester_phone="+91-91111-10001",
             pickup_location="Pimpalgaon Baswant",
             hub_id="HUB-DEMO-01",
-            provider_id="HUB-DEMO-01",
+            provider_id="CHM-DEMO-1A",
             provider_name="Pimpalgaon Cool & Evaporative Hub",
             crop="tomato",
-            quantity_q=4.0,
-            duration_days=3,
+            quantity_q=10.0,
+            duration_days=7,
             status="STORED",
             created_ts=now_iso,
         )
     )
-    wf_store.create_storage_booking(
+    sb2 = wf_store.create_storage_booking(
         lot_id="LOT-DEMO-301",
         consignment_id=None,
         farmer_id="FRM-DEMO-03",
@@ -853,6 +900,21 @@ def _seed_demo_workflows_idempotent() -> None:
         duration_days=7,
         tariff_inr_q_day=8.5,
     )
+    wf_store.update_storage_booking(sb2.booking_id, status="APPROVED")
+    wf_store.update_storage_booking(sb2.booking_id, status="RECEIVED_IN_STORAGE", received_qty_q=12.0)
+    inv.reserve_inventory_resource(
+        lot_id="LOT-DEMO-301",
+        resource_type="storage_chamber",
+        resource_id="CHM-DEMO-2A",
+        quantity_q=12.0,
+        requester_id="FRM-DEMO-03",
+        requester_role="farmer",
+        status="ACTIVE",
+        external_ref_id=sb2.booking_id,
+        resource_capacity_q=60.0,
+        resource_occupied_q=0.0,
+        reason="Demo seed active storage hold LOT-DEMO-301",
+    )
     db_store.save_booking(
         FarmerBookingRecord(
             booking_id="STB-DEMO-02",
@@ -865,7 +927,7 @@ def _seed_demo_workflows_idempotent() -> None:
             requester_phone="+91-91111-10003",
             pickup_location="Sinnar",
             hub_id="HUB-DEMO-02",
-            provider_id="HUB-DEMO-02",
+            provider_id="CHM-DEMO-2A",
             provider_name="Sinnar Cold Chain & Solar Vault",
             crop="potato",
             quantity_q=12.0,
@@ -907,7 +969,7 @@ def _seed_demo_workflows_idempotent() -> None:
         owner_id="TRN-DEMO-01",
     )
 
-    wf_store.create_trip(
+    tr1 = wf_store.create_trip(
         vehicle_id=v1.vehicle_id,
         driver_name="Santosh Gite",
         consignment_id="CON-DEMO-01",
@@ -918,6 +980,31 @@ def _seed_demo_workflows_idempotent() -> None:
         freight_total_inr=1850.0,
         eta_ts="2026-12-17T16:30:00Z",
         owner_id="TRN-DEMO-01",
+    )
+    wf_store.update_trip(
+        trip_id=tr1.trip_id,
+        status="PICKED_UP",
+    )
+    wf_store.update_trip(
+        trip_id=tr1.trip_id,
+        status="IN_TRANSIT",
+    )
+    wf_store.update_trip(
+        trip_id=tr1.trip_id,
+        status="DELIVERED",
+        receiver_name="Pune FreshMart & Hospitality",
+        received_qty_q=4.0,
+        proof_note="Delivered 4.0q Grade-A tomato cleanly at Pune buyer dock",
+    )
+    inv.record_dispatch_and_delivery(
+        lot_id="LOT-DEMO-101",
+        phase="DELIVERED",
+        qty_q=4.0,
+        actor_id="TRN-DEMO-01",
+        actor_role="transport",
+        location="APMC-PUNE",
+        received_qty_q=4.0,
+        reason="Demo seed partial 4.0q CON-DEMO-01 delivered cleanly (10.0q remaining at HUB-DEMO-01)",
     )
     wf_store.create_trip(
         vehicle_id=v2.vehicle_id,
@@ -990,7 +1077,7 @@ def _seed_demo_workflows_idempotent() -> None:
             crop="tomato",
             quantity_q=4.0,
             duration_days=1,
-            status="IN_TRANSIT",
+            status="DELIVERED",
             created_ts=now_iso,
         )
     )
@@ -1054,6 +1141,42 @@ def _seed_demo_workflows_idempotent() -> None:
         rh_pct=78.0,
         notes="Prioritize processor or rapid local rescue channel",
     )
+
+    # Persisted workflow custody events + SHA-256 hash-chained blocks for LOT-DEMO-101..302
+    seed_ledger = TraceabilityLedger()
+    block_seq = db_store.get_max_traceability_seq()
+    demo_custody_steps = [
+        ("lot", "LOT-DEMO-101", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 14.0q Grade-A tomato (10q open + 4q pooled slice)", "LOT-DEMO-101", "2026-12-16T05:30:00Z"),
+        ("collection_request", cr1.request_id, "COLLECTION_ACCEPTED", "AGG-DEMO-01", "aggregator", "Sahyadri FPO accepted 4.0q Grade-A tomato pickup", "LOT-DEMO-101", "2026-12-17T08:15:00Z"),
+        ("collection_request", cr1.request_id, "COLLECTED", "AGG-DEMO-01", "aggregator", "Collected 4.0q tomato at Pimpalgaon Baswant", "LOT-DEMO-101", "2026-12-17T09:10:00Z"),
+        ("storage_booking", sb1.booking_id, "STORAGE_RECEIVED", "HUB-DEMO-01", "storage", "Received 4.0q into Evaporative Cool Chamber E1 (CHM-DEMO-1A, 14.2C)", "LOT-DEMO-101", "2026-12-17T10:00:00Z"),
+        ("consignment", con1.consignment_id, "CONSIGNMENT_CREATED", "AGG-DEMO-01", "aggregator", "Pooled 4.0q tomato into CON-DEMO-01 for Pune Gultekdi APMC", "LOT-DEMO-101", "2026-12-17T10:45:00Z"),
+        ("buyer_order", ord1.order_id, "BUYER_ORDER_ACCEPTED", "AGG-DEMO-01", "aggregator", "Accepted Pune FreshMart & Hospitality bid (4.0q @ Rs 3,150/q)", "LOT-DEMO-101", "2026-12-17T11:30:00Z"),
+        ("storage_booking", sb1.booking_id, "STORAGE_RELEASED", "HUB-DEMO-01", "storage", "Released 4.0q from CHM-DEMO-1A for dispatch on TRP-SHD-DEMO-01", "LOT-DEMO-101", "2026-12-17T12:15:00Z"),
+        ("transport_trip", tr1.trip_id, "TRIP_DISPATCHED", "TRN-DEMO-01", "transport", "Dispatched 4.0q on VEH-DEMO-1A towards APMC Pune", "LOT-DEMO-101", "2026-12-17T12:30:00Z"),
+        ("transport_trip", tr1.trip_id, "TRIP_DELIVERED", "TRN-DEMO-01", "transport", "Delivered 4.0q tomato to Pune FreshMart & Hospitality dock", "LOT-DEMO-101", "2026-12-17T17:10:00Z"),
+        ("buyer_order", ord1.order_id, "ORDER_COMPLETED", "BUY-DEMO-01", "buyer", "Buyer confirmed 4.0q receipt (Gross Rs 12,600; Settlement pending payout)", "LOT-DEMO-101", "2026-12-17T17:25:00Z"),
+        ("lot", "LOT-DEMO-102", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 9.0q Grade-B tomato (ambient risk watch)", "LOT-DEMO-102", "2026-12-15T06:00:00Z"),
+        ("lot", "LOT-DEMO-201", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 22.0q Grade-A onion at Lasalgaon", "LOT-DEMO-201", "2026-12-16T07:00:00Z"),
+        ("lot", "LOT-DEMO-202", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 7.5q Grade-A tomato", "LOT-DEMO-202", "2026-12-16T08:00:00Z"),
+        ("lot", "LOT-DEMO-301", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 30.0q Grade-A potato at Sinnar Cold Store", "LOT-DEMO-301", "2026-12-15T09:00:00Z"),
+        ("lot", "LOT-DEMO-302", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 11.0q Grade-B onion", "LOT-DEMO-302", "2026-12-15T10:00:00Z"),
+    ]
+    for etype, eid, ev_type, act_id, act_role, details, lid, ts_val in demo_custody_steps:
+        wf_store.append_event(
+            entity_type=etype,
+            entity_id=eid,
+            event_type=ev_type,
+            actor_id=act_id,
+            actor_role=act_role,
+            details=details,
+            lot_id=lid,
+            source="workflow_service",
+            ts_override=ts_val,
+        )
+        blk = seed_ledger.append_event(lot_id=lid, stage=ev_type, details=details, ts=ts_val)
+        block_seq += 1
+        db_store.save_traceability_block(block_seq, blk)
 
 
 def ensure_demo_seeded() -> None:

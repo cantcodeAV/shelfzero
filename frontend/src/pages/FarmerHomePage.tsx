@@ -3,11 +3,11 @@ import { MyActivity } from '../components/farmer/MyActivity';
 import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
-import { CropVisual, Drawer, Modal, ModalCloseButton } from '../components/ui';
+import { CropVisual, Drawer, FreshnessGauge, Modal, ModalCloseButton, ToastBanner } from '../components/ui';
 import { Icon } from '../components/ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
-import type { CropType, GradeType, StorageTierType, VoiceParseResponse } from '../types/shelfzero';
+import type { CropType, GradeType, InventoryLotRecord, SettlementRecord, StorageTierType, VoiceParseResponse } from '../types/shelfzero';
 import { startWavRecording, type WavRecordingSession } from '../utils/audioWavRecorder';
 import {
   cropName,
@@ -63,6 +63,8 @@ export const FarmerHomePage: React.FC = () => {
 
   const t = FARMER_T[language];
 
+  const todayIsoDate = new Date().toISOString().slice(0, 10);
+
   // Wizard State
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [crop, setCrop] = useState<CropType>('tomato');
@@ -71,6 +73,8 @@ export const FarmerHomePage: React.FC = () => {
   const [grade, setGrade] = useState<GradeType>('A');
   const [storageTier, setStorageTier] = useState<StorageTierType>('evaporative');
   const [destinationId, setDestinationId] = useState<string>('APMC-PUNE');
+  const [harvestDate, setHarvestDate] = useState<string>(todayIsoDate);
+  const [wizardValidationError, setWizardValidationError] = useState<string | null>(null);
   const [expectedPrice, setExpectedPrice] = useState<string>('');
   const [village, setVillage] = useState<string>(() => activeFarmer?.village ?? '');
   const [savedNotice, setSavedNotice] = useState<boolean>(false);
@@ -126,9 +130,28 @@ export const FarmerHomePage: React.FC = () => {
     }
   });
   const [draftSyncNotice, setDraftSyncNotice] = useState<string | null>(null);
+  const [invLotsMap, setInvLotsMap] = useState<Record<string, InventoryLotRecord>>({});
+  const [settlements, setSettlements] = useState<SettlementRecord[]>([]);
+  const [showCompletedBatches, setShowCompletedBatches] = useState<boolean>(false);
   const wavRecorderRef = useRef<WavRecordingSession | null>(null);
   const autoStopTimerRef = useRef<number | null>(null);
   const wizardRef = useRef<HTMLDivElement | null>(null);
+  const saveInFlightRef = useRef<boolean>(false);
+
+  const resetHarvestWizard = () => {
+    setStep(1);
+    setCrop('tomato');
+    setUnitMode('quintal');
+    setUnitCount(6);
+    setGrade('A');
+    setStorageTier('evaporative');
+    setDestinationId('APMC-PUNE');
+    setHarvestDate(new Date().toISOString().slice(0, 10));
+    setExpectedPrice('');
+    setVillage(activeFarmer?.village ?? '');
+    setWizardValidationError(null);
+    setShowPhotoHelper(false);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -148,6 +171,27 @@ export const FarmerHomePage: React.FC = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      shelfZeroApi.listInventoryLots(),
+      shelfZeroApi.listSettlements(),
+    ]).then(([invRes, setRes]) => {
+      if (!active) return;
+      if (invRes.status === 'fulfilled') {
+        const map: Record<string, InventoryLotRecord> = {};
+        for (const r of invRes.value) map[r.lot_id] = r;
+        setInvLotsMap(map);
+      }
+      if (setRes.status === 'fulfilled') {
+        setSettlements(setRes.value);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [lots, activeFarmerId, activityRefreshKey]);
 
   const persistDrafts = (next: typeof offlineDrafts) => {
     setOfflineDrafts(next);
@@ -216,11 +260,16 @@ export const FarmerHomePage: React.FC = () => {
   const realBatches = lots.filter(
     (l) => l.is_real_batch && (!activeFarmerId || l.farmer_id === activeFarmerId),
   );
-  const redLots = realBatches.filter((l) => l.risk_status === 'RED');
-  const amberLots = realBatches.filter((l) => l.risk_status === 'AMBER');
+  const realOpenBatches = realBatches.filter((l) => {
+    const rec = invLotsMap[l.lot_id];
+    return rec ? rec.available_qty_q > 0.05 : l.quantity_q > 0.05;
+  });
+  const advicePool = realOpenBatches.length > 0 ? realOpenBatches : realBatches;
+  const redLots = advicePool.filter((l) => l.risk_status === 'RED');
+  const amberLots = advicePool.filter((l) => l.risk_status === 'AMBER');
   const urgentLot = redLots[0] ?? amberLots[0] ?? null;
   const adviceLot =
-    realBatches.find((l) => l.lot_id === selectedAdviceLotId) ?? urgentLot ?? realBatches[0] ?? null;
+    advicePool.find((l) => l.lot_id === selectedAdviceLotId) ?? urgentLot ?? advicePool[0] ?? null;
   const { report: adviceReport } = useLotDecisions(adviceLot?.lot_id ?? null, 3, 0.35);
 
   useEffect(() => {
@@ -288,38 +337,73 @@ export const FarmerHomePage: React.FC = () => {
   };
 
   const handleSaveHarvest = async () => {
+    if (saveInFlightRef.current || submitting) return;
     setSavedNotice(false);
-    const parsedPrice = Number(expectedPrice);
-    const created = await logHarvest({
-      farmer_id: activeFarmerId,
-      farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
-      crop,
-      quantity_q: quantityQ,
-      grade,
-      storage_tier: storageTier,
-      destination_id: destinationId,
-      expected_price_inr_q: parsedPrice > 0 ? parsedPrice : undefined,
-      village: village.trim() || activeFarmer?.village || '',
-    });
-    if (created) {
-      setSavedNotice(true);
+    setWizardValidationError(null);
+
+    const validCrops: CropType[] = ['tomato', 'onion', 'potato'];
+    const validGrades: GradeType[] = ['A', 'B', 'C'];
+    if (!validCrops.includes(crop)) {
+      setWizardValidationError('Please select a valid crop.');
       setStep(1);
-      setHarvestModalOpen(false);
-      setActivityRefreshKey((k) => k + 1);
-      const spoken =
-        language === 'mr'
-          ? `${fmtDigits(created.quantity_q, 'mr')} क्विंटल ${cropName(created.crop, 'mr')} जतन केले.`
-          : language === 'hi'
-            ? `${fmtDigits(created.quantity_q, 'hi')} क्विंटल ${cropName(created.crop, 'hi')} सहेजा गया।`
-            : `Saved ${created.quantity_q} quintals of ${cropName(created.crop, 'en')}.`;
-      speakText(spoken);
+      return;
+    }
+    if (!Number.isFinite(quantityQ) || quantityQ < 1 || quantityQ > 400) {
+      setWizardValidationError('Quantity must be between 1 and 400 quintals.');
+      setStep(2);
+      return;
+    }
+    if (!validGrades.includes(grade)) {
+      setWizardValidationError('Please select crop grade A, B, or C.');
+      setStep(3);
+      return;
+    }
+    if (!harvestDate || harvestDate > new Date().toISOString().slice(0, 10)) {
+      setWizardValidationError('Harvest date cannot be empty or in the future.');
+      setStep(3);
+      return;
+    }
+    if (!destinationId) {
+      setWizardValidationError('Please choose a destination market.');
+      return;
+    }
+
+    saveInFlightRef.current = true;
+    try {
+      const parsedPrice = Number(expectedPrice);
+      const created = await logHarvest({
+        farmer_id: activeFarmerId,
+        farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
+        crop,
+        quantity_q: quantityQ,
+        grade,
+        storage_tier: storageTier,
+        destination_id: destinationId,
+        expected_price_inr_q: parsedPrice > 0 ? parsedPrice : undefined,
+        village: village.trim() || activeFarmer?.village || '',
+        harvest_date: harvestDate,
+      });
+      if (created) {
+        setSavedNotice(true);
+        resetHarvestWizard();
+        setHarvestModalOpen(false);
+        setActivityRefreshKey((k) => k + 1);
+        const spoken =
+          language === 'mr'
+            ? `${fmtDigits(created.quantity_q, 'mr')} क्विंटल ${cropName(created.crop, 'mr')} जतन केले.`
+            : language === 'hi'
+              ? `${fmtDigits(created.quantity_q, 'hi')} क्विंटल ${cropName(created.crop, 'hi')} सहेजा गया।`
+              : `Saved ${created.quantity_q} quintals of ${cropName(created.crop, 'en')}.`;
+        speakText(spoken);
+      }
+    } finally {
+      saveInFlightRef.current = false;
     }
   };
 
   const confirmPendingVoice = () => {
     if (!pendingVoiceConfirm) return;
     const { slots, heardText } = pendingVoiceConfirm;
-    if (slots.crop) setCrop(slots.crop);
     if (slots.qty_quintals !== null || slots.raw_qty !== null) {
       const qVal = slots.qty_quintals ?? slots.raw_qty ?? 6;
       setUnitMode('quintal');
@@ -328,14 +412,28 @@ export const FarmerHomePage: React.FC = () => {
     if (slots.mandi && MANDI_TO_ID[slots.mandi]) {
       setDestinationId(MANDI_TO_ID[slots.mandi]);
     }
+    setPendingVoiceConfirm(null);
 
-    const finalCrop = slots.crop ?? crop;
+    if (!slots.crop) {
+      setWizardValidationError(
+        language === 'mr'
+          ? 'आवाजातून पीक ओळखले नाही — कृपया खालीलपैकी पीक निवडा.'
+          : language === 'hi'
+            ? 'आवाज़ से फसल की पहचान नहीं हुई — कृपया नीचे से फसल चुनें।'
+            : 'Crop was not recognized from voice input — please select Tomato, Onion, or Potato below.',
+      );
+      setStep(1);
+      setHarvestModalOpen(true);
+      return;
+    }
+
+    setCrop(slots.crop);
+    setWizardValidationError(null);
     const finalQty = slots.qty_quintals ?? slots.raw_qty ?? quantityQ;
     const prefix = heardText ? `${t.voiceHeardPrefix}: "${heardText}" • ` : '';
-    const msg = `${prefix}${t.voiceUnderstoodPrefix}: ${fmtDigits(finalQty, language)} ${t.quintalsUnit} ${cropName(finalCrop, language)}`;
+    const msg = `${prefix}${t.voiceUnderstoodPrefix}: ${fmtDigits(finalQty, language)} ${t.quintalsUnit} ${cropName(slots.crop, language)}`;
     setVoiceFeedback(msg);
-    speakText(`${t.voiceUnderstoodPrefix}: ${fmtDigits(finalQty, language)} ${t.quintalsUnit} ${cropName(finalCrop, language)}`);
-    setPendingVoiceConfirm(null);
+    speakText(`${t.voiceUnderstoodPrefix}: ${fmtDigits(finalQty, language)} ${t.quintalsUnit} ${cropName(slots.crop, language)}`);
     setStep(4);
     setHarvestModalOpen(true);
   };
@@ -345,7 +443,19 @@ export const FarmerHomePage: React.FC = () => {
     heardText: string,
     serverPrompt?: string | Record<string, string>,
   ) => {
-    const finalCrop = slots.crop ?? crop;
+    if (!slots.crop) {
+      const finalQty = slots.qty_quintals ?? slots.raw_qty;
+      const clarificationPrompt =
+        language === 'mr'
+          ? `ऐकले: "${heardText}". पीक स्पष्ट नाही${finalQty ? ` (${fmtDigits(finalQty, 'mr')} क्विंटल)` : ''} — पुढे पीक निवडण्यासाठी होय दाबा.`
+          : language === 'hi'
+            ? `सुना: "${heardText}"। फसल स्पष्ट नहीं हुई${finalQty ? ` (${fmtDigits(finalQty, 'hi')} क्विंटल)` : ''} — फसल चुनने के लिए आगे बढ़ें।`
+            : `Heard "${heardText}". Crop was not detected${finalQty ? ` (${finalQty} quintals)` : ''} — proceed to choose crop manually.`;
+      setPendingVoiceConfirm({ slots, heardText, confirmationPrompt: clarificationPrompt });
+      speakText(clarificationPrompt);
+      return;
+    }
+    const finalCrop = slots.crop;
     const finalQty = slots.qty_quintals ?? slots.raw_qty ?? quantityQ;
     const defaultPrompt =
       language === 'mr'
@@ -448,11 +558,42 @@ export const FarmerHomePage: React.FC = () => {
     }
   };
 
+  const openQtyOf = (lot: (typeof realBatches)[number]) => {
+    const rec = invLotsMap[lot.lot_id];
+    return Number(rec ? rec.available_qty_q : lot.quantity_q || 0);
+  };
+  const openEstNetInr = (lot: (typeof realBatches)[number]) => {
+    const q = Number(lot.quantity_q || 0);
+    const ratio = q > 0 ? Math.max(0, Math.min(1, openQtyOf(lot) / q)) : 1;
+    return Math.round(Number(lot.shelfzero_net_inr || 0) * ratio);
+  };
   const sortedBatches = [...realBatches].sort((a, b) => b.harvest_ts.localeCompare(a.harvest_ts));
-  const visibleBatches = showAllBatches ? sortedBatches : sortedBatches.slice(0, 4);
+  const activeBatches = sortedBatches.filter((b) => openQtyOf(b) > 0.05);
+  const completedBatches = sortedBatches.filter((b) => openQtyOf(b) <= 0.05);
+  const batchesForDisplay = activeBatches.length > 0 ? activeBatches : [];
+  const visibleBatches = showAllBatches ? batchesForDisplay : batchesForDisplay.slice(0, 6);
   const totalQtyQ = sortedBatches.reduce((sum, b) => sum + Number(b.quantity_q || 0), 0);
-  const totalEstInr = sortedBatches.reduce((sum, b) => sum + Number(b.shelfzero_net_inr || 0), 0);
-  const urgentCount = sortedBatches.filter((b) => b.risk_status === 'RED').length;
+  const openAvailQ = sortedBatches.reduce((sum, b) => sum + openQtyOf(b), 0);
+  const committedQtyQ = Math.max(0, totalQtyQ - openAvailQ);
+  const totalEstInr = activeBatches.reduce((sum, b) => sum + openEstNetInr(b), 0);
+  const urgentCount = activeBatches.filter((b) => b.risk_status === 'RED').length;
+
+  const { pendingPayoutInr, paidPayoutInr } = settlements.reduce(
+    (acc, s) => {
+      const shares = s.farmer_shares?.filter((sh) => !activeFarmerId || sh.farmer_id === activeFarmerId) ?? [];
+      if (shares.length > 0) {
+        for (const sh of shares) {
+          acc.paidPayoutInr += Number(sh.paid_inr || 0);
+          acc.pendingPayoutInr += Math.max(0, Number(sh.net_due_inr || 0) - Number(sh.paid_inr || 0));
+        }
+      } else {
+        acc.paidPayoutInr += Number(s.paid_amount_inr || 0);
+        acc.pendingPayoutInr += Math.max(0, Number(s.net_distributable_inr || 0) - Number(s.paid_amount_inr || 0));
+      }
+      return acc;
+    },
+    { pendingPayoutInr: 0, paidPayoutInr: 0 },
+  );
 
   const stepsMeta = [
     { num: 1 as const, label: t.step1Short },
@@ -462,111 +603,154 @@ export const FarmerHomePage: React.FC = () => {
   ];
 
   return (
-    <div data-no-translate="true" className="mx-auto w-full max-w-[1360px] space-y-6 p-4 sm:p-6">
-      {/* A. WELCOME AREA & STOCK SUMMARY */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
-        <div className="grid grid-cols-1 items-center md:grid-cols-12">
-          <div className="space-y-3 p-6 sm:p-8 md:col-span-8">
-            <div className="flex flex-wrap items-center gap-2.5">
-              <span className="font-mono text-xs font-semibold uppercase tracking-wider text-moss">
-                {t.farmerIdLabel}: {activeFarmerId}
-              </span>
-              <span className="text-border">•</span>
-              <span
-                className={`inline-flex items-center gap-1.5 text-xs font-semibold ${
-                  urgentCount > 0 ? 'text-brick' : 'text-moss'
-                }`}
-              >
+    <div data-no-translate="true" className="mx-auto w-full max-w-[1360px] space-y-4 p-3 sm:space-y-5 sm:p-6">
+      {/* A. FLAGSHIP EDITORIAL HARVEST HERO */}
+      <section className="relative overflow-hidden rounded-[22px] bg-gradient-to-br from-[#0D3820] via-[#134E2E] to-[#195E38] text-white shadow-md">
+        <div className="grid grid-cols-1 items-stretch md:grid-cols-12">
+          <div className="relative z-10 flex flex-col justify-between space-y-3.5 p-5 sm:space-y-5 sm:p-8 md:col-span-7 lg:col-span-8">
+            <div className="space-y-2 sm:space-y-3">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-semibold tracking-wider text-white/95 backdrop-blur-sm">
+                  {t.farmerIdLabel}: {activeFarmerId}
+                </span>
                 <span
-                  aria-hidden="true"
-                  className={`h-2 w-2 rounded-full ${urgentCount > 0 ? 'bg-brick' : 'bg-moss'}`}
-                />
-                {urgentCount > 0
-                  ? language === 'mr'
-                    ? `${fmtDigits(urgentCount, language)} बॅच तातडीने तपासा`
-                    : language === 'hi'
-                      ? `${fmtDigits(urgentCount, language)} बैच पर तुरंत ध्यान दें`
-                      : `${urgentCount} crop needs attention`
-                  : language === 'mr'
-                    ? 'सर्व पिके सुरक्षित आहेत'
-                    : language === 'hi'
-                      ? 'सभी फसलें सुरक्षित हैं'
-                      : 'All crops safe today'}
-              </span>
-            </div>
-
-            <h1 className="font-heading text-2xl font-extrabold tracking-tight text-ink sm:text-3xl">
-              {t.greetingPrefix}, {activeFarmer?.farmer_name ?? t.farmerProfileName}
-            </h1>
-            <p className="text-sm text-ink-muted sm:text-base">{t.greetingSub}</p>
-
-            {/* Borderless Inline Summary */}
-            <div className="flex flex-wrap items-center gap-x-8 gap-y-2 pt-1 text-sm">
-              <div>
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  {language === 'mr' ? 'आजचा साठा' : language === 'hi' ? 'आज का स्टॉक' : 'Today’s Stock'}
-                </div>
-                <div className="mt-0.5 tabular-nums text-lg font-extrabold text-ink">
-                  {fmtDigits(sortedBatches.length, language)} {language === 'mr' ? 'बॅचेस' : language === 'hi' ? 'बैच' : 'batches'} ·{' '}
-                  {fmtDigits(totalQtyQ.toFixed(1), language)} {t.quintalsUnit}
-                </div>
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
+                    urgentCount > 0 ? 'bg-brick text-white' : 'bg-white/15 text-emerald-100'
+                  }`}
+                >
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${urgentCount > 0 ? 'bg-white' : 'bg-emerald-300'}`} />
+                  {urgentCount > 0
+                    ? language === 'mr'
+                      ? `${fmtDigits(urgentCount, language)} बॅच तातडीने तपासा`
+                      : language === 'hi'
+                        ? `${fmtDigits(urgentCount, language)} बैच पर तुरंत ध्यान दें`
+                        : `${urgentCount} crop needs attention`
+                    : language === 'mr'
+                      ? 'सर्व पिके सुरक्षित आहेत'
+                      : language === 'hi'
+                        ? 'सभी फसलें सुरक्षित हैं'
+                        : 'All crops safe today'}
+                </span>
               </div>
-              {totalEstInr > 0 && (
-                <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                    {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Return'}
-                  </div>
-                  <div className="mt-0.5 tabular-nums text-lg font-extrabold text-moss">
-                    ₹{fmtDigits(Math.round(totalEstInr).toLocaleString('en-IN'), language)}
-                  </div>
-                </div>
-              )}
+
+              <h1 className="sz-editorial-title text-2xl font-bold text-white sm:text-4xl">
+                {t.greetingPrefix}, {activeFarmer?.farmer_name ?? t.farmerProfileName}
+              </h1>
+              <p className="max-w-xl text-sm text-emerald-100/90 sm:text-base">{t.greetingSub}</p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setStep(1);
-                  setHarvestModalOpen(true);
-                }}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] bg-moss px-5 text-sm font-bold text-surface shadow-sm transition-all hover:bg-moss-dark sm:text-base"
-              >
-                <Icon name="plus" className="h-5 w-5" />
-                <span>{t.cardLogHarvest}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setAssistantDrawerOpen(true)}
-                className="inline-flex min-h-[48px] items-center gap-2 rounded-[10px] border border-border bg-bg px-4 text-sm font-semibold text-ink transition-colors hover:border-moss hover:text-moss"
-              >
-                <Icon name="mic" className="h-4 w-4 text-moss" />
-                <span>
-                  {language === 'mr' ? 'मदत / बोलून सांगा' : language === 'hi' ? 'मदद / बोलकर पूछें' : 'Ask / Speak'}
-                </span>
-              </button>
-              {savedNotice && (
-                <span className="rounded-[8px] bg-moss-tint px-3 py-1.5 text-xs font-bold text-moss-dark">
-                  {t.savedToast}
-                </span>
-              )}
+            {/* Borderless Hero Telemetry Bar */}
+            <div className="flex flex-wrap items-end justify-between gap-4 border-t border-white/15 pt-4">
+              <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+                <div>
+                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
+                    {language === 'mr' ? 'आजचा उपलब्ध साठा' : language === 'hi' ? 'आज का उपलब्ध स्टॉक' : 'Today’s Open Stock'}
+                  </div>
+                  <div className="mt-0.5 font-mono text-xl font-bold tabular-nums text-white sm:text-2xl">
+                    {fmtDigits(activeBatches.length, language)} {language === 'mr' ? 'बॅचेस' : language === 'hi' ? 'बैच' : 'batches'} ·{' '}
+                    {fmtDigits(openAvailQ.toFixed(1), language)} {t.quintalsUnit}
+                  </div>
+                  {committedQtyQ > 0.05 && (
+                    <div className="mt-0.5 font-mono text-[11px] text-emerald-200/85">
+                      {fmtDigits(totalQtyQ.toFixed(1), language)}q {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'harvested'} ·{' '}
+                      {fmtDigits(committedQtyQ.toFixed(1), language)}q {language === 'mr' ? 'विकलेले/पाठवलेले' : language === 'hi' ? 'बिका/भेजा गया' : 'sold/in-progress'}
+                    </div>
+                  )}
+                </div>
+                {totalEstInr > 0 && (
+                  <div>
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
+                      {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Net Return'}
+                    </div>
+                    <div className="mt-0.5 font-mono text-xl font-bold tabular-nums text-amber-300 sm:text-2xl">
+                      ₹{fmtDigits(Math.round(totalEstInr).toLocaleString('en-IN'), language)}
+                    </div>
+                  </div>
+                )}
+                {(paidPayoutInr > 0 || pendingPayoutInr > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => navigate('/passport')}
+                    className="rounded-[12px] border border-white/15 bg-white/10 px-3.5 py-2 text-left transition-colors hover:bg-white/15"
+                  >
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/85">
+                      {language === 'mr' ? 'पेमेंट्स' : language === 'hi' ? 'भुगतान स्थिति' : 'Settlements'}
+                    </div>
+                    <div className="mt-0.5 font-mono text-sm font-bold tabular-nums text-white">
+                      {language === 'mr' ? 'जमा' : language === 'hi' ? 'प्राप्त' : 'Paid'} ₹{fmtDigits(Math.round(paidPayoutInr).toLocaleString('en-IN'), language)}
+                      {pendingPayoutInr > 0 && (
+                        <span className="ml-2 text-amber-300">
+                          · {language === 'mr' ? 'बाकी' : language === 'hi' ? 'बाकी' : 'Due'} ₹{fmtDigits(Math.round(pendingPayoutInr).toLocaleString('en-IN'), language)}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetHarvestWizard();
+                    setHarvestModalOpen(true);
+                  }}
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-[12px] bg-white px-5 text-sm font-bold text-[#0F3D24] shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-emerald-50 sm:text-base"
+                >
+                  <Icon name="plus" className="h-5 w-5" />
+                  <span>{t.cardLogHarvest}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAssistantDrawerOpen(true)}
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-[12px] border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                >
+                  <Icon name="mic" className="h-4 w-4 text-amber-300" />
+                  <span>
+                    {language === 'mr' ? 'मदत / बोलून सांगा' : language === 'hi' ? 'मदद / बोलकर पूछें' : 'Ask / Speak'}
+                  </span>
+                </button>
+                {savedNotice && (
+                  <span className="rounded-[10px] bg-white/20 px-3 py-1.5 text-xs font-bold text-white">
+                    {t.savedToast}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
 
-          {/* Crisp Framed Farmland Sunrise Photography (Unobstructed) */}
-          <div className="hidden h-full p-3 md:col-span-4 md:block">
-            <div className="h-full min-h-[210px] overflow-hidden rounded-[16px]">
-              <img
-                src="/images/farm-sunrise.jpg"
-                alt="Maharashtra agricultural terraced fields"
-                className="h-full w-full object-cover object-center"
-              />
-            </div>
+          {/* Crisp Framed Farmland Photography Blended Seamlessly */}
+          <div className="relative hidden md:col-span-5 md:block lg:col-span-4">
+            <img
+              src="/images/farm-sunrise.jpg"
+              alt="Maharashtra agricultural terraced fields"
+              className="h-full min-h-[240px] w-full object-cover object-center"
+              loading="eager"
+              decoding="async"
+            />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#134E2E] via-[#134E2E]/25 to-transparent" />
           </div>
         </div>
       </section>
 
-      {/* B. SINGLE PRIORITY RECOMMENDATION BANNER (When a crop needs guidance or action) */}
+      {savedNotice && (
+        <ToastBanner
+          tone="success"
+          message={t.savedToast}
+          onDismiss={() => setSavedNotice(false)}
+          action={
+            <button
+              type="button"
+              onClick={() => navigate('/decisions')}
+              className="text-xs font-bold underline"
+            >
+              {t.cardFindBuyers} →
+            </button>
+          }
+        />
+      )}
+
+      {/* B. PRIORITY CROP GUIDANCE RIBBON */}
       {adviceLot && (() => {
         const isRed = adviceLot.risk_status === 'RED';
         const isGreen = adviceLot.risk_status === 'GREEN';
@@ -587,21 +771,21 @@ export const FarmerHomePage: React.FC = () => {
                     ? 'यह बैच सबसे पहले बेचें या कोल्ड स्टोरेज में रखें — गर्मी से नुकसान हो सकता है।'
                     : 'Your tomatoes are getting less fresh — sell this batch first or cool today.'
                 : language === 'mr'
-                  ? `विक्रीसाठी चांगली वेळ आहे (अंदाजे ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)}).`
+                  ? `विक्रीसाठी चांगली वेळ आहे (अंदाजे ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)}).`
                   : language === 'hi'
-                    ? `बिक्री का अच्छा समय है (अनुमानित ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)})।`
-                    : `Good condition to sell or schedule pickup (est. ₹${Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN')}).`;
+                    ? `बिक्री का अच्छा समय है (अनुमानित ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)})।`
+                    : `Good condition to sell or schedule pickup (est. ₹${openEstNetInr(adviceLot).toLocaleString('en-IN')}).`;
 
         return (
           <section
-            className={`flex flex-col gap-4 rounded-[16px] px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
-              isRed ? 'border border-brick/30 bg-brick-tint/65' : 'bg-moss-tint/85'
+            className={`flex flex-col gap-3 rounded-[18px] px-5 py-4 sm:flex-row sm:items-center sm:justify-between ${
+              isRed ? 'border border-brick/35 bg-brick-tint/70' : 'bg-wash'
             }`}
           >
             <div className="flex min-w-0 items-start gap-3 sm:flex-1">
               <span
                 className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${
-                  isRed ? 'bg-brick text-surface' : 'bg-moss text-surface'
+                  isRed ? 'bg-brick text-white' : 'bg-moss text-on-moss'
                 }`}
               >
                 <Icon name={isRed ? 'alert' : 'sprout'} className="h-4 w-4" />
@@ -611,7 +795,7 @@ export const FarmerHomePage: React.FC = () => {
                   <span>{t.assistantTitle}</span>
                   <span>·</span>
                   <span className="text-ink">
-                    {cropName(adviceLot.crop, language)} · {fmtDigits(adviceLot.quantity_q, language)} {t.quintalsUnit}
+                    {cropName(adviceLot.crop, language)} · {fmtDigits(openQtyOf(adviceLot), language)} {t.quintalsUnit}
                   </span>
                 </div>
                 <p className="mt-0.5 text-sm font-bold leading-snug text-ink sm:text-base">{plainFarmerReason}</p>
@@ -621,9 +805,13 @@ export const FarmerHomePage: React.FC = () => {
             <div className="flex shrink-0 flex-wrap items-center gap-2">
               <button
                 type="button"
-                onClick={() => (isRed ? void openRescueModalForLot(adviceLot.lot_id) : navigate('/decisions'))}
-                className={`inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] px-4 text-sm font-bold text-surface shadow-xs ${
-                  isRed ? 'bg-brick hover:bg-brick/90' : 'bg-moss hover:bg-moss-dark'
+                onClick={() =>
+                  isRed
+                    ? void openRescueModalForLot(adviceLot.lot_id)
+                    : navigate(`/decisions?lot=${encodeURIComponent(adviceLot.lot_id)}`)
+                }
+                className={`inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] px-4 text-sm font-bold text-white shadow-xs transition-colors ${
+                  isRed ? 'bg-brick hover:bg-brick/90' : 'bg-moss text-on-moss hover:bg-moss-dark'
                 }`}
               >
                 <Icon name="store" className="h-4 w-4" />
@@ -631,8 +819,8 @@ export const FarmerHomePage: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={() => navigate('/storage')}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:border-moss"
+                onClick={() => navigate(`/storage?lot=${encodeURIComponent(adviceLot.lot_id)}`)}
+                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink hover:border-moss"
               >
                 <span>{t.cardFindStorage}</span>
               </button>
@@ -640,67 +828,6 @@ export const FarmerHomePage: React.FC = () => {
           </section>
         );
       })()}
-
-      {/* C. PRIMARY FARMER ACTIONS (4 Clear Destinations) */}
-      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <button
-          type="button"
-          onClick={() => navigate('/decisions')}
-          className="group flex min-h-[68px] items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3.5 text-left shadow-xs ring-1 ring-inset ring-border/70 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-moss-tint text-moss">
-              <Icon name="store" className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-bold leading-snug text-ink sm:text-base">{t.cardFindBuyers}</span>
-          </div>
-          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/storage')}
-          className="group flex min-h-[68px] items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3.5 text-left shadow-xs ring-1 ring-inset ring-border/70 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-soil-tint text-soil">
-              <Icon name="warehouse" className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-bold leading-snug text-ink sm:text-base">{t.cardFindStorage}</span>
-          </div>
-          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/dispatch')}
-          className="group flex min-h-[68px] items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3.5 text-left shadow-xs ring-1 ring-inset ring-border/70 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-soil-tint text-soil">
-              <Icon name="truck" className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-bold leading-snug text-ink sm:text-base">{t.cardBookTransport}</span>
-          </div>
-          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5" />
-        </button>
-
-        <button
-          type="button"
-          onClick={() => navigate('/passport')}
-          className="group flex min-h-[68px] items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3.5 text-left shadow-xs ring-1 ring-inset ring-border/70 transition-all hover:-translate-y-0.5 hover:shadow-sm"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] bg-soil-tint text-soil">
-              <Icon name="shield" className="h-5 w-5" />
-            </span>
-            <span className="text-sm font-bold leading-snug text-ink sm:text-base">
-              {language === 'mr' ? 'पैसे व नोंद' : language === 'hi' ? 'भुगतान व रिकॉर्ड' : 'View Payments'}
-            </span>
-          </div>
-          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink-muted transition-transform group-hover:translate-x-0.5" />
-        </button>
-      </section>
 
       {/* 3. FULL-WIDTH VISUAL CROP STORY CANVAS */}
       <div className="space-y-6">
@@ -972,7 +1099,7 @@ export const FarmerHomePage: React.FC = () => {
                     </div>
                   )}
 
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                     <label className="block text-sm font-semibold text-ink-muted">
                       <span>{t.expectedPriceLabel}</span>
                       <input
@@ -989,6 +1116,16 @@ export const FarmerHomePage: React.FC = () => {
                         type="text"
                         value={village}
                         onChange={(e) => setVillage(e.target.value)}
+                        className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-surface px-3 text-base font-semibold text-ink"
+                      />
+                    </label>
+                    <label className="block text-sm font-semibold text-ink-muted">
+                      <span>{language === 'mr' ? 'कापणी तारीख' : language === 'hi' ? 'कटाई की तारीख' : 'Harvest Date'}</span>
+                      <input
+                        type="date"
+                        max={todayIsoDate}
+                        value={harvestDate}
+                        onChange={(e) => setHarvestDate(e.target.value)}
                         className="mt-1 min-h-[44px] w-full rounded-[10px] border border-border bg-surface px-3 text-base font-semibold text-ink"
                       />
                     </label>
@@ -1051,16 +1188,22 @@ export const FarmerHomePage: React.FC = () => {
 
                   {/* Clean Summary */}
                   <div className="rounded-[10px] border border-[#2D6A3E]/30 bg-moss-tint/50 px-4 py-3 text-sm font-semibold text-[#1E4D2B]">
-                    {cropName(crop, language)} • {fmtDigits(quantityQ, language)} {t.quintalsUnit} •{' '}
-                    {storageTierName(storageTier, language)} • {marketName(destinationId, language)}
+                    <div>
+                      {cropName(crop, language)} • {fmtDigits(quantityQ, language)} {t.quintalsUnit} • Grade {grade} •{' '}
+                      {storageTierName(storageTier, language)} • {marketName(destinationId, language)}
+                    </div>
+                    <div className="mt-1 text-xs font-medium text-ink-muted">
+                      {language === 'mr' ? 'कापणी' : language === 'hi' ? 'कटाई' : 'Harvest'}: {harvestDate}
+                      {village.trim() ? ` · ${village.trim()}` : ''}
+                    </div>
                   </div>
 
-                  {harvestError && (
+                  {(wizardValidationError || harvestError) && (
                     <div
                       role="alert"
                       className="rounded-[12px] border border-brick bg-brick-tint px-4 py-2.5 text-sm font-semibold text-brick"
                     >
-                      {harvestError}
+                      {wizardValidationError || harvestError}
                     </div>
                   )}
 
@@ -1068,14 +1211,14 @@ export const FarmerHomePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="min-h-[48px] rounded-full border border-border bg-surface px-5 text-base font-bold text-ink"
+                      className="min-h-[48px] rounded-sm border border-border bg-surface px-5 text-base font-bold text-ink transition-colors hover:bg-soil-tint"
                     >
                       {t.backBtn}
                     </button>
                     <button
                       type="button"
                       onClick={handleSaveOfflineDraft}
-                      className="min-h-[48px] rounded-full border border-moss bg-moss-tint px-4 text-sm font-bold text-moss hover:bg-moss/15"
+                      className="min-h-[48px] rounded-sm border border-moss bg-moss-tint px-4 text-sm font-bold text-moss-dark hover:bg-moss/15"
                     >
                       {language === 'mr'
                         ? 'ऑफलाइन जतन करा'
@@ -1087,30 +1230,38 @@ export const FarmerHomePage: React.FC = () => {
                       type="button"
                       disabled={submitting}
                       onClick={() => void handleSaveHarvest()}
-                      className="flex min-h-[50px] flex-1 items-center justify-center rounded-full bg-[#2D6A3E] px-6 text-base font-bold text-surface hover:bg-[#1E4D2B] disabled:opacity-50"
+                      className="flex min-h-[50px] flex-1 items-center justify-center rounded-sm bg-moss px-6 text-base font-bold text-on-moss transition-colors hover:bg-moss-dark disabled:opacity-50"
                     >
                       <span>{submitting ? t.savingBtn : t.saveHarvestBtn}</span>
                     </button>
                   </div>
 
                   {(offlineDrafts.length > 0 || draftSyncNotice) && (
-                    <div className="rounded-[12px] border border-ochre/40 bg-ochre-tint/40 p-3 text-xs text-ink">
+                    <div className="rounded-md border border-ochre/40 bg-ochre-tint/40 p-3 text-xs text-ink">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
-                          Offline Drafts Saved Locally: {offlineDrafts.length}
+                          {language === 'mr'
+                            ? `स्थानिक ऑफलाइन मसुदे: ${fmtDigits(offlineDrafts.length, language)}`
+                            : language === 'hi'
+                              ? `स्थानीय ऑफ़लाइन ड्राफ़्ट: ${fmtDigits(offlineDrafts.length, language)}`
+                              : `Offline Drafts Saved Locally: ${offlineDrafts.length}`}
                         </span>
                         {offlineDrafts.length > 0 && (
                           <button
                             type="button"
                             onClick={() => void handleSyncOfflineDrafts()}
-                            className="rounded-full bg-[#2D6A3E] px-3 py-1 font-bold text-surface hover:bg-[#1E4D2B]"
+                            className="min-h-[36px] rounded-sm bg-moss px-3 py-1 font-bold text-on-moss hover:bg-moss-dark"
                           >
-                            Sync Saved Drafts ({offlineDrafts.length})
+                            {language === 'mr'
+                              ? `जतन मसुदे सिंक करा (${fmtDigits(offlineDrafts.length, language)})`
+                              : language === 'hi'
+                                ? `ड्राफ़्ट सिंक करें (${fmtDigits(offlineDrafts.length, language)})`
+                                : `Sync Saved Drafts (${offlineDrafts.length})`}
                           </button>
                         )}
                       </div>
                       {draftSyncNotice && (
-                        <div className="mt-1 font-semibold text-[#1E4D2B]">{draftSyncNotice}</div>
+                        <div className="mt-1 font-semibold text-moss-dark">{draftSyncNotice}</div>
                       )}
                     </div>
                   )}
@@ -1120,26 +1271,26 @@ export const FarmerHomePage: React.FC = () => {
             </div>
           </Modal>
 
-          {/* C. CROP OVERVIEW (Visual Crop Story Cards ABOVE THE FOLD) */}
+          {/* C. CROP OVERVIEW (Active Unsold Harvests vs Completed/Rescued Lots) */}
           <section className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="font-heading text-xl font-bold text-ink">
-                  {t.myBatchesTitle} ({fmtDigits(sortedBatches.length, language)})
+                  {t.myBatchesTitle} ({fmtDigits(activeBatches.length, language)})
                 </h2>
                 <p className="text-xs text-ink-muted">
                   {language === 'mr'
-                    ? 'तुमच्या पिकांची सध्याची स्थिती आणि पुढची कृती'
+                    ? 'तुमच्या उपलब्ध पिकांची ताजेपणा स्थिती आणि पुढची कृती'
                     : language === 'hi'
-                      ? 'आपकी फसलों की ताज़ा स्थिति और अगला कदम'
-                      : 'Current crop freshness and one clear next step for each harvest'}
+                      ? 'आपकी उपलब्ध फसलों की ताज़गी स्थिति और अगला कदम'
+                      : 'Open harvest stock waiting for sale, storage, or shared transport'}
                 </p>
               </div>
-              {sortedBatches.length > 4 && (
+              {activeBatches.length > 6 && (
                 <button
                   type="button"
                   onClick={() => setShowAllBatches((v) => !v)}
-                  className="inline-flex items-center gap-1 text-sm font-bold text-moss hover:underline"
+                  className="inline-flex min-h-[40px] items-center gap-1 text-sm font-bold text-moss hover:underline"
                 >
                   <span>{showAllBatches ? t.showLessBatches : t.viewAllBatches}</span>
                   <Icon name="arrow-right" className="h-4 w-4" />
@@ -1166,17 +1317,29 @@ export const FarmerHomePage: React.FC = () => {
                   <span>{t.cardLogHarvest}</span>
                 </button>
               </div>
+            ) : activeBatches.length === 0 ? (
+              <ToastBanner
+                tone="success"
+                title={language === 'mr' ? 'सर्व सक्रिय पिकांची नोंद पुढे गेली आहे' : language === 'hi' ? 'सभी सक्रिय फसलें आगे बढ़ चुकी हैं' : 'All logged harvests sold, pooled, or rescued'}
+                message={language === 'mr' ? 'तुमच्या सर्व पिकांची स्थिती खाली पूर्ण नोंदींमध्ये पहा किंवा नवीन पीक नोंदवा.' : language === 'hi' ? 'अपनी सभी फसलों का विवरण नीचे पूर्ण बैच सूची में देखें या नई फसल दर्ज करें।' : 'View payments & QR traceability in Completed Batches below, or log a new harvest.'}
+                action={
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetHarvestWizard();
+                      setHarvestModalOpen(true);
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
+                  >
+                    <Icon name="plus" className="h-3.5 w-3.5" />
+                    <span>{t.cardLogHarvest}</span>
+                  </button>
+                }
+              />
             ) : (
               <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
                 {visibleBatches.map((lot) => {
                   const baseRsl = BASE_RSL_BY_CROP[lot.crop] ?? 72;
-                  const pct = Math.max(6, Math.min(100, Math.round((lot.effective_rsl_hours / baseRsl) * 100)));
-                  const barColor =
-                    lot.risk_status === 'RED'
-                      ? 'bg-brick'
-                      : lot.risk_status === 'AMBER'
-                        ? 'bg-ochre'
-                        : 'bg-moss';
                   const statusText =
                     lot.risk_status === 'RED'
                       ? language === 'mr'
@@ -1195,6 +1358,8 @@ export const FarmerHomePage: React.FC = () => {
                           : language === 'hi'
                             ? 'ताज़ा और सुरक्षित'
                             : 'Fresh & Safe';
+                  const statusIcon =
+                    lot.risk_status === 'RED' ? 'alert' : lot.risk_status === 'AMBER' ? 'info' : 'check';
                   const badgeCls =
                     lot.risk_status === 'RED'
                       ? 'bg-brick-tint text-brick'
@@ -1206,64 +1371,90 @@ export const FarmerHomePage: React.FC = () => {
                   return (
                     <article
                       key={lot.lot_id}
-                      className={`group flex flex-col justify-between overflow-hidden rounded-[18px] bg-surface shadow-xs ring-1 transition-all hover:shadow-sm ${
+                      className={`sz-spotlight-lift flex flex-col justify-between overflow-hidden rounded-[20px] bg-surface shadow-sm ring-1 ${
                         isSelectedCard ? 'ring-2 ring-moss' : 'ring-border/75'
                       }`}
                     >
                       <div>
-                        <div className="relative h-40 w-full overflow-hidden bg-surface">
-                          <CropVisual crop={lot.crop} size="lg" className="h-40 w-full rounded-none ring-0" />
+                        <div className="relative h-44 w-full overflow-hidden bg-wash">
+                          <CropVisual crop={lot.crop} size="lg" className="h-44 w-full rounded-none ring-0" />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/65 via-black/25 to-transparent" />
                           <span
-                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-[8px] px-2.5 py-1 text-xs font-bold shadow-xs ${badgeCls}`}
+                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold shadow-xs ${badgeCls}`}
                           >
-                            {statusText}
+                            <Icon name={statusIcon} className="h-3.5 w-3.5 shrink-0" />
+                            <span>{statusText}</span>
                           </span>
-                          <span className="absolute bottom-3 right-3 rounded-[8px] bg-surface/95 px-2.5 py-1 font-mono text-xs font-bold text-ink shadow-xs backdrop-blur-sm">
-                            {fmtDigits(lot.quantity_q, language)} {t.quintalsUnit}
+                          <span className="absolute right-3 top-3 rounded-full bg-surface/95 px-3 py-1 font-mono text-xs font-bold text-ink shadow-xs backdrop-blur-sm">
+                            {(() => {
+                              const invRec = invLotsMap[lot.lot_id];
+                              if (invRec && Math.abs(invRec.available_qty_q - lot.quantity_q) > 0.05) {
+                                return `${fmtDigits(invRec.available_qty_q, language)}/${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`;
+                              }
+                              return `${fmtDigits(lot.quantity_q, language)} ${t.quintalsUnit}`;
+                            })()}
                           </span>
-                        </div>
-
-                        <div className="p-4">
-                          <div className="flex items-start justify-between gap-2">
+                          <div className="absolute bottom-3 left-3.5 right-3.5 flex items-end justify-between text-white">
                             <div>
-                              <h3 className="font-heading text-lg font-bold text-ink">
+                              <h3 className="font-heading text-xl font-extrabold leading-tight drop-shadow-sm">
                                 {cropName(lot.crop, language)}
                               </h3>
-                              <p className="text-xs text-ink-muted">
-                                {lot.village ? `${lot.village} · ` : ''}
+                              <p className="mt-0.5 text-xs font-medium text-white/90">
+                                {lot.village || lot.location?.node_id || 'Corridor'} ·{' '}
                                 {fmtDigits(lot.temp_c.toFixed(1), language)}°C
                               </p>
                             </div>
-                            <div className="text-right tabular-nums">
-                              <div className="text-[11px] font-medium text-ink-muted">{t.colEstValue}</div>
-                              <div className="text-lg font-bold text-moss-dark">
-                                ₹{fmtDigits(Math.round(lot.shelfzero_net_inr).toLocaleString('en-IN'), language)}
+                            <span className="rounded-[6px] bg-black/40 px-2 py-0.5 font-mono text-[11px] font-semibold backdrop-blur-sm">
+                              {lot.lot_id}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center justify-between gap-4 p-4">
+                          <div className="flex items-center gap-3">
+                            <FreshnessGauge
+                              hoursLeft={lot.effective_rsl_hours}
+                              baseHours={baseRsl}
+                              riskStatus={lot.risk_status}
+                              size={56}
+                              label={`${Math.round(lot.effective_rsl_hours)} ${t.hrsLeft}`}
+                            />
+                            <div>
+                              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                                {t.colFreshness}
+                              </div>
+                              <div className="mt-0.5 text-sm font-bold text-ink">
+                                {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft}
                               </div>
                             </div>
                           </div>
 
-                          <div className="mt-3">
-                            <div className="flex items-center justify-between text-xs font-medium text-ink-muted">
-                              <span>{t.colFreshness}</span>
-                              <span className="tabular-nums font-semibold text-ink">
-                                {fmtDigits(Math.round(lot.effective_rsl_hours), language)} {t.hrsLeft}
-                              </span>
+                          <div className="text-right tabular-nums">
+                            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                              {t.colEstValue}
                             </div>
-                            <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-soil-tint">
-                              <div className={`h-full rounded-full ${barColor}`} style={{ width: `${pct}%` }} />
+                            <div className="mt-0.5 font-mono text-xl font-bold text-moss">
+                              ₹{fmtDigits(openEstNetInr(lot).toLocaleString('en-IN'), language)}
                             </div>
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 border-t border-border/60 bg-bg/40 px-4 py-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2 bg-wash/60 px-4 py-3">
                         <button
                           type="button"
-                          onClick={() => navigate('/decisions')}
-                          className="inline-flex min-h-[42px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-moss px-4 text-sm font-bold text-surface transition-colors hover:bg-moss-dark"
+                          onClick={() => navigate(`/decisions?lot=${encodeURIComponent(lot.lot_id)}`)}
+                          className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-[10px] bg-moss px-4 text-sm font-bold text-on-moss transition-colors hover:bg-moss-dark"
                         >
                           <span>{lot.risk_status === 'RED' ? t.sellNowBtn : t.cardFindBuyers}</span>
                           <span>→</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
+                        >
+                          {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
                         </button>
                         <button
                           type="button"
@@ -1272,7 +1463,7 @@ export const FarmerHomePage: React.FC = () => {
                             setSelectedLotId(lot.lot_id);
                             setAssistantDrawerOpen(true);
                           }}
-                          className="inline-flex min-h-[42px] items-center justify-center rounded-[10px] px-3 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
+                          className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted transition-colors hover:bg-surface hover:text-moss"
                         >
                           {t.viewBtn}
                         </button>
@@ -1282,21 +1473,97 @@ export const FarmerHomePage: React.FC = () => {
                 })}
               </div>
             )}
+
+            {completedBatches.length > 0 && (
+              <div className="rounded-[16px] border border-border/80 bg-surface p-4 shadow-xs">
+                <button
+                  type="button"
+                  onClick={() => setShowCompletedBatches((v) => !v)}
+                  className="flex min-h-[44px] w-full items-center justify-between gap-3 text-left"
+                >
+                  <div>
+                    <div className="font-heading text-sm font-bold text-ink">
+                      {language === 'mr'
+                        ? `पूर्ण, एकत्रित व वाचवलेली पिके (${fmtDigits(completedBatches.length, language)})`
+                        : language === 'hi'
+                          ? `पूर्ण, समूहित और बचाई गई फसलें (${fmtDigits(completedBatches.length, language)})`
+                          : `Completed, Pooled & Rescued Harvests (${completedBatches.length})`}
+                    </div>
+                    <div className="text-xs text-ink-muted">
+                      {language === 'mr'
+                        ? 'या बॅचेस पुढे विक्री, संकलन किंवा बचावासाठी पाठवल्या आहेत — QR नोंद व पेमेंट पहा.'
+                        : language === 'hi'
+                          ? 'ये बैच बिक्री, समूहन या बचाव के लिए आगे जा चुके हैं — QR रिकॉर्ड व भुगतान देखें।'
+                          : 'Lots already committed to sales, storage, or rescue — inspect payments & QR record.'}
+                    </div>
+                  </div>
+                  <Icon
+                    name="chevron-down"
+                    className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${showCompletedBatches ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {showCompletedBatches && (
+                  <div className="mt-3 divide-y divide-border/70 border-t border-border/70 pt-2">
+                    {completedBatches.map((lot) => {
+                      const invRec = invLotsMap[lot.lot_id];
+                      const rescuedQ = Number(invRec?.rescued_qty_q ?? 0);
+                      const soldQ = Number(invRec?.sold_qty_q ?? 0);
+                      const outcomeLabel =
+                        rescuedQ > 0
+                          ? (language === 'mr' ? `वाचवले (${fmtDigits(rescuedQ, language)}q)` : language === 'hi' ? `बचाया (${fmtDigits(rescuedQ, language)}q)` : `Rescued (${rescuedQ}q)`)
+                          : soldQ > 0
+                            ? (language === 'mr' ? `विक्री पूर्ण (${fmtDigits(soldQ, language)}q)` : language === 'hi' ? `बिक्री पूर्ण (${fmtDigits(soldQ, language)}q)` : `Sold (${soldQ}q)`)
+                            : (language === 'mr' ? 'प्रक्रियेत / नियोजित' : language === 'hi' ? 'प्रगति पर / आवंटित' : 'Allocated / In Progress');
+                      return (
+                        <div key={lot.lot_id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-sm">
+                          <div className="flex items-center gap-3">
+                            <CropVisual crop={lot.crop} size="sm" className="shrink-0" />
+                            <div>
+                              <div className="font-bold text-ink">
+                                {cropName(lot.crop, language)} · {fmtDigits(lot.quantity_q, language)} {t.quintalsUnit}
+                              </div>
+                              <div className="font-mono text-xs text-ink-muted">{lot.lot_id} · {outcomeLabel}</div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
+                            className="inline-flex min-h-[40px] items-center gap-1 rounded-sm border border-border bg-bg px-3 text-xs font-semibold text-ink hover:border-moss hover:text-moss"
+                          >
+                            <span>{language === 'mr' ? 'पैसे व QR नोंद →' : language === 'hi' ? 'भुगतान व QR रिकॉर्ड →' : 'Payments & Record →'}</span>
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
           </section>
 
           {(offlineDrafts.length > 0 || draftSyncNotice) && (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-ochre-tint/70 px-4 py-3 text-xs text-ink">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ochre-tint/70 px-4 py-3 text-xs text-ink">
               <div>
-                <span className="font-bold">Offline Drafts Saved Locally: {offlineDrafts.length}</span>
+                <span className="font-bold">
+                  {language === 'mr'
+                    ? `स्थानिक ऑफलाइन मसुदे: ${fmtDigits(offlineDrafts.length, language)}`
+                    : language === 'hi'
+                      ? `स्थानीय ऑफ़लाइन ड्राफ़्ट: ${fmtDigits(offlineDrafts.length, language)}`
+                      : `Offline Drafts Saved Locally: ${offlineDrafts.length}`}
+                </span>
                 {draftSyncNotice && <span className="ml-2 font-semibold text-moss-dark">· {draftSyncNotice}</span>}
               </div>
               {offlineDrafts.length > 0 && (
                 <button
                   type="button"
                   onClick={() => void handleSyncOfflineDrafts()}
-                  className="rounded-[8px] bg-moss px-3 py-1.5 font-bold text-surface hover:bg-moss-dark"
+                  className="min-h-[38px] rounded-sm bg-moss px-3 py-1.5 font-bold text-on-moss hover:bg-moss-dark"
                 >
-                  Sync Saved Drafts ({offlineDrafts.length})
+                  {language === 'mr'
+                    ? `जतन मसुदे सिंक करा (${fmtDigits(offlineDrafts.length, language)})`
+                    : language === 'hi'
+                      ? `ड्राफ़्ट सिंक करें (${fmtDigits(offlineDrafts.length, language)})`
+                      : `Sync Saved Drafts (${offlineDrafts.length})`}
                 </button>
               )}
             </div>
@@ -1384,16 +1651,16 @@ export const FarmerHomePage: React.FC = () => {
                             ? 'यह बैच सबसे पहले बेचें या नजदीकी कोल्ड स्टोरेज में रखें — गर्मी से खराब हो सकता है।'
                             : 'Sell this batch first or move to nearby cool storage right away.'
                         : language === 'mr'
-                          ? `जवळच्या बाजारात विक्रीसाठी चांगली वेळ आहे (अंदाजे मिळकत ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)}).`
+                          ? `जवळच्या बाजारात विक्रीसाठी चांगली वेळ आहे (अंदाजे मिळकत ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)}).`
                           : language === 'hi'
-                            ? `नजदीकी मंडी में बेचने का अच्छा समय है (अनुमानित आय ₹${fmtDigits(Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN'), language)})।`
-                            : `Good time to dispatch to the nearby mandi (est. ₹${Math.round(adviceLot.shelfzero_net_inr).toLocaleString('en-IN')}).`;
+                            ? `नजदीकी मंडी में बेचने का अच्छा समय है (अनुमानित आय ₹${fmtDigits(openEstNetInr(adviceLot).toLocaleString('en-IN'), language)})।`
+                            : `Good time to dispatch to the nearby mandi (est. ₹${openEstNetInr(adviceLot).toLocaleString('en-IN')}).`;
 
                 return (
                   <div className={`rounded-[14px] p-4 ${isRed ? 'bg-brick-tint/65' : 'bg-moss-tint/55'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">
-                        {cropName(adviceLot.crop, language)} · {fmtDigits(adviceLot.quantity_q, language)} {t.quintalsUnit}
+                        {cropName(adviceLot.crop, language)} · {fmtDigits(openQtyOf(adviceLot), language)} {t.quintalsUnit}
                       </span>
                       <span
                         className={`rounded-[8px] px-2.5 py-1 text-xs font-bold ${
@@ -1449,17 +1716,19 @@ export const FarmerHomePage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() =>
-                          isRed ? void openRescueModalForLot(adviceLot.lot_id) : navigate('/decisions')
+                          isRed
+                            ? void openRescueModalForLot(adviceLot.lot_id)
+                            : navigate(`/decisions?lot=${encodeURIComponent(adviceLot.lot_id)}`)
                         }
-                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-[10px] bg-moss px-4 text-sm font-bold text-surface transition-colors hover:bg-moss-dark"
+                        className="flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-sm bg-moss px-4 text-sm font-bold text-on-moss transition-colors hover:bg-moss-dark"
                       >
                         <Icon name="store" className="h-4 w-4" />
                         <span>{isRed ? t.sellNowBtn : t.cardFindBuyers}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => navigate('/storage')}
-                        className="flex min-h-[44px] items-center justify-center gap-2 rounded-[10px] border border-border bg-surface px-4 text-sm font-bold text-ink hover:border-moss"
+                        onClick={() => navigate(`/storage?lot=${encodeURIComponent(adviceLot.lot_id)}`)}
+                        className="flex min-h-[44px] items-center justify-center gap-2 rounded-sm border border-border bg-surface px-4 text-sm font-bold text-ink hover:border-moss"
                       >
                         <Icon name="warehouse" className="h-4 w-4 text-soil" />
                         <span>{t.cardFindStorage}</span>

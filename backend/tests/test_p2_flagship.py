@@ -300,6 +300,7 @@ def test_p2_3_collective_consent_ortools_capacity_and_consignment_conversion():
     assert conv["collective"]["status"] == "COMMITTED"
     assert conv["consignment"]["total_qty_q"] == 18.0
     ord_id = conv["buyer_order"]["order_id"]
+    assert client.patch(f"/api/buyer-orders/{ord_id}", headers=h_agg, json={"status": "ACCEPTED"}).status_code == 200
 
     assert (
         client.patch(
@@ -489,9 +490,10 @@ def test_p2_cross_module_e2e_flow():
     client.post(f"/api/collectives/{colv['collective_id']}/plan-transport", headers=h_agg, json={"vehicle_id": "VEH-NSK-01"})
     conv = client.post(f"/api/collectives/{colv['collective_id']}/convert-consignment", headers=h_agg).json()
 
-    # 5. Buyer confirms delivery -> Settlement created -> Digital Twin & Quality Passport reflect completion
+    # 5. Buyer confirms delivery (after aggregator acceptance) -> Settlement created -> Digital Twin & Quality Passport reflect completion
     oid = conv["buyer_order"]["order_id"]
     cid = conv["consignment"]["consignment_id"]
+    assert client.patch(f"/api/buyer-orders/{oid}", headers=h_agg, json={"status": "ACCEPTED"}).status_code == 200
     assert client.patch(f"/api/buyer-orders/{oid}", headers=h_b1, json={"status": "COMPLETED", "received_qty_q": 16.0}).status_code == 200
     stl = client.post(
         "/api/settlements",

@@ -65,7 +65,47 @@ export interface TelemetryPoint {
   temp_c: number;
   rh_pct: number;
   rsl_hours: number;
-  af: number;
+  af?: number;
+  source?: string;
+  is_live?: boolean;
+}
+
+export interface ChamberTelemetryReading {
+  reading_id: string;
+  node_id: string;
+  lot_id: string;
+  temp_c: number;
+  rh_pct: number;
+  ethylene_ppm: number;
+  door_open_sec: number;
+  reading_ts: string;
+  ingested_at: string;
+  device_id: string;
+  is_live: number | boolean;
+  source: string;
+}
+
+export interface ChamberHealthResponse {
+  chamber: {
+    chamber_id: string;
+    name: string;
+    storage_tier: StorageTierType;
+    capacity_q: number;
+    occupied_q: number;
+    reserved_q?: number;
+    available_q?: number;
+    temp_c: number;
+    rh_pct: number;
+    door_open_sec: number;
+  };
+  reserved_q: number;
+  unreserved_free_q: number;
+  source: string;
+  reading_mode: string;
+  history_count: number;
+  has_historical_series: boolean;
+  history: ChamberTelemetryReading[];
+  history_unavailable_reason: string | null;
 }
 
 export interface Lot {
@@ -480,6 +520,7 @@ export interface LotCreateRequest {
   node_id?: string;
   expected_price_inr_q?: number;
   village?: string;
+  harvest_date?: string;
 }
 
 export interface DispatchPoolRequest {
@@ -644,6 +685,9 @@ export interface MarketOutlookResponse {
   point_forecast_promoted?: boolean;
   point_forecast_note?: string;
   interval_coverage_test?: number;
+  latest_as_of?: string | null;
+  is_stale?: boolean;
+  freshness_status?: string;
   series?: MarketOutlookSeries[];
 }
 
@@ -653,9 +697,16 @@ export interface TomatoPhotoAssessResponse {
   model?: string;
   predicted_class?: 'unripe' | 'ripe' | 'reject' | 'raw' | 'half_ripe' | 'rotten';
   confidence?: number;
+  uncertain?: boolean;
+  confidence_threshold?: number;
   probabilities?: Record<string, number>;
   domain_warning?: string;
   rotten_detection_usable?: boolean;
+  experimental_assisted_only?: boolean;
+  safety_authorized?: boolean;
+  quality_grade_verified?: boolean;
+  inspection_required?: boolean;
+  status_label?: string;
 }
 
 export interface FarmerPlanRecord {
@@ -718,6 +769,8 @@ export interface ConsignmentRecord {
   target_window: string;
   status: string;
   total_qty_q: number;
+  remaining_qty_q?: number;
+  procurement_eligible?: boolean;
   items: ConsignmentItemRecord[];
   created_at: string;
   updated_at: string;
@@ -871,6 +924,9 @@ export interface OperatorIncidentRecord {
   chamber_id: string | null;
   title: string;
   summary: string;
+  source?: string;
+  entity_kind?: string;
+  status_reason?: string;
   status: 'OPEN' | 'TASK_ASSIGNED' | 'IN_PROGRESS' | 'RESOLVED';
   assigned_role: string | null;
   assigned_action: string | null;
@@ -884,11 +940,24 @@ export interface LotJourneyStage {
   key: string;
   label: string;
   done: boolean;
+  status?: 'completed' | 'in_progress' | 'pending' | 'skipped';
+  qty_q?: number;
+  ts?: string;
   optional?: boolean;
 }
 
 export interface LotJourneyResponse {
   lot: Lot;
+  inventory_breakdown?: InventoryLotRecord | null;
+  settlement_summary?: {
+    status: string;
+    gross_inr: number;
+    deductions_inr: number;
+    net_due_inr: number;
+    paid_inr: number;
+    balance_due_inr: number;
+    delivery_confirmed: boolean;
+  };
   plan: FarmerPlanRecord | null;
   stages: LotJourneyStage[];
   collection_requests: CollectionRequestRecord[];
@@ -908,6 +977,7 @@ export interface OperatorQueueItem {
   title: string;
   target_role: string;
   lot_id: string | null;
+  linked_incident_id?: string | null;
   created_at: string;
 }
 
@@ -920,11 +990,18 @@ export interface OperatorOverviewResponse {
     available_vehicles: number;
     active_trips: number;
     open_incidents: number;
+    active_interventions?: number;
+    resolved_incidents?: number;
+    freshness_risk_alerts?: number;
+    freshness_watch_lots?: number;
+    weather_warnings?: number;
     pending_settlements_inr: number;
     storage_utilization_pct: number;
     open_buyer_demands?: number;
     active_listings?: number;
   };
+  definitions?: Record<string, string>;
+  weather_warnings?: Array<Record<string, any>>;
   action_queue: OperatorQueueItem[];
   collections: CollectionRequestRecord[];
   consignments: ConsignmentRecord[];
@@ -1042,9 +1119,17 @@ export interface StorageOptionView {
   rh_pct: number;
   price: number;
   price_unit: 'week' | 'month';
+  daily_rate_inr_q?: number;
+  duration_days?: number;
   total_batch_price: number;
   fit_score: number;
   recommended: boolean;
+  compatible?: boolean;
+  incompatibility_reason?: string | null;
+  is_nearest_facility?: boolean;
+  is_nearest_compatible?: boolean;
+  recommendation_tag?: 'BEST_NEAREST' | 'BEST_OVERALL' | 'NEAREST_COMPATIBLE' | 'NEAREST_INELIGIBLE' | null;
+  recommendation_reason?: string | null;
   reason: string;
 }
 
@@ -1088,6 +1173,7 @@ export interface InventoryLotRecord {
   allocated_qty_q: number;
   dispatched_qty_q: number;
   sold_qty_q: number;
+  rescued_qty_q?: number;
   spoilage_loss_q: number;
   returned_qty_q: number;
   current_location: string;
@@ -1114,6 +1200,8 @@ export interface InventoryMovementRecord {
   after_dispatched_q: number;
   before_sold_q: number;
   after_sold_q: number;
+  before_rescued_q?: number;
+  after_rescued_q?: number;
   before_spoilage_q: number;
   after_spoilage_q: number;
   location: string;
@@ -1187,6 +1275,7 @@ export interface LotIntelligenceProfile {
     allocated_qty_q: number;
     dispatched_qty_q: number;
     sold_qty_q: number;
+    rescued_qty_q?: number;
     spoilage_loss_q: number;
     returned_qty_q: number;
     inventory_status: string;
@@ -1209,6 +1298,8 @@ export interface LotIntelligenceProfile {
     door_open_sec: number;
     sensor_excursion: boolean;
     telemetry_history: TelemetryPoint[];
+    has_historical_series?: boolean;
+    condition_origin?: string;
   };
   fefo_priority: {
     rank: number | null;
@@ -1219,8 +1310,20 @@ export interface LotIntelligenceProfile {
     human_edible_eligible: boolean;
     processing_eligible: boolean;
     feed_eligible: boolean;
+    compost_eligible?: boolean;
+    disposal_eligible?: boolean;
+    authorized_disposal_required?: boolean;
+    inspection_required?: boolean;
+    quarantined?: boolean;
+    operational_state?: string;
+    eligible_states?: string[];
+    blocked_destinations?: string[];
+    next_safe_action?: string;
     safety_tier: string;
     latest_inspection_id?: string | null;
+    latest_inspector_id?: string | null;
+    latest_inspector_role?: string | null;
+    latest_inspection_ts?: string | null;
     inspection_status: string;
     reasons: string[];
   };
@@ -1262,6 +1365,8 @@ export interface MarketMatchCandidate {
   matched_qty_q: number;
   buyer_requested_qty_q?: number | null;
   offer_rate_inr_q: number;
+  offer_valid_until?: string;
+  observed_at?: string;
   quantity_compatibility: string;
   delivery_feasibility: string;
   feasible: boolean;
@@ -1269,10 +1374,14 @@ export interface MarketMatchCandidate {
   estimated_net_realization_inr: number;
   estimated_net_per_q: number;
   cost_breakdown: {
+    gross_value_inr?: number;
+    spoilage_pct?: number;
+    spoilage_loss_inr?: number;
     transport_inr: number;
     storage_inr: number;
     handling_inr: number;
     apmc_fee_inr: number;
+    total_deductions_inr?: number;
     route_km: number;
     eta_hours: number;
     route_source: string;
@@ -1287,7 +1396,13 @@ export interface MarketMatchingReport {
   lot_id: string;
   crop: CropType;
   grade: GradeType;
+  total_lot_qty_q?: number;
   available_qty_q: number;
+  reserved_qty_q?: number;
+  allocated_qty_q?: number;
+  inventory_status?: string;
+  has_inventory_record?: boolean;
+  availability_note?: string;
   effective_rsl_hours: number;
   safety_eligibility: LotIntelligenceProfile['safety_eligibility'];
   mandi_arrivals_disclaimer: string;
@@ -1296,6 +1411,10 @@ export interface MarketMatchingReport {
     best_store_and_sell: DecisionOption | null;
     recommended_strategy: string;
   };
+  verified_buyer_demands?: MarketMatchCandidate[];
+  alternative_channels?: MarketMatchCandidate[];
+  mandi_benchmarks?: MarketMatchCandidate[];
+  excluded_infeasible?: MarketMatchCandidate[];
   matches: MarketMatchCandidate[];
   rejected_demands: { demand_id: string; buyer_name: string; reason: string }[];
   auto_allocated: boolean;
@@ -1344,6 +1463,9 @@ export interface CollectiveRecord {
     pooled_cost_per_q?: number;
     unpooled_cost_per_q?: number;
     freight_savings_pct?: number;
+    plan_version?: number;
+    requires_reconsent?: boolean;
+    reconsent_reason?: string;
     stops?: {
       lot_id: string;
       farmer_name: string;
@@ -1367,6 +1489,8 @@ export interface EnrichedPassportView {
   root_lot_id: string;
   crop: CropType;
   variety: string;
+  variety_recorded?: boolean;
+  category_reference_variety?: string | null;
   grade: GradeType;
   harvest_ts: string;
   quantity_q: number;
@@ -1375,6 +1499,7 @@ export interface EnrichedPassportView {
   farmer_identity: {
     farmer_name: string;
     village: string;
+    village_recorded?: boolean;
     consent: {
       lot_id: string;
       share_farmer_name: boolean;
@@ -1388,12 +1513,17 @@ export interface EnrichedPassportView {
     latest_rh_pct: number;
     storage_tier: string;
     data_origin: string;
+    observation_mode?: string;
+    telemetry_source?: string;
+    has_inspection?: boolean;
   };
   inspections: LotInspectionRecord[];
   storage_events: { booking_id: string; chamber_id: string; status: string; intake_ts?: string | null; release_ts?: string | null }[];
   transport_events: { trip_id: string; origin_id: string; destination_id: string; status: string }[];
   buyer_delivery_status: { order_id: string; status: string; agreed_qty_q?: number; received_qty_q?: number | null }[];
   settlement_status: string;
+  verification_state?: 'NOT_VERIFIED' | 'FAILED' | 'HASH_CHAIN_VERIFIED';
+  physical_inspection_status?: 'VERIFIED' | 'UNVERIFIED';
   chain_valid: boolean;
   block_count: number;
   latest_hash: string;
@@ -1407,6 +1537,9 @@ export interface EnrichedPassportView {
     event_type: string;
     source: string;
     evidence_ref: string;
+    location?: string;
+    quantity_q?: number;
+    payload_hash?: string | null;
     details: string;
   }[];
   integrity_disclaimer: string;
@@ -1428,6 +1561,10 @@ export interface RescueOperationRecord {
   edibility_class: string;
   status: string;
   spoilage_loss_q: number;
+  received_qty_q?: number | null;
+  recovered_value_inr?: number | null;
+  receiver_name?: string;
+  proof_note?: string;
   actor_id: string;
   notes: string;
   created_at: string;
@@ -1461,8 +1598,17 @@ export interface SurplusOverviewResponse {
   }[];
   rescue_operations: RescueOperationRecord[];
   totals: {
+    at_risk_q?: number;
+    eligible_q?: number;
+    proposed_q?: number;
+    accepted_q?: number;
+    committed_qty_q?: number;
+    dispatched_q?: number;
+    received_q?: number;
     recovered_qty_q: number;
+    confirmed_value_recovered_inr?: number;
     value_recovered_inr: number;
+    potential_recovery_value_inr?: number;
     disposed_spoilage_q: number;
   };
 }

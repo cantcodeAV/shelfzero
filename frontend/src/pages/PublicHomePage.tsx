@@ -13,6 +13,8 @@ interface CorridorRateRow {
   district: string;
   modalInrQ: number;
   arrivalDate: string;
+  isStale: boolean;
+  freshnessStatus: string;
   provenance: string;
 }
 
@@ -364,6 +366,8 @@ export const PublicHomePage: React.FC = () => {
   const [rates, setRates] = useState<CorridorRateRow[]>([]);
   const [ratesLoaded, setRatesLoaded] = useState(false);
   const [ratesError, setRatesError] = useState(false);
+  const [ratesStale, setRatesStale] = useState(false);
+  const [latestArrivalDate, setLatestArrivalDate] = useState<string>('');
   const [provenanceNote, setProvenanceNote] = useState<string>('Snapshot check pending');
   const [geoCounts, setGeoCounts] = useState<GeoInfraSummary>({
     verified_maharashtra_apmcs: 82,
@@ -395,8 +399,15 @@ export const PublicHomePage: React.FC = () => {
               ? (payload.market_comparisons as Record<string, unknown>[])
               : [];
           const pInfo = (payload.provenance as Record<string, string> | undefined) ?? {};
+          const fInfo = (payload.data_freshness as Record<string, unknown> | undefined) ?? {};
           if (!prov && pInfo.recent_market_spreads) {
             prov = pInfo.recent_market_spreads;
+          }
+          if (fInfo.is_stale === true) {
+            setRatesStale(true);
+          }
+          if (typeof fInfo.latest_arrival_date === 'string' && fInfo.latest_arrival_date) {
+            setLatestArrivalDate((prev) => (fInfo.latest_arrival_date as string) > prev ? (fInfo.latest_arrival_date as string) : prev);
           }
           const top = list[0];
           if (top) {
@@ -405,7 +416,9 @@ export const PublicHomePage: React.FC = () => {
               market: String(top.market ?? 'Maharashtra APMC'),
               district: String(top.district ?? 'Maharashtra'),
               modalInrQ: Math.round(Number(top.modal_price_inr_q ?? 0)),
-              arrivalDate: String(top.arrival_date ?? ''),
+              arrivalDate: String(top.arrival_date ?? fInfo.latest_arrival_date ?? ''),
+              isStale: Boolean(top.is_stale ?? fInfo.is_stale ?? false),
+              freshnessStatus: String(top.freshness_status ?? fInfo.freshness_status ?? 'SNAPSHOT'),
               provenance: prov || 'Verified Market Record',
             });
           }
@@ -435,12 +448,13 @@ export const PublicHomePage: React.FC = () => {
     };
   }, []);
 
+  const [activePreviewRole, setActivePreviewRole] = useState(0);
   const workspaceRoute = authSession ? getRoleHomeRoute(productRole) : '/login';
 
   return (
-    <div data-no-translate="true" className="min-h-screen bg-[#FAFAF7] text-[#111C14] antialiased">
+    <div data-no-translate="true" className="min-h-screen bg-[#F8F7F2] text-[#0F1B13] antialiased">
       {/* A. Sticky Clean Top Navigation */}
-      <header className="sticky top-0 z-40 border-b border-[#E5E9E2] bg-white/95 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-[#E3E7DF] bg-[#F8F7F2]/95 backdrop-blur-md">
         <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to="/" className="flex items-center gap-2.5">
             <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden="true">
@@ -541,7 +555,11 @@ export const PublicHomePage: React.FC = () => {
                 ))}
               </div>
               <span className="hidden shrink-0 text-[11px] text-white/75 xl:inline">
-                Snapshot · Verified APMC Registry
+                {ratesStale && latestArrivalDate
+                  ? `Snapshot (${latestArrivalDate} · Not live today)`
+                  : latestArrivalDate
+                    ? `Observed ${latestArrivalDate} · APMC Registry`
+                    : 'Snapshot · Verified APMC Registry'}
               </span>
             </div>
           )}
@@ -549,18 +567,18 @@ export const PublicHomePage: React.FC = () => {
       </div>
 
       {/* C. Full-Bleed Photographic Split Hero */}
-      <section id="overview" className="relative overflow-hidden border-b border-[#E5E9E2] bg-white">
+      <section id="overview" className="relative overflow-hidden border-b border-[#E3E7DF] bg-[#F8F7F2]">
         <div className="mx-auto grid max-w-[1280px] grid-cols-1 items-center lg:grid-cols-12">
           {/* Left Editorial Typography */}
-          <div className="relative z-10 px-4 py-12 sm:px-6 lg:col-span-6 lg:py-20 lg:pl-8 lg:pr-6">
-            <div className="inline-flex items-center gap-2 rounded-[8px] bg-[#F2F7F3] px-3 py-1 text-[11px] font-bold tracking-widest text-[#155734]">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#155734]" />
+          <div className="relative z-10 px-4 py-12 sm:px-6 lg:col-span-6 lg:py-20 lg:pl-8 lg:pr-8">
+            <div className="inline-flex items-center gap-2 rounded-full bg-[#EEF3EE] px-3.5 py-1.5 font-mono text-[11px] font-bold tracking-[0.14em] text-[#134E2E]">
+              <span className="h-2 w-2 rounded-full bg-[#134E2E]" />
               <span>{t.eyebrow}</span>
             </div>
 
-            <h1 className="mt-5 font-heading text-4xl font-extrabold leading-[1.08] tracking-tight text-[#111C14] sm:text-5xl lg:text-[54px]">
+            <h1 className="sz-editorial-title mt-5 text-4xl leading-[1.04] tracking-tight text-[#0F1B13] sm:text-5xl lg:text-[58px]">
               <span className="block">{t.heroLine1}</span>
-              <span className="block text-[#155734]">{t.heroLine2}</span>
+              <span className="block text-[#134E2E]">{t.heroLine2}</span>
             </h1>
 
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[#4B5E50] sm:text-lg">
@@ -616,31 +634,33 @@ export const PublicHomePage: React.FC = () => {
                 src="/images/hero-farmer.jpg"
                 alt="Maharashtra farmer holding a fresh basket of vine tomatoes, purple onions, and greens at morning harvest"
                 className="h-full w-full object-cover object-center"
+                loading="eager"
+                decoding="async"
               />
             </div>
           </div>
         </div>
       </section>
 
-      {/* D. Dual Audience Split Section */}
-      <section className="mx-auto max-w-[1280px] px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Farmers & FPOs */}
-          <div className="flex flex-col justify-between rounded-[20px] border border-[#E5E9E2] bg-white p-7 shadow-xs">
+      {/* D. Asymmetric Editorial Tonal Split — Zero Card Boxes */}
+      <section className="border-b border-[#E3E7DF] bg-white">
+        <div className="mx-auto grid max-w-[1280px] grid-cols-1 lg:grid-cols-2">
+          {/* Left: Farmers & Collectives */}
+          <div className="flex flex-col justify-between px-6 py-14 sm:px-10 lg:border-r lg:border-[#E3E7DF] lg:py-16">
             <div>
-              <span className="inline-flex rounded-[6px] bg-[#F2F7F3] px-2.5 py-1 text-xs font-bold text-[#155734]">
-                PRODUCERS &amp; COLLECTIVES
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#134E2E]">
+                01 / Producers &amp; Collectives
               </span>
-              <h2 className="mt-3 font-heading text-2xl font-bold text-[#111C14]">
+              <h2 className="sz-editorial-title mt-3 text-3xl text-[#0F1B13] sm:text-[34px]">
                 {t.audienceFarmerTitle}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#4B5E50] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#425548] sm:text-base">
                 {t.audienceFarmerSub}
               </p>
-              <ul className="mt-5 space-y-2.5 text-sm text-[#111C14]">
+              <ul className="mt-6 space-y-3 border-t border-[#E3E7DF] pt-5 text-sm text-[#0F1B13]">
                 {t.audienceFarmerBullets.map((b) => (
-                  <li key={b} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#F2F7F3] text-xs font-bold text-[#155734]">
+                  <li key={b} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#EEF3EE] font-mono text-[11px] font-bold text-[#134E2E]">
                       ✓
                     </span>
                     <span>{b}</span>
@@ -648,10 +668,10 @@ export const PublicHomePage: React.FC = () => {
                 ))}
               </ul>
             </div>
-            <div className="mt-7">
+            <div className="mt-8">
               <Link
                 to="/login"
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-[10px] bg-[#155734] px-5 text-sm font-bold text-white transition-colors hover:bg-[#0F3F25]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#134E2E] px-6 text-sm font-bold text-white transition-colors hover:bg-[#0B331D]"
               >
                 <span>{t.audienceFarmerCta}</span>
                 <span>→</span>
@@ -659,22 +679,22 @@ export const PublicHomePage: React.FC = () => {
             </div>
           </div>
 
-          {/* Buyers & Storage Operators */}
-          <div className="flex flex-col justify-between rounded-[20px] border border-[#E5E9E2] bg-white p-7 shadow-xs">
+          {/* Right: Commercial Buyers & Cold Chains on Soft Canopy Wash */}
+          <div className="flex flex-col justify-between bg-[#EEF3EE] px-6 py-14 sm:px-10 lg:py-16">
             <div>
-              <span className="inline-flex rounded-[6px] bg-[#FEF7E8] px-2.5 py-1 text-xs font-bold text-[#B45309]">
-                BUYERS &amp; COLD INFRASTRUCTURE
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#B45309]">
+                02 / Buyers &amp; Cold Infrastructure
               </span>
-              <h2 className="mt-3 font-heading text-2xl font-bold text-[#111C14]">
+              <h2 className="sz-editorial-title mt-3 text-3xl text-[#0F1B13] sm:text-[34px]">
                 {t.audienceBuyerTitle}
               </h2>
-              <p className="mt-2 text-sm leading-relaxed text-[#4B5E50] sm:text-base">
+              <p className="mt-3 text-sm leading-relaxed text-[#425548] sm:text-base">
                 {t.audienceBuyerSub}
               </p>
-              <ul className="mt-5 space-y-2.5 text-sm text-[#111C14]">
+              <ul className="mt-6 space-y-3 border-t border-[#D7E2D8] pt-5 text-sm text-[#0F1B13]">
                 {t.audienceBuyerBullets.map((b) => (
-                  <li key={b} className="flex items-start gap-2.5">
-                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEF7E8] text-xs font-bold text-[#D97706]">
+                  <li key={b} className="flex items-start gap-3">
+                    <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#FEF3C7] font-mono text-[11px] font-bold text-[#B45309]">
                       ✓
                     </span>
                     <span>{b}</span>
@@ -682,10 +702,10 @@ export const PublicHomePage: React.FC = () => {
                 ))}
               </ul>
             </div>
-            <div className="mt-7">
+            <div className="mt-8">
               <Link
                 to="/login"
-                className="inline-flex min-h-[46px] items-center gap-2 rounded-[10px] bg-[#D97706] px-5 text-sm font-bold text-white transition-colors hover:bg-[#B45309]"
+                className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-[#D97706] px-6 text-sm font-bold text-white transition-colors hover:bg-[#B45309]"
               >
                 <span>{t.audienceBuyerCta}</span>
                 <span>→</span>
@@ -695,76 +715,87 @@ export const PublicHomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* E. Full-Width Borderless Sage Wash Trust Ribbon */}
-      <section className="bg-[#F2F7F3] py-7">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 divide-y divide-[#155734]/15 px-4 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4 sm:px-6 lg:px-8">
+      {/* E. Full-Bleed Dark Forest Trust Strip */}
+      <section className="bg-[#0F2A1A] py-6 text-white">
+        <div className="mx-auto grid max-w-[1280px] grid-cols-1 divide-y divide-white/10 px-4 sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4 sm:px-6 lg:px-8">
           {[
             ['globe', t.trust1],
             ['shield', t.trust2],
             ['truck', t.trust3],
             ['check-box', t.trust4],
           ].map(([ic, label]) => (
-            <div key={label} className="flex items-center gap-3 px-4 py-3 lg:justify-center">
-              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#155734] text-white">
+            <div key={label} className="flex items-center gap-3 px-4 py-2.5 lg:justify-center">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-400/15 text-emerald-300">
                 <Icon name={ic as IconName} className="h-4 w-4" />
               </span>
-              <span className="text-sm font-bold text-[#111C14]">{label}</span>
+              <span className="text-sm font-semibold text-emerald-50">{label}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* F. Today's Corridor Rates Table + Studio Crop Showcase */}
-      <section id="rates" className="bg-white py-16">
-        <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-8 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
-          {/* Left: Clean Market Rates Table */}
-          <div className="flex flex-col justify-between rounded-[20px] border border-[#E5E9E2] bg-white p-6 shadow-xs lg:col-span-5">
+      {/* F. Unified Corridor Market Ledger + Editorial Crop Showcase */}
+      <section id="rates" className="border-b border-[#E3E7DF] bg-[#F8F7F2] py-16">
+        <div className="mx-auto grid max-w-[1280px] grid-cols-1 gap-10 px-4 sm:px-6 lg:grid-cols-12 lg:px-8">
+          {/* Left: Borderless Market Ledger */}
+          <div className="flex flex-col justify-between lg:col-span-5">
             <div>
               <div className="flex items-center justify-between gap-2">
-                <h2 className="font-heading text-xl font-bold text-[#111C14]">{t.ratesTitle}</h2>
+                <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#134E2E]">
+                  CORRIDOR BENCHMARKS
+                </span>
                 <Link
                   to={authSession ? '/decisions' : '/login'}
-                  className="text-xs font-bold text-[#155734] hover:underline"
+                  className="text-xs font-bold text-[#134E2E] hover:underline"
                 >
                   {t.ratesViewAll} →
                 </Link>
               </div>
-              <p className="mt-1 text-xs text-[#4B5E50]">
+              <h2 className="sz-editorial-title mt-2 text-2xl text-[#0F1B13] sm:text-3xl">{t.ratesTitle}</h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#425548]">
                 Observed corridor APMC benchmarks (market supply reference, distinct from buyer contracts).
               </p>
+              {ratesStale && latestArrivalDate && (
+                <div className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-900">
+                  <span>Stale Snapshot: Observed {latestArrivalDate} (not live today)</span>
+                </div>
+              )}
 
               {ratesError ? (
-                <div className="mt-6 rounded-[12px] bg-[#FAFAF7] p-5 text-sm text-[#4B5E50]">
+                <div className="mt-6 border-t border-[#E3E7DF] pt-5 text-sm text-[#425548]">
                   Mandi API benchmarks unavailable offline. Sign in to compute live estimates with local corridor packs.
                 </div>
               ) : (
-                <div className="mt-5 overflow-x-auto">
+                <div className="mt-5 overflow-x-auto border-t border-[#0F1B13]/15">
                   <table className="w-full text-left text-sm">
                     <thead>
-                      <tr className="border-b border-[#E5E9E2] text-[11px] font-bold uppercase tracking-wider text-[#748779]">
-                        <th className="pb-2.5">Produce</th>
-                        <th className="pb-2.5">Modal (₹/q)</th>
-                        <th className="pb-2.5 text-right">Per kg</th>
+                      <tr className="border-b border-[#E3E7DF] text-[11px] font-bold uppercase tracking-wider text-[#66786B]">
+                        <th className="py-3">Produce</th>
+                        <th className="py-3">Modal (₹/q)</th>
+                        <th className="py-3 text-right">Per kg</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E9E2]/70">
+                    <tbody className="divide-y divide-[#E3E7DF]">
                       {(ratesLoaded ? rates : []).map((r) => (
-                        <tr key={r.crop}>
-                          <td className="py-3.5">
-                            <div className="font-bold capitalize text-[#111C14]">{r.crop}</div>
-                            <div className="text-xs text-[#4B5E50]">{r.market}</div>
+                        <tr key={r.crop} className="transition-colors hover:bg-white/60">
+                          <td className="py-4">
+                            <div className="font-bold capitalize text-[#0F1B13]">{r.crop}</div>
+                            <div className="text-xs text-[#425548]">
+                              {r.market}
+                              {r.arrivalDate ? ` · ${r.arrivalDate}` : ''}
+                            </div>
                           </td>
-                          <td className="py-3.5 font-extrabold text-[#155734] tabular-nums">
+                          <td className="py-4 font-mono text-base font-bold text-[#134E2E] tabular-nums">
                             ₹{r.modalInrQ.toLocaleString('en-IN')}
                           </td>
-                          <td className="py-3.5 text-right font-semibold text-[#111C14] tabular-nums">
+                          <td className="py-4 text-right font-mono font-semibold text-[#0F1B13] tabular-nums">
                             ₹{(r.modalInrQ / 100).toFixed(1)}/kg
                           </td>
                         </tr>
                       ))}
                       {!ratesLoaded && (
                         <tr>
-                          <td colSpan={3} className="py-6 text-center text-xs text-[#4B5E50]">
+                          <td colSpan={3} className="py-6 text-center text-xs text-[#425548]">
                             Fetching verified market snapshot...
                           </td>
                         </tr>
@@ -775,56 +806,61 @@ export const PublicHomePage: React.FC = () => {
               )}
             </div>
 
-            <div className="mt-4 border-t border-[#E5E9E2]/80 pt-3 text-[11px] text-[#748779]">
+            <div className="mt-5 border-t border-[#E3E7DF] pt-3 font-mono text-[11px] text-[#66786B]">
               Provenance: {provenanceNote.replace(/_/g, ' ')}
             </div>
           </div>
 
-          {/* Right: Fresh Crop Studio Showcase on Soft Sage Surface */}
-          <div className="rounded-[20px] bg-[#F2F7F3] p-6 lg:col-span-7">
+          {/* Right: Editorial Crop Photography Grid */}
+          <div className="lg:col-span-7">
             <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-heading text-xl font-bold text-[#111C14]">{t.produceTitle}</h2>
-              <Link to="/login" className="text-xs font-bold text-[#155734] hover:underline">
+              <h2 className="sz-editorial-title text-2xl text-[#0F1B13] sm:text-3xl">{t.produceTitle}</h2>
+              <Link to="/login" className="text-xs font-bold text-[#134E2E] hover:underline">
                 View Demo Batches →
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
               {CROP_CARDS.map((card) => {
                 const quote = rates.find((r) => r.crop === card.crop);
                 return (
                   <div
                     key={card.crop}
-                    className="flex flex-col justify-between overflow-hidden rounded-[16px] bg-white p-4 shadow-xs transition-shadow hover:shadow-sm"
+                    className="sz-spotlight-lift group flex flex-col justify-between overflow-hidden rounded-2xl bg-white shadow-sm ring-1 ring-black/5"
                   >
                     <div>
-                      <div className="flex h-36 items-center justify-center overflow-hidden rounded-[12px] bg-[#FAFAF7]">
+                      <div className="relative h-40 overflow-hidden bg-[#EEF3EE]">
                         <img
                           src={card.img}
                           alt={card.name.en}
-                          className="h-full w-full object-cover object-center"
+                          className="h-full w-full object-cover object-center transition-transform duration-500 group-hover:scale-105"
+                          loading="lazy"
+                          decoding="async"
                         />
+                        <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+                        <span className="absolute bottom-2.5 left-3 rounded-full bg-white/95 px-2.5 py-0.5 font-mono text-[10px] font-bold text-[#134E2E]">
+                          {card.temp}
+                        </span>
                       </div>
-                      <h3 className="mt-3.5 font-heading text-base font-bold text-[#111C14]">
-                        {card.name[language]}
-                      </h3>
-                      <div className="mt-0.5 text-xs text-[#4B5E50]">{card.region}</div>
-                      <div className="mt-2 inline-flex rounded-[6px] bg-[#F2F7F3] px-2 py-0.5 text-[11px] font-semibold text-[#155734]">
-                        {card.temp}
+                      <div className="px-4 pt-3.5">
+                        <h3 className="font-heading text-base font-bold text-[#0F1B13]">
+                          {card.name[language]}
+                        </h3>
+                        <div className="mt-0.5 text-xs text-[#425548]">{card.region}</div>
+                        <p className="mt-2 text-xs leading-relaxed text-[#425548]">{card.tip[language]}</p>
                       </div>
-                      <p className="mt-2 text-xs leading-relaxed text-[#4B5E50]">{card.tip[language]}</p>
                     </div>
 
-                    <div className="mt-4 border-t border-[#E5E9E2]/70 pt-3">
+                    <div className="p-4 pt-3">
                       {quote && (
-                        <div className="mb-2.5 text-sm font-extrabold text-[#D97706] tabular-nums">
+                        <div className="mb-3 border-t border-[#E3E7DF] pt-2.5 font-mono text-sm font-bold text-[#D97706] tabular-nums">
                           ₹{quote.modalInrQ.toLocaleString('en-IN')}{' '}
-                          <span className="text-xs font-medium text-[#748779]">/ quintal</span>
+                          <span className="font-sans text-xs font-medium text-[#66786B]">/ quintal</span>
                         </div>
                       )}
                       <Link
                         to="/login"
-                        className="flex min-h-[38px] w-full items-center justify-center rounded-[10px] bg-[#155734] text-xs font-bold text-white transition-colors hover:bg-[#0F3F25]"
+                        className="flex min-h-[38px] w-full items-center justify-center rounded-xl bg-[#134E2E] text-xs font-bold text-white transition-colors hover:bg-[#0B331D]"
                       >
                         {t.produceCta} →
                       </Link>
@@ -837,112 +873,205 @@ export const PublicHomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* G. 7-Step Harvest-to-Settlement Flow */}
-      <section id="how-it-works" className="mx-auto max-w-[1280px] px-4 py-16 sm:px-6 lg:px-8">
-        <div className="max-w-2xl">
-          <span className="text-xs font-bold uppercase tracking-widest text-[#155734]">
-            END-TO-END COORDINATION
-          </span>
-          <h2 className="mt-2 font-heading text-2xl font-extrabold text-[#111C14] sm:text-3xl">
-            {t.journeyTitle}
-          </h2>
-          <p className="mt-2 text-sm text-[#4B5E50] sm:text-base">{t.journeySub}</p>
-        </div>
+      {/* G. Connected Corridor Spine (7-Step Flow without square boxes) */}
+      <section id="how-it-works" className="bg-white py-16">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
+          <div className="max-w-2xl">
+            <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#134E2E]">
+              END-TO-END COORDINATION
+            </span>
+            <h2 className="sz-editorial-title mt-2 text-3xl text-[#0F1B13] sm:text-4xl">
+              {t.journeyTitle}
+            </h2>
+            <p className="mt-2 text-sm text-[#425548] sm:text-base">{t.journeySub}</p>
+          </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-7">
-          {JOURNEY_STEPS.map((st) => (
-            <div
-              key={st.num}
-              className="flex flex-col justify-between rounded-[14px] border border-[#E5E9E2] bg-white p-4"
-            >
-              <div>
-                <div className="font-heading text-xs font-extrabold text-[#155734]">{st.num}</div>
-                <div className="mt-1.5 font-heading text-sm font-bold text-[#111C14]">{st.title}</div>
-              </div>
-              <p className="mt-2 text-xs leading-relaxed text-[#4B5E50]">{st.desc}</p>
+          <div className="relative mt-10">
+            <div className="hidden lg:block lg:absolute lg:left-6 lg:right-6 lg:top-4 lg:h-px lg:bg-[#D5E2D6]" aria-hidden="true" />
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-7 lg:gap-4">
+              {JOURNEY_STEPS.map((st) => (
+                <div key={st.num} className="relative flex flex-col justify-between">
+                  <div>
+                    <div className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#134E2E] font-mono text-xs font-bold text-white ring-4 ring-white">
+                      {st.num}
+                    </div>
+                    <h3 className="mt-3 font-heading text-sm font-bold text-[#0F1B13]">{st.title}</h3>
+                  </div>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#425548]">{st.desc}</p>
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </section>
 
-      {/* H. Six Stakeholder Experiences & Flagship Engines */}
-      <section id="roles" className="border-t border-[#E5E9E2] bg-white py-16">
+      {/* H. Interactive Six-Role Live Workspace Switcher & Editorial Capabilities */}
+      <section id="roles" className="border-t border-[#E3E7DF] bg-[#F8F7F2] py-16">
         <div className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div className="max-w-2xl">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#155734]">
-                SIX ROLE WORKSPACES
+              <span className="font-mono text-[11px] font-bold uppercase tracking-[0.14em] text-[#134E2E]">
+                ONE ECOSYSTEM · SIX PURPOSE-BUILT INTERFACES
               </span>
-              <h2 className="mt-2 font-heading text-2xl font-extrabold text-[#111C14] sm:text-3xl">
+              <h2 className="sz-editorial-title mt-2 text-3xl text-[#0F1B13] sm:text-4xl">
                 {t.rolesTitle}
               </h2>
-              <p className="mt-2 text-sm text-[#4B5E50] sm:text-base">{t.rolesSub}</p>
+              <p className="mt-2 text-sm text-[#425548] sm:text-base">{t.rolesSub}</p>
             </div>
             <Link
               to="/login"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-[#155734]/30 bg-[#F2F7F3] px-4 text-sm font-bold text-[#155734] hover:bg-[#155734] hover:text-white"
+              className="inline-flex min-h-[42px] items-center rounded-xl border border-[#134E2E]/30 bg-white px-4 text-sm font-bold text-[#134E2E] transition-colors hover:bg-[#134E2E] hover:text-white"
             >
               Switch Between 13 Demo Accounts →
             </Link>
           </div>
 
-          <div className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {ROLE_SHOWCASE.map((r) => (
-              <Link
-                key={r.title}
-                to="/login"
-                className={`group flex flex-col justify-between rounded-[16px] border p-6 transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                  r.dark
-                    ? 'border-[#1C2E22] bg-[#0B130E] text-[#EEF6F0]'
-                    : 'border-[#E5E9E2] bg-[#FAFAF7] text-[#111C14] hover:bg-white'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span
-                      className={`flex h-10 w-10 items-center justify-center rounded-[10px] ${
-                        r.dark ? 'bg-[#102C1F] text-[#34D399]' : 'bg-[#F2F7F3] text-[#155734]'
-                      }`}
-                    >
-                      <Icon name={r.icon} className="h-5 w-5" />
-                    </span>
-                    <span
-                      className={`rounded-[6px] px-2.5 py-0.5 text-[11px] font-bold ${
-                        r.dark ? 'bg-[#14291D] text-[#34D399]' : 'bg-white text-[#4B5E50]'
-                      }`}
-                    >
-                      {r.badge}
-                    </span>
-                  </div>
-                  <h3 className="mt-4 font-heading text-lg font-bold">{r.title}</h3>
-                  <p className={`mt-1.5 text-sm leading-relaxed ${r.dark ? 'text-[#94AD9C]' : 'text-[#4B5E50]'}`}>
-                    {r.desc}
-                  </p>
+          {(() => {
+            const activeRole = ROLE_SHOWCASE[activePreviewRole] ?? ROLE_SHOWCASE[0];
+            return (
+              <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-12">
+                {/* Left Role Selector Tabs */}
+                <div className="flex flex-col gap-2 lg:col-span-5" role="tablist" aria-label="Platform roles">
+                  {ROLE_SHOWCASE.map((r, idx) => {
+                    const isSelected = idx === activePreviewRole;
+                    return (
+                      <button
+                        key={r.title}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setActivePreviewRole(idx)}
+                        className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-left transition-all ${
+                          isSelected
+                            ? r.dark
+                              ? 'bg-[#070D0A] text-emerald-50 shadow-sm ring-1 ring-emerald-400/30'
+                              : 'bg-[#134E2E] text-white shadow-sm'
+                            : 'bg-white text-[#0F1B13] ring-1 ring-[#E3E7DF] hover:bg-[#EEF3EE]'
+                        }`}
+                      >
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${
+                              isSelected
+                                ? 'bg-white/15 text-white'
+                                : r.dark
+                                  ? 'bg-[#0C1510] text-emerald-300'
+                                  : 'bg-[#EEF3EE] text-[#134E2E]'
+                            }`}
+                          >
+                            <Icon name={r.icon} className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="font-heading text-sm font-bold">{r.title}</div>
+                            <div className={`text-[11px] ${isSelected ? 'text-white/75' : 'text-[#425548]'}`}>
+                              {r.badge}
+                            </div>
+                          </div>
+                        </div>
+                        <span className={`font-mono text-xs font-bold ${isSelected ? 'text-amber-300' : 'text-[#66786B]'}`}>
+                          0{idx + 1} →
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className={`mt-4 text-xs font-bold ${r.dark ? 'text-[#34D399]' : 'text-[#155734]'}`}>
-                  Open {r.title} View →
-                </div>
-              </Link>
-            ))}
-          </div>
 
-          {/* 8 Flagship Capabilities */}
-          <div className="mt-16 border-t border-[#E5E9E2] pt-14">
+                {/* Right Live Role Stage */}
+                <div
+                  className={`flex flex-col justify-between rounded-2xl p-7 sm:p-9 lg:col-span-7 transition-colors ${
+                    activeRole.dark
+                      ? 'bg-[#070D0A] text-[#ECF3EE] ring-1 ring-emerald-400/25'
+                      : 'bg-white text-[#0F1B13] shadow-sm ring-1 ring-black/5'
+                  }`}
+                >
+                  <div>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className={`inline-flex items-center gap-2 rounded-full px-3 py-1 font-mono text-[11px] font-bold uppercase tracking-wider ${
+                          activeRole.dark ? 'bg-emerald-500/15 text-emerald-300' : 'bg-[#EEF3EE] text-[#134E2E]'
+                        }`}
+                      >
+                        <Icon name={activeRole.icon} className="h-3.5 w-3.5" />
+                        <span>{activeRole.badge} Workspace</span>
+                      </span>
+                      <span className={`font-mono text-xs ${activeRole.dark ? 'text-emerald-200/70' : 'text-[#66786B]'}`}>
+                        Role 0{activePreviewRole + 1} of 06
+                      </span>
+                    </div>
+
+                    <h3 className={`sz-editorial-title mt-5 text-3xl sm:text-4xl ${activeRole.dark ? 'text-white' : 'text-[#0F1B13]'}`}>
+                      {activeRole.title}
+                    </h3>
+                    <p className={`mt-3 text-base leading-relaxed ${activeRole.dark ? 'text-[#9CB5A4]' : 'text-[#425548]'}`}>
+                      {activeRole.desc}
+                    </p>
+
+                    <div
+                      className={`mt-6 grid grid-cols-1 gap-4 border-t pt-6 sm:grid-cols-2 ${
+                        activeRole.dark ? 'border-emerald-900/60' : 'border-[#E3E7DF]'
+                      }`}
+                    >
+                      <div>
+                        <div className={`font-mono text-[10px] font-bold uppercase tracking-wider ${activeRole.dark ? 'text-emerald-300' : 'text-[#134E2E]'}`}>
+                          Decision Model
+                        </div>
+                        <div className="mt-1 text-sm font-semibold">
+                          AI Recommends · User Explicitly Confirms
+                        </div>
+                      </div>
+                      <div>
+                        <div className={`font-mono text-[10px] font-bold uppercase tracking-wider ${activeRole.dark ? 'text-amber-300' : 'text-[#B45309]'}`}>
+                          Isolation &amp; Audit
+                        </div>
+                        <div className="mt-1 text-sm font-semibold">
+                          Scoped Server RBAC + SHA-256 Chain
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-8 flex flex-wrap items-center justify-between gap-3">
+                    <Link
+                      to="/login"
+                      className={`inline-flex min-h-[46px] items-center gap-2 rounded-xl px-6 text-sm font-bold transition-colors ${
+                        activeRole.dark
+                          ? 'bg-emerald-400 text-[#070D0A] hover:bg-emerald-300'
+                          : 'bg-[#134E2E] text-white hover:bg-[#0B331D]'
+                      }`}
+                    >
+                      <span>Open {activeRole.title} Demo Workspace</span>
+                      <span>→</span>
+                    </Link>
+                    <Link
+                      to="/public/verify"
+                      className={`text-xs font-bold underline ${activeRole.dark ? 'text-emerald-300' : 'text-[#425548]'}`}
+                    >
+                      Verify Public QR Passport
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 8 Flagship Capabilities — Clean Editorial Grid */}
+          <div className="mt-16 border-t border-[#E3E7DF] pt-14">
             <div className="max-w-2xl">
-              <h2 className="font-heading text-2xl font-extrabold text-[#111C14] sm:text-3xl">
+              <h2 className="sz-editorial-title text-2xl text-[#0F1B13] sm:text-3xl">
                 {t.capabilitiesTitle}
               </h2>
-              <p className="mt-2 text-sm text-[#4B5E50] sm:text-base">{t.capabilitiesSub}</p>
+              <p className="mt-2 text-sm text-[#425548] sm:text-base">{t.capabilitiesSub}</p>
             </div>
 
-            <div className="mt-7 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              {FLAGSHIP_ENGINES.map((eng) => (
-                <div key={eng.title} className="rounded-[14px] bg-[#FAFAF7] p-5">
-                  <div className="flex items-center gap-2.5">
-                    <Icon name={eng.icon} className="h-4 w-4 shrink-0 text-[#155734]" />
-                    <h3 className="font-heading text-sm font-bold text-[#111C14]">{eng.title}</h3>
+            <div className="mt-8 grid grid-cols-1 divide-y divide-[#E3E7DF] border-y border-[#E3E7DF] sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4">
+              {FLAGSHIP_ENGINES.map((eng, idx) => (
+                <div key={eng.title} className="p-5 sm:border-b sm:border-r sm:border-[#E3E7DF] lg:border-b-0">
+                  <div className="flex items-center justify-between gap-2">
+                    <Icon name={eng.icon} className="h-4 w-4 shrink-0 text-[#134E2E]" />
+                    <span className="font-mono text-[10px] font-bold text-[#66786B]">0{idx + 1}</span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#4B5E50]">{eng.desc}</p>
+                  <h3 className="mt-3 font-heading text-sm font-bold text-[#0F1B13]">{eng.title}</h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#425548]">{eng.desc}</p>
                 </div>
               ))}
             </div>
@@ -951,22 +1080,22 @@ export const PublicHomePage: React.FC = () => {
       </section>
 
       {/* I. Clean Final CTA + Honest Footer */}
-      <section className="bg-[#155734] py-14 text-white">
+      <section className="bg-[#134E2E] py-14 text-white">
         <div className="mx-auto flex max-w-[1280px] flex-col items-start justify-between gap-6 px-4 sm:px-6 lg:flex-row lg:items-center lg:px-8">
           <div className="max-w-2xl">
-            <h2 className="font-heading text-2xl font-extrabold sm:text-3xl">{t.ctaFinalTitle}</h2>
+            <h2 className="sz-editorial-title text-2xl sm:text-3xl">{t.ctaFinalTitle}</h2>
             <p className="mt-2 text-sm text-white/85 sm:text-base">{t.ctaFinalSub}</p>
           </div>
           <div className="flex flex-wrap gap-3">
             <Link
               to="/login"
-              className="inline-flex min-h-[48px] items-center rounded-[10px] bg-white px-6 text-sm font-bold text-[#155734] shadow-sm transition-colors hover:bg-[#F2F7F3]"
+              className="inline-flex min-h-[48px] items-center rounded-xl bg-white px-6 text-sm font-bold text-[#134E2E] shadow-sm transition-colors hover:bg-[#EEF3EE]"
             >
               {t.signIn} &amp; Demo Explorer →
             </Link>
             <Link
               to="/public/verify"
-              className="inline-flex min-h-[48px] items-center rounded-[10px] border border-white/35 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
+              className="inline-flex min-h-[48px] items-center rounded-xl border border-white/35 bg-white/10 px-5 text-sm font-semibold text-white transition-colors hover:bg-white/20"
             >
               {t.qrVerifyBtn}
             </Link>
@@ -974,7 +1103,7 @@ export const PublicHomePage: React.FC = () => {
         </div>
       </section>
 
-      <footer className="border-t border-[#E5E9E2] bg-[#FAFAF7] py-6 text-xs text-[#4B5E50]">
+      <footer className="border-t border-[#E3E7DF] bg-[#F8F7F2] py-6 text-xs text-[#425548]">
         <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
           <div>
             <strong>ShelfZero</strong> · Maharashtra Post-Harvest Intelligence &amp; Coordination Platform

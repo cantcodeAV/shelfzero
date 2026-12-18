@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { useNavigate } from 'react-router-dom';
+import { Breadcrumbs, Button, Card, DataTable, EmptyState, ErrorState, Input, MetricStrip, PageHeader, Select, SkeletonCard, StatusBadge, StatusPill, Tabs, ToastBanner } from '../components/ui';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -20,11 +21,14 @@ const CATEGORIES = [
 ];
 
 export const NotificationsGovernancePage: React.FC = () => {
+  const navigate = useNavigate();
   const { productRole, authSession } = useShelfZeroState();
   const { language } = useSiteLanguage();
 
   const [tab, setTab] = useState<'notifications' | 'preferences' | 'governance'>('notifications');
   const [category, setCategory] = useState<string>('all');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [includeArchived, setIncludeArchived] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
 
   const [notifications, setNotifications] = useState<Record<string, any>[]>([]);
@@ -46,7 +50,9 @@ export const NotificationsGovernancePage: React.FC = () => {
       const [nRes, pRes, aRes, dRes, cRes] = await Promise.all([
         shelfZeroApi.getNotifications({
           category: category === 'all' ? undefined : category,
+          status: statusFilter === 'all' ? undefined : statusFilter,
           unread_only: unreadOnly,
+          include_archived: includeArchived,
         }),
         shelfZeroApi.getNotificationPreferences(),
         shelfZeroApi.getGovernanceAuditLogs(60),
@@ -63,16 +69,19 @@ export const NotificationsGovernancePage: React.FC = () => {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to load notifications & governance');
     }
-  }, [category, unreadOnly]);
+  }, [category, statusFilter, unreadOnly, includeArchived]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
-  const handleMarkNotification = async (nid: string, archive = false) => {
+  const handleMarkNotification = async (
+    nid: string,
+    opts: { read?: boolean; archive?: boolean; status?: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'EXPIRED' },
+  ) => {
     setBusy(true);
     try {
-      await shelfZeroApi.updateNotification(nid, { read: true, archive });
+      await shelfZeroApi.updateNotification(nid, opts);
       await loadAll();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Failed to update notification');
@@ -157,6 +166,7 @@ export const NotificationsGovernancePage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Governance', to: '/' }, { label: 'Alerts & Governance' }]} />
       <PageHeader
         title="Notifications, Preferences & Governance"
         subtitle={`Scoped strictly for ${authSession?.farmer_name ?? productRole} (${authSession?.org_id ?? authSession?.farmer_id ?? productRole}).`}
@@ -167,16 +177,20 @@ export const NotificationsGovernancePage: React.FC = () => {
         }
       />
 
-      {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadAll()} />}
       {notice && (
-        <div className="rounded-sm border border-moss bg-moss-tint p-3 text-sm font-semibold text-moss">
-          {notice}
-        </div>
+        <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
+
+      <MetricStrip
+        columns={4}
+        items={[
+          { label: 'Active Feed', value: notifications.length, sublabel: 'In-app scoped notifications', tone: notifications.length > 0 ? 'info' : 'default' },
+          { label: 'High Priority', value: notifications.filter((n) => n.severity === 'CRITICAL' || n.severity === 'HIGH').length, sublabel: 'Urgent freshness / disruptions', tone: notifications.some((n) => n.severity === 'CRITICAL') ? 'brick' : 'default' },
+          { label: 'Recorded Disputes', value: disputes.length, sublabel: 'Quality & settlement escalations', tone: disputes.length > 0 ? 'ochre' : 'default' },
+          { label: 'Audit Entries', value: auditLogs.length, sublabel: 'Role & consent governance log' },
+        ]}
+      />
 
       {/* Honest External Channel Disclosure */}
       <Card>
@@ -195,51 +209,63 @@ export const NotificationsGovernancePage: React.FC = () => {
       </Card>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
-        {(['notifications', 'preferences', 'governance'] as const).map((tKey) => (
-          <button
-            key={tKey}
-            type="button"
-            onClick={() => setTab(tKey)}
-            className={`rounded-full px-4 py-2 text-sm font-bold ${
-              tab === tKey
-                ? 'bg-moss text-surface'
-                : 'border border-border bg-surface text-ink hover:border-moss'
-            }`}
-          >
-            {tKey === 'notifications'
-              ? `Notifications (${notifications.length})`
-              : tKey === 'preferences'
-                ? 'Preferences'
-                : 'Consents, Disputes & Audit Log'}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="segmented"
+        ariaLabel="Notification and governance sections"
+        activeId={tab}
+        onChange={(id) => setTab(id as typeof tab)}
+        items={[
+          { id: 'notifications', label: 'Notifications', badge: notifications.length },
+          { id: 'preferences', label: 'Preferences' },
+          { id: 'governance', label: 'Consents, Disputes & Audit Log' },
+        ]}
+      />
 
       {tab === 'notifications' && (
         <Card>
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h2 className="font-heading text-base font-bold text-ink">In-App Notification Feed</h2>
-            <div className="flex flex-wrap items-center gap-2">
-              <select
+            <div className="flex flex-wrap items-center gap-3">
+              <Select
                 aria-label="Filter category"
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="rounded border border-border bg-bg px-2.5 py-1.5 text-xs font-semibold text-ink"
-              >
-                {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c === 'all' ? 'All Categories' : c}
-                  </option>
-                ))}
-              </select>
-              <label className="flex items-center gap-1.5 text-xs font-semibold text-ink">
+                options={CATEGORIES.map((c) => ({
+                  value: c,
+                  label: c === 'all' ? 'All Categories' : c.replace(/_/g, ' '),
+                }))}
+                wrapperClassName="min-w-[180px]"
+              />
+              <Select
+                aria-label="Filter lifecycle state"
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                options={[
+                  { value: 'all', label: 'All States' },
+                  { value: 'ACTIVE', label: 'Active' },
+                  { value: 'ACKNOWLEDGED', label: 'Acknowledged' },
+                  { value: 'RESOLVED', label: 'Resolved' },
+                  { value: 'EXPIRED', label: 'Expired' },
+                ]}
+                wrapperClassName="min-w-[150px]"
+              />
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
                 <input
                   type="checkbox"
+                  className="h-4 w-4 accent-moss"
                   checked={unreadOnly}
                   onChange={(e) => setUnreadOnly(e.target.checked)}
                 />
                 Unread only
+              </label>
+              <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-xs font-semibold text-ink">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-moss"
+                  checked={includeArchived}
+                  onChange={(e) => setIncludeArchived(e.target.checked)}
+                />
+                Include Archived / Expired
               </label>
             </div>
           </div>
@@ -249,58 +275,95 @@ export const NotificationsGovernancePage: React.FC = () => {
             <EmptyState title="No notifications" description="No active alerts match your selected filter." />
           ) : (
             <div className="space-y-2.5">
-              {notifications.map((n) => (
-                <div
-                  key={n.notification_id}
-                  className={`rounded-sm border p-3.5 ${
-                    n.read_at ? 'border-border bg-bg/50' : 'border-moss bg-moss-tint/30'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <StatusPill
-                        status={
-                          n.priority === 'CRITICAL'
-                            ? 'RED'
-                            : n.priority === 'HIGH'
-                              ? 'AMBER'
-                              : 'GREEN'
-                        }
-                        label={`${n.priority} • ${n.category}`}
-                      />
-                      <span className="font-bold text-ink">{n.title}</span>
+              {notifications.map((n) => {
+                const nStatus = String(n.status || 'ACTIVE').toUpperCase();
+                return (
+                  <div
+                    key={n.notification_id}
+                    className={`rounded-sm border p-3.5 ${
+                      nStatus === 'RESOLVED' || nStatus === 'EXPIRED'
+                        ? 'border-border/70 bg-bg/35 opacity-80'
+                        : n.read_at
+                          ? 'border-border bg-bg/50'
+                          : 'border-moss bg-moss-tint/30'
+                    }`}
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <StatusPill
+                          status={
+                            n.priority === 'CRITICAL'
+                              ? 'RED'
+                              : n.priority === 'HIGH'
+                                ? 'AMBER'
+                                : 'GREEN'
+                          }
+                          label={`${n.priority} · ${String(n.category).replace(/_/g, ' ')}`}
+                        />
+                        <StatusBadge
+                          tone={
+                            nStatus === 'RESOLVED'
+                              ? 'success'
+                              : nStatus === 'EXPIRED'
+                                ? 'neutral'
+                                : nStatus === 'ACKNOWLEDGED'
+                                  ? 'info'
+                                  : 'warning'
+                          }
+                          label={nStatus}
+                        />
+                        <span className="font-bold text-ink">{n.title}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {n.action_url && (
+                          <Button variant="secondary" onClick={() => navigate(String(n.action_url))}>
+                            Open Record →
+                          </Button>
+                        )}
+                        {nStatus === 'ACTIVE' && (
+                          <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void handleMarkNotification(n.notification_id, { read: true, status: 'ACKNOWLEDGED' })}
+                          >
+                            Acknowledge
+                          </Button>
+                        )}
+                        {nStatus !== 'RESOLVED' && nStatus !== 'EXPIRED' && (
+                          <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void handleMarkNotification(n.notification_id, { status: 'RESOLVED' })}
+                          >
+                            Resolve
+                          </Button>
+                        )}
+                        {!n.archived && (
+                          <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => void handleMarkNotification(n.notification_id, { archive: true })}
+                          >
+                            Archive
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs text-ink-muted">
-                        {n.delivery_channel} • external: {n.external_status}
-                      </span>
-                      {!n.read_at && (
-                        <Button
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => void handleMarkNotification(n.notification_id, false)}
-                        >
-                          Mark Read
-                        </Button>
-                      )}
-                      <Button
-                        variant="secondary"
-                        disabled={busy}
-                        onClick={() => void handleMarkNotification(n.notification_id, true)}
-                      >
-                        Archive
-                      </Button>
+                    <p className="mt-1.5 text-sm text-ink">
+                      {language === 'mr' && n.message_mr
+                        ? n.message_mr
+                        : language === 'hi' && n.message_hi
+                          ? n.message_hi
+                          : n.message}
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+                      <span>Source: In-App Notification Feed</span>
+                      <span>Ref: {n.entity_type || 'system'}{n.entity_id ? ` (${n.entity_id})` : ''}</span>
+                      <span>Created: {n.created_at ? new Date(n.created_at).toLocaleString('en-IN') : 'Just now'}</span>
                     </div>
                   </div>
-                  <p className="mt-1.5 text-sm text-ink">
-                    {language === 'mr' && n.message_mr
-                      ? n.message_mr
-                      : language === 'hi' && n.message_hi
-                        ? n.message_hi
-                        : n.message}
-                  </p>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </Card>
@@ -359,22 +422,22 @@ export const NotificationsGovernancePage: React.FC = () => {
                 Order &amp; Quality Disputes ({disputes.length})
               </h2>
               {['farmer', 'aggregator', 'buyer', 'operator'].includes(productRole) && (
-                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mb-4 space-y-2 rounded border border-border bg-bg p-3">
+                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mb-4 space-y-2.5 rounded-[12px] border border-border bg-bg p-3.5">
                   <div className="text-xs font-bold uppercase text-ink-muted">Raise New Dispute</div>
-                  <input
+                  <Input
+                    aria-label="Order or consignment ID"
                     type="text"
                     placeholder="Order or Consignment ID (optional)"
                     value={dspOrderId}
                     onChange={(e) => setDspOrderId(e.target.value)}
-                    className="w-full rounded border border-border bg-surface px-3 py-1.5 text-sm text-ink"
                   />
-                  <input
+                  <Input
+                    aria-label="Dispute discrepancy details"
                     type="text"
                     required
                     placeholder="Describe quantity/quality discrepancy..."
                     value={dspReason}
                     onChange={(e) => setDspReason(e.target.value)}
-                    className="w-full rounded border border-border bg-surface px-3 py-1.5 text-sm text-ink"
                   />
                   <Button type="submit" disabled={busy}>
                     Submit Dispute
@@ -449,34 +512,47 @@ export const NotificationsGovernancePage: React.FC = () => {
             <h2 className="mb-3 font-heading text-base font-bold text-ink">
               Organization Access &amp; Action Audit Log ({auditLogs.length})
             </h2>
-            {auditLogs.length === 0 ? (
-              <EmptyState title="No audit events yet" description="Actions on buyer orders, disputes, and IoT auth checks are logged here." />
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="border-b border-border text-ink-muted">
-                    <tr>
-                      <th className="py-2 pr-3">Time</th>
-                      <th className="py-2 pr-3">Actor</th>
-                      <th className="py-2 pr-3">Action</th>
-                      <th className="py-2 pr-3">Resource</th>
-                      <th className="py-2">Outcome</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {auditLogs.slice(0, 20).map((a) => (
-                      <tr key={a.audit_id} className="border-b border-border/50">
-                        <td className="py-2 pr-3 font-mono">{new Date(String(a.ts)).toLocaleTimeString()}</td>
-                        <td className="py-2 pr-3 font-semibold">{a.actor_id} ({a.actor_role})</td>
-                        <td className="py-2 pr-3 font-mono">{a.action}</td>
-                        <td className="py-2 pr-3">{a.resource_type} {a.resource_id}</td>
-                        <td className="py-2 font-bold">{a.outcome}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
+            <DataTable
+              rows={auditLogs.slice(0, 20)}
+              rowKey={(a) => String(a.audit_id)}
+              emptyTitle="No audit events yet"
+              emptyDescription="Actions on buyer orders, disputes, and IoT auth checks are logged here."
+              columns={[
+                {
+                  key: 'ts',
+                  header: 'Time',
+                  sortValue: (a) => String(a.ts),
+                  render: (a) => <span className="font-mono text-xs">{new Date(String(a.ts)).toLocaleTimeString()}</span>,
+                },
+                {
+                  key: 'actor',
+                  header: 'Actor',
+                  sortValue: (a) => String(a.actor_id),
+                  render: (a) => <span className="font-semibold">{a.actor_id} ({a.actor_role})</span>,
+                },
+                {
+                  key: 'action',
+                  header: 'Action',
+                  render: (a) => <span className="font-mono text-xs">{a.action}</span>,
+                },
+                {
+                  key: 'resource',
+                  header: 'Resource',
+                  render: (a) => <span>{a.resource_type} {a.resource_id}</span>,
+                },
+                {
+                  key: 'outcome',
+                  header: 'Outcome',
+                  render: (a) => (
+                    <StatusBadge
+                      tone={String(a.outcome).toUpperCase().includes('DENY') ? 'danger' : 'success'}
+                      label={String(a.outcome)}
+                      dot
+                    />
+                  ),
+                },
+              ]}
+            />
           </Card>
         </div>
       )}

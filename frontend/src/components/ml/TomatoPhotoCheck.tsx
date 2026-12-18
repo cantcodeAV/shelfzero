@@ -13,6 +13,9 @@ const COPY: Record<
   {
     title: string;
     subtitle: string;
+    experimentalBadge: string;
+    inspectionRequired: string;
+    uncertainBadge: string;
     button: string;
     checking: string;
     classes: Record<'unripe' | 'ripe' | 'reject', string>;
@@ -25,35 +28,44 @@ const COPY: Record<
   mr: {
     title: 'टोमॅटोचा फोटो तपासा',
     subtitle: 'एका टोमॅटोचा जवळून फोटो घ्या',
+    experimentalBadge: 'प्रायोगिक · फक्त मॉडेल मदत (अंतिम प्रतवारी नाही)',
+    inspectionRequired: 'प्रत्यक्ष मानवी तपासणी आवश्यक (अन्न सुरक्षा मंजुरी नाही)',
+    uncertainBadge: 'अनिश्चित अंदाज — हाताने व डोळ्याने तपासा',
     button: 'फोटो घ्या किंवा निवडा',
     checking: 'तपासत आहे...',
     classes: { unripe: 'कच्चा (अजून पिकलेला नाही)', ripe: 'पिकलेला', reject: 'खराब किंवा नाकारण्याजोगा' },
-    sure: 'खात्री',
-    caution: 'मऊ डाग, बुरशी किंवा वास असल्यास फोटो काहीही सांगो, टोमॅटो वेगळा ठेवा.',
-    failed: 'फोटो तपासता आला नाही. पुन्हा प्रयत्न करा.',
-    unavailable: 'फोटो तपासणी सध्या उपलब्ध नाही.',
+    sure: 'मॉडेल अंदाज',
+    caution: 'मऊ डाग, बुरशी किंवा वास असल्यास फोटो काहीही सांगो, टोमॅटो वेगळा ठेवा आणि प्रत्यक्ष तपासणी करा.',
+    failed: 'फोटो तपासता आला नाही. विक्रीपूर्वी हाताने तपासणी करा.',
+    unavailable: 'फोटो तपासणी सध्या उपलब्ध नाही. विक्रीपूर्वी प्रत्यक्ष तपासणी आवश्यक आहे.',
   },
   hi: {
     title: 'टमाटर की फोटो जांचें',
     subtitle: 'एक टमाटर की पास से फोटो लें',
+    experimentalBadge: 'प्रायोगिक · केवल मॉडल सहायता (सत्यापित ग्रेड नहीं)',
+    inspectionRequired: 'भौतिक निरीक्षण आवश्यक (खाद्य सुरक्षा स्वीकृति नहीं)',
+    uncertainBadge: 'अनिश्चित परिणाम — हाथ से जांच जरूरी है',
     button: 'फोटो लें या चुनें',
     checking: 'जांच हो रही है...',
     classes: { unripe: 'कच्चा (अभी पका नहीं)', ripe: 'पका हुआ', reject: 'खराब या अस्वीकार योग्य' },
-    sure: 'भरोसा',
-    caution: 'नरम धब्बे, फफूंद या बदबू हो तो फोटो जो भी कहे, टमाटर अलग रखें।',
-    failed: 'फोटो जांच नहीं हो सकी। फिर कोशिश करें।',
-    unavailable: 'फोटो जांच अभी उपलब्ध नहीं है।',
+    sure: 'मॉडेल विश्वास',
+    caution: 'नरम धब्बे, फफूंद या बदबू हो तो फोटो जो भी कहे, टमाटर अलग रखें और हाथ से जांच करें।',
+    failed: 'फोटो जांच नहीं हो सकी। कृपया भौतिक जांच से पुष्टि करें।',
+    unavailable: 'फोटो जांच अभी उपलब्ध नहीं है। बेचने से पहले हाथ से जांच करें।',
   },
   en: {
     title: 'Check a Tomato Photo',
     subtitle: 'Take a close photo of one tomato',
+    experimentalBadge: 'Experimental · Model-Assisted Only (Not a Verified Grade)',
+    inspectionRequired: 'Manual inspection required (cannot authorize food or feed safety)',
+    uncertainBadge: 'Uncertain prediction — inspect batch physically',
     button: 'Take or choose a photo',
     checking: 'Checking...',
-    classes: { unripe: 'Unripe (not ready yet)', ripe: 'Ripe', reject: 'Damaged or reject' },
-    sure: 'Sure',
+    classes: { unripe: 'Unripe (not ready yet)', ripe: 'Ripe (visual cue)', reject: 'Damaged or reject' },
+    sure: 'Model confidence',
     caution: 'If you see soft spots, mould or a bad smell, set the tomato aside whatever the photo check says.',
-    failed: 'Could not check the photo. Please try again.',
-    unavailable: 'Photo check is not available right now.',
+    failed: 'Could not check the photo. Inspect produce manually before grading or selling.',
+    unavailable: 'Photo model unavailable right now — rely on physical hand inspection before grading or selling.',
   },
 };
 
@@ -95,9 +107,14 @@ export const TomatoPhotoCheck: React.FC<{ language: FarmerLanguage }> = ({ langu
 
   return (
     <div className="rounded-sm border border-border bg-bg p-4" data-testid="tomato-photo-check">
-      <div className="mb-3">
-        <h2 className="text-lg font-semibold text-soil">{t.title}</h2>
-        <p className="text-sm text-ink-muted">{t.subtitle}</p>
+      <div className="mb-3 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="text-lg font-semibold text-soil">{t.title}</h2>
+          <p className="text-sm text-ink-muted">{t.subtitle}</p>
+        </div>
+        <span className="rounded-full border border-ochre/40 bg-ochre-tint px-2.5 py-0.5 text-[11px] font-semibold text-ochre">
+          {t.experimentalBadge}
+        </span>
       </div>
       <input
         ref={inputRef}
@@ -126,12 +143,14 @@ export const TomatoPhotoCheck: React.FC<{ language: FarmerLanguage }> = ({ langu
             <span className={`w-fit rounded-full px-3 py-1 text-base font-semibold ${tone}`}>{t.classes[cls]}</span>
             <span className="text-sm text-ink-muted tabular-nums">
               {t.sure}: {fmtDigits(Math.round((result.confidence ?? 0) * 100), language)}%
+              {result.uncertain ? ` · ${t.uncertainBadge}` : ''}
             </span>
           </div>
         )}
       </div>
-      {result && <p className="mt-3 text-sm font-medium text-ochre">{t.caution}</p>}
-      {error && <p className="mt-3 text-sm font-medium text-brick">{error}</p>}
+      <p className="mt-2.5 text-xs font-semibold text-ink-muted">{t.inspectionRequired}</p>
+      {result && <p className="mt-2 text-sm font-medium text-ochre">{t.caution}</p>}
+      {error && <p className="mt-2 text-sm font-medium text-brick">{error}</p>}
     </div>
   );
 };
