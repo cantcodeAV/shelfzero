@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
-import { CropVisual, PageHeader } from '../components/ui';
+import { Breadcrumbs, Button, CropVisual, EmptyState, MetricStrip, PageHeader, Select, SkeletonCard, StatusBadge } from '../components/ui';
 import { Icon } from '../components/ui/Icon';
 import { usePassport, useShelfZeroState } from '../hooks';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
@@ -13,6 +13,7 @@ import {
   friendlyMessage,
   friendlyPlace,
   friendlyStage,
+  friendlyStatus,
 } from '../utils/friendlyNames';
 import type { EnrichedPassportView, LotJourneyResponse, PassportAuditResponse } from '../types/shelfzero';
 
@@ -35,6 +36,27 @@ export const QrPassportPage: React.FC = () => {
 
   const lot = lots.find((l) => l.lot_id === activeLotId);
   const assignedTruck = trucks.find((t) => t.lot_ids.includes(activeLotId));
+  const latestTrip = journey?.trips?.[0] ?? enriched?.transport_events?.[0] ?? null;
+
+  const timelineItems = React.useMemo(() => {
+    const struct = enriched?.structured_events ?? [];
+    if (struct.length > 0) {
+      return struct;
+    }
+    return (passport?.blocks ?? []).map((blk) => ({
+      event_id: blk.event_id,
+      ts: blk.ts,
+      actor: lot?.farmer_name ?? passport?.farmer_name ?? 'Producer',
+      organization: 'LEDGER',
+      event_type: blk.stage,
+      source: 'traceability_blocks',
+      evidence_ref: blk.event_id,
+      location: lot?.location.node_id ?? '',
+      quantity_q: lot?.quantity_q ?? passport?.quantity_q,
+      payload_hash: blk.payload_hash,
+      details: blk.details,
+    }));
+  }, [enriched?.structured_events, passport?.blocks, lot, passport]);
 
   // Clear dry-run audit only when switching lots (never on 2s WebSocket ticks)
   useEffect(() => {
@@ -81,30 +103,24 @@ export const QrPassportPage: React.FC = () => {
     }
   };
 
-  const chainValid = auditResult ? auditResult.chain_valid : (passport?.chain_valid ?? true);
+  const chainValid: boolean | null = auditResult
+    ? auditResult.chain_valid
+    : (passport ? passport.chain_valid : null);
 
   if (!activeLotId || (role === 'farmer' && !loading && !passport && error)) {
     return (
-      <div className="mx-auto max-w-2xl p-6">
-        <section className="rounded-sm border border-border bg-surface p-8 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-moss-tint text-moss">
-            <Icon name="shield" className="h-6 w-6" />
-          </div>
-          <h1 className="mt-3 font-heading text-xl font-semibold text-soil">
-            {t.noPassportTitle}
-          </h1>
-          <p className="mt-1.5 text-sm text-ink-muted">
-            {error ? error : t.noPassportSub}
-          </p>
-          <button
-            type="button"
-            onClick={() => navigate('/')}
-            className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
-          >
-            <Icon name="sprout" className="h-4 w-4" />
-            <span>{t.goLogHarvestBtn}</span>
-          </button>
-        </section>
+      <div data-no-translate="true" className="mx-auto max-w-2xl p-6">
+        <EmptyState
+          icon={<Icon name="shield" className="h-6 w-6" />}
+          title={t.noPassportTitle}
+          description={error ? error : t.noPassportSub}
+          action={
+            <Button variant="primary" onClick={() => navigate(isFarmerView ? '/farmer' : '/login')}>
+              <Icon name="sprout" className="h-4 w-4" />
+              <span>{t.goLogHarvestBtn}</span>
+            </Button>
+          }
+        />
       </div>
     );
   }
@@ -113,7 +129,13 @@ export const QrPassportPage: React.FC = () => {
   const totalStages = journey?.stages.length ?? 10;
 
   return (
-    <div className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+    <div data-no-translate="true" className="mx-auto w-full max-w-[1160px] space-y-6 p-4 sm:p-6">
+      <Breadcrumbs
+        items={[
+          { label: isFarmerView ? t.navHome : 'Workspace', to: isFarmerView ? '/farmer' : '/' },
+          { label: isFarmerView ? (language === 'mr' ? 'माझे पैसे व पिकाची नोंद' : language === 'hi' ? 'मेरे भुगतान व फसल रिकॉर्ड' : 'Payments & Record') : 'Traceability Ledger' },
+        ]}
+      />
       <PageHeader
         eyebrow={isFarmerView ? (language === 'mr' ? 'देयके आणि नोंद' : language === 'hi' ? 'भुगतान और रिकॉर्ड' : 'Payments & Record') : 'Traceability Ledger'}
         title={
@@ -127,85 +149,123 @@ export const QrPassportPage: React.FC = () => {
         }
         subtitle={
           isFarmerView
-            ? 'Track every stage from farm harvest to settlement and share a QR quality record.'
+            ? language === 'mr'
+              ? 'शेतापासून ते पेमेंटपर्यंत प्रत्येक टप्पा पहा आणि QR नोंद शेअर करा.'
+              : language === 'hi'
+                ? 'खेत से भुगतान तक हर चरण देखें और QR गुणवत्ता रिकॉर्ड साझा करें।'
+                : 'Track every stage from farm harvest to settlement and share a QR quality record.'
             : 'Verified chronological ledger of custody, storage conditions, and settlement status.'
         }
         action={
           <div className="flex flex-wrap items-center gap-2.5">
-            {chainValid ? (
-              <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-moss/30 bg-moss-tint px-3 py-1.5 text-xs font-semibold text-moss-dark">
-                <span className="h-1.5 w-1.5 rounded-full bg-moss" />
-                Verified Safe ({passport?.block_count ?? 0} entries)
-              </span>
+            {auditing ? (
+              <StatusBadge
+                tone="info"
+                label={language === 'mr' ? 'तपासणी सुरू आहे...' : language === 'hi' ? 'सत्यापन जारी...' : 'Verifying'}
+              />
+            ) : timelineItems.length === 0 || chainValid === null || enriched?.verification_state === 'NOT_VERIFIED' ? (
+              <StatusBadge
+                tone="neutral"
+                label={
+                  language === 'mr'
+                    ? 'अद्याप प्रमाणित नाही'
+                    : language === 'hi'
+                      ? 'अभी सत्यापित नहीं'
+                      : 'Not verified'
+                }
+              />
+            ) : chainValid ? (
+              <StatusBadge
+                tone="success"
+                label={
+                  language === 'mr'
+                    ? `साखळी प्रमाणित (${timelineItems.length} नोंदी)`
+                    : language === 'hi'
+                      ? `चेन सत्यापित (${timelineItems.length} प्रविष्टियां)`
+                      : `Verified (${timelineItems.length} custody entries)`
+                }
+              />
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-[8px] border border-brick/40 bg-brick-tint px-3 py-1.5 text-xs font-semibold text-brick">
-                <span className="h-1.5 w-1.5 rounded-full bg-brick" />
-                Record mismatch ({auditResult?.compromised_event_id})
-              </span>
+              <StatusBadge
+                tone="danger"
+                label={
+                  language === 'mr'
+                    ? `तपासणी अयशस्वी (${auditResult?.compromised_event_id ?? 'chain discrepancy'})`
+                    : language === 'hi'
+                      ? `सत्यापन विफल (${auditResult?.compromised_event_id ?? 'chain discrepancy'})`
+                      : `Failed (${auditResult?.compromised_event_id ?? 'chain discrepancy'})`
+                }
+              />
             )}
-            <button
-              type="button"
-              onClick={() => void runCryptographicAudit(false)}
+            <StatusBadge
+              tone={enriched?.physical_inspection_status === 'VERIFIED' ? 'success' : 'warning'}
+              label={
+                enriched?.physical_inspection_status === 'VERIFIED'
+                  ? `Physical Inspection: Recorded (${enriched?.inspections?.length ?? 1})`
+                  : 'Physical Inspection: Unverified'
+              }
+            />
+            <Button
+              variant="primary"
+              loading={auditing}
               disabled={auditing || loading}
-              className="inline-flex min-h-[42px] items-center gap-2 rounded-[10px] bg-moss px-4 py-2 text-sm font-semibold text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-50"
+              onClick={() => void runCryptographicAudit(false)}
             >
               <Icon name="refresh" className="h-4 w-4" />
-              <span>Verify record</span>
-            </button>
+              <span>
+                {language === 'mr' ? 'नोंद तपासा' : language === 'hi' ? 'रिकॉर्ड जांचें' : 'Verify record'}
+              </span>
+            </Button>
           </div>
         }
       />
 
       {/* HEADER: CROP STORY CARD + QR SHARE */}
-      <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-6">
           <div className="min-w-0 flex-1 space-y-4">
-            <div className="flex flex-wrap items-center gap-4">
+            <div className="flex flex-wrap items-end gap-4">
               {passport && <CropVisual crop={passport.crop as 'tomato' | 'onion' | 'potato'} size="md" />}
-              <label className="flex min-w-[230px] flex-1 flex-col gap-1 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                <span>Crop batch</span>
-                <select
-                  value={activeLotId}
-                  onChange={(e) => navigate(`/passport/${e.target.value}`)}
-                  className="min-h-[44px] rounded-[10px] border border-border bg-bg px-3.5 text-sm font-semibold text-ink"
-                >
-                  {lots.map((l) => (
-                    <option key={l.lot_id} value={l.lot_id}>
-                      {l.farmer_name} ({friendlyCrop(l.crop)}, {l.quantity_q}q)
-                    </option>
-                  ))}
-                </select>
-              </label>
+              <Select
+                label={language === 'mr' ? 'पीक बॅच' : language === 'hi' ? 'फसल बैच' : 'Crop batch'}
+                value={activeLotId}
+                onChange={(e) => navigate(`/passport/${e.target.value}`)}
+                wrapperClassName="min-w-[230px] flex-1"
+                options={lots.map((l) => ({
+                  value: l.lot_id,
+                  label: `${l.farmer_name} (${friendlyCrop(l.crop)}, ${l.quantity_q}q)`,
+                }))}
+              />
             </div>
 
             {passport && (
-              <div className="grid grid-cols-2 divide-y divide-border/60 rounded-[12px] border border-border/70 bg-bg/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+              <div className="grid grid-cols-2 divide-y divide-border/60 rounded-md border border-border/70 bg-bg/50 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                 <div className="p-3.5">
-                  <div className="text-xs text-ink-muted">Farmer</div>
+                  <div className="text-xs text-ink-muted">{language === 'mr' ? 'शेतकरी' : language === 'hi' ? 'किसान' : 'Farmer'}</div>
                   <div className="mt-0.5 text-sm font-bold text-ink">{passport.farmer_name}</div>
                 </div>
                 <div className="p-3.5">
-                  <div className="text-xs text-ink-muted">Crop &amp; Grade</div>
+                  <div className="text-xs text-ink-muted">{language === 'mr' ? 'पीक व दर्जा' : language === 'hi' ? 'फसल व ग्रेड' : 'Crop & Grade'}</div>
                   <div className="mt-0.5 text-sm font-bold capitalize text-ink">
-                    {passport.crop} · {passport.quantity_q}q (Grade {passport.grade})
+                    {passport.crop} · {passport.quantity_q}q ({passport.grade})
                   </div>
                 </div>
                 <div className="p-3.5">
-                  <div className="text-xs text-ink-muted">Status</div>
+                  <div className="text-xs text-ink-muted">{language === 'mr' ? 'स्थिती' : language === 'hi' ? 'स्थिति' : 'Status'}</div>
                   <div className="mt-0.5 text-sm font-bold text-moss-dark">
                     {isFarmerView
                       ? passport.risk_status === 'RED'
-                        ? 'Needs quick sale'
+                        ? (language === 'mr' ? 'तातडीची विक्री' : language === 'hi' ? 'तुरंत बिक्री' : 'Needs quick sale')
                         : passport.risk_status === 'AMBER'
-                          ? 'Watch carefully'
-                          : 'Fresh & Safe'
+                          ? (language === 'mr' ? 'लक्ष ठेवा' : language === 'hi' ? 'ध्यान रखें' : 'Watch carefully')
+                          : (language === 'mr' ? 'ताजे व सुरक्षित' : language === 'hi' ? 'ताज़ा व सुरक्षित' : 'Fresh & Safe')
                       : `${passport.status} (${passport.risk_status})`}
                   </div>
                 </div>
                 <div className="p-3.5">
-                  <div className="text-xs text-ink-muted">Freshness Left</div>
+                  <div className="text-xs text-ink-muted">{language === 'mr' ? 'शिल्लक ताजेपणा' : language === 'hi' ? 'बची ताज़गी' : 'Freshness Left'}</div>
                   <div className="mt-0.5 tabular-nums text-sm font-bold text-ink">
-                    {lot ? `${lot.rsl_hours.toFixed(1)}h (${lot.temp_c}°C)` : 'Verified'}
+                    {lot ? `${(lot.effective_rsl_hours ?? lot.rsl_hours).toFixed(1)}h (${lot.temp_c}°C)` : 'Verified'}
                   </div>
                 </div>
               </div>
@@ -247,10 +307,18 @@ export const QrPassportPage: React.FC = () => {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="font-heading text-lg font-bold tracking-tight text-ink">
-                My Crop Journey (Farm to Payment)
+                {language === 'mr'
+                  ? 'पिकाचा प्रवास (शेतापासून पेमेंटपर्यंत)'
+                  : language === 'hi'
+                    ? 'फसल की यात्रा (खेत से भुगतान तक)'
+                    : 'My Crop Journey (Farm to Payment)'}
               </h2>
               <p className="text-xs text-ink-muted">
-                {completedStages} of {totalStages} milestones completed
+                {language === 'mr'
+                  ? `${completedStages}/${totalStages} टप्पे पूर्ण`
+                  : language === 'hi'
+                    ? `${completedStages}/${totalStages} चरण पूरे`
+                    : `${completedStages} of ${totalStages} milestones completed`}
               </p>
             </div>
             {journey.plan && (
@@ -268,31 +336,69 @@ export const QrPassportPage: React.FC = () => {
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            {journey.stages.map((st, idx) => (
-              <div
-                key={st.key}
-                className={`inline-flex items-center gap-2 rounded-[10px] border px-3 py-2 text-xs ${
-                  st.done
-                    ? 'border-moss/40 bg-moss-tint/60 font-semibold text-moss-dark'
-                    : 'border-border/75 bg-bg/60 text-ink-muted'
-                }`}
-              >
-                <span
-                  className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-                    st.done ? 'bg-moss text-surface' : 'bg-border/60 text-ink-muted'
-                  }`}
+            {journey.stages.map((st, idx) => {
+              const stageStatus = st.status ?? (st.done ? 'completed' : 'pending');
+              const pillCls =
+                stageStatus === 'completed'
+                  ? 'border-moss/40 bg-moss-tint/60 font-semibold text-moss-dark'
+                  : stageStatus === 'in_progress'
+                    ? 'border-ochre/50 bg-ochre-tint/70 font-semibold text-ochre'
+                    : stageStatus === 'skipped'
+                      ? 'border-dashed border-border/60 bg-bg/40 text-ink-muted/75'
+                      : 'border-border/75 bg-bg/60 text-ink-muted';
+              const circleCls =
+                stageStatus === 'completed'
+                  ? 'bg-moss text-surface'
+                  : stageStatus === 'in_progress'
+                    ? 'bg-ochre text-surface'
+                    : 'bg-border/60 text-ink-muted';
+              const symbol =
+                stageStatus === 'completed' ? '✓' : stageStatus === 'in_progress' ? '••' : stageStatus === 'skipped' ? '—' : idx + 1;
+              return (
+                <div
+                  key={st.key}
+                  className={`inline-flex items-center gap-2 rounded-[10px] border px-3 py-2 text-xs ${pillCls}`}
                 >
-                  {st.done ? '✓' : idx + 1}
-                </span>
-                <span>{st.label}</span>
-              </div>
-            ))}
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${circleCls}`}>
+                    {symbol}
+                  </span>
+                  <span>{st.label}</span>
+                  {stageStatus === 'in_progress' && (
+                    <span className="rounded bg-surface/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                      In Progress
+                    </span>
+                  )}
+                </div>
+              );
+            })}
           </div>
+
+          {journey.inventory_breakdown && (
+            <MetricStrip
+              className="mt-4"
+              columns={6}
+              items={[
+                { label: language === 'mr' ? 'एकूण काढणी' : language === 'hi' ? 'कुल कटाई' : 'Harvested', value: `${journey.inventory_breakdown.harvested_qty_q} q` },
+                { label: language === 'mr' ? 'उपलब्ध साठा' : language === 'hi' ? 'उपलब्ध स्टॉक' : 'Available Open', value: `${journey.inventory_breakdown.available_qty_q} q`, tone: 'moss' },
+                { label: language === 'mr' ? 'राखीव / एकत्रित' : language === 'hi' ? 'आरक्षित / समूहित' : 'Reserved / Pooled', value: `${(journey.inventory_breakdown.reserved_qty_q + journey.inventory_breakdown.allocated_qty_q).toFixed(1)} q` },
+                { label: language === 'mr' ? 'वाहतूक सुरू' : language === 'hi' ? 'मार्ग में' : 'In Transit', value: `${journey.inventory_breakdown.dispatched_qty_q} q`, tone: 'ochre' },
+                { label: language === 'mr' ? 'व्यापारी विक्री' : language === 'hi' ? 'व्यावसायिक बिक्री' : 'Comm. Sold', value: `${journey.inventory_breakdown.sold_qty_q} q` },
+                { label: language === 'mr' ? 'वाचवलेले पीक' : language === 'hi' ? 'बचाई गई उपज' : 'Rescued', value: `${journey.inventory_breakdown.rescued_qty_q ?? 0} q`, tone: 'moss' },
+              ]}
+            />
+          )}
 
           {journey.settlements.length > 0 && (
             <div className="mt-4 space-y-2 rounded-[12px] border border-border/75 bg-bg/50 p-4 text-sm">
-              <div className="text-xs font-bold uppercase tracking-wider text-ink-muted">
-                Payment &amp; Deductions
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                  Payment &amp; Deductions
+                </span>
+                {journey.settlement_summary && (
+                  <span className="font-mono text-xs text-ink-muted">
+                    Balance Due: ₹{journey.settlement_summary.balance_due_inr.toLocaleString('en-IN')}
+                  </span>
+                )}
               </div>
               {journey.settlements.map((s) => (
                 <div key={s.settlement_id} className="flex flex-wrap items-center justify-between gap-2">
@@ -300,8 +406,14 @@ export const QrPassportPage: React.FC = () => {
                     {s.buyer_name} · Gross ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Net Due ₹
                     {s.net_distributable_inr.toLocaleString('en-IN')}
                   </span>
-                  <span className="rounded-[8px] bg-moss-tint px-2.5 py-0.5 text-xs font-bold text-moss-dark tabular-nums">
-                    Paid ₹{s.paid_amount_inr.toLocaleString('en-IN')} ({s.status})
+                  <span
+                    className={`rounded-[8px] px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                      s.status === 'PAID'
+                        ? 'bg-moss-tint text-moss-dark'
+                        : 'bg-ochre-tint text-ochre'
+                    }`}
+                  >
+                    Paid ₹{s.paid_amount_inr.toLocaleString('en-IN')} ({friendlyStatus(s.status)})
                   </span>
                 </div>
               ))}
@@ -317,13 +429,17 @@ export const QrPassportPage: React.FC = () => {
             <div>
               <h3 className="font-heading text-base font-bold text-ink">
                 {isFarmerView
-                  ? 'Privacy Controls for QR Sharing'
+                  ? language === 'mr'
+                    ? 'QR शेअरिंग गोपनीयता नियंत्रण'
+                    : language === 'hi'
+                      ? 'QR साझाकरण गोपनीयता नियंत्रण'
+                      : 'Privacy Controls for QR Sharing'
                   : `Public QR Privacy & Lineage Controls (${enriched.lot_id})`}
               </h3>
               <p className="text-xs text-ink-muted">
                 {isFarmerView
                   ? `Payment Status: ${enriched.settlement_status === 'NOT_SETTLED' ? 'Pending settlement' : enriched.settlement_status}`
-                  : `Root Lot: ${enriched.root_lot_id}${enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: ${enriched.variety} · Settlement: ${enriched.settlement_status}`}
+                  : `Root Lot: ${enriched.root_lot_id}${enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: ${enriched.variety}${!enriched.variety_recorded && enriched.category_reference_variety ? ` (category ref: ${enriched.category_reference_variety})` : ''} · Origin: ${enriched.farmer_identity.village} · Settlement: ${enriched.settlement_status}`}
               </p>
             </div>
             {(role === 'farmer' || role === 'operator') && (
@@ -362,20 +478,25 @@ export const QrPassportPage: React.FC = () => {
             )}
           </div>
           <div className="mt-2.5 border-t border-border/60 pt-2.5">
-            <button
-              type="button"
-              onClick={() => setShowTechDetails((v) => !v)}
-              className="text-xs font-semibold text-moss hover:text-moss-dark"
-            >
-              {showTechDetails ? 'Hide verification & lineage details ▲' : 'Show verification & lineage details ▼'}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span>
+                {enriched.integrity_disclaimer}
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowTechDetails((v) => !v)}
+                className="shrink-0 font-semibold text-moss hover:text-moss-dark"
+              >
+                {showTechDetails ? 'Hide lineage details ▲' : 'Show lineage details ▼'}
+              </button>
+            </div>
             {showTechDetails && (
               <div className="mt-2 space-y-1.5 rounded-[10px] border border-ochre/40 bg-ochre-tint px-3.5 py-2.5 text-xs text-ink">
                 <div>
                   Root Batch: <strong>{enriched.root_lot_id}</strong>
-                  {enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: {enriched.variety}
+                  {enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: {enriched.variety} · Latest Hash:{' '}
+                  <span className="font-mono">{enriched.latest_hash?.slice(0, 18) || 'Not hashed'}</span>
                 </div>
-                <div>{enriched.integrity_disclaimer}</div>
               </div>
             )}
           </div>
@@ -387,7 +508,11 @@ export const QrPassportPage: React.FC = () => {
         <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-bold text-ink">
-              Verified Crop History Timeline
+              {language === 'mr'
+                ? 'प्रमाणित पिकाचा इतिहास'
+                : language === 'hi'
+                  ? 'सत्यापित फसल इतिहास'
+                  : 'Verified Crop History Timeline'}
             </h2>
             {auditResult?.simulated_tamper && (
               <span className="rounded-[8px] border border-brick bg-brick-tint px-2.5 py-1 text-xs font-semibold text-brick">
@@ -396,62 +521,92 @@ export const QrPassportPage: React.FC = () => {
             )}
           </div>
 
-          <div className="relative space-y-3 pl-5 before:absolute before:bottom-3 before:left-1.5 before:top-3 before:w-px before:bg-border">
-            {(passport?.blocks ?? []).map((blk, idx) => {
-              const blockAudit = auditResult?.block_audits.find((a) => a.event_id === blk.event_id);
-              const isCompromised = blockAudit ? !blockAudit.valid : false;
-              const isRescue = blk.stage.startsWith('RESCUE_');
-              const isCrisis = blk.stage === 'CRISIS_DETECTED';
+          {loading && timelineItems.length === 0 ? (
+            <SkeletonCard rows={4} />
+          ) : timelineItems.length === 0 ? (
+            <EmptyState
+              icon={<Icon name="shield" className="h-5 w-5" />}
+              title="No custody events recorded yet"
+              description="This batch does not yet have persisted custody events or verification hashes."
+            />
+          ) : (
+            <div className="relative space-y-3 pl-5 before:absolute before:bottom-3 before:left-1.5 before:top-3 before:w-px before:bg-border">
+              {timelineItems.map((ev, idx) => {
+                const blockAudit = auditResult?.block_audits.find((a) => a.event_id === ev.event_id);
+                const isCompromised = blockAudit ? !blockAudit.valid : false;
+                const isRescue = ev.event_type.startsWith('RESCUE_');
+                const isCrisis = ev.event_type === 'CRISIS_DETECTED';
 
-              return (
-                <div
-                  key={blk.event_id}
-                  className={`relative rounded-[12px] border p-4 ${isCompromised
-                    ? 'border-brick bg-brick-tint/60'
-                    : isRescue
-                      ? 'border-moss/50 bg-moss-tint/50'
-                      : isCrisis
-                        ? 'border-ochre/60 bg-ochre-tint/50'
-                        : 'border-border/75 bg-bg/60'
-                    }`}
-                >
-                  <span
-                    className={`absolute -left-[24px] top-5 h-3 w-3 rounded-full border-2 border-surface ${isCompromised
-                      ? 'bg-brick'
+                return (
+                  <div
+                    key={`${ev.event_id}-${idx}`}
+                    className={`relative rounded-[12px] border p-4 ${isCompromised
+                      ? 'border-brick bg-brick-tint/60'
                       : isRescue
-                        ? 'bg-moss'
+                        ? 'border-moss/50 bg-moss-tint/50'
                         : isCrisis
-                          ? 'bg-ochre'
-                          : 'bg-soil'
+                          ? 'border-ochre/60 bg-ochre-tint/50'
+                          : 'border-border/75 bg-bg/60'
                       }`}
-                  />
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-[6px] border border-border bg-surface px-2 py-0.5 tabular-nums text-xs font-semibold text-soil">
-                        Step {idx + 1}
-                      </span>
-                      <span
-                        className={`rounded-[6px] px-2.5 py-0.5 text-xs font-semibold ${isRescue
-                          ? 'bg-moss text-surface'
+                  >
+                    <span
+                      className={`absolute -left-[24px] top-5 h-3 w-3 rounded-full border-2 border-surface ${isCompromised
+                        ? 'bg-brick'
+                        : isRescue
+                          ? 'bg-moss'
                           : isCrisis
-                            ? 'bg-brick text-surface'
-                            : 'border border-border bg-surface text-ink'
-                          }`}
-                      >
-                        {friendlyStage(blk.stage)}
+                            ? 'bg-ochre'
+                            : 'bg-soil'
+                        }`}
+                    />
+
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="rounded-[6px] border border-border bg-surface px-2 py-0.5 tabular-nums text-xs font-semibold text-soil">
+                          Step {idx + 1}
+                        </span>
+                        <span
+                          className={`rounded-[6px] px-2.5 py-0.5 text-xs font-semibold ${isRescue
+                            ? 'bg-moss text-surface'
+                            : isCrisis
+                              ? 'bg-brick text-surface'
+                              : 'border border-border bg-surface text-ink'
+                            }`}
+                        >
+                          {friendlyStage(ev.event_type)}
+                        </span>
+                        <span className="rounded-[6px] bg-bg px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                          {ev.organization} · {ev.actor}
+                        </span>
+                      </div>
+                      <span className="tabular-nums text-xs text-ink-muted">
+                        {friendlyDateTime(ev.ts) || 'Timestamp unrecorded'}
                       </span>
                     </div>
-                    <span className="tabular-nums text-xs text-ink-muted">
-                      {friendlyDateTime(blk.ts)}
-                    </span>
-                  </div>
 
-                  <p className="mt-2 text-sm text-ink">{friendlyMessage(blk.details)}</p>
-                </div>
-              );
-            })}
-          </div>
+                    <p className="mt-2 text-sm text-ink">{friendlyMessage(ev.details)}</p>
+
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+                      {ev.location && (
+                        <span>
+                          Location: <strong className="text-ink">{friendlyPlace(ev.location)}</strong>
+                        </span>
+                      )}
+                      {ev.quantity_q != null && (
+                        <span>
+                          Qty: <strong className="tabular-nums text-ink">{ev.quantity_q}q</strong>
+                        </span>
+                      )}
+                      <span>Source: {ev.source}</span>
+                      {ev.payload_hash && (
+                        <span className="font-mono">Hash: {String(ev.payload_hash).slice(0, 12)}</span>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
 
         {/* Right: Handover & Settlement Summary */}
@@ -487,11 +642,54 @@ export const QrPassportPage: React.FC = () => {
                     </strong>
                   </div>
                 </div>
+              ) : latestTrip ? (
+                <div className="mt-3 space-y-1.5 rounded-[12px] border border-border/75 bg-bg/60 p-4 text-xs leading-relaxed text-ink-muted">
+                  <div className="flex items-center justify-between">
+                    <strong className="text-sm text-ink">{latestTrip.trip_id}</strong>
+                    <span className="rounded-[6px] bg-moss-tint px-2 py-0.5 font-semibold text-moss-dark">
+                      {friendlyStage(`TRIP_${latestTrip.status}`)}
+                    </span>
+                  </div>
+                  <div>
+                    Route:{' '}
+                    <strong className="text-ink">
+                      {friendlyPlace(latestTrip.origin_id) || 'Origin hub'} →{' '}
+                      {friendlyPlace(latestTrip.destination_id) || 'Destination market'}
+                    </strong>
+                  </div>
+                </div>
+              ) : loading && !lot && !enriched ? (
+                <div className="mt-3">
+                  <SkeletonCard rows={2} />
+                </div>
               ) : (
                 <div className="mt-3 rounded-[12px] border border-border/75 bg-bg/60 p-4 text-sm text-ink-muted">
-                  Currently at{' '}
-                  <strong className="text-moss">{friendlyPlace(lot?.location.node_id)}</strong> ({lot?.storage_tier})
-                  waiting for dispatch to <strong className="text-ink">{friendlyPlace(lot?.destination_id)}</strong>.
+                  {(() => {
+                    const locLabel = friendlyPlace(lot?.location?.node_id) || friendlyPlace(lot?.farmer_id);
+                    const destLabel = friendlyPlace(lot?.destination_id);
+                    const tierLabel = lot?.storage_tier ? ` (${lot.storage_tier})` : '';
+                    if (!locLabel && !destLabel) {
+                      return 'Handover and transport location details are not recorded yet for this batch.';
+                    }
+                    if (!destLabel) {
+                      return (
+                        <>
+                          Currently held at <strong className="text-moss">{locLabel}</strong>
+                          {tierLabel}. Target destination pending selection.
+                        </>
+                      );
+                    }
+                    return (
+                      <>
+                        Currently at <strong className="text-moss">{locLabel || 'origin facility'}</strong>
+                        {tierLabel}
+                        {lot?.status === 'DELIVERED' || lot?.status === 'SOLD'
+                          ? ` · handover completed for `
+                          : ` · awaiting dispatch to `}
+                        <strong className="text-ink">{destLabel}</strong>.
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>
@@ -499,7 +697,7 @@ export const QrPassportPage: React.FC = () => {
             {lot && (
               <div className="mt-4 rounded-[12px] border border-moss/30 bg-moss-tint/60 p-4 text-sm">
                 <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">
-                  Earnings Summary
+                  Modeled Impact Estimate (vs Ambient)
                 </div>
                 <div className="mt-2 flex justify-between text-sm">
                   <span className="text-ink-muted">Usual selling:</span>

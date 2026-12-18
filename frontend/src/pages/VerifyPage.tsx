@@ -14,6 +14,7 @@ import { KpiStrip } from '../components/judge/KpiStrip';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { HorizonLedgerResponse } from '../types/shelfzero';
+import { friendlyStatus } from '../utils/friendlyNames';
 
 const HORIZONS = [
   { h: 0, label: 'Now (Live)' },
@@ -49,10 +50,13 @@ export const VerifyPage: React.FC = () => {
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
-      <section className="rounded-sm border border-border bg-surface p-4 sm:p-5">
+      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-ochre-tint px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ochre">
+              Modeled Counterfactual Estimate (Ambient Baseline vs ShelfZero)
+            </div>
+            <h1 className="sz-editorial-title text-2xl font-bold tracking-tight text-soil sm:text-3xl">
               Earnings Saved &amp; Corridor Impact
             </h1>
           </div>
@@ -76,8 +80,17 @@ export const VerifyPage: React.FC = () => {
         </div>
 
         {horizonData && (
-          <div className="mt-4 h-72 w-full rounded-sm border border-border bg-bg p-3">
-            <ResponsiveContainer width="100%" height="100%">
+          <div className="mt-4 space-y-2 rounded-[14px] border border-border/80 bg-bg p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
+              <span className="font-semibold text-ink">
+                Projected Net Recovery Over Storage Horizon
+              </span>
+              <span>
+                Note: ₹0 Usual Baseline bars at +12h/+24h/+48h indicate 100% modeled ambient spoilage without cooling.
+              </span>
+            </div>
+            <div className="h-72 w-full">
+              <ResponsiveContainer width="100%" height="100%">
               <BarChart data={horizonData.timeline}>
                 <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
                 <XAxis dataKey="label" stroke="rgb(var(--sz-ink-muted))" fontSize={13} />
@@ -109,12 +122,13 @@ export const VerifyPage: React.FC = () => {
                 />
               </BarChart>
             </ResponsiveContainer>
+            </div>
           </div>
         )}
       </section>
 
       {/* MIDDLE: BATCH-BY-BATCH SAVINGS TABLE */}
-      <section className="rounded-sm border border-border bg-surface p-5">
+      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold text-soil">
             Batch-by-Batch Savings ({rows.length} Batches)
@@ -147,14 +161,14 @@ export const VerifyPage: React.FC = () => {
                   </td>
                   <td className="px-3 py-3 font-sans">
                     <span
-                      className={`rounded-sm px-2 py-0.5 text-sm font-semibold ${r.status === 'RESCUED'
+                      className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${r.status === 'RESCUED'
                           ? 'bg-moss-tint text-moss'
                           : r.risk_status === 'RED'
                             ? 'bg-brick-tint text-brick'
                             : 'bg-soil-tint text-soil'
                         }`}
                     >
-                      {r.status}
+                      {friendlyStatus(r.status)}
                     </span>
                   </td>
                   <td className="px-3 py-3 text-brick">{r.baseline_spoilage_pct.toFixed(1)}%</td>

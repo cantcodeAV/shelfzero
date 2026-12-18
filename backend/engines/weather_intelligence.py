@@ -5,10 +5,12 @@ import json
 import os
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
-from engines.decay_engine import compute_acceleration_factor
+from engines.decay_engine import compute_acceleration_factor, compute_effective_rsl
+from engines.pooling_planner import haversine_km
 from engines.weather_service import (
     CORRIDOR_HUBS,
     compute_dew_point_c,
@@ -33,27 +35,36 @@ _NODE_PREFIX_TO_HUB = {
 }
 
 
+def resolve_hub_key_and_distance(
+    node_id: Optional[str] = None,
+    lat: Optional[float] = None,
+    lng: Optional[float] = None,
+) -> tuple[Optional[str], Optional[float]]:
+    """Map verified coordinates (first) or known node IDs to nearest corridor weather hub; never invent locations."""
+    if lat is not None and lng is not None and (abs(lat) > 0.01 or abs(lng) > 0.01):
+        best_key: Optional[str] = None
+        best_km = float("inf")
+        for key, meta in CORRIDOR_HUBS.items():
+            km = haversine_km(float(lat), float(lng), float(meta["lat"]), float(meta["lon"]))
+            if km < best_km:
+                best_km = km
+                best_key = key
+        return best_key, round(best_km, 1)
+    if node_id:
+        upper = node_id.upper()
+        for token, hub_key in _NODE_PREFIX_TO_HUB.items():
+            if token in upper:
+                return hub_key, None
+    return None, None
+
+
 def resolve_hub_key_for_location(
     node_id: Optional[str] = None,
     lat: Optional[float] = None,
     lng: Optional[float] = None,
 ) -> Optional[str]:
-    """Map real node IDs or verified coordinates to nearest corridor weather hub; never invent locations."""
-    if node_id:
-        upper = node_id.upper()
-        for token, hub_key in _NODE_PREFIX_TO_HUB.items():
-            if token in upper:
-                return hub_key
-    if lat is not None and lng is not None and (abs(lat) > 0.01 or abs(lng) > 0.01):
-        best_key = None
-        best_d2 = float("inf")
-        for key, meta in CORRIDOR_HUBS.items():
-            d2 = (float(lat) - float(meta["lat"])) ** 2 + (float(lng) - float(meta["lon"])) ** 2
-            if d2 < best_d2:
-                best_d2 = d2
-                best_key = key
-        return best_key
-    return None
+    hub_key, _ = resolve_hub_key_and_distance(node_id=node_id, lat=lat, lng=lng)
+    return hub_key
 
 
 def _fetch_live_open_meteo_extended(hub_key: str) -> Optional[Dict[str, Any]]:
@@ -221,7 +232,10 @@ def evaluate_corridor_weather_warnings(
     farmer_ctx_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Generate location-specific weather intelligence & early warnings tied to actual lots, hubs, and trips."""
-    hub_reports = {k: build_hub_weather_intelligence(k) for k in CORRIDOR_HUBS}
+    keys = list(CORRIDOR_HUBS.keys())
+    with ThreadPoolExecutor(max_workers=min(6, max(1, len(keys)))) as pool:
+        reports_list = list(pool.map(build_hub_weather_intelligence, keys))
+    hub_reports = dict(zip(keys, reports_list))
     warnings: List[Dict[str, Any]] = []
 
     lots = [
@@ -233,7 +247,7 @@ def evaluate_corridor_weather_warnings(
     lot_impacts: List[Dict[str, Any]] = []
     for lot in lots:
         loc = getattr(lot, "location", None)
-        hub_key = resolve_hub_key_for_location(
+        hub_key, dist_km = resolve_hub_key_and_distance(
             node_id=getattr(loc, "node_id", None),
             lat=getattr(loc, "lat", None),
             lng=getattr(loc, "lng", None),
@@ -243,15 +257,29 @@ def evaluate_corridor_weather_warnings(
         w = hub_reports[hub_key]
         cur = w["current"]
         crop_cfg = state_mgr.crops_cfg.get(lot.crop, {})
-        af_lot = compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg)
-        af_amb = compute_acceleration_factor(cur["temp_c"], cur["rh_pct"], crop_cfg)
-        exposure_temp = cur["temp_c"] if lot.storage_tier == "ambient" else (
-            cur["zecc_temp_c"] if lot.storage_tier == "zecc" else (
-                cur["fanpad_temp_c"] if lot.storage_tier == "evaporative" else lot.temp_c
+        af_lot = compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg, lot.ethylene_exposure)
+        exposure_temp = (
+            cur["temp_c"]
+            if lot.storage_tier == "ambient"
+            else (
+                cur["zecc_temp_c"]
+                if lot.storage_tier == "zecc"
+                else (cur["fanpad_temp_c"] if lot.storage_tier == "evaporative" else lot.temp_c)
             )
         )
-        rsl_at_current = round(max(1.0, lot.rsl_hours * (af_lot / max(0.2, af_amb))), 1) if lot.storage_tier == "ambient" else lot.rsl_hours
-        delta_h = round(rsl_at_current - lot.rsl_hours, 1)
+        exposure_rh = (
+            cur["rh_pct"]
+            if lot.storage_tier == "ambient"
+            else (
+                cur["zecc_rh_pct"]
+                if lot.storage_tier == "zecc"
+                else (cur["fanpad_rh_pct"] if lot.storage_tier == "evaporative" else lot.rh_pct)
+            )
+        )
+        af_exp = compute_acceleration_factor(exposure_temp, exposure_rh, crop_cfg, lot.ethylene_exposure)
+        eff_current = compute_effective_rsl(lot.rsl_hours, af_lot)
+        eff_under_weather = compute_effective_rsl(lot.rsl_hours, af_exp)
+        delta_h = round(eff_under_weather - eff_current, 1)
 
         lot_warnings: List[str] = []
         if cur["temp_c"] >= 33.0 or (w["short_term_summary"]["next_72h_max_temp_c"] >= 34.0 and lot.storage_tier == "ambient"):
@@ -299,6 +327,8 @@ def evaluate_corridor_weather_warnings(
                 "lot_id": lot.lot_id,
                 "hub_key": hub_key,
                 "location_name": w["name"],
+                "station_distance_km": dist_km,
+                "observed_at": w["observed_at"],
                 "ambient_temp_c": cur["temp_c"],
                 "ambient_rh_pct": cur["rh_pct"],
                 "effective_exposure_temp_c": round(exposure_temp, 1),
@@ -312,7 +342,7 @@ def evaluate_corridor_weather_warnings(
     # Storage facility weather & condensation warnings
     storage_impacts: List[Dict[str, Any]] = []
     for hub in state_mgr.hubs:
-        hub_key = resolve_hub_key_for_location(node_id=hub.hub_id, lat=hub.lat, lng=hub.lng)
+        hub_key, hub_dist_km = resolve_hub_key_and_distance(node_id=hub.hub_id, lat=hub.lat, lng=hub.lng)
         if not hub_key:
             continue
         w = hub_reports[hub_key]
@@ -352,6 +382,8 @@ def evaluate_corridor_weather_warnings(
                 "hub_id": hub.hub_id,
                 "hub_name": hub.name,
                 "hub_key": hub_key,
+                "station_distance_km": hub_dist_km,
+                "observed_at": w["observed_at"],
                 "ambient_temp_c": cur["temp_c"],
                 "ambient_rh_pct": cur["rh_pct"],
                 "zecc_limit_temp_c": cur["zecc_temp_c"],
@@ -359,10 +391,52 @@ def evaluate_corridor_weather_warnings(
             }
         )
 
-    # Transport corridor trip disruption indicators
+    # Transport corridor trip disruption indicators (trucks + persisted workflow trips + shared trips)
+    import workflow_store as ws
+
     trip_impacts: List[Dict[str, Any]] = []
+    seen_trip_keys: set[str] = set()
+    transport_targets: List[Dict[str, Any]] = []
     for trk in state_mgr.trucks.values():
-        dest_key = resolve_hub_key_for_location(node_id=trk.destination_id, lat=trk.lat, lng=trk.lng)
+        transport_targets.append({
+            "trip_ref": trk.truck_id,
+            "destination_id": trk.destination_id,
+            "lat": trk.lat,
+            "lng": trk.lng,
+            "cooling": trk.storage_tier,
+            "owner_id": "",
+        })
+    for wt in ws.list_trips():
+        if wt.status in ("COMPLETED", "CANCELLED"):
+            continue
+        transport_targets.append({
+            "trip_ref": wt.trip_id,
+            "destination_id": wt.destination_id,
+            "lat": None,
+            "lng": None,
+            "cooling": "ambient",
+            "owner_id": wt.owner_id,
+        })
+    for st in state_mgr.shared_trips:
+        if str(st.get("status", "")) in ("COMPLETED", "CANCELLED"):
+            continue
+        transport_targets.append({
+            "trip_ref": str(st.get("trip_id", "")),
+            "destination_id": str(st.get("destination_id", "")),
+            "lat": None,
+            "lng": None,
+            "cooling": str(st.get("cooling_type", "ambient")),
+            "owner_id": str(st.get("owner_id", "")),
+        })
+
+    for tt in transport_targets:
+        tref = str(tt["trip_ref"])
+        if not tref or tref in seen_trip_keys:
+            continue
+        seen_trip_keys.add(tref)
+        dest_key, trk_dist_km = resolve_hub_key_and_distance(
+            node_id=str(tt["destination_id"]), lat=tt["lat"], lng=tt["lng"]
+        )
         if not dest_key:
             continue
         w = hub_reports[dest_key]
@@ -374,19 +448,20 @@ def evaluate_corridor_weather_warnings(
             disruption_codes.append("RAIN_DELAY_CORRIDOR_RISK")
         if fc_wind >= 40.0 or cur["wind_gust_kmh"] >= 45.0:
             disruption_codes.append("HIGH_WIND_TRANSIT_ADVISORY")
-        if cur["temp_c"] >= 33.0 and trk.storage_tier == "ambient":
+        if cur["temp_c"] >= 33.0 and tt["cooling"] == "ambient":
             disruption_codes.append("AMBIENT_TRUCK_HEAT_SPOILAGE_RISK")
         if disruption_codes and not farmer_ctx_id:
             warnings.append(
                 {
-                    "warning_id": f"WX-TRIP-{trk.truck_id}",
+                    "warning_id": f"WX-TRIP-{tref}",
                     "scope": "TRANSPORT",
                     "severity": "MEDIUM",
                     "codes": disruption_codes,
                     "hub_key": dest_key,
                     "location_name": w["name"],
-                    "entity_id": trk.truck_id,
-                    "summary": f"Truck {trk.truck_id} -> {trk.destination_id}: {', '.join(disruption_codes)}",
+                    "entity_id": tref,
+                    "owner_id": tt["owner_id"],
+                    "summary": f"Route {tref} -> {tt['destination_id']}: {', '.join(disruption_codes)}",
                     "source": w["source"],
                     "observed_at": w["observed_at"],
                     "data_type": w["data_type"],
@@ -395,9 +470,11 @@ def evaluate_corridor_weather_warnings(
             )
         trip_impacts.append(
             {
-                "truck_id": trk.truck_id,
-                "destination_id": trk.destination_id,
+                "truck_id": tref,
+                "destination_id": tt["destination_id"],
                 "hub_key": dest_key,
+                "station_distance_km": trk_dist_km,
+                "observed_at": w["observed_at"],
                 "disruption_indicators": disruption_codes,
                 "precip_48h_mm": fc_rain,
                 "wind_kmh": cur["wind_kmh"],

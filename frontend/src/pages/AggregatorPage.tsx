@@ -1,6 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CropVisual, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import {
+  Breadcrumbs,
+  Button,
+  Card,
+  CropVisual,
+  EmptyState,
+  ErrorState,
+  Input,
+  MetricStrip,
+  PageHeader,
+  Select,
+  StatusPill,
+  Tabs,
+  ToastBanner,
+} from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type {
@@ -274,6 +288,12 @@ export const AggregatorPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-6 p-4 sm:p-6 lg:p-8">
+      <Breadcrumbs
+        items={[
+          { label: 'FPO / Aggregator', to: '/agg/listings' },
+          { label: 'Consignments & Payouts' },
+        ]}
+      />
       <PageHeader
         eyebrow="FPO & AGGREGATOR WORKBENCH"
         title="Consignments & Farmer Payouts"
@@ -299,74 +319,58 @@ export const AggregatorPage: React.FC = () => {
         }
       />
 
-      {error && (
-        <div role="alert" className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void loadAll()} />}
       {notice && (
-        <div role="status" className="rounded-[12px] border border-moss bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
-          {notice}
-        </div>
+        <ToastBanner
+          tone="success"
+          message={notice}
+          onDismiss={() => setNotice(null)}
+        />
       )}
 
-      {/* Single Clean Hairline-Divided Overview Strip */}
-      <div className="grid grid-cols-2 divide-y divide-border/70 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-        <div className="p-4 sm:p-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Awaiting Collection</div>
-          <div className="mt-1 font-heading text-2xl font-bold text-ochre tabular-nums">
-            {pendingReqCount}
-          </div>
-          <div className="mt-0.5 text-xs text-ink-muted">Incoming farmer requests</div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Collected Qty</div>
-          <div className="mt-1 font-heading text-2xl font-bold text-moss tabular-nums">
-            {acceptedQty} q
-          </div>
-          <div className="mt-0.5 text-xs text-ink-muted">Accepted &amp; ready to pool</div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Pooled Consignments</div>
-          <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">
-            {consignments.length}
-          </div>
-          <div className="mt-0.5 text-xs text-ink-muted">Buyer-ready manifests</div>
-        </div>
-        <div className="p-4 sm:p-5">
-          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Settlements Tracked</div>
-          <div className="mt-1 font-heading text-2xl font-bold text-ink tabular-nums">
-            {settlements.length}
-          </div>
-          <div className="mt-0.5 text-xs text-ink-muted">Per-farmer ledger splits</div>
-        </div>
-      </div>
+      {/* Unified MetricStrip */}
+      <MetricStrip
+        columns={4}
+        items={[
+          {
+            label: 'Awaiting Collection',
+            value: pendingReqCount,
+            sublabel: 'Incoming farmer requests',
+            tone: pendingReqCount > 0 ? 'ochre' : 'default',
+          },
+          {
+            label: 'Collected Qty',
+            value: `${acceptedQty} q`,
+            sublabel: 'Accepted & ready to pool',
+            tone: 'moss',
+          },
+          {
+            label: 'Pooled Consignments',
+            value: consignments.length,
+            sublabel: 'Buyer-ready manifests',
+          },
+          {
+            label: 'Settlements Tracked',
+            value: settlements.length,
+            sublabel: 'Per-farmer ledger splits',
+          },
+        ]}
+      />
 
       {/* Stage Filter Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-[12px] border border-border/80 bg-surface p-1.5">
-        {(
-          [
-            ['all', 'All Workflow Stages'],
-            ['collections', `1. Collection (${collections.length})`],
-            ['consolidate', `2. Pool Lots (${consolidatableLots.length})`],
-            ['orders', `3. Buyer Offers (${orders.length})`],
-            ['settlements', `4. Payouts (${settlements.length})`],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setActiveTab(key)}
-            className={`rounded-[9px] px-3.5 py-2 text-xs font-bold transition-colors sm:text-sm ${
-              activeTab === key
-                ? 'bg-moss text-surface shadow-xs'
-                : 'text-ink-muted hover:bg-bg hover:text-ink'
-            }`}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <Tabs
+        variant="segmented"
+        activeId={activeTab}
+        onChange={(id) => setActiveTab(id as AggTab)}
+        ariaLabel="Aggregator workflow stages"
+        items={[
+          { id: 'all', label: 'All Workflow Stages' },
+          { id: 'collections', label: '1. Collection', badge: collections.length },
+          { id: 'consolidate', label: '2. Pool Lots', badge: consolidatableLots.length },
+          { id: 'orders', label: '3. Buyer Offers', badge: orders.length },
+          { id: 'settlements', label: '4. Payouts', badge: settlements.length },
+        ]}
+      />
 
       {/* 1. Farmer Collection Requests */}
       {(activeTab === 'all' || activeTab === 'collections') && (
@@ -375,29 +379,31 @@ export const AggregatorPage: React.FC = () => {
           subtitle="Approve full harvest pickup, negotiate partial intake weight, or record decline reasons cleanly."
           action={
             <div className="flex flex-wrap gap-2">
-              <select
+              <Select
                 aria-label="Filter collections by crop"
                 value={cropFilter}
                 onChange={(e) => setCropFilter(e.target.value)}
-                className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
-              >
-                <option value="all">All crops</option>
-                <option value="tomato">Tomato</option>
-                <option value="onion">Onion</option>
-                <option value="potato">Potato</option>
-              </select>
-              <select
+                wrapperClassName="w-36"
+                options={[
+                  { value: 'all', label: 'All crops' },
+                  { value: 'tomato', label: 'Tomato' },
+                  { value: 'onion', label: 'Onion' },
+                  { value: 'potato', label: 'Potato' },
+                ]}
+              />
+              <Select
                 aria-label="Filter collections by status"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
-                className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
-              >
-                <option value="all">All statuses</option>
-                <option value="REQUESTED">Requested</option>
-                <option value="ACCEPTED">Accepted</option>
-                <option value="COLLECTED">Collected</option>
-                <option value="REJECTED">Declined</option>
-              </select>
+                wrapperClassName="w-40"
+                options={[
+                  { value: 'all', label: 'All statuses' },
+                  { value: 'REQUESTED', label: 'Requested' },
+                  { value: 'ACCEPTED', label: 'Accepted' },
+                  { value: 'COLLECTED', label: 'Collected' },
+                  { value: 'REJECTED', label: 'Declined' },
+                ]}
+              />
             </div>
           }
         >
@@ -600,30 +606,27 @@ export const AggregatorPage: React.FC = () => {
               </div>
             )}
 
-            <div className="flex flex-wrap items-end justify-between gap-3 rounded-[14px] border border-border/75 bg-bg/60 p-4">
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-md border border-border/75 bg-bg/60 p-4">
               <div className="flex flex-wrap gap-3">
-                <label className="block">
-                  <span className="text-xs font-semibold text-ink-muted">Destination Market / Hub</span>
-                  <select
-                    value={conDest}
-                    onChange={(e) => setConDest(e.target.value)}
-                    className="mt-1 block min-h-[42px] rounded-[10px] border border-border bg-surface px-3 text-sm font-semibold text-ink"
-                  >
-                    <option value="APMC-PUNE">Pune Gultekdi Mandi</option>
-                    <option value="APMC-MUM">Mumbai Vashi Mandi</option>
-                    <option value="APMC-NSK">Nashik Mandi</option>
-                    <option value="APMC-LSG">Lasalgaon Mandi</option>
-                  </select>
-                </label>
-                <label className="block">
-                  <span className="text-xs font-semibold text-ink-muted">Dispatch Window</span>
-                  <input
-                    type="text"
-                    value={conWindow}
-                    onChange={(e) => setConWindow(e.target.value)}
-                    className="mt-1 block min-h-[42px] rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
-                  />
-                </label>
+                <Select
+                  label="Destination Market / Hub"
+                  value={conDest}
+                  onChange={(e) => setConDest(e.target.value)}
+                  wrapperClassName="w-56"
+                  options={[
+                    { value: 'APMC-PUNE', label: 'Pune Gultekdi Mandi' },
+                    { value: 'APMC-MUM', label: 'Mumbai Vashi Mandi' },
+                    { value: 'APMC-NSK', label: 'Nashik Mandi' },
+                    { value: 'APMC-LSG', label: 'Lasalgaon Mandi' },
+                  ]}
+                />
+                <Input
+                  label="Dispatch Window"
+                  type="text"
+                  value={conWindow}
+                  onChange={(e) => setConWindow(e.target.value)}
+                  wrapperClassName="w-48"
+                />
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-bold text-ink tabular-nums">
@@ -679,42 +682,75 @@ export const AggregatorPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {(activeTab === 'all' || activeTab === 'orders') && (
             <Card title="3. Commercial Buyer Offers & Orders">
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-                <select
-                  aria-label="Select consignment for buyer offer"
-                  value={orderConId}
-                  onChange={(e) => setOrderConId(e.target.value)}
-                  className="min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm"
-                >
-                  <option value="">Select consignment</option>
-                  {consignments.map((c) => (
-                    <option key={c.consignment_id} value={c.consignment_id}>
-                      {c.consignment_id} ({friendlyCrop(c.crop)} {c.total_qty_q}q)
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Select commercial buyer"
-                  value={orderBuyerId}
-                  onChange={(e) => setOrderBuyerId(e.target.value)}
-                  className="min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm"
-                >
-                  <option value="">Select buyer</option>
-                  {secondaryBuyers.map((b) => (
-                    <option key={b.buyer_id} value={b.buyer_id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="flex gap-2">
-                  <input
+              <div className="space-y-3 rounded-[14px] border border-border/75 bg-bg/50 p-4">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <Select
+                    label="Consignment Lot"
+                    aria-label="Select consignment for buyer offer"
+                    value={orderConId}
+                    onChange={(e) => setOrderConId(e.target.value)}
+                    options={[
+                      { value: '', label: 'Select consignment' },
+                      ...consignments.map((c) => ({
+                        value: c.consignment_id,
+                        label: `${c.consignment_id} (${friendlyCrop(c.crop)} ${c.total_qty_q}q)`,
+                      })),
+                    ]}
+                  />
+                  <Select
+                    label="Commercial Buyer"
+                    aria-label="Select commercial buyer"
+                    value={orderBuyerId}
+                    onChange={(e) => setOrderBuyerId(e.target.value)}
+                    options={[
+                      { value: '', label: 'Select buyer' },
+                      ...secondaryBuyers.map((b) => ({
+                        value: b.buyer_id,
+                        label: b.name,
+                      })),
+                    ]}
+                  />
+                  <Input
                     type="number"
+                    min="1"
+                    label="Offer Rate (₹ / q)"
+                    aria-label="Offer rate in rupees per quintal"
                     value={orderRate}
                     onChange={(e) => setOrderRate(e.target.value)}
-                    className="min-h-[42px] w-24 rounded-[10px] border border-border bg-bg px-2.5 text-sm font-semibold"
-                    placeholder="₹/q"
+                    placeholder="e.g. 2400"
                   />
-                  <Button variant="primary" onClick={() => void handleCreateBuyerOrder()}>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                  <div className="font-mono text-xs text-ink-muted">
+                    {(() => {
+                      const selCon = consignments.find((c) => c.consignment_id === orderConId);
+                      const rateNum = Number(orderRate);
+                      if (!selCon) {
+                        return 'Select consignment and enter offer rate (₹/q) to preview gross value.';
+                      }
+                      const remQ = selCon.remaining_qty_q ?? selCon.total_qty_q;
+                      if (remQ <= 0) {
+                        return `${selCon.consignment_id} is fully allocated (0 q open for new offers).`;
+                      }
+                      if (!rateNum || rateNum <= 0) {
+                        return `${remQ} q available — enter offer rate (₹/q) to preview gross value.`;
+                      }
+                      return `Est. Gross Value (${remQ} q × ₹${rateNum.toLocaleString('en-IN')}/q): ₹${Math.round(remQ * rateNum).toLocaleString('en-IN')}`;
+                    })()}
+                  </div>
+                  <Button
+                    variant="primary"
+                    disabled={
+                      !orderConId ||
+                      !orderBuyerId ||
+                      Number(orderRate) <= 0 ||
+                      (() => {
+                        const selCon = consignments.find((c) => c.consignment_id === orderConId);
+                        return selCon ? (selCon.remaining_qty_q ?? selCon.total_qty_q) <= 0 : false;
+                      })()
+                    }
+                    onClick={() => void handleCreateBuyerOrder()}
+                  >
                     Send Offer
                   </Button>
                 </div>

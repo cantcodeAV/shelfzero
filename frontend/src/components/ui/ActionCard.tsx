@@ -19,15 +19,15 @@ export const ActionCard: React.FC<ActionCardProps> = ({
   <button
     type="button"
     onClick={onClick}
-    className={`flex min-h-[72px] w-full items-center justify-between gap-4 rounded-sm border border-border bg-surface p-5 text-left hover:border-soil hover:bg-soil-tint ${className}`}
+    className={`flex min-h-[72px] w-full items-center justify-between gap-4 rounded-md border border-border bg-surface p-5 text-left transition-colors duration-150 hover:border-border-strong hover:bg-soil-tint ${className}`}
   >
-    <div className="flex items-start gap-3">
-      {icon && <span className="mt-0.5 text-soil">{icon}</span>}
-      <div>
-        <div className="font-heading text-lg font-semibold text-ink">{title}</div>
-        <div className="mt-0.5 text-base text-ink-muted">{description}</div>
+    <div className="flex min-w-0 items-start gap-3">
+      {icon && <span className="mt-0.5 shrink-0 text-moss">{icon}</span>}
+      <div className="min-w-0">
+        <div className="font-heading text-base font-semibold text-ink sm:text-lg">{title}</div>
+        <div className="mt-0.5 text-sm text-ink-muted">{description}</div>
       </div>
     </div>
-    <Icon name="arrow-right" className="h-5 w-5 shrink-0 text-soil" />
+    <Icon name="arrow-right" className="h-5 w-5 shrink-0 text-moss" />
   </button>
 );

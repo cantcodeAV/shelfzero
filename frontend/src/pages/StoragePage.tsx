@@ -120,11 +120,13 @@ const StorageOperationsView: React.FC = () => {
     }
   };
 
+  const activeReservedQ = activeChamber ? Number(activeChamber.reserved_q ?? 0) : 0;
+  const activeUsedQ = activeChamber ? Number((activeChamber.occupied_q + activeReservedQ).toFixed(2)) : 0;
   const activeFreeQ = activeChamber
-    ? Math.max(0, activeChamber.capacity_q - activeChamber.occupied_q)
+    ? activeChamber.available_q ?? Math.max(0, Number((activeChamber.capacity_q - activeUsedQ).toFixed(2)))
     : 0;
   const activeUtilPct = activeChamber
-    ? Math.min(100, Math.round((activeChamber.occupied_q / activeChamber.capacity_q) * 100))
+    ? Math.min(100, Math.round((activeUsedQ / Math.max(1, activeChamber.capacity_q)) * 100))
     : 0;
   const activeStatus =
     activeChamber && activeChamber.door_open_sec > 120
@@ -174,7 +176,9 @@ const StorageOperationsView: React.FC = () => {
               <div className={`grid flex-1 grid-cols-1 gap-3 ${selectedHub.chambers.length > 1 ? 'md:grid-cols-2' : ''}`}>
                 {selectedHub.chambers.map((ch) => {
                   const isSelected = ch.chamber_id === activeChamber?.chamber_id;
-                  const utilPct = Math.min(100, Math.round((ch.occupied_q / ch.capacity_q) * 100));
+                  const chReservedQ = Number(ch.reserved_q ?? 0);
+                  const chUsedQ = Number((ch.occupied_q + chReservedQ).toFixed(2));
+                  const utilPct = Math.min(100, Math.round((chUsedQ / Math.max(1, ch.capacity_q)) * 100));
                   const chLots = lots
                     .filter((l) => ch.lot_ids.includes(l.lot_id))
                     .sort((a, b) => a.effective_rsl_hours - b.effective_rsl_hours);
@@ -192,7 +196,7 @@ const StorageOperationsView: React.FC = () => {
                         <div>
                           <div className="text-base font-bold text-ink">{ch.name}</div>
                           <span className="tabular-nums text-sm text-ink-muted">
-                            {ch.storage_tier} • {ch.occupied_q}q / {ch.capacity_q}q ({utilPct}%)
+                            {ch.storage_tier} • {chUsedQ}q / {ch.capacity_q}q ({utilPct}%)
                           </span>
                         </div>
 
@@ -337,7 +341,7 @@ const StorageOperationsView: React.FC = () => {
                       />
                     </div>
                     <div className="mt-1.5 flex justify-between tabular-nums text-sm text-ink-muted">
-                      <span>Used: {activeChamber.occupied_q}q ({activeUtilPct}%)</span>
+                      <span>Used: {activeUsedQ}q ({activeChamber.occupied_q}q stored + {activeReservedQ}q reserved · {activeUtilPct}%)</span>
                       <span>Total capacity: {activeChamber.capacity_q}q</span>
                     </div>
                   </div>

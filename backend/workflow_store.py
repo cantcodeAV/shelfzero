@@ -4,12 +4,15 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from demo_context import is_demo_db_active, resolve_demo_db_path
+
+_WF_LOCK = threading.RLock()
 from workflow_models import (
     BuyerCapacityRecord,
     BuyerDemandRecord,
@@ -283,6 +286,9 @@ def _init_schema(conn: sqlite3.Connection) -> None:
             assigned_action TEXT,
             rescue_tier INTEGER,
             outcome TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT 'CORRIDOR_EVENT',
+            entity_kind TEXT NOT NULL DEFAULT 'corridor',
+            status_reason TEXT NOT NULL DEFAULT '',
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         );
@@ -481,6 +487,41 @@ def _init_schema(conn: sqlite3.Connection) -> None:
         cols = {row[1] for row in conn.execute(f"PRAGMA table_info({tbl})").fetchall()}
         if "owner_id" not in cols:
             conn.execute(f"ALTER TABLE {tbl} ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'TRN-01'")
+    inc_cols = {row[1] for row in conn.execute("PRAGMA table_info(operator_incidents)").fetchall()}
+    for col_name, col_def in (
+        ("source", "TEXT NOT NULL DEFAULT 'CORRIDOR_EVENT'"),
+        ("entity_kind", "TEXT NOT NULL DEFAULT 'corridor'"),
+        ("status_reason", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if col_name not in inc_cols:
+            conn.execute(f"ALTER TABLE operator_incidents ADD COLUMN {col_name} {col_def}")
+    ntf_cols = {row[1] for row in conn.execute("PRAGMA table_info(notifications)").fetchall()}
+    for col_name, col_def in (
+        ("status", "TEXT NOT NULL DEFAULT 'ACTIVE'"),
+        ("action_url", "TEXT NOT NULL DEFAULT ''"),
+        ("acknowledged_at", "TEXT"),
+        ("resolved_at", "TEXT"),
+    ):
+        if col_name not in ntf_cols:
+            conn.execute(f"ALTER TABLE notifications ADD COLUMN {col_name} {col_def}")
+    rsc_cols = {row[1] for row in conn.execute("PRAGMA table_info(rescue_operations)").fetchall()}
+    for col_name, col_def in (
+        ("received_qty_q", "REAL"),
+        ("recovered_value_inr", "REAL"),
+        ("receiver_name", "TEXT NOT NULL DEFAULT ''"),
+        ("proof_note", "TEXT NOT NULL DEFAULT ''"),
+        ("idempotency_key", "TEXT NOT NULL DEFAULT ''"),
+        ("receipt_idempotency_key", "TEXT NOT NULL DEFAULT ''"),
+    ):
+        if col_name not in rsc_cols:
+            conn.execute(f"ALTER TABLE rescue_operations ADD COLUMN {col_name} {col_def}")
+    conn.execute(
+        """
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_rescue_ops_idem
+        ON rescue_operations(idempotency_key)
+        WHERE idempotency_key IS NOT NULL AND idempotency_key != ''
+        """
+    )
     conn.commit()
 
 
@@ -521,6 +562,8 @@ def reset_workflow_tables() -> None:
             "workflow_events",
             "operator_incidents",
             "farmer_plans",
+            "notifications",
+            "rescue_operations",
         ):
             conn.execute(f"DELETE FROM {tbl}")
         conn.commit()
@@ -538,6 +581,7 @@ def append_event(
     consignment_id: Optional[str] = None,
     metadata: Optional[Dict[str, Any]] = None,
     source: str = "manual",
+    ts_override: Optional[str] = None,
 ) -> WorkflowEventRecord:
     ev = WorkflowEventRecord(
         event_id=_uid("EVT"),
@@ -548,7 +592,7 @@ def append_event(
         event_type=event_type,
         actor_id=actor_id,
         actor_role=actor_role,
-        ts=_now_iso(),
+        ts=ts_override or _now_iso(),
         details=details,
         metadata=metadata or {},
         source=source,
@@ -869,19 +913,51 @@ def create_consignment(
     return get_consignment(cid)  # type: ignore[return-value]
 
 
+INELIGIBLE_PROCUREMENT_CONSIGNMENT_STATUSES = {
+    "DRAFT",
+    "ORDER_ACCEPTED",
+    "IN_STORAGE",
+    "READY_FOR_DISPATCH",
+    "IN_TRANSIT",
+    "DELIVERED",
+    "SETTLED",
+    "CANCELLED",
+}
+
+
+def _build_consignment_record(conn: sqlite3.Connection, row: sqlite3.Row) -> ConsignmentRecord:
+    d = dict(row)
+    item_rows = conn.execute(
+        "SELECT * FROM consignment_items WHERE consignment_id = ? ORDER BY created_at ASC",
+        (d["consignment_id"],),
+    ).fetchall()
+    committed_q = float(
+        conn.execute(
+            """
+            SELECT COALESCE(SUM(agreed_qty_q), 0.0)
+            FROM buyer_orders
+            WHERE consignment_id = ? AND status NOT IN ('REJECTED', 'CANCELLED')
+            """,
+            (d["consignment_id"],),
+        ).fetchone()[0]
+        or 0.0
+    )
+    remaining_q = max(0.0, round(float(d["total_qty_q"]) - committed_q, 2))
+    eligible = (d["status"] in ("READY_FOR_BUYER", "ORDER_PENDING")) and remaining_q > 0.05
+    return ConsignmentRecord(
+        **d,
+        remaining_qty_q=remaining_q,
+        procurement_eligible=eligible,
+        items=[ConsignmentItemRecord(**dict(ir)) for ir in item_rows],
+    )
+
+
 def get_consignment(consignment_id: str) -> Optional[ConsignmentRecord]:
     with _connect() as conn:
         r = conn.execute("SELECT * FROM consignments WHERE consignment_id = ?", (consignment_id,)).fetchone()
         if not r:
             return None
-        item_rows = conn.execute(
-            "SELECT * FROM consignment_items WHERE consignment_id = ? ORDER BY created_at ASC",
-            (consignment_id,),
-        ).fetchall()
-    return ConsignmentRecord(
-        **dict(r),
-        items=[ConsignmentItemRecord(**dict(ir)) for ir in item_rows],
-    )
+        return _build_consignment_record(conn, r)
 
 
 def list_consignments(lot_id: Optional[str] = None) -> List[ConsignmentRecord]:
@@ -898,14 +974,7 @@ def list_consignments(lot_id: Optional[str] = None) -> List[ConsignmentRecord]:
             ).fetchall()
         else:
             rows = conn.execute("SELECT * FROM consignments ORDER BY created_at DESC").fetchall()
-        result: List[ConsignmentRecord] = []
-        for r in rows:
-            item_rows = conn.execute(
-                "SELECT * FROM consignment_items WHERE consignment_id = ? ORDER BY created_at ASC",
-                (r["consignment_id"],),
-            ).fetchall()
-            result.append(ConsignmentRecord(**dict(r), items=[ConsignmentItemRecord(**dict(ir)) for ir in item_rows]))
-    return result
+        return [_build_consignment_record(conn, r) for r in rows]
 
 
 def update_consignment_status(consignment_id: str, status: str, buyer_id: Optional[str] = None) -> None:
@@ -940,6 +1009,37 @@ def create_buyer_order(
     now = _now_iso()
     oid = _uid("ORD")
     with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        con_row = conn.execute(
+            "SELECT * FROM consignments WHERE consignment_id = ?",
+            (consignment_id,),
+        ).fetchone()
+        if not con_row:
+            raise KeyError(f"Consignment '{consignment_id}' not found")
+        if con_row["status"] in INELIGIBLE_PROCUREMENT_CONSIGNMENT_STATUSES:
+            raise ValueError(
+                f"Consignment '{consignment_id}' ({con_row['status']}) is no longer eligible for new buyer bids."
+            )
+        committed_q = float(
+            conn.execute(
+                """
+                SELECT COALESCE(SUM(agreed_qty_q), 0.0)
+                FROM buyer_orders
+                WHERE consignment_id = ? AND status NOT IN ('REJECTED', 'CANCELLED')
+                """,
+                (consignment_id,),
+            ).fetchone()[0]
+            or 0.0
+        )
+        remaining_q = max(0.0, round(float(con_row["total_qty_q"]) - committed_q, 2))
+        if remaining_q <= 1e-6:
+            raise ValueError(
+                f"Consignment '{consignment_id}' is already fully committed to an active or completed buyer order."
+            )
+        if agreed_qty_q > remaining_q + 1e-6:
+            raise ValueError(
+                f"Requested order quantity ({agreed_qty_q:.2f}q) exceeds remaining procureable quantity ({remaining_q:.2f}q) on '{consignment_id}'."
+            )
         conn.execute(
             """
             INSERT INTO buyer_orders (
@@ -1087,6 +1187,23 @@ def update_buyer_order(
                 "UPDATE consignments SET status = 'DELIVERED', updated_at = ? WHERE consignment_id = ?",
                 (now, r["consignment_id"]),
             )
+        elif status in ("REJECTED", "CANCELLED"):
+            other_active = conn.execute(
+                """
+                SELECT COUNT(*) FROM buyer_orders
+                WHERE consignment_id = ? AND order_id != ? AND status NOT IN ('REJECTED', 'CANCELLED')
+                """,
+                (r["consignment_id"], order_id),
+            ).fetchone()[0]
+            if other_active == 0:
+                conn.execute(
+                    """
+                    UPDATE consignments
+                    SET status = 'READY_FOR_BUYER', updated_at = ?
+                    WHERE consignment_id = ? AND status IN ('ORDER_PENDING', 'ORDER_ACCEPTED')
+                    """,
+                    (now, r["consignment_id"]),
+                )
         conn.commit()
         updated = conn.execute("SELECT * FROM buyer_orders WHERE order_id = ?", (order_id,)).fetchone()
     return BuyerOrderRecord(**dict(updated))
@@ -1110,6 +1227,10 @@ def create_settlement(
         order_row = conn.execute("SELECT * FROM buyer_orders WHERE order_id = ?", (order_id,)).fetchone()
         if not order_row:
             raise KeyError(f"Buyer order {order_id} not found")
+        if order_row["status"] in ("OFFER_PENDING", "REJECTED", "CANCELLED"):
+            raise ValueError(
+                f"Cannot create settlement for buyer order {order_id} in status '{order_row['status']}'."
+            )
         con = get_consignment(consignment_id)
         if not con or not con.items:
             raise ValueError(f"Consignment {consignment_id} has no contributing lots.")
@@ -1221,95 +1342,99 @@ def record_settlement_payment(
     if amount_inr <= 0:
         raise ValueError("Payment amount must be positive.")
     now = _now_iso()
-    with _connect() as conn:
-        r = conn.execute("SELECT * FROM settlements WHERE settlement_id = ?", (settlement_id,)).fetchone()
-        if not r:
-            raise KeyError(f"Settlement {settlement_id} not found")
-        net_due = float(r["net_distributable_inr"])
-        already_paid = float(r["paid_amount_inr"])
-        if already_paid + amount_inr > net_due + 0.5:
-            raise ValueError(f"Payment ₹{amount_inr:.2f} exceeds remaining balance ₹{max(0.0, net_due - already_paid):.2f}.")
-        new_paid = round(min(net_due, already_paid + amount_inr), 2)
-        new_status = "PAID" if abs(new_paid - net_due) <= 0.5 else "PARTIALLY_PAID"
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            r = conn.execute("SELECT * FROM settlements WHERE settlement_id = ?", (settlement_id,)).fetchone()
+            if not r:
+                raise KeyError(f"Settlement {settlement_id} not found")
+            ord_row = conn.execute("SELECT status FROM buyer_orders WHERE order_id = ?", (r["order_id"],)).fetchone()
+            ord_status = str(ord_row["status"]) if ord_row else ""
+            net_due = float(r["net_distributable_inr"])
+            already_paid = float(r["paid_amount_inr"])
+            clean_ref = (reference or "").strip()
+            if clean_ref:
+                dup_ref = conn.execute(
+                    "SELECT payment_id FROM settlement_payments WHERE settlement_id = ? AND reference = ?",
+                    (settlement_id, clean_ref),
+                ).fetchone()
+                if dup_ref:
+                    raise ValueError(f"Duplicate payment reference '{clean_ref}' already recorded on settlement {settlement_id}.")
+            if already_paid + amount_inr > net_due + 0.5:
+                raise ValueError(f"Payment ₹{amount_inr:.2f} exceeds remaining balance ₹{max(0.0, net_due - already_paid):.2f}.")
+            raw_paid = round(min(net_due, already_paid + amount_inr), 2)
+            new_status = "PAID" if abs(raw_paid - net_due) <= 0.5 else "PARTIALLY_PAID"
+            new_paid = round(net_due, 2) if new_status == "PAID" else raw_paid
+            if new_status == "PAID" and ord_status not in ("COMPLETED", "PARTIALLY_FULFILLED"):
+                raise ValueError(
+                    f"Final full settlement (PAID) requires delivery / buyer confirmation (order status '{ord_status}'). Only partial advances are allowed before delivery."
+                )
 
-        conn.execute(
-            """
-            INSERT INTO settlement_payments (payment_id, settlement_id, amount_inr, method, reference, recorded_by, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-            """,
-            (_uid("PAY"), settlement_id, round(amount_inr, 2), method, reference, recorded_by, now),
-        )
-        conn.execute(
-            "UPDATE settlements SET paid_amount_inr = ?, status = ?, updated_at = ? WHERE settlement_id = ?",
-            (new_paid, new_status, now, settlement_id),
-        )
-        # Pro-rate payment across farmer shares
-        shares = conn.execute("SELECT * FROM settlement_farmer_shares WHERE settlement_id = ?", (settlement_id,)).fetchall()
-        ratio = new_paid / net_due if net_due > 0 else 1.0
-        for s in shares:
-            s_due = float(s["net_due_inr"])
-            s_paid = round(min(s_due, s_due * ratio), 2)
-            s_status = "PAID" if abs(s_paid - s_due) <= 0.5 else ("PARTIALLY_PAID" if s_paid > 0 else "PENDING")
             conn.execute(
-                "UPDATE settlement_farmer_shares SET paid_inr = ?, status = ? WHERE share_id = ?",
-                (s_paid, s_status, s["share_id"]),
+                """
+                INSERT INTO settlement_payments (payment_id, settlement_id, amount_inr, method, reference, recorded_by, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                """,
+                (_uid("PAY"), settlement_id, round(amount_inr, 2), method, reference, recorded_by, now),
             )
-        if new_status == "PAID":
             conn.execute(
-                "UPDATE consignments SET status = 'SETTLED', updated_at = ? WHERE consignment_id = ?",
-                (now, r["consignment_id"]),
+                "UPDATE settlements SET paid_amount_inr = ?, status = ?, updated_at = ? WHERE settlement_id = ?",
+                (new_paid, new_status, now, settlement_id),
             )
-        conn.commit()
-    return get_settlement(settlement_id)  # type: ignore[return-value]
+            # Pro-rate payment across farmer shares cleanly without rounding residue
+            shares = conn.execute("SELECT * FROM settlement_farmer_shares WHERE settlement_id = ?", (settlement_id,)).fetchall()
+            ratio = new_paid / net_due if net_due > 0 else 1.0
+            for s in shares:
+                s_due = float(s["net_due_inr"])
+                raw_s_paid = round(min(s_due, s_due * ratio), 2)
+                s_status = "PAID" if (new_status == "PAID" or abs(raw_s_paid - s_due) <= 0.5) else ("PARTIALLY_PAID" if raw_s_paid > 0 else "PENDING")
+                s_paid = round(s_due, 2) if s_status == "PAID" else raw_s_paid
+                conn.execute(
+                    "UPDATE settlement_farmer_shares SET paid_inr = ?, status = ? WHERE share_id = ?",
+                    (s_paid, s_status, s["share_id"]),
+                )
+            if new_status == "PAID":
+                con_row = conn.execute("SELECT total_qty_q FROM consignments WHERE consignment_id = ?", (r["consignment_id"],)).fetchone()
+                total_con_q = float(con_row["total_qty_q"]) if con_row else 0.0
+                committed_row = conn.execute(
+                    "SELECT COALESCE(SUM(agreed_qty_q), 0) AS cq FROM buyer_orders WHERE consignment_id = ? AND status NOT IN ('REJECTED', 'CANCELLED')",
+                    (r["consignment_id"],),
+                ).fetchone()
+                rem_con_q = max(0.0, round(total_con_q - float(committed_row["cq"] if committed_row else 0.0), 4))
+                open_orders = conn.execute(
+                    "SELECT COUNT(*) FROM buyer_orders WHERE consignment_id = ? AND status NOT IN ('COMPLETED', 'PARTIALLY_FULFILLED', 'REJECTED', 'CANCELLED')",
+                    (r["consignment_id"],),
+                ).fetchone()[0]
+                if con_row is not None and rem_con_q <= 1e-6 and int(open_orders) == 0:
+                    conn.execute(
+                        "UPDATE consignments SET status = 'SETTLED', updated_at = ? WHERE consignment_id = ?",
+                        (now, r["consignment_id"]),
+                    )
+            conn.commit()
+    res_rec = get_settlement(settlement_id)
+    assert res_rec is not None
+    return res_rec
 
 
 # ---------------------------------------------------------------------------
 # Storage Bookings (Storage Provider)
 # ---------------------------------------------------------------------------
 
+STORAGE_BOOKING_TRANSITIONS: Dict[str, set[str]] = {
+    "REQUESTED": {"APPROVED", "REJECTED", "RECEIVED_IN_STORAGE", "CANCELLED"},
+    "APPROVED": {"RECEIVED_IN_STORAGE", "REJECTED", "CANCELLED"},
+    "RECEIVED_IN_STORAGE": {"RELEASE_REQUESTED", "RELEASED"},
+    "RELEASE_REQUESTED": {"RELEASED"},
+    "RELEASED": set(),
+    "REJECTED": set(),
+    "CANCELLED": set(),
+}
+
+
 def get_reserved_qty_for_chamber(chamber_id: str) -> float:
-    with _connect() as conn:
-        has_res_tbl = conn.execute(
-            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='reservations'"
-        ).fetchone()
-        if has_res_tbl:
-            res_q = float(
-                conn.execute(
-                    """
-                    SELECT COALESCE(SUM(quantity_q), 0.0)
-                    FROM reservations
-                    WHERE resource_type = 'storage_chamber' AND resource_id = ?
-                      AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED')
-                    """,
-                    (chamber_id,),
-                ).fetchone()[0]
-                or 0.0
-            )
-            unbacked_sb_q = float(
-                conn.execute(
-                    """
-                    SELECT COALESCE(SUM(sb.requested_qty_q), 0.0)
-                    FROM storage_bookings sb
-                    WHERE sb.chamber_id = ? AND sb.status IN ('REQUESTED', 'APPROVED')
-                      AND NOT EXISTS (
-                          SELECT 1 FROM reservations r
-                          WHERE r.external_ref_id = sb.booking_id AND r.resource_type = 'storage_chamber'
-                      )
-                    """,
-                    (chamber_id,),
-                ).fetchone()[0]
-                or 0.0
-            )
-            return round(res_q + unbacked_sb_q, 2)
-        row = conn.execute(
-            """
-            SELECT COALESCE(SUM(requested_qty_q), 0.0)
-            FROM storage_bookings
-            WHERE chamber_id = ? AND status IN ('REQUESTED', 'APPROVED')
-            """,
-            (chamber_id,),
-        ).fetchone()
-    return float(row[0] or 0.0)
+    import inventory_service as inv
+
+    return inv.get_chamber_reserved_qty(chamber_id)
 
 
 def create_storage_booking(
@@ -1325,24 +1450,22 @@ def create_storage_booking(
     chamber_occupied_q: float,
     duration_days: int,
     tariff_inr_q_day: float,
+    booking_id: Optional[str] = None,
 ) -> StorageBookingRecord:
+    import inventory_service as inv
+
     now = _now_iso()
+    bid = booking_id or _uid("BKG")
     with _connect() as conn:
-        reserved = conn.execute(
-            """
-            SELECT COALESCE(SUM(requested_qty_q), 0.0)
-            FROM storage_bookings
-            WHERE chamber_id = ? AND status IN ('REQUESTED', 'APPROVED')
-            """,
-            (chamber_id,),
-        ).fetchone()[0]
+        conn.execute("BEGIN IMMEDIATE")
+        reserved = inv._chamber_reserved_qty_in_conn(conn, chamber_id, exclude_external_ref=bid)
         free_space = max(0.0, chamber_capacity_q - chamber_occupied_q - float(reserved))
         if requested_qty_q > free_space + 1e-6:
             raise ValueError(
                 f"Chamber {chamber_id} only has {free_space:.1f}q unreserved capacity left (cannot book {requested_qty_q:.1f}q)."
             )
         rec = StorageBookingRecord(
-            booking_id=_uid("BKG"),
+            booking_id=bid,
             lot_id=lot_id,
             consignment_id=consignment_id,
             farmer_id=farmer_id,
@@ -1374,6 +1497,12 @@ def create_storage_booking(
     return rec
 
 
+def get_storage_booking(booking_id: str) -> Optional[StorageBookingRecord]:
+    with _connect() as conn:
+        r = conn.execute("SELECT * FROM storage_bookings WHERE booking_id = ?", (booking_id,)).fetchone()
+    return StorageBookingRecord(**dict(r)) if r else None
+
+
 def list_storage_bookings(farmer_id: Optional[str] = None) -> List[StorageBookingRecord]:
     with _connect() as conn:
         if farmer_id:
@@ -1397,9 +1526,16 @@ def update_storage_booking(
 ) -> StorageBookingRecord:
     now = _now_iso()
     with _connect() as conn:
+        conn.execute("BEGIN IMMEDIATE")
         r = conn.execute("SELECT * FROM storage_bookings WHERE booking_id = ?", (booking_id,)).fetchone()
         if not r:
             raise KeyError(f"Storage booking {booking_id} not found")
+        cur_status = str(r["status"])
+        if status == cur_status and not chamber_id:
+            return StorageBookingRecord(**dict(r))
+        allowed_next = STORAGE_BOOKING_TRANSITIONS.get(cur_status, set())
+        if status not in allowed_next:
+            raise ValueError(f"Cannot transition storage booking {booking_id} from {cur_status} to {status}.")
         if status == "REJECTED" and not reason.strip():
             raise ValueError("Please provide a reason when rejecting a storage booking.")
         rec_q = received_qty_q if received_qty_q is not None else (
@@ -1588,20 +1724,26 @@ def create_incident(
     consignment_id: Optional[str] = None,
     trip_id: Optional[str] = None,
     chamber_id: Optional[str] = None,
+    source: str = "CORRIDOR_EVENT",
+    entity_kind: str = "corridor",
+    status_reason: str = "",
 ) -> OperatorIncidentRecord:
     now = _now_iso()
     iid = _uid("INC")
+    eff_reason = status_reason or "Opened automatically by corridor event monitoring; awaiting triage or intervention."
     with _connect() as conn:
         conn.execute(
             """
             INSERT INTO operator_incidents (
                 incident_id, crisis_type, severity, target_id, affected_lot_ids_json,
-                consignment_id, trip_id, chamber_id, title, summary, status, created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?)
+                consignment_id, trip_id, chamber_id, title, summary, status,
+                source, entity_kind, status_reason, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', ?, ?, ?, ?, ?)
             """,
             (
                 iid, crisis_type, severity, target_id, json.dumps(affected_lot_ids),
-                consignment_id, trip_id, chamber_id, title, summary, now, now,
+                consignment_id, trip_id, chamber_id, title, summary,
+                source, entity_kind, eff_reason, now, now,
             ),
         )
         conn.commit()
@@ -1612,6 +1754,12 @@ def create_incident(
 def _row_to_incident(r: sqlite3.Row) -> OperatorIncidentRecord:
     d = dict(r)
     lot_ids = json.loads(d.pop("affected_lot_ids_json") or "[]")
+    if not d.get("source"):
+        d["source"] = "CORRIDOR_EVENT"
+    if not d.get("entity_kind"):
+        d["entity_kind"] = "corridor"
+    if d.get("status_reason") is None:
+        d["status_reason"] = ""
     return OperatorIncidentRecord(**d, affected_lot_ids=lot_ids)
 
 
@@ -1628,16 +1776,25 @@ def update_incident(
     assigned_action: str = "",
     rescue_tier: Optional[int] = None,
     outcome: str = "",
+    status_reason: str = "",
 ) -> OperatorIncidentRecord:
     now = _now_iso()
     with _connect() as conn:
         r = conn.execute("SELECT * FROM operator_incidents WHERE incident_id = ?", (incident_id,)).fetchone()
         if not r:
             raise KeyError(f"Incident {incident_id} not found")
+        eff_reason = status_reason
+        if not eff_reason:
+            if status == "RESOLVED":
+                eff_reason = outcome or assigned_action or "Incident resolved and verified."
+            elif status in ("TASK_ASSIGNED", "IN_PROGRESS"):
+                eff_reason = assigned_action or f"Assigned intervention to {assigned_role or r['assigned_role'] or 'corridor team'}."
+            else:
+                eff_reason = r["status_reason"] if "status_reason" in r.keys() else ""
         conn.execute(
             """
             UPDATE operator_incidents
-            SET status = ?, assigned_role = ?, assigned_action = ?, rescue_tier = ?, outcome = ?, updated_at = ?
+            SET status = ?, assigned_role = ?, assigned_action = ?, rescue_tier = ?, outcome = ?, status_reason = ?, updated_at = ?
             WHERE incident_id = ?
             """,
             (
@@ -1646,6 +1803,7 @@ def update_incident(
                 assigned_action or r["assigned_action"],
                 rescue_tier if rescue_tier is not None else r["rescue_tier"],
                 outcome or r["outcome"],
+                eff_reason,
                 now,
                 incident_id,
             ),
@@ -1860,43 +2018,55 @@ def update_collective_plan_and_economics(
     member_economics: Dict[str, Dict[str, float]],
     status: Optional[str] = None,
     consignment_id: Optional[str] = None,
+    reset_consents_to_pending: bool = False,
 ) -> CollectiveRecord:
     now = _now_iso()
-    with _connect() as conn:
-        r = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
-        if not r:
-            raise KeyError(f"Collective '{collective_id}' not found.")
-        eff_status = status or r["status"]
-        conn.execute(
-            """
-            UPDATE collectives
-            SET vehicle_id = COALESCE(?, vehicle_id), route_plan_json = ?, status = ?, updated_at = ?
-            WHERE collective_id = ?
-            """,
-            (vehicle_id, json.dumps(route_plan), eff_status, now, collective_id),
-        )
-        for lot_id, econ in member_economics.items():
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            r = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+            if not r:
+                raise KeyError(f"Collective '{collective_id}' not found.")
+            eff_status = status or r["status"]
             conn.execute(
                 """
-                UPDATE collective_members
-                SET expected_gross_inr = ?, expected_transport_inr = ?,
-                    expected_other_fees_inr = ?, expected_net_inr = ?,
-                    consignment_id = COALESCE(?, consignment_id)
-                WHERE collective_id = ? AND lot_id = ?
+                UPDATE collectives
+                SET vehicle_id = COALESCE(?, vehicle_id), route_plan_json = ?, status = ?, updated_at = ?
+                WHERE collective_id = ?
                 """,
-                (
-                    round(float(econ.get("expected_gross_inr", 0.0)), 2),
-                    round(float(econ.get("expected_transport_inr", 0.0)), 2),
-                    round(float(econ.get("expected_other_fees_inr", 0.0)), 2),
-                    round(float(econ.get("expected_net_inr", 0.0)), 2),
-                    consignment_id,
-                    collective_id,
-                    lot_id,
-                ),
+                (vehicle_id, json.dumps(route_plan, ensure_ascii=False), eff_status, now, collective_id),
             )
-        conn.commit()
-        updated = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
-        return _row_to_collective(conn, updated)
+            if reset_consents_to_pending:
+                conn.execute(
+                    """
+                    UPDATE collective_members
+                    SET consent_status = 'PENDING', consent_ts = NULL
+                    WHERE collective_id = ? AND consent_status = 'CONSENTED'
+                    """,
+                    (collective_id,),
+                )
+            for lot_id, econ in member_economics.items():
+                conn.execute(
+                    """
+                    UPDATE collective_members
+                    SET expected_gross_inr = ?, expected_transport_inr = ?,
+                        expected_other_fees_inr = ?, expected_net_inr = ?,
+                        consignment_id = COALESCE(?, consignment_id)
+                    WHERE collective_id = ? AND lot_id = ?
+                    """,
+                    (
+                        round(float(econ.get("expected_gross_inr", 0.0)), 2),
+                        round(float(econ.get("expected_transport_inr", 0.0)), 2),
+                        round(float(econ.get("expected_other_fees_inr", 0.0)), 2),
+                        round(float(econ.get("expected_net_inr", 0.0)), 2),
+                        consignment_id,
+                        collective_id,
+                        lot_id,
+                    ),
+                )
+            conn.commit()
+            updated = conn.execute("SELECT * FROM collectives WHERE collective_id = ?", (collective_id,)).fetchone()
+            return _row_to_collective(conn, updated)
 
 
 def sync_buyer_capacities_from_seeds(buyers: List[Any], reset_used: bool = False) -> None:
@@ -1938,24 +2108,34 @@ def list_buyer_capacities() -> List[BuyerCapacityRecord]:
 
 def adjust_buyer_capacity(buyer_id: str, delta_used_q: float) -> BuyerCapacityRecord:
     now = _now_iso()
-    with _connect() as conn:
-        r = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
-        if r is None:
-            raise KeyError(f"Buyer capacity record '{buyer_id}' not found.")
-        tot = float(r["total_capacity_q"])
-        cur_used = float(r["used_capacity_q"])
-        nxt = round(cur_used + float(delta_used_q), 4)
-        if nxt < -1e-6:
-            nxt = 0.0
-        if nxt > tot + 1e-6:
-            rem = max(0.0, tot - cur_used)
-            raise ValueError(f"Insufficient capacity at {buyer_id}: {rem:.1f}q remaining < {delta_used_q:.1f}q requested.")
-        conn.execute(
-            "UPDATE buyer_capacities SET used_capacity_q = ?, updated_at = ? WHERE buyer_id = ?",
-            (round(nxt, 4), now, buyer_id),
-        )
-        conn.commit()
-        upd = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
+    delta = round(float(delta_used_q), 4)
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            r = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
+            if r is None:
+                raise KeyError(f"Buyer capacity record '{buyer_id}' not found.")
+            tot = float(r["total_capacity_q"])
+            cur_used = float(r["used_capacity_q"])
+            nxt = round(cur_used + delta, 4)
+            if nxt < -1e-6:
+                nxt = 0.0
+            if nxt > tot + 1e-6:
+                rem = max(0.0, tot - cur_used)
+                raise ValueError(f"Insufficient capacity at {buyer_id}: {rem:.1f}q remaining < {delta_used_q:.1f}q requested.")
+            cur = conn.execute(
+                """
+                UPDATE buyer_capacities
+                SET used_capacity_q = ?, updated_at = ?
+                WHERE buyer_id = ? AND ? <= total_capacity_q + 1e-6
+                """,
+                (round(max(0.0, nxt), 4), now, buyer_id, round(max(0.0, nxt), 4)),
+            )
+            if cur.rowcount == 0:
+                rem = max(0.0, tot - cur_used)
+                raise ValueError(f"Insufficient capacity at {buyer_id}: {rem:.1f}q remaining.")
+            conn.commit()
+            upd = conn.execute("SELECT * FROM buyer_capacities WHERE buyer_id = ?", (buyer_id,)).fetchone()
     return BuyerCapacityRecord(
         buyer_id=upd["buyer_id"],
         total_capacity_q=round(float(upd["total_capacity_q"]), 2),
@@ -1963,6 +2143,60 @@ def adjust_buyer_capacity(buyer_id: str, delta_used_q: float) -> BuyerCapacityRe
         remaining_capacity_q=round(max(0.0, float(upd["total_capacity_q"]) - float(upd["used_capacity_q"])), 2),
         updated_at=upd["updated_at"],
     )
+
+
+def get_rescue_by_idempotency_key(idempotency_key: str) -> Optional[RescueOperationRecord]:
+    clean = (idempotency_key or "").strip()
+    if not clean:
+        return None
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT * FROM rescue_operations WHERE idempotency_key = ?",
+            (clean,),
+        ).fetchone()
+    return RescueOperationRecord(**dict(row)) if row else None
+
+
+def delete_rescue_operation(rescue_id: str) -> None:
+    """Compensating rollback helper when downstream persistence fails mid-rescue."""
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute("DELETE FROM rescue_operations WHERE rescue_id = ?", (rescue_id,))
+            conn.commit()
+
+
+def restore_rescue_operation(snapshot: RescueOperationRecord) -> None:
+    """Restore a prior rescue_operations row snapshot after a failed state transition."""
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute(
+                """
+                UPDATE rescue_operations
+                SET status = ?,
+                    notes = ?,
+                    received_qty_q = ?,
+                    recovered_value_inr = ?,
+                    spoilage_loss_q = ?,
+                    receiver_name = ?,
+                    proof_note = ?,
+                    receipt_idempotency_key = ?,
+                    updated_at = ?
+                WHERE rescue_id = ?
+                """,
+                (
+                    snapshot.status,
+                    snapshot.notes,
+                    snapshot.received_qty_q,
+                    snapshot.recovered_value_inr,
+                    snapshot.spoilage_loss_q,
+                    snapshot.receiver_name,
+                    snapshot.proof_note,
+                    getattr(snapshot, "receipt_idempotency_key", "") or "",
+                    snapshot.updated_at,
+                    snapshot.rescue_id,
+                ),
+            )
+            conn.commit()
 
 
 def create_rescue_operation(
@@ -1981,28 +2215,47 @@ def create_rescue_operation(
     spoilage_loss_q: float,
     actor_id: str,
     notes: str = "",
+    received_qty_q: Optional[float] = None,
+    recovered_value_inr: Optional[float] = None,
+    receiver_name: str = "",
+    proof_note: str = "",
+    idempotency_key: str = "",
 ) -> RescueOperationRecord:
     now = _now_iso()
     rid = _uid("RSC")
-    with _connect() as conn:
-        conn.execute(
-            """
-            INSERT INTO rescue_operations (
-                rescue_id, lot_id, tier, target_id, target_name, target_category,
-                quantity_q, unit_price_inr_q, salvage_value_inr, loss_avoided_inr,
-                food_saved_kg, edibility_class, status, spoilage_loss_q, actor_id, notes,
-                created_at, updated_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (
-                rid, lot_id, tier, target_id, target_name, target_category,
-                round(quantity_q, 2), round(unit_price_inr_q, 2), round(salvage_value_inr, 2),
-                round(loss_avoided_inr, 2), round(food_saved_kg, 1), edibility_class,
-                status, round(spoilage_loss_q, 2), actor_id, notes, now, now,
-            ),
-        )
-        conn.commit()
-        r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rid,)).fetchone()
+    clean_idem = (idempotency_key or "").strip()
+    with _WF_LOCK:
+        with _connect() as conn:
+            if clean_idem:
+                existing = conn.execute(
+                    "SELECT * FROM rescue_operations WHERE idempotency_key = ?",
+                    (clean_idem,),
+                ).fetchone()
+                if existing:
+                    return RescueOperationRecord(**dict(existing))
+            conn.execute(
+                """
+                INSERT INTO rescue_operations (
+                    rescue_id, lot_id, tier, target_id, target_name, target_category,
+                    quantity_q, unit_price_inr_q, salvage_value_inr, loss_avoided_inr,
+                    food_saved_kg, edibility_class, status, spoilage_loss_q,
+                    received_qty_q, recovered_value_inr, receiver_name, proof_note,
+                    idempotency_key, actor_id, notes, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    rid, lot_id, tier, target_id, target_name, target_category,
+                    round(quantity_q, 2), round(unit_price_inr_q, 2), round(salvage_value_inr, 2),
+                    round(loss_avoided_inr, 2), round(food_saved_kg, 1), edibility_class,
+                    status, round(spoilage_loss_q, 2),
+                    round(received_qty_q, 2) if received_qty_q is not None else None,
+                    round(recovered_value_inr, 2) if recovered_value_inr is not None else None,
+                    receiver_name, proof_note,
+                    clean_idem, actor_id, notes, now, now,
+                ),
+            )
+            conn.commit()
+            r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rid,)).fetchone()
     return RescueOperationRecord(**dict(r))
 
 
@@ -2019,17 +2272,78 @@ def list_rescue_operations(lot_id: Optional[str] = None) -> List[RescueOperation
 
 
 def update_rescue_operation_status(
-    rescue_id: str, status: str, notes: str = ""
+    rescue_id: str,
+    status: str,
+    notes: str = "",
+    received_qty_q: Optional[float] = None,
+    recovered_value_inr: Optional[float] = None,
+    spoilage_loss_q: Optional[float] = None,
+    receiver_name: str = "",
+    proof_note: str = "",
+    receipt_idempotency_key: str = "",
 ) -> RescueOperationRecord:
     now = _now_iso()
-    with _connect() as conn:
-        r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
-        if not r:
-            raise KeyError(f"Rescue operation '{rescue_id}' not found.")
-        conn.execute(
-            "UPDATE rescue_operations SET status = ?, notes = COALESCE(NULLIF(?, ''), notes), updated_at = ? WHERE rescue_id = ?",
-            (status, notes, now, rescue_id),
-        )
-        conn.commit()
-        upd = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
+    clean_receipt_idem = (receipt_idempotency_key or "").strip()
+    with _WF_LOCK:
+        with _connect() as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            r = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
+            if not r:
+                raise KeyError(f"Rescue operation '{rescue_id}' not found.")
+            conn.execute(
+                """
+                UPDATE rescue_operations
+                SET status = ?,
+                    notes = COALESCE(NULLIF(?, ''), notes),
+                    received_qty_q = COALESCE(?, received_qty_q),
+                    recovered_value_inr = COALESCE(?, recovered_value_inr),
+                    spoilage_loss_q = COALESCE(?, spoilage_loss_q),
+                    receiver_name = COALESCE(NULLIF(?, ''), receiver_name),
+                    proof_note = COALESCE(NULLIF(?, ''), proof_note),
+                    receipt_idempotency_key = COALESCE(NULLIF(?, ''), receipt_idempotency_key),
+                    updated_at = ?
+                WHERE rescue_id = ?
+                """,
+                (
+                    status,
+                    notes,
+                    round(received_qty_q, 2) if received_qty_q is not None else None,
+                    round(recovered_value_inr, 2) if recovered_value_inr is not None else None,
+                    round(spoilage_loss_q, 2) if spoilage_loss_q is not None else None,
+                    receiver_name,
+                    proof_note,
+                    clean_receipt_idem,
+                    now,
+                    rescue_id,
+                ),
+            )
+            conn.commit()
+            upd = conn.execute("SELECT * FROM rescue_operations WHERE rescue_id = ?", (rescue_id,)).fetchone()
     return RescueOperationRecord(**dict(upd))
+
+
+def list_iot_readings(
+    node_id: Optional[str] = None,
+    lot_id: Optional[str] = None,
+    limit: int = 100,
+    ascending: bool = True,
+) -> List[Dict[str, Any]]:
+    sql = "SELECT * FROM iot_readings WHERE 1=1"
+    params: List[Any] = []
+    if node_id:
+        sql += " AND node_id = ?"
+        params.append(node_id)
+    if lot_id:
+        sql += " AND lot_id = ?"
+        params.append(lot_id)
+    order_dir = "ASC" if ascending else "DESC"
+    sql += f" ORDER BY reading_ts {order_dir}, ingested_at {order_dir} LIMIT ?"
+    params.append(max(1, min(500, int(limit))))
+    with _connect() as conn:
+        rows = conn.execute(sql, tuple(params)).fetchall()
+    return [dict(r) for r in rows]
+
+
+def get_latest_iot_for_chamber(node_id: str) -> Optional[Dict[str, Any]]:
+    rows = list_iot_readings(node_id=node_id, limit=1, ascending=False)
+    return rows[0] if rows else None

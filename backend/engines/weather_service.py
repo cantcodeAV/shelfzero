@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -11,11 +13,14 @@ from data_loader import load_weather_json
 
 
 _LIVE_WEATHER_CACHE: Dict[str, Tuple[float, float, float]] = {}
+_CORRIDOR_SUMMARY_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 _LIVE_WEATHER_TTL_SEC = 900.0
 
 
 def fetch_live_open_meteo_current(hub_key: str) -> Optional[Tuple[float, float]]:
     """Fetch real current temperature (°C) and RH (%) from Open-Meteo for the corridor hub."""
+    if "PYTEST_CURRENT_TEST" in os.environ or os.environ.get("SHELFZERO_OFFLINE_ONLY", "0") == "1":
+        return None
     now = time.time()
     cached = _LIVE_WEATHER_CACHE.get(hub_key)
     if cached and (now - cached[2]) < _LIVE_WEATHER_TTL_SEC:
@@ -240,20 +245,27 @@ def get_hub_current_ambient(hub_key: str = "nashik_city") -> Tuple[float, float]
     return float(cur["temp_c"]), float(cur["rh_pct"])
 
 
-@lru_cache(maxsize=1)
-def get_corridor_weather_summary() -> Dict[str, Any]:
-    hubs = [get_hub_weather_detail(k) for k in CORRIDOR_HUBS]
+def get_corridor_weather_summary(force_refresh: bool = False) -> Dict[str, Any]:
+    now = time.time()
+    cached = _CORRIDOR_SUMMARY_CACHE.get("summary")
+    if not force_refresh and cached and (now - cached[0]) < _LIVE_WEATHER_TTL_SEC:
+        return cached[1]
+    keys = list(CORRIDOR_HUBS.keys())
+    with ThreadPoolExecutor(max_workers=min(6, max(1, len(keys)))) as pool:
+        hubs = list(pool.map(get_hub_weather_detail, keys))
     monsoon = load_weather_json("sic2_divisional_era5_archive/monsoon_rainfall_anomalies_2024_2026.json")
-    return {
+    result = {
         "corridor": "Nashik -> Pune & Mumbai (NH-60 / NH-160)",
         "hubs_count": len(hubs),
         "hubs": hubs,
         "monsoon_anomalies_2024_2026": monsoon,
         "sources": [
             "Open-Meteo ERA5 Reanalysis (2024-01-01 to 2026-12-04)",
-            "Open-Meteo 7-Day Live Forecast (fetched 2026-12-10)",
+            "Open-Meteo 7-Day Live Forecast / Offline Pack Snapshot (2026-12-10)",
             "NASA POWER ALLSKY_SFC_SW_DWN Daily Solar Irradiance (2024-2026)",
         ],
-        "provenance": "LIVE_API_FETCHED_2026_12_10",
+        "provenance": "LIVE_OR_OFFLINE_SNAPSHOT",
     }
+    _CORRIDOR_SUMMARY_CACHE["summary"] = (now, result)
+    return result
 

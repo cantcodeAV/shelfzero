@@ -11,28 +11,49 @@ from models import Lot
 
 
 def discover_collective_candidates(state_mgr: Any, crop: Optional[str] = None) -> Dict[str, Any]:
-    """Discover unallocated compatible farmer lots, open buyer demands, and available corridor vehicles."""
+    """Discover unallocated compatible farmer lots, excluded lots with reasons, open buyer demands, and available corridor vehicles."""
     lots_by_crop: Dict[str, List[Dict[str, Any]]] = {}
+    excluded_lots: List[Dict[str, Any]] = []
     for lot in state_mgr.lots.values():
         if crop and lot.crop != crop:
             continue
-        if lot.status in ("SOLD", "DELIVERED", "SETTLED", "PAID", "DISPOSED"):
-            continue
         inv_lot = inv.get_inventory_lot(lot.lot_id)
-        avail_q = inv_lot.available_qty_q if inv_lot else lot.quantity_q
-        if avail_q <= 0.1:
+        avail_q = float(inv_lot.available_qty_q) if inv_lot else 0.0
+        reason: Optional[str] = None
+        if lot.status in ("SOLD", "DELIVERED", "SETTLED", "PAID", "DISPOSED", "RESCUED", "IN_TRANSIT", "DISPATCHED"):
+            reason = f"Lot status is {lot.status} (no longer open for pooling)"
+        elif float(lot.effective_rsl_hours) <= 0.5:
+            reason = f"Remaining shelf life too short ({lot.effective_rsl_hours:.1f}h <= 0.5h)"
+        elif avail_q <= 0.1:
+            reason = "Zero unreserved available quantity remaining"
+        else:
+            from engines.lot_intelligence import assess_lot_safety_eligibility
+            safety = assess_lot_safety_eligibility(lot)
+            if not safety["human_edible_eligible"]:
+                reason = f"Food safety block: {'; '.join(safety['reasons']) or safety['safety_tier']}"
+        if reason:
+            excluded_lots.append({
+                "lot_id": lot.lot_id,
+                "farmer_name": lot.farmer_name,
+                "crop": lot.crop,
+                "grade": lot.grade,
+                "status": lot.status,
+                "available_qty_q": avail_q,
+                "reason": reason,
+            })
             continue
         lots_by_crop.setdefault(lot.crop, []).append({
             "lot_id": lot.lot_id,
             "farmer_id": lot.farmer_id,
             "farmer_name": lot.farmer_name,
-            "village": lot.village or lot.location.node_id,
+            "village": lot.village or None,
             "crop": lot.crop,
             "grade": lot.grade,
             "available_qty_q": avail_q,
             "destination_id": lot.destination_id,
             "effective_rsl_hours": lot.effective_rsl_hours,
             "risk_status": lot.risk_status,
+            "storage_tier": lot.storage_tier,
         })
 
     open_demands = [d.model_dump() for d in ws.list_buyer_demands(status="OPEN") if not crop or d.crop == crop]
@@ -47,6 +68,7 @@ def discover_collective_candidates(state_mgr: Any, crop: Optional[str] = None) -
             }
             for c, items in lots_by_crop.items()
         ],
+        "excluded_lots": excluded_lots,
         "open_buyer_demands": open_demands,
         "available_vehicles": available_vehicles,
     }
@@ -61,7 +83,7 @@ def plan_collective_transport_and_economics(
 ) -> tuple[Dict[str, Any], Dict[str, Dict[str, float]], Optional[str]]:
     """
     Plan pooled route over consented member lots via OR-Tools CVRPTW, verify vehicle capacity,
-    and compute transparent per-farmer gross/freight/fees/expected-net estimates.
+    shelf-life vs transit window, single-vehicle fit, and compute transparent per-farmer gross/freight/fees/expected-net estimates.
     Does not guarantee profit or fix prices.
     """
     consented_members = [m for m in collective.members if m.consent_status == "CONSENTED"]
@@ -91,15 +113,26 @@ def plan_collective_transport_and_economics(
 
     # Prepare Lot slices with consented quantities & common destination so OR-Tools CVRPTW optimizes route
     pooled_lots: List[Lot] = []
+    min_rsl_h = float("inf")
     for m in consented_members:
         if m.lot_id not in state_mgr.lots:
             raise KeyError(f"Member lot '{m.lot_id}' not found.")
         base_lot: Lot = state_mgr.lots[m.lot_id]
         inv_lot = inv.get_inventory_lot(m.lot_id)
-        if inv_lot and m.contributed_qty_q > inv_lot.available_qty_q + 1e-6:
+        if inv_lot is None or m.contributed_qty_q > inv_lot.available_qty_q + 1e-6:
+            avail_val = inv_lot.available_qty_q if inv_lot else 0.0
             raise ValueError(
-                f"Lot {m.lot_id} only has {inv_lot.available_qty_q:.2f}q available vs {m.contributed_qty_q:.2f}q consented."
+                f"Lot {m.lot_id} only has {avail_val:.2f}q available vs {m.contributed_qty_q:.2f}q consented."
             )
+        if base_lot.destination_id and base_lot.destination_id != collective.destination_id:
+            raise ValueError(
+                f"Lot {m.lot_id} targets {base_lot.destination_id}, which conflicts with collective destination {collective.destination_id}."
+            )
+        if veh.cooling_type == "cold" and base_lot.crop == "potato":
+            raise ValueError(
+                f"Chilling hazard: Cold-tier vehicle {veh.name} cannot transport potato lot {base_lot.lot_id} (<4°C sweetening risk)."
+            )
+        min_rsl_h = min(min_rsl_h, float(base_lot.effective_rsl_hours))
         pooled_lots.append(
             base_lot.model_copy(
                 update={
@@ -115,6 +148,18 @@ def plan_collective_transport_and_economics(
         state_mgr.crops_cfg,
         truck_capacity_q=veh.capacity_q,
     )
+    if len(comparison.routes) > 1 and eff_vehicle_id:
+        raise ValueError(
+            f"OR-Tools requires {len(comparison.routes)} routes/vehicles to serve consented stops; cannot assign single vehicle {veh.vehicle_id}."
+        )
+    max_eta_h = max(
+        (round(r.total_distance_km / 38.0 + 0.5, 2) for r in comparison.routes),
+        default=0.0,
+    )
+    if min_rsl_h < float("inf") and max_eta_h >= min_rsl_h:
+        raise ValueError(
+            f"Shelf-life transit window violation: estimated pooled transit {max_eta_h:.1f}h exceeds earliest expiry lot ({min_rsl_h:.1f}h effective RSL)."
+        )
 
     # Reference rate (from linked buyer demand, explicit rate, or corridor forecast median; strictly indicative estimate)
     ref_rate = agreed_rate_inr_q

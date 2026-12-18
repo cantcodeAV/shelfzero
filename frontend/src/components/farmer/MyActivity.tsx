@@ -9,6 +9,7 @@ import { friendlyDateTime } from '../../utils/friendlyNames';
 
 interface MyActivityProps {
   refreshKey?: number;
+  collapsedByDefault?: boolean;
 }
 
 const STATUS_CLASS: Record<string, string> = {
@@ -34,12 +35,13 @@ const STATUS_CLASS: Record<string, string> = {
   CANCELLED: 'bg-brick-tint text-brick',
 };
 
-export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
+export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapsedByDefault = false }) => {
   const { refreshState, tickCount } = useShelfZeroState();
   const { language } = useSiteLanguage();
   const t = FARMER_T[language];
   const [items, setItems] = useState<FarmerActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState(!collapsedByDefault);
   const [busyCancelId, setBusyCancelId] = useState<string | null>(null);
   const [cancelErr, setCancelErr] = useState<string | null>(null);
 
@@ -61,9 +63,13 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
       APPROVED: t.statusAccepted,
       RECEIVED_IN_STORAGE: t.statusStored,
       RELEASED: t.statusTakenOut,
-      PAID: 'Paid',
-      PARTIALLY_PAID: 'Partially Paid',
-      PENDING: 'Pending',
+      AT_HUB: language === 'mr' ? 'गोदामात सुरक्षित' : language === 'hi' ? 'स्टोरेज में सुरक्षित' : 'In Storage',
+      AT_RISK: language === 'mr' ? 'लवकर विका' : language === 'hi' ? 'जल्दी बेचें' : 'Sell First',
+      AT_FARM: language === 'mr' ? 'शेतात' : language === 'hi' ? 'खेत पर' : 'On Farm',
+      ALLOCATED: language === 'mr' ? 'नियोजित' : language === 'hi' ? 'आवंटित' : 'Allocated',
+      PAID: language === 'mr' ? 'पैसे मिळाले' : language === 'hi' ? 'भुगतान हो गया' : 'Paid',
+      PARTIALLY_PAID: language === 'mr' ? 'अर्धवट पैसे' : language === 'hi' ? 'आंशिक भुगतान' : 'Partially Paid',
+      PENDING: language === 'mr' ? 'बाकी' : language === 'hi' ? 'बाकी' : 'Pending',
     };
     return map[raw] ?? raw;
   };
@@ -114,23 +120,28 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
   return (
     <section
       data-no-translate="true"
-      className="rounded-[14px] border border-border bg-surface p-5"
+      className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs"
     >
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+      <div className={`${expanded ? 'mb-3 border-b border-border pb-3' : ''} flex flex-wrap items-center justify-between gap-2`}>
         <div>
           <h2 className="font-heading text-lg font-semibold text-soil">
-            {t.myActivityTitle}
+            {t.myActivityTitle} ({loading ? '...' : fmtDigits(items.length, language)})
           </h2>
           <p className="text-sm text-ink-muted">{t.myActivitySub}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="min-h-[44px] rounded-full border border-border bg-bg px-4 text-sm font-semibold text-soil hover:bg-soil-tint"
-        >
-          {loading ? '...' : fmtDigits(items.length, language)}
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setExpanded((v) => !v)}
+            className="min-h-[40px] rounded-full border border-border bg-bg px-4 text-xs font-semibold text-soil hover:bg-soil-tint"
+          >
+            {expanded ? 'Hide list ▲' : 'Show list ▼'}
+          </button>
+        </div>
       </div>
+
+      {!expanded ? null : (
+        <>
 
       {cancelErr && (
         <div role="alert" className="mb-3 rounded-[10px] border border-brick bg-brick-tint px-3.5 py-2 text-xs font-semibold text-brick">
@@ -204,6 +215,8 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0 }) => {
             );
           })}
         </div>
+      )}
+        </>
       )}
     </section>
   );

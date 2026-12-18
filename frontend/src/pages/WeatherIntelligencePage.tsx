@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Button, Card, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Card, EmptyState, ErrorState, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -9,9 +9,13 @@ export const WeatherIntelligencePage: React.FC = () => {
   const { language } = useSiteLanguage();
   const [data, setData] = useState<Record<string, any> | null>(null);
   const [loading, setLoading] = useState(true);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isRetry = false) => {
+    if (isRetry) {
+      setRetrying(true);
+    }
     try {
       const res = await shelfZeroApi.getWeatherIntelligence();
       setData(res);
@@ -20,17 +24,47 @@ export const WeatherIntelligencePage: React.FC = () => {
       setError(e instanceof Error ? e.message : 'Failed to load weather intelligence');
     } finally {
       setLoading(false);
+      setRetrying(false);
     }
   }, []);
 
   useEffect(() => {
-    void load();
+    void load(false);
   }, [load, tickCount]);
 
   if (loading && !data) {
     return (
-      <div className="w-full p-6">
-        <PageHeader title="Weather & Early Warnings" subtitle="Loading corridor weather observations..." />
+      <div className="w-full space-y-5 p-4 sm:p-6">
+        <PageHeader title="Weather Intelligence & Early Warnings" subtitle="Loading corridor weather observations..." />
+        <SkeletonCard rows={3} />
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
+          <SkeletonCard rows={4} />
+        </div>
+      </div>
+    );
+  }
+
+  if (!loading && !data && error) {
+    return (
+      <div className="w-full space-y-5 p-4 sm:p-6">
+        <PageHeader
+          title="Weather Intelligence & Early Warnings"
+          subtitle="Real-time Open-Meteo & NASA POWER conditions mapped to farmer lots, hubs, and transport routes."
+          action={
+            <Button variant="primary" disabled={retrying} onClick={() => void load(true)}>
+              {retrying ? 'Retrying...' : 'Retry Weather Check'}
+            </Button>
+          }
+        />
+        <ErrorState
+          variant="card"
+          title="Weather service request failed — hazard status unknown"
+          message={`${error}. No weather observations are currently loaded; do not assume routes or crops are hazard-free until weather connectivity recovers.`}
+          onRetry={() => void load(true)}
+          retryLabel={retrying ? 'Retrying...' : 'Retry Weather Request'}
+        />
       </div>
     );
   }
@@ -43,19 +77,28 @@ export const WeatherIntelligencePage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Weather Intelligence & Early Warnings' }]} />
       <PageHeader
         title="Weather Intelligence & Early Warnings"
         subtitle="Real-time Open-Meteo & NASA POWER conditions mapped to farmer lots, hubs, and transport routes."
         action={
-          <Button variant="secondary" onClick={() => void load()}>
-            Refresh Weather
+          <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
+            {retrying ? 'Refreshing...' : 'Refresh Weather'}
           </Button>
         }
       />
 
-      {error && (
-        <div className="rounded-sm border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick">
-          {error}
+      {error && data && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-brick bg-brick-tint p-3 text-sm font-semibold text-brick"
+        >
+          <span>
+            Live weather refresh failed ({error}) — showing last fetched conditions below.
+          </span>
+          <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
+            {retrying ? 'Retrying...' : 'Retry'}
+          </Button>
         </div>
       )}
 
@@ -65,7 +108,7 @@ export const WeatherIntelligencePage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill
               status={data?.has_live_api_data ? 'GREEN' : 'AMBER'}
-              label={data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT (2026-12-10)'}
+              label={data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT (2026-12-10 · STALE FALLBACK)'}
             />
             <span className="text-xs font-semibold text-ink-muted">
               Generated: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}

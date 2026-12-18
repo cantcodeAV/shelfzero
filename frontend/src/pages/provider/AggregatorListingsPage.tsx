@@ -1,6 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Button, Card, CropVisual, EmptyState, PageHeader, SkeletonCard, StatusPill } from '../../components/ui';
+import {
+  Breadcrumbs,
+  Button,
+  ConfirmationDialog,
+  CropVisual,
+  EmptyState,
+  ErrorState,
+  Input,
+  PageHeader,
+  Select,
+  SkeletonCard,
+  StatusBadge,
+  StatusPill,
+  Tabs,
+} from '../../components/ui';
 import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { AggregatorInfo, ListingRecord } from '../../types/shelfzero';
@@ -14,6 +28,7 @@ export const AggregatorListingsPage: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [initialLoading, setInitialLoading] = useState<boolean>(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<ListingRecord | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const isLockedOrg = Boolean(authSession?.role === 'aggregator' && authSession?.org_id);
@@ -62,6 +77,7 @@ export const AggregatorListingsPage: React.FC = () => {
     setError(null);
     try {
       await shelfZeroApi.rejectListing(id);
+      setRejectTarget(null);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not reject listing');
@@ -90,212 +106,272 @@ export const AggregatorListingsPage: React.FC = () => {
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'FPO / Aggregator', to: '/agg/listings' }, { label: 'Farmer Listings' }]} />
+
       <PageHeader
         eyebrow="FPO & Aggregator Network"
         title="Farmer Listings"
         subtitle="Accept farmer harvest listings, coordinate pickups, and confirm collected produce into FPO stock."
         action={
           isLockedOrg ? (
-            <span className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+            <span className="inline-flex min-h-[44px] items-center rounded-sm border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
               {activeAggObj ? `${activeAggObj.name} (${activeAggObj.village})` : activeAggId}
             </span>
           ) : (
-            <label className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
-              <span className="text-ink-muted">Hub:</span>
-              <select
-                aria-label="Viewing as aggregator"
-                value={activeAggId}
-                onChange={(e) => setProviderId('aggregatorId', e.target.value)}
-                className="bg-transparent text-ink outline-none"
-              >
-                {aggregators.map((a) => (
-                  <option key={a.aggregator_id} value={a.aggregator_id}>
-                    {a.name} ({a.village})
-                  </option>
-                ))}
-              </select>
-            </label>
+            <Select
+              aria-label="Viewing as aggregator"
+              value={activeAggId}
+              onChange={(e) => setProviderId('aggregatorId', e.target.value)}
+              wrapperClassName="min-w-[240px]"
+              options={aggregators.map((a) => ({
+                value: a.aggregator_id,
+                label: `${a.name} (${a.village})`,
+              }))}
+            />
           )
         }
       />
 
-      {error && (
-        <div className="rounded-[12px] border border-brick bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
-          {error}
-        </div>
-      )}
+      {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
-      {/* Collection-to-Payout Pipeline Strip */}
-      <div className="grid grid-cols-1 divide-y divide-border/60 rounded-[16px] border border-border/75 bg-surface shadow-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="flex items-center justify-between bg-moss-tint/50 px-4 py-3.5">
+      {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
+      <nav
+        aria-label="FPO workflow stages"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[16px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+      >
+        <div className="flex items-center justify-between bg-moss-tint/55 px-4 py-3.5">
           <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">1. Incoming Listings</div>
-            <div className="mt-0.5 text-sm font-bold text-ink">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
+              1. Intake Requests
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-extrabold text-ink tabular-nums">
               {listings.filter((l) => l.status === 'LISTED').length} pending ·{' '}
               {listings.filter((l) => l.status === 'ACCEPTED').length} pickup
             </div>
           </div>
-          <span className="rounded-[8px] bg-moss px-2 py-0.5 text-[11px] font-bold text-surface">Active</span>
+          <StatusBadge tone="success" label="Active" dot={false} />
         </div>
+
         <Link
           to="/agg/stock"
           className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
         >
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">2. Collected Stock</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">
-              {listings.filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK' || l.status === 'SOLD').length} handled batches
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              2. Collected Stock
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+              {listings
+                .filter((l) => l.status === 'COLLECTED' || l.status === 'IN_STOCK')
+                .reduce((s, l) => s + Number(l.collected_quantity_q ?? l.quantity_q ?? 0), 0)
+                .toFixed(1)}{' '}
+              q in warehouse
             </div>
           </div>
-          <span className="text-xs font-semibold text-moss">Open →</span>
+          <span className="text-xs font-bold text-moss">Open →</span>
         </Link>
+
         <Link
           to="/aggregator"
           className="flex items-center justify-between px-4 py-3.5 transition-colors hover:bg-bg/70"
         >
           <div>
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">Pool loads &amp; settle buyers</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              3. Consignments &amp; Payouts
+            </div>
+            <div className="mt-0.5 font-mono text-sm font-bold text-ink tabular-nums">
+              {listings.filter((l) => l.status === 'SOLD').length} settled · Pool &amp; sell
+            </div>
           </div>
-          <span className="text-xs font-semibold text-moss">Open →</span>
+          <span className="text-xs font-bold text-moss">Open →</span>
         </Link>
-      </div>
+      </nav>
 
-      {/* Underline Filter Tabs */}
-      <div className="flex flex-wrap gap-1 border-b border-border/75">
-        {(
-          [
-            ['all', 'All', listings.length],
-            ['LISTED', 'Awaiting Approval', listings.filter((l) => l.status === 'LISTED').length],
-            ['ACCEPTED', 'Accepted (Pickup)', listings.filter((l) => l.status === 'ACCEPTED').length],
-            ['COLLECTED', 'Collected', listings.filter((l) => l.status === 'COLLECTED').length],
-            ['IN_STOCK', 'In Stock', listings.filter((l) => l.status === 'IN_STOCK').length],
-            ['SOLD', 'Sold', listings.filter((l) => l.status === 'SOLD').length],
-            ['REJECTED', 'Rejected', listings.filter((l) => l.status === 'REJECTED').length],
-          ] as const
-        ).map(([val, lbl, count]) => (
-          <button
-            key={val}
-            type="button"
-            onClick={() => setStatusFilter(val)}
-            className={`inline-flex min-h-[42px] items-center gap-1.5 border-b-2 px-3.5 text-xs font-semibold transition-colors ${
-              statusFilter === val
-                ? 'border-moss text-moss-dark'
-                : 'border-transparent text-ink-muted hover:text-ink'
-            }`}
-          >
-            <span>{lbl}</span>
-            <span className={`rounded-[6px] px-1.5 py-0.5 text-[11px] tabular-nums ${statusFilter === val ? 'bg-moss-tint text-moss-dark' : 'bg-bg text-ink-muted'}`}>
-              {count}
-            </span>
-          </button>
-        ))}
-      </div>
+      {/* Asymmetric FPO Intake Workbench (8/4 Split) */}
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className="space-y-4 lg:col-span-8">
+          {/* Underline Filter Tabs */}
+          <Tabs
+            variant="underline"
+            activeId={statusFilter}
+            onChange={setStatusFilter}
+            ariaLabel="Filter farmer listings by status"
+            items={[
+              { id: 'all', label: 'All', badge: listings.length },
+              { id: 'LISTED', label: 'Pending', badge: listings.filter((l) => l.status === 'LISTED').length },
+              { id: 'ACCEPTED', label: 'Pickup', badge: listings.filter((l) => l.status === 'ACCEPTED').length },
+              { id: 'COLLECTED', label: 'Collected', badge: listings.filter((l) => l.status === 'COLLECTED').length },
+              { id: 'IN_STOCK', label: 'In Stock', badge: listings.filter((l) => l.status === 'IN_STOCK').length },
+              { id: 'SOLD', label: 'Sold', badge: listings.filter((l) => l.status === 'SOLD').length },
+              { id: 'REJECTED', label: 'Rejected', badge: listings.filter((l) => l.status === 'REJECTED').length },
+            ]}
+          />
 
-      {initialLoading && listings.length === 0 ? (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <SkeletonCard rows={4} />
-          <SkeletonCard rows={4} />
-        </div>
-      ) : listings.filter((l) => statusFilter === 'all' || l.status === statusFilter).length === 0 ? (
-        <EmptyState
-          title="No matching farmer listings"
-          description="When farmers submit produce or choose Sell to Aggregator, their listings appear here."
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          {listings
-            .filter((l) => statusFilter === 'all' || l.status === statusFilter)
-            .map((rec) => (
-            <Card key={rec.listing_id}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="flex items-start gap-3">
-                  <CropVisual crop={rec.crop} size="sm" />
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h2 className="font-heading text-base font-bold capitalize text-ink">
-                        {rec.crop} · {rec.quantity_q} q
-                      </h2>
-                      <StatusPill
-                        status={
-                          rec.status === 'REJECTED'
-                            ? 'RED'
-                            : rec.status === 'LISTED'
-                              ? 'AMBER'
-                              : 'GREEN'
-                        }
-                        label={friendlyStatus(rec.status)}
-                      />
-                    </div>
-                    <p className="mt-1 text-xs text-ink-muted">
-                      Farmer: <strong className="text-ink">{rec.farmer_name || rec.farmer_id}</strong> ·{' '}
-                      {rec.village || 'Nashik'} · {rec.lot_id}
-                    </p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="text-[11px] font-medium text-ink-muted">Expected</div>
-                  <div className="tabular-nums text-lg font-extrabold text-moss-dark">
-                    ₹{rec.expected_price_inr_q}/q
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-                {rec.farmer_phone && (
-                  <a
-                    href={`tel:${rec.farmer_phone.replace(/[^+\d]/g, '')}`}
-                    className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-bg px-3.5 text-xs font-semibold text-ink hover:border-moss"
+          {initialLoading && listings.length === 0 ? (
+            <div className="space-y-3">
+              <SkeletonCard rows={4} />
+              <SkeletonCard rows={4} />
+            </div>
+          ) : listings.filter((l) => statusFilter === 'all' || l.status === statusFilter).length === 0 ? (
+            <EmptyState
+              title="No matching farmer listings"
+              description="When farmers submit produce or choose Sell to Aggregator, their listings appear here."
+            />
+          ) : (
+            <div className="space-y-3">
+              {listings
+                .filter((l) => statusFilter === 'all' || l.status === statusFilter)
+                .map((rec) => (
+                  <article
+                    key={rec.listing_id}
+                    className="sz-spotlight-lift overflow-hidden rounded-[18px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75"
                   >
-                    Call farmer
-                  </a>
-                )}
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <CropVisual crop={rec.crop} size="md" />
+                        <div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h2 className="font-heading text-lg font-extrabold capitalize text-ink">
+                              {rec.crop} · <span className="font-mono">{rec.quantity_q} q</span>
+                            </h2>
+                            <StatusPill
+                              status={
+                                rec.status === 'REJECTED'
+                                  ? 'RED'
+                                  : rec.status === 'LISTED'
+                                    ? 'AMBER'
+                                    : 'GREEN'
+                              }
+                              label={friendlyStatus(rec.status)}
+                            />
+                          </div>
+                          <p className="mt-1 text-xs text-ink-muted">
+                            Farmer: <strong className="text-ink">{rec.farmer_name || rec.farmer_id}</strong> ·{' '}
+                            {rec.village || 'Nashik'} · <span className="font-mono">{rec.lot_id}</span>
+                          </p>
+                        </div>
+                      </div>
 
-                {rec.status === 'LISTED' && (
-                  <>
-                    <Button
-                      variant="primary"
-                      disabled={busyId === rec.listing_id}
-                      onClick={() => void handleAccept(rec.listing_id)}
-                    >
-                      Accept
-                    </Button>
-                    <Button
-                      variant="warn"
-                      disabled={busyId === rec.listing_id}
-                      onClick={() => void handleReject(rec.listing_id)}
-                    >
-                      Reject
-                    </Button>
-                  </>
-                )}
+                      <div className="flex items-center gap-4">
+                        <div className="rounded-[12px] bg-wash px-4 py-2 text-right">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">Expected Benchmark</div>
+                          <div className="font-mono text-lg font-bold tabular-nums text-moss">
+                            ₹{rec.expected_price_inr_q}/q
+                          </div>
+                        </div>
+                      </div>
+                    </div>
 
-                {rec.status === 'ACCEPTED' && (
-                  <div className="flex flex-1 flex-wrap items-center gap-2">
-                    <input
-                      type="number"
-                      step="0.5"
-                      min="0.5"
-                      aria-label="Collected quantity (q)"
-                      value={collectQtys[rec.listing_id] ?? String(rec.quantity_q)}
-                      onChange={(e) =>
-                        setCollectQtys((p) => ({ ...p, [rec.listing_id]: e.target.value }))
-                      }
-                      className="min-h-[40px] w-24 rounded-[10px] border border-border bg-bg px-3 text-sm font-semibold text-ink"
-                    />
-                    <Button
-                      variant="primary"
-                      disabled={busyId === rec.listing_id}
-                      onClick={() => void handleCollect(rec)}
-                    >
-                      Confirm collected
-                    </Button>
-                  </div>
-                )}
-              </div>
-            </Card>
-          ))}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+                      {rec.farmer_phone ? (
+                        <a
+                          href={`tel:${rec.farmer_phone.replace(/[^+\d]/g, '')}`}
+                          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-bg px-3.5 text-xs font-semibold text-ink hover:border-moss"
+                        >
+                          Call farmer ({rec.farmer_phone})
+                        </a>
+                      ) : (
+                        <span className="text-xs text-ink-muted">Direct FPO listing channel</span>
+                      )}
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {rec.status === 'LISTED' && (
+                          <>
+                            <Button
+                              variant="primary"
+                              loading={busyId === rec.listing_id}
+                              disabled={busyId === rec.listing_id}
+                              onClick={() => void handleAccept(rec.listing_id)}
+                            >
+                              Accept &amp; Schedule Pickup
+                            </Button>
+                            <Button
+                              variant="warn"
+                              disabled={busyId === rec.listing_id}
+                              onClick={() => setRejectTarget(rec)}
+                            >
+                              Reject
+                            </Button>
+                          </>
+                        )}
+
+                        {rec.status === 'ACCEPTED' && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Input
+                              type="number"
+                              step="0.5"
+                              min="0.5"
+                              aria-label="Collected quantity (q)"
+                              value={collectQtys[rec.listing_id] ?? String(rec.quantity_q)}
+                              onChange={(e) =>
+                                setCollectQtys((p) => ({ ...p, [rec.listing_id]: e.target.value }))
+                              }
+                              wrapperClassName="w-28"
+                            />
+                            <Button
+                              variant="primary"
+                              loading={busyId === rec.listing_id}
+                              disabled={busyId === rec.listing_id}
+                              onClick={() => void handleCollect(rec)}
+                            >
+                              Confirm collected
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+            </div>
+          )}
         </div>
+
+        {/* Sticky Right FPO Intake Mix & Benchmark Rail */}
+        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+          <div className="rounded-[18px] bg-wash p-5 ring-1 ring-inset ring-moss/15">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
+              {activeAggObj ? activeAggObj.name : activeAggId}
+            </div>
+            <div className="mt-1 font-heading text-base font-bold text-ink">
+              Intake Volume by Crop
+            </div>
+            <p className="mt-0.5 text-xs text-ink-muted">
+              Accept farmer batches and inspect live collected weights per crop.
+            </p>
+            <div className="mt-4 space-y-2.5">
+              {(['tomato', 'onion', 'potato'] as const).map((c) => {
+                const sumQ = listings
+                  .filter((l) => l.crop === c && l.status !== 'REJECTED')
+                  .reduce((s, l) => s + Number(l.quantity_q || 0), 0);
+                return (
+                  <div key={c} className="flex items-center justify-between rounded-[12px] bg-surface px-3.5 py-2.5 text-sm shadow-xs">
+                    <span className="font-semibold capitalize text-ink">{c}</span>
+                    <span className="font-mono font-bold tabular-nums text-moss">
+                      {sumQ.toFixed(1)} q
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      {rejectTarget && (
+        <ConfirmationDialog
+          open={Boolean(rejectTarget)}
+          onClose={() => {
+            if (!busyId) setRejectTarget(null);
+          }}
+          onConfirm={() => void handleReject(rejectTarget.listing_id)}
+          title="Decline Farmer Listing"
+          message={`Decline ${rejectTarget.quantity_q}q ${rejectTarget.crop} from ${rejectTarget.farmer_name || rejectTarget.farmer_id}?`}
+          confirmLabel="Decline Listing"
+          cancelLabel="Keep Open"
+          variant="warn"
+          loading={busyId === rejectTarget.listing_id}
+          error={error}
+        />
       )}
     </div>
   );

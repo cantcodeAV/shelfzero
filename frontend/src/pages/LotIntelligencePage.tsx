@@ -10,7 +10,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Button, Card, CropVisual, EmptyState, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { Breadcrumbs, Button, Card, CropVisual, EmptyState, PageHeader, SkeletonCard, StatusPill, ToastBanner } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { LotIntelligenceProfile } from '../types/shelfzero';
@@ -27,11 +27,11 @@ export const LotIntelligencePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Inspection form
+  // Inspection form — conservative unverified defaults until physical check completed
   const [inspGrade, setInspGrade] = useState<'A' | 'B' | 'C'>('A');
-  const [inspEdible, setInspEdible] = useState(true);
-  const [inspProcessing, setInspProcessing] = useState(true);
-  const [inspFeed, setInspFeed] = useState(true);
+  const [inspEdible, setInspEdible] = useState(false);
+  const [inspProcessing, setInspProcessing] = useState(false);
+  const [inspFeed, setInspFeed] = useState(false);
   const [inspDefects, setInspDefects] = useState('');
   const [inspNotes, setInspNotes] = useState('');
   const [submittingInsp, setSubmittingInsp] = useState(false);
@@ -102,20 +102,20 @@ export const LotIntelligencePage: React.FC = () => {
     }
   };
 
-  const chartData =
-    profile && profile.environment.telemetry_history.length > 0
-      ? profile.environment.telemetry_history.map((pt, idx) => ({
-          step: `T-${profile.environment.telemetry_history.length - idx}`,
-          temp: pt.temp_c,
-          rh: pt.rh_pct,
-          rsl: pt.rsl_hours,
-        }))
-      : profile
-        ? [{ step: 'Now', temp: profile.environment.temp_c, rh: profile.environment.rh_pct, rsl: profile.freshness.rsl_hours_estimated }]
-        : [];
+  const telemetryHistory = profile?.environment.telemetry_history ?? [];
+  const hasHistoricalSeries = telemetryHistory.length >= 2;
+  const chartData = hasHistoricalSeries
+    ? telemetryHistory.map((pt, idx) => ({
+        step: `T-${telemetryHistory.length - idx}`,
+        temp: pt.temp_c,
+        rh: pt.rh_pct,
+        rsl: pt.rsl_hours,
+      }))
+    : [];
 
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
+      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Lot Intelligence' }]} />
       <PageHeader
         eyebrow="Biological Freshness & Priority"
         title="Lot Intelligence"
@@ -152,9 +152,7 @@ export const LotIntelligencePage: React.FC = () => {
         </div>
       )}
       {notice && (
-        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
-          {notice}
-        </div>
+        <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
       {loading ? (
@@ -210,16 +208,17 @@ export const LotIntelligencePage: React.FC = () => {
               <summary className="cursor-pointer font-semibold text-moss hover:text-moss-dark">
                 Technical Inventory Ledger &amp; Modeled Q10 Assumptions
               </summary>
-              <div className="mt-3 grid grid-cols-2 divide-y divide-border/60 rounded-[10px] border border-border/70 bg-surface sm:grid-cols-4 lg:grid-cols-8 lg:divide-x lg:divide-y-0">
+              <div className="mt-3 grid grid-cols-2 divide-y divide-border/60 rounded-[10px] border border-border/70 bg-surface sm:grid-cols-3 lg:grid-cols-9 lg:divide-x lg:divide-y-0">
                 {[
                   ['Harvested', profile.inventory.harvested_qty_q, 'text-ink'],
                   ['Available', profile.inventory.available_qty_q, 'text-moss'],
                   ['Reserved', profile.inventory.reserved_qty_q, 'text-ochre'],
                   ['Allocated', profile.inventory.allocated_qty_q, 'text-soil'],
                   ['Dispatched', profile.inventory.dispatched_qty_q, 'text-soil'],
-                  ['Sold', profile.inventory.sold_qty_q, 'text-moss'],
+                  ['Comm. Sold', profile.inventory.sold_qty_q, 'text-moss'],
+                  ['Rescued', profile.inventory.rescued_qty_q ?? 0, 'text-moss'],
                   ['Spoilage', profile.inventory.spoilage_loss_q, 'text-brick'],
-                  ['Returned', profile.inventory.returned_qty_q, 'text-ink-muted'],
+                  ['Returned Flow', profile.inventory.returned_qty_q, 'text-ink-muted'],
                 ].map(([lbl, val, cls]) => (
                   <div key={String(lbl)} className="p-2.5">
                     <div className="text-[11px] text-ink-muted">{lbl}</div>
@@ -281,43 +280,76 @@ export const LotIntelligencePage: React.FC = () => {
             </Card>
 
             <Card className="lg:col-span-6">
-              <h3 className="mb-3 border-b border-border pb-2 font-heading text-lg font-semibold text-soil">
-                Environmental Conditions ({profile.environment.temp_c.toFixed(1)}°C · {profile.environment.rh_pct.toFixed(0)}% RH)
-              </h3>
-              <div className="h-56 w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <LineChart data={chartData}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
-                    <XAxis dataKey="step" stroke="rgb(var(--sz-ink-muted))" tick={{ fontSize: 11 }} />
-                    <YAxis
-                      yAxisId="temp"
-                      stroke="rgb(var(--sz-brick))"
-                      tick={{ fontSize: 11 }}
-                      tickFormatter={(v: number) => `${v}°C`}
-                    />
-                    <YAxis
-                      yAxisId="rsl"
-                      orientation="right"
-                      stroke="rgb(var(--sz-moss))"
-                      tick={{ fontSize: 11 }}
-                      tickFormatter={(v: number) => `${v}h`}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'rgb(var(--sz-surface))',
-                        borderColor: 'rgb(var(--sz-border))',
-                        color: 'rgb(var(--sz-ink))',
-                        fontSize: '12px',
-                      }}
-                    />
-                    <Legend wrapperStyle={{ fontSize: '12px', color: 'rgb(var(--sz-ink))' }} />
-                    <Line yAxisId="temp" type="monotone" dataKey="temp" stroke="rgb(var(--sz-brick))" name="Temp (°C)" strokeWidth={2} />
-                    <Line yAxisId="rsl" type="monotone" dataKey="rsl" stroke="rgb(var(--sz-moss))" name="Est. RSL (h)" strokeWidth={2} />
-                  </LineChart>
-                </ResponsiveContainer>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+                <h3 className="font-heading text-lg font-semibold text-soil">
+                  Environmental Conditions ({profile.environment.temp_c.toFixed(1)}°C · {profile.environment.rh_pct.toFixed(0)}% RH)
+                </h3>
+                <StatusPill
+                  status={profile.environment.condition_origin === 'PHYSICAL_SENSOR' ? 'GREEN' : 'AMBER'}
+                  label={(profile.environment.condition_origin ?? profile.epistemic_labels.telemetry).replace(/_/g, ' ')}
+                />
               </div>
+
+              <div className="mb-3 grid grid-cols-3 gap-2 rounded-[10px] border border-border/75 bg-bg p-3 text-xs">
+                <div>
+                  <div className="text-ink-muted">Current Temp / RH</div>
+                  <div className="font-bold text-ink tabular-nums">
+                    {profile.environment.temp_c.toFixed(1)}°C · {profile.environment.rh_pct.toFixed(0)}%
+                  </div>
+                </div>
+                <div>
+                  <div className="text-ink-muted">Ethylene / Door</div>
+                  <div className="font-bold text-ink tabular-nums">
+                    {profile.environment.ethylene_exposure_ppm} ppm · {profile.environment.door_open_sec}s
+                  </div>
+                </div>
+                <div>
+                  <div className="text-ink-muted">History Points</div>
+                  <div className="font-bold text-ink tabular-nums">{telemetryHistory.length}</div>
+                </div>
+              </div>
+
+              {hasHistoricalSeries ? (
+                <div className="h-56 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <LineChart data={chartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="rgb(var(--sz-border))" />
+                      <XAxis dataKey="step" stroke="rgb(var(--sz-ink-muted))" tick={{ fontSize: 11 }} />
+                      <YAxis
+                        yAxisId="temp"
+                        stroke="rgb(var(--sz-brick))"
+                        tick={{ fontSize: 11 }}
+                        tickFormatter={(v: number) => `${v}°C`}
+                      />
+                      <YAxis
+                        yAxisId="rsl"
+                        orientation="right"
+                        stroke="rgb(var(--sz-moss))"
+                        tick={{ fontSize: 11 }}
+                        tickFormatter={(v: number) => `${v}h`}
+                      />
+                      <Tooltip
+                        contentStyle={{
+                          backgroundColor: 'rgb(var(--sz-surface))',
+                          borderColor: 'rgb(var(--sz-border))',
+                          color: 'rgb(var(--sz-ink))',
+                          fontSize: '12px',
+                        }}
+                      />
+                      <Legend wrapperStyle={{ fontSize: '12px', color: 'rgb(var(--sz-ink))' }} />
+                      <Line yAxisId="temp" type="monotone" dataKey="temp" stroke="rgb(var(--sz-brick))" name="Temp (°C)" strokeWidth={2} />
+                      <Line yAxisId="rsl" type="monotone" dataKey="rh" stroke="rgb(var(--sz-ochre))" name="RH (%)" strokeWidth={1.5} dot={false} />
+                      <Line yAxisId="rsl" type="monotone" dataKey="rsl" stroke="rgb(var(--sz-moss))" name="Modeled RSL (h)" strokeWidth={2} />
+                    </LineChart>
+                  </ResponsiveContainer>
+                </div>
+              ) : (
+                <div className="rounded-[12px] border border-border bg-bg/60 p-4 text-xs text-ink-muted">
+                  <strong>Historical environmental telemetry unavailable:</strong> Only current snapshot conditions exist for this lot ({telemetryHistory.length} logged history point{telemetryHistory.length === 1 ? '' : 's'}). ShelfZero does not fabricate intermediate time-series points.
+                </div>
+              )}
               <div className="mt-2 text-xs text-ink-muted">
-                Ethylene: {profile.environment.ethylene_exposure_ppm} ppm · Door Open: {profile.environment.door_open_sec}s · Excursion Flag: {String(profile.environment.sensor_excursion)}
+                Source: {profile.epistemic_labels.telemetry} · Excursion Flag: {String(profile.environment.sensor_excursion)}
               </div>
             </Card>
           </div>
@@ -334,7 +366,11 @@ export const LotIntelligencePage: React.FC = () => {
                     <span className="text-xs font-semibold text-soil">Verified Grade</span>
                     <select
                       value={inspGrade}
-                      onChange={(e) => setInspGrade(e.target.value as 'A' | 'B' | 'C')}
+                      onChange={(e) => {
+                        const g = e.target.value as 'A' | 'B' | 'C';
+                        setInspGrade(g);
+                        if (g === 'C') setInspEdible(false);
+                      }}
                       className="mt-1 h-10 w-full rounded-[12px] border border-border bg-bg px-3"
                     >
                       <option value="A">Grade A</option>

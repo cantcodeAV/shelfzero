@@ -84,7 +84,59 @@ Accessible directly at `/` when not signed in (with `/login` preserved cleanly a
   - **Transporter:** Route-first cards (`Nashik -> Pune APMC`) showing corridor load bar, cargo mix tags, driver contact, and on-demand `+ Schedule New Trip` modal.
 
 ### 4) Dark Operator Command Center (`/command`)
-- Obsidian-emerald **Control Tower (`#080E0A`)** framed cleanly around a **75% viewport-height interactive `AgriRadarMap`**:
-  - Floating translucent top-edge HUD bar (`backdrop-blur-md`) displaying live active lots, cooling utilization, fleet active, open incidents.
+- Obsidian-emerald **Control Tower (`#09100C`)** framed cleanly around a **75% viewport-height interactive `AgriRadarMap`**:
+  - Floating translucent top-edge HUD bar displaying live active lots, freshness alerts, weather warnings, open incidents, cooling utilization, and active trips.
   - Sleek collapsible right Inspector Drawer (`Batches | Queue | Incidents | Activity`) with crisp glow accents for urgent red alerts (`#F87171`).
   - Zero square boxed clutter; honest `MODELED Q10` / `LIVE_REAL` provenance badges unobtrusively docked.
+
+---
+
+## 6. Stage 3B Token Specification (`tailwind.config.js` & `frontend/src/index.css`)
+
+### Monotonic Radius Scale (Fixed Inverted Scale)
+| Tailwind Class | Value | Usage |
+|---|---|---|
+| `rounded-xs` | `4px` | Micro tags / compact inline pills |
+| `rounded-sm` | `8px` | Buttons, inputs, selects, tabs, inline alerts, tooltips |
+| `rounded` / `rounded-md` | `12px` | Searchable dropdowns, action cards, crop media frames |
+| `rounded-lg` | `16px` | Primary content cards, data tables, error/empty state panels |
+| `rounded-xl` | `20px` | Dialogs and showcase feature panels |
+| `rounded-2xl` | `24px` | Marketing/hero frames |
+| `rounded-full` | `9999px` | Circular dots, icon badges, segmented pill chips |
+
+### Semantic Color & State Tokens (Light & Dark Themes)
+- **Theme Synchronization:** `ShelfZeroShell` synchronizes `document.documentElement.setAttribute('data-theme', 'dark' | 'light')` so `Modal`, `Drawer`, and `ConfirmationDialog` portals in `document.body` always inherit active Operator dark or Farmer/Business light tokens.
+- **Core Palette Variables (`rgb(var(--sz-*) / <alpha-value>)`):**
+  - Canvas & Surfaces: `bg` (`#FAFAF7` / `#09100C`), `surface` (`#FFFFFF` / `#0F1A14`), `elevated` (`#FFFFFF` / `#15241B`), `wash` (`--sz-soil-tint`), `backdrop` (`--sz-backdrop`).
+  - Typography & Borders: `ink` (`#111C14` / `#EEF6F0`), `ink-muted` (`#475B4D` / `#9CB5A4`), `border`, `border-strong`, `disabled`, `disabled-ink`, `focus`.
+  - Brand & Semantic States:
+    - Primary Brand / Success: `moss` (`#155734` light / `#34D399` dark), `moss-dark`, `moss-tint`, `on-moss` (`#FFFFFF` light / `#09100C` dark)
+    - Warning: `ochre` (`#B45309` light for >= 4.5:1 AA contrast / `#FBBF24` dark), `ochre-tint`
+    - Danger / Critical: `brick` (`#B91C1C` light / `#F87171` dark), `brick-tint`
+    - Informational: `info` (`#0E7490` light / `#38BDF8` dark), `info-tint`
+
+### Typography Roles & Layout Utilities (`@layer components`)
+- `.sz-type-display`, `.sz-type-h1`, `.sz-type-h2`, `.sz-type-body`, `.sz-type-secondary`, `.sz-type-label`, `.sz-type-kpi`
+- `.sz-page` (`max-w-content`, consistent `px-4 py-4 sm:px-6 sm:py-6` page rhythm)
+- Reduced motion guard: `@media (prefers-reduced-motion: reduce)` collapses transitions and keyframe durations to `0.01ms`.
+
+---
+
+## 7. Standardized UI Primitive Inventory (`frontend/src/components/ui/`)
+
+| Component | Accessibility & Localization Behavior | Key Variants / Props |
+|---|---|---|
+| `Button` | `type="button"` default, `aria-busy`, focus-visible ring, min `40–48px` touch targets, Devanagari-safe flex text wrap | `variant`: `primary \| secondary \| ghost \| warn \| danger \| info`; `size`: `sm \| md \| lg`; `loading`, `fullWidth` |
+| `Input` & `Textarea` | Auto-linked `useId()` labels, `aria-invalid`, `aria-describedby`, `role="alert"` error text, min `44px` height | `label`, `hint`, `error`, `required`, `leftAdornment`, `rightAdornment` |
+| `Select` | Accessible native `<select>` with `useId()` label, error/hint linking, `44px` touch height | `options`, `label`, `hint`, `error`, `required` |
+| `SearchableSelect` | `role="combobox"` + `role="listbox"`, ArrowUp/Down/Home/End/Enter/Escape keyboard nav, customizable search/empty text | `options`, `value`, `onChange`, `clearable`, `searchPlaceholder`, `noResultsText`, `clearLabel` |
+| `DataTable` | Semantic `<table>` + `<th scope="col">`, `aria-sort` keyboard buttons, horizontal overflow wrapper, loading/empty delegation | `columns`, `rows`, `rowKey`, `loading`, `loadingLabel`, `emptyTitle`, `emptyDescription` |
+| `Modal` & `Drawer` | Portal focus trap (`Tab` / `Shift+Tab`), body scroll lock (nested safe), Escape close, focus restoration, `bg-backdrop/60` scrim | `open`, `onClose`, `title`, `maxWidthClass`, `closeDisabled` |
+| `Tabs` | WAI-ARIA `role="tablist"` / `role="tab"` / `aria-selected`, Left/Right/Home/End keyboard nav, wrapping/scroll safe for Marathi & Hindi | `items` (with `badge`, `disabled`), `variant`: `underline \| segmented` |
+| `StatusBadge` & `StatusPill` | Semantic status pill wrapping long text cleanly without breaking layout | `tone`: `success \| warning \| danger \| info \| neutral`; legacy `StatusPill` preserved |
+| `EmptyState` | Clean centered card/panel with optional icon, heading, description, action CTA | `title`, `description`, `icon`, `action` |
+| `ErrorState` | `role="alert"` banner or card with optional retry action and localized retry label | `variant`: `inline \| card`; `title`, `message`, `onRetry`, `retryLabel` |
+| `SkeletonLine` & `SkeletonCard` | `role="status"` + customizable `ariaLabel` (no locked English strings) | `rows`, `ariaLabel`, `className` |
+| `Tooltip` | Triggerable by hover AND keyboard `:focus`, Escape dismiss, `role="tooltip"` | `content`, `placement`: `top \| bottom` |
+| `ConfirmationDialog` | Built on focus-trapped `Modal`, disables backdrop close while pending, displays inline error if API fails | `variant`: `primary \| warn \| danger`; `confirmLabel`, `cancelLabel`, `loading`, `error` |
+| `Card`, `ActionCard`, `Field`, `PageHeader`, `CropVisual`, `ProvenanceBadge` | Zero-nested-card surface tokens (`default \| elevated \| muted \| accent`), media fallback, provenance badges | Full backward compatibility maintained |

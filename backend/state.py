@@ -161,6 +161,7 @@ class ShelfZeroStateManager:
         self._load_persisted_traceability()
         self._load_persisted_farmer_batches()
         self._load_persisted_farmer_actions()
+        self._refresh_chamber_diagnostics()
         self._persistence_ready = True
 
     def _on_ledger_append(self, seq: int, block: Any) -> None:
@@ -329,39 +330,20 @@ class ShelfZeroStateManager:
                     ts=self.sim_time_iso,
                 )
 
-        # Populate initial recommended_action on every lot + chamber compatibility warnings
+        # Populate initial recommended_action on every lot using remaining available open quantity
         forecast = self.get_availability_forecast()
         for lot in self.lots.values():
             hold_d = 3 if lot.rsl_hours >= 90.0 else 2
-            report = evaluate_lot_decisions(
-                lot=lot,
-                hubs=self.hubs,
-                markets=self.markets,
-                buyers=self.secondary_buyers,
+            self._ensure_and_evaluate_lot(
+                lot,
                 forecast=forecast,
-                crops_cfg=self.crops_cfg,
-                tiers_cfg=self.tiers_cfg,
                 hold_days=hold_d,
+                force_reset_demo=prev_ready,
             )
-            lot.recommended_action = report.recommended_action
-            try:
-                inv.ensure_inventory_lot(
-                    lot_id=lot.lot_id,
-                    farmer_id=lot.farmer_id,
-                    crop=lot.crop,
-                    grade=lot.grade,
-                    quantity_q=lot.quantity_q,
-                    location=lot.location.node_id,
-                    status=lot.status,
-                    parent_lot_id=lot.parent_lot_id,
-                    root_lot_id=lot.root_lot_id,
-                    force_reset_demo=prev_ready,
-                )
-            except Exception:
-                pass
 
         self._refresh_chamber_diagnostics()
         if self.demo_mode and prev_ready:
+            self._load_persisted_traceability()
             self._load_persisted_farmer_actions()
         self._persistence_ready = prev_ready
         return self.get_state_snapshot()
@@ -369,15 +351,58 @@ class ShelfZeroStateManager:
     def _refresh_chamber_diagnostics(self) -> None:
         for hub in self.hubs:
             for ch in hub.chambers:
-                ch.occupied_q = round(
-                    sum(self.lots[lid].quantity_q for lid in ch.lot_ids if lid in self.lots),
-                    2,
-                )
+                active_qty_map: Dict[str, float] = {}
                 try:
-                    ch.reserved_q = round(inv.get_chamber_reserved_qty(ch.chamber_id), 2)
+                    active_qty_map = inv.get_chamber_active_lot_quantities(ch.chamber_id)
                 except Exception:
+                    active_qty_map = {}
+
+                # Reconcile chamber lot_ids with authoritative active reservations & persisted lot state
+                for lid in list(ch.lot_ids):
+                    st_lot = self.lots.get(lid)
+                    if lid not in active_qty_map and st_lot is not None and st_lot.chamber_id != ch.chamber_id:
+                        ch.lot_ids.remove(lid)
+                for lid in active_qty_map:
+                    if lid not in ch.lot_ids:
+                        ch.lot_ids.append(lid)
+                    st_lot = self.lots.get(lid)
+                    if st_lot is not None and not st_lot.chamber_id:
+                        st_lot.chamber_id = ch.chamber_id
+
+                # Overlay latest persisted IoT telemetry reading so chamber diagnostics survive restart
+                try:
+                    latest_iot = wf_store.get_latest_iot_for_chamber(ch.chamber_id)
+                    if latest_iot:
+                        if latest_iot.get("temp_c") is not None:
+                            ch.temp_c = float(latest_iot["temp_c"])
+                        if latest_iot.get("rh_pct") is not None:
+                            ch.rh_pct = float(latest_iot["rh_pct"])
+                        if latest_iot.get("door_open_sec") is not None:
+                            ch.door_open_sec = int(latest_iot["door_open_sec"])
+                except Exception:
+                    pass
+
+                occ = 0.0
+                seen_lids: set[str] = set()
+                for lid in ch.lot_ids:
+                    seen_lids.add(lid)
+                    if lid in active_qty_map:
+                        occ += active_qty_map[lid]
+                    elif lid in self.lots:
+                        occ += float(self.lots[lid].quantity_q)
+                for lid, aq in active_qty_map.items():
+                    if lid not in seen_lids:
+                        occ += float(aq)
+
+                try:
+                    cap_sum = inv.get_chamber_capacity_summary(ch.chamber_id, ch.capacity_q, occ)
+                    ch.occupied_q = cap_sum["occupied_q"]
+                    ch.reserved_q = cap_sum["reserved_q"]
+                    ch.available_q = cap_sum["available_q"]
+                except Exception:
+                    ch.occupied_q = round(occ, 2)
                     ch.reserved_q = 0.0
-                ch.available_q = round(max(0.0, ch.capacity_q - ch.occupied_q - ch.reserved_q), 2)
+                    ch.available_q = round(max(0.0, ch.capacity_q - ch.occupied_q), 2)
                 ch.compatibility_warnings = check_chamber_compatibility(
                     ch, self.lots, self.crops_cfg
                 )
@@ -399,19 +424,43 @@ class ShelfZeroStateManager:
             crop_filter=crop,
         )
 
-    def get_lot_decisions(
-        self, lot_id: str, hold_days: int = 3, lambda_risk: float = 0.35
+    def _ensure_and_evaluate_lot(
+        self,
+        lot: Lot,
+        forecast: Any = None,
+        hold_days: int = 3,
+        lambda_risk: float = 0.35,
+        force_reset_demo: bool = False,
     ) -> DecisionReport:
-        if lot_id not in self.lots:
-            raise KeyError(f"Lot '{lot_id}' not found")
-        lot = self.lots[lot_id]
-        forecast = self.get_availability_forecast()
+        """Ensure authoritative inventory record exists and evaluate next action for remaining open stock."""
+        try:
+            inv.ensure_inventory_lot(
+                lot_id=lot.lot_id,
+                farmer_id=lot.farmer_id,
+                crop=lot.crop,
+                grade=lot.grade,
+                quantity_q=lot.quantity_q,
+                location=lot.location.node_id,
+                status=lot.status,
+                parent_lot_id=lot.parent_lot_id,
+                root_lot_id=lot.root_lot_id,
+                force_reset_demo=force_reset_demo,
+            )
+        except Exception:
+            pass
+        inv_lot = inv.get_inventory_lot(lot.lot_id)
+        eff_lot = (
+            lot.model_copy(update={"quantity_q": float(inv_lot.available_qty_q)})
+            if inv_lot is not None
+            else lot
+        )
+        fc = forecast if forecast is not None else self.get_availability_forecast()
         report = evaluate_lot_decisions(
-            lot=lot,
+            lot=eff_lot,
             hubs=self.hubs,
             markets=self.markets,
             buyers=self.secondary_buyers,
-            forecast=forecast,
+            forecast=fc,
             crops_cfg=self.crops_cfg,
             tiers_cfg=self.tiers_cfg,
             hold_days=hold_days,
@@ -419,6 +468,17 @@ class ShelfZeroStateManager:
         )
         lot.recommended_action = report.recommended_action
         return report
+
+    def get_lot_decisions(
+        self, lot_id: str, hold_days: int = 3, lambda_risk: float = 0.35
+    ) -> DecisionReport:
+        if lot_id not in self.lots:
+            raise KeyError(f"Lot '{lot_id}' not found")
+        return self._ensure_and_evaluate_lot(
+            self.lots[lot_id],
+            hold_days=hold_days,
+            lambda_risk=lambda_risk,
+        )
 
     def _resolve_real_tier_conditions(self, storage_tier: str, node_id: str) -> tuple[float, float]:
         """Resolve real current ambient / wet-bulb / controlled temperature & RH for a lot."""
@@ -490,32 +550,12 @@ class ShelfZeroStateManager:
 
             mult = float(mkt.price_multiplier.get(lot.crop, 1.0))
             lot.baseline_net_inr = self._resolve_real_baseline_net(lot.crop, lot.quantity_q, mult)
-            report = evaluate_lot_decisions(
-                lot=lot,
-                hubs=self.hubs,
-                markets=self.markets,
-                buyers=self.secondary_buyers,
+            report = self._ensure_and_evaluate_lot(
+                lot,
                 forecast=forecast,
-                crops_cfg=self.crops_cfg,
-                tiers_cfg=self.tiers_cfg,
                 hold_days=3 if lot.rsl_hours >= 90.0 else 2,
+                force_reset_demo=False,
             )
-            lot.recommended_action = report.recommended_action
-            try:
-                inv.ensure_inventory_lot(
-                    lot_id=lot.lot_id,
-                    farmer_id=lot.farmer_id,
-                    crop=lot.crop,
-                    grade=lot.grade,
-                    quantity_q=lot.quantity_q,
-                    location=lot.location.node_id,
-                    status=lot.status,
-                    parent_lot_id=lot.parent_lot_id,
-                    root_lot_id=lot.root_lot_id,
-                    force_reset_demo=prev_ready,
-                )
-            except Exception:
-                pass
             lot.shelfzero_net_inr = max(lot.baseline_net_inr, report.recommended_action.net_value_median_inr)
 
     def _save_persisted_farmer_batches(self) -> None:
@@ -527,10 +567,10 @@ class ShelfZeroStateManager:
         except Exception:
             pass
 
-    def hydrate_farmer_lots(self, batches: List[Lot]) -> None:
+    def hydrate_farmer_lots(self, batches: List[Lot], *, overlay_existing: bool = False) -> None:
         added = False
         for lot in batches:
-            if lot.lot_id in self.lots:
+            if lot.lot_id in self.lots and not overlay_existing:
                 continue
             lot.is_real_batch = True
             self.lots[lot.lot_id] = lot
@@ -565,26 +605,39 @@ class ShelfZeroStateManager:
             added = True
         if added:
             self.sync_real_time_decay()
+            self._refresh_chamber_diagnostics()
 
     def _load_persisted_farmer_batches(self) -> None:
         try:
             batches = load_farmer_batches()
-            self.hydrate_farmer_lots(batches)
+            self.hydrate_farmer_lots(batches, overlay_existing=True)
         except Exception:
             pass
 
     def sync_real_time_decay(self) -> None:
-        """Update real-logged batches strictly from wall-clock elapsed time and live hub weather."""
+        """Update real-logged batches strictly from wall-clock elapsed time and chamber IoT or live hub weather."""
+        import workflow_store as ws
+
         now_dt = datetime.now(timezone.utc)
         now_iso = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
         self.sim_dt = now_dt
         for lid in list(self._persisted_lot_ids):
             lot = self.lots.get(lid)
-            if not lot or lot.status in ("RESCUED", "DELIVERED"):
+            if not lot or lot.status in ("RESCUED", "DELIVERED", "SOLD", "SETTLED", "PAID", "DISPOSED"):
                 continue
             crop_cfg = self.crops_cfg[lot.crop]
             base_rsl = float(crop_cfg["base_rsl_hours"])
-            t_c, rh = self._resolve_real_tier_conditions(lot.storage_tier, lot.location.node_id)
+            iot = ws.get_latest_iot_for_chamber(lot.chamber_id) if lot.chamber_id else None
+            if iot is not None:
+                t_c, rh = float(iot["temp_c"]), float(iot["rh_pct"])
+            elif lot.chamber_id:
+                ch = self._find_chamber(lot.chamber_id)
+                if ch is not None:
+                    t_c, rh = float(ch.temp_c), float(ch.rh_pct)
+                else:
+                    t_c, rh = self._resolve_real_tier_conditions(lot.storage_tier, lot.location.node_id)
+            else:
+                t_c, rh = self._resolve_real_tier_conditions(lot.storage_tier, lot.location.node_id)
             lot.temp_c = t_c
             lot.rh_pct = rh
             try:
@@ -615,7 +668,18 @@ class ShelfZeroStateManager:
         )
         mult = float(mkt.price_multiplier.get(req.crop, 1.0))
         baseline_net = self._resolve_real_baseline_net(req.crop, req.quantity_q, mult)
-        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        now_dt = datetime.now(timezone.utc)
+        now_iso = now_dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+        harvest_iso = now_iso
+        if getattr(req, "harvest_date", None):
+            try:
+                parsed_d = datetime.strptime(str(req.harvest_date).strip()[:10], "%Y-%m-%d").date()
+            except ValueError as exc:
+                raise ValueError("Invalid harvest_date format (expected YYYY-MM-DD).") from exc
+            if parsed_d > now_dt.date():
+                raise ValueError("Harvest date cannot be in the future.")
+            if parsed_d < now_dt.date():
+                harvest_iso = f"{parsed_d.strftime('%Y-%m-%d')}T06:00:00Z"
 
         lot = Lot(
             lot_id=lot_id,
@@ -623,7 +687,7 @@ class ShelfZeroStateManager:
             farmer_name=req.farmer_name,
             crop=req.crop,
             quantity_q=req.quantity_q,
-            harvest_ts=now_iso,
+            harvest_ts=harvest_iso,
             grade=req.grade,
             status="HARVESTED",
             location=Location(lat=req.lat, lng=req.lng, node_id=req.node_id),
@@ -948,6 +1012,7 @@ class ShelfZeroStateManager:
         enforce_compatibility: bool = False,
         actor_id: str = "system",
         actor_role: str = "storage",
+        qty_q: Optional[float] = None,
     ) -> StorageChamber:
         with inv._TX_LOCK:
             if lot_id not in self.lots:
@@ -958,6 +1023,7 @@ class ShelfZeroStateManager:
             parent_hub = next(h for h in self.hubs if any(c.chamber_id == chamber_id for c in h.chambers))
 
             lot = self.lots[lot_id]
+            eff_qty = float(qty_q) if qty_q is not None else float(lot.quantity_q)
             if enforce_compatibility:
                 setting = self.storage_crop_settings.get((parent_hub.hub_id, lot.crop))
                 if setting is not None and not setting.accepted:
@@ -968,9 +1034,9 @@ class ShelfZeroStateManager:
 
             reserved_q = inv.get_chamber_reserved_qty(chamber_id) if enforce_reservation else 0.0
             free_q = chamber.capacity_q - chamber.occupied_q - reserved_q
-            if lot_id not in chamber.lot_ids and free_q < lot.quantity_q - 1e-6:
+            if lot_id not in chamber.lot_ids and free_q < eff_qty - 1e-6:
                 raise ValueError(
-                    f"Insufficient capacity in {chamber_id}: {max(0.0, free_q):.1f}q free < {lot.quantity_q}q required"
+                    f"Insufficient capacity in {chamber_id}: {max(0.0, free_q):.1f}q free < {eff_qty}q required"
                 )
 
             if enforce_reservation and lot.chamber_id != chamber_id:
@@ -1086,6 +1152,11 @@ class ShelfZeroStateManager:
         storage_label = "No storage (Sell directly)"
         if req.storage_chamber_id:
             if lot.chamber_id != req.storage_chamber_id:
+                cand_ch = self._find_chamber(req.storage_chamber_id)
+                if cand_ch is not None:
+                    thermal_issue = self.check_crop_chamber_compatibility_issue(lot.crop, cand_ch, check_co_storage=False)
+                    if thermal_issue:
+                        raise ValueError(thermal_issue)
                 chamber = self.book_storage_slot(
                     lot_id,
                     req.storage_chamber_id,
@@ -1291,7 +1362,10 @@ class ShelfZeroStateManager:
             )
 
         # Choose the highest-risk (lowest effective RSL) affected lot as primary for rescue modal
+        from engines.lot_intelligence import assess_lot_safety_eligibility
+
         primary_lot = min(affected_lots, key=lambda l: (l.risk_status != "RED", l.effective_rsl_hours))
+        primary_safety = assess_lot_safety_eligibility(primary_lot)
         forecast = self.get_availability_forecast()
         options = compute_rescue_cascade_options(
             lot=primary_lot,
@@ -1299,6 +1373,9 @@ class ShelfZeroStateManager:
             buyers=self.secondary_buyers,
             crops_cfg=self.crops_cfg,
             forecast=forecast,
+            allow_human_food=bool(primary_safety["human_edible_eligible"]),
+            allow_processing=bool(primary_safety["processing_eligible"]),
+            allow_feed=bool(primary_safety["feed_eligible"]),
         )
 
         # Record alert & multilingual WhatsApp message
@@ -1348,64 +1425,87 @@ class ShelfZeroStateManager:
         return result
 
     def approve_rescue(self, lot_id: str, tier: int) -> RescueApproveResponse:
-        if lot_id not in self.lots:
-            raise KeyError(f"Lot '{lot_id}' not found")
-        lot = self.lots[lot_id]
-        if lot.status == "RESCUED" or lot.rescue_tier_applied is not None:
-            raise ValueError(f"Lot '{lot_id}' has already been rescued (Tier {lot.rescue_tier_applied}); duplicate rescue is blocked.")
-        if lot.is_real_batch:
-            prior_ops = [
-                op for op in wf_store.list_rescue_operations(lot_id=lot_id) if op.status in ("APPROVED", "IN_TRANSIT", "COMPLETED", "DISPOSED")
-            ]
-            if prior_ops:
-                raise ValueError(f"Lot '{lot_id}' already has an active/completed rescue operation ({prior_ops[0].rescue_id}).")
+        with inv._TX_LOCK:
+            if lot_id not in self.lots:
+                raise KeyError(f"Lot '{lot_id}' not found")
+            lot = self.lots[lot_id]
+            if lot.status == "RESCUED" or lot.rescue_tier_applied is not None:
+                raise ValueError(f"Lot '{lot_id}' has already been rescued (Tier {lot.rescue_tier_applied}); duplicate rescue is blocked.")
+            if lot.is_real_batch:
+                prior_ops = [
+                    op for op in wf_store.list_rescue_operations(lot_id=lot_id) if op.status in ("APPROVED", "DISPATCHED", "IN_TRANSIT", "COMPLETED", "DISPOSED")
+                ]
+                if prior_ops:
+                    raise ValueError(f"Lot '{lot_id}' already has an active/completed rescue operation ({prior_ops[0].rescue_id}).")
 
-        from engines.lot_intelligence import assess_lot_safety_eligibility
+            from engines.lot_intelligence import assess_lot_safety_eligibility
 
-        safety = assess_lot_safety_eligibility(lot)
-        if tier in (1, 2) and not safety["human_edible_eligible"]:
-            raise ValueError(
-                f"Food safety block: lot '{lot_id}' is not eligible for commercial fresh human consumption ({'; '.join(safety['reasons'])})."
-            )
-        if tier == 3 and not safety["processing_eligible"]:
-            raise ValueError(
-                f"Food safety block: lot '{lot_id}' is past safe processing thresholds."
-            )
+            safety = assess_lot_safety_eligibility(lot)
+            if tier in (1, 2) and not safety["human_edible_eligible"]:
+                raise ValueError(
+                    f"Food safety block: lot '{lot_id}' is not eligible for commercial fresh human consumption ({'; '.join(safety['reasons'])})."
+                )
+            if tier == 3 and not safety["processing_eligible"]:
+                raise ValueError(
+                    f"Food safety block: lot '{lot_id}' is past safe processing thresholds."
+                )
 
-        forecast = self.get_availability_forecast()
-
-        cached = self.crisis_options_by_lot.get(lot_id)
-        if cached and cached.primary_lot_id == lot_id:
-            options = cached.options
-        else:
+            forecast = self.get_availability_forecast()
             options = compute_rescue_cascade_options(
                 lot=lot,
                 markets=self.markets,
                 buyers=self.secondary_buyers,
                 crops_cfg=self.crops_cfg,
                 forecast=forecast,
+                allow_human_food=bool(safety["human_edible_eligible"]),
+                allow_processing=bool(safety["processing_eligible"]),
+                allow_feed=bool(safety["feed_eligible"]),
             )
 
-        chosen = next((o for o in options if o.tier == tier), None)
-        if chosen is None:
-            raise ValueError(f"Rescue tier {tier} not available for lot '{lot_id}'")
-        if not chosen.feasible:
-            raise ValueError(f"Rescue tier {tier} is infeasible for lot '{lot_id}': {chosen.reason}")
+            chosen = next((o for o in options if o.tier == tier), None)
+            if chosen is None:
+                raise ValueError(f"Rescue tier {tier} not available for lot '{lot_id}'")
+            if not chosen.feasible:
+                raise ValueError(f"Rescue tier {tier} is infeasible for lot '{lot_id}': {chosen.reason}")
 
-        target_buyer = next((b for b in self.secondary_buyers if b.buyer_id == chosen.target_id), None)
-        if target_buyer is not None:
-            if tier == 4 and target_buyer.category == "food_bank" and not safety["human_edible_eligible"]:
-                raise ValueError("Unsafe produce cannot be routed to human food bank redistribution; use non-food feed or disposal.")
-            if target_buyer.intake_capacity_q < lot.quantity_q - 1e-6:
-                raise ValueError(
-                    f"Insufficient buyer capacity on {target_buyer.name}: {target_buyer.intake_capacity_q:.1f}q < {lot.quantity_q:.1f}q."
-                )
-            target_buyer.intake_capacity_q = round(max(0.0, target_buyer.intake_capacity_q - lot.quantity_q), 2)
-            try:
-                wf_store.adjust_buyer_capacity(target_buyer.buyer_id, lot.quantity_q)
-            except Exception:
-                pass
-            if lot.is_real_batch:
+            target_buyer = next((b for b in self.secondary_buyers if b.buyer_id == chosen.target_id), None)
+            if target_buyer is not None:
+                if tier == 4 and target_buyer.category == "food_bank" and not safety["human_edible_eligible"]:
+                    raise ValueError("Unsafe produce cannot be routed to human food bank redistribution; use non-food feed or disposal.")
+                if tier == 4 and target_buyer.category == "animal_feed" and not safety["feed_eligible"]:
+                    raise ValueError("Contaminated or severely spoiled produce cannot be routed to animal feed; use Tier-5 bio-compost disposal.")
+                cap_after = wf_store.adjust_buyer_capacity(target_buyer.buyer_id, lot.quantity_q)
+                target_buyer.intake_capacity_q = cap_after.remaining_capacity_q
+
+            inv.ensure_inventory_lot(
+                lot_id=lot.lot_id,
+                farmer_id=lot.farmer_id,
+                crop=lot.crop,
+                grade=lot.grade,
+                quantity_q=lot.quantity_q,
+                location=lot.location.node_id,
+                status=lot.status,
+            )
+            inv_lot_now = inv.get_inventory_lot(lot.lot_id)
+            res_qty = float(inv_lot_now.available_qty_q) if inv_lot_now else float(lot.quantity_q)
+            if res_qty > 1e-6:
+                try:
+                    inv.reserve_inventory_resource(
+                        lot_id=lot.lot_id,
+                        resource_type="consignment",
+                        resource_id=f"RESCUE-T{tier}-{chosen.target_id}",
+                        quantity_q=res_qty,
+                        requester_id=chosen.target_id,
+                        requester_role="operator",
+                        status="CONFIRMED",
+                        external_ref_id=f"RSC-HOLD-{lot.lot_id}",
+                        reason=f"Rescue tier {tier} allocation ({chosen.target_name})",
+                    )
+                except Exception:
+                    if target_buyer is not None:
+                        wf_store.adjust_buyer_capacity(target_buyer.buyer_id, -lot.quantity_q)
+                    raise
+            if target_buyer is not None and lot.is_real_batch:
                 wf_store.create_rescue_operation(
                     lot_id=lot.lot_id,
                     tier=tier,
@@ -1617,6 +1717,9 @@ class ShelfZeroStateManager:
                     ),
                     ts=self.sim_time_iso,
                 )
+            from engines.lot_intelligence import assess_lot_safety_eligibility
+
+            primary_safety = assess_lot_safety_eligibility(primary_lot)
             forecast = self.get_availability_forecast()
             options = compute_rescue_cascade_options(
                 lot=primary_lot,
@@ -1624,6 +1727,9 @@ class ShelfZeroStateManager:
                 buyers=self.secondary_buyers,
                 crops_cfg=self.crops_cfg,
                 forecast=forecast,
+                allow_human_food=bool(primary_safety["human_edible_eligible"]),
+                allow_processing=bool(primary_safety["processing_eligible"]),
+                allow_feed=bool(primary_safety["feed_eligible"]),
             )
             self._alert_seq += 1
             self.alerts.insert(
@@ -1681,7 +1787,10 @@ class ShelfZeroStateManager:
     def get_rescue_plan(self, lot_id: str) -> List[RescueOption]:
         if lot_id not in self.lots:
             raise KeyError(f"Lot '{lot_id}' not found")
+        from engines.lot_intelligence import assess_lot_safety_eligibility
+
         lot = self.lots[lot_id]
+        safety = assess_lot_safety_eligibility(lot)
         forecast = self.get_availability_forecast()
         return compute_rescue_cascade_options(
             lot=lot,
@@ -1689,6 +1798,9 @@ class ShelfZeroStateManager:
             buyers=self.secondary_buyers,
             crops_cfg=self.crops_cfg,
             forecast=forecast,
+            allow_human_food=bool(safety["human_edible_eligible"]),
+            allow_processing=bool(safety["processing_eligible"]),
+            allow_feed=bool(safety["feed_eligible"]),
         )
 
     def audit_passport(self, lot_id: str, simulate_tamper: bool = False) -> PassportAuditResponse:
@@ -2485,12 +2597,14 @@ class ShelfZeroStateManager:
             raise KeyError(f"Hub '{hub_id}' not found")
         updated: List[StorageCropSetting] = []
         for s in settings:
+            existing = self.storage_crop_settings.get((hub_id, s.crop))
+            eff_unit = s.price_unit or (existing.price_unit if existing else ("week" if s.crop == "tomato" else "month"))
             rec = StorageCropSetting(
                 hub_id=hub_id,
                 crop=s.crop,
                 accepted=s.accepted,
                 price_inr_per_q=round(float(s.price_inr_per_q), 2),
-                price_unit="week" if s.crop == "tomato" else "month",
+                price_unit=eff_unit,
             )
             self.storage_crop_settings[(hub_id, s.crop)] = rec
             updated.append(rec)
@@ -2514,16 +2628,27 @@ class ShelfZeroStateManager:
         items = [
             b
             for b in self.farmer_bookings.values()
-            if b.type == "transport" and b.provider_id in trip_ids
+            if b.type == "transport" and (b.provider_id in trip_ids or b.provider_id == owner_id)
         ]
         return sorted(items, key=lambda x: x.created_ts, reverse=True)
 
-    def check_crop_chamber_compatibility_issue(self, crop: str, chamber: StorageChamber) -> Optional[str]:
-        """Verify biological safety of placing `crop` into `chamber` (temperature, ethylene, odor)."""
+    def check_crop_chamber_compatibility_issue(
+        self, crop: str, chamber: StorageChamber, check_co_storage: bool = True
+    ) -> Optional[str]:
+        """Verify biological safety of placing `crop` into `chamber` (temperature, RH, ethylene, odor, pending bookings)."""
         crop_cfg = self.crops_cfg.get(crop, {})
         if crop == "tomato" and chamber.temp_c < 10.0:
             return f"Chilling injury risk for stored Tomatoes ({chamber.temp_c}°C < 10°C)."
+        if crop == "potato" and chamber.temp_c < 4.0:
+            return f"Chilling injury risk for stored Potatoes ({chamber.temp_c}°C < 4°C induces cold sweetening)."
+        if crop == "onion" and chamber.rh_pct > 75.0:
+            return f"High humidity risk for stored Onions ({chamber.rh_pct}% RH > 75% causes neck rot & sprouting)."
+        if not check_co_storage:
+            return None
         crops_present = {self.lots[lid].crop for lid in chamber.lot_ids if lid in self.lots}
+        for bkg in wf_store.list_storage_bookings():
+            if bkg.chamber_id == chamber.chamber_id and bkg.status in ("REQUESTED", "APPROVED", "RECEIVED_IN_STORAGE", "RELEASE_REQUESTED"):
+                crops_present.add(bkg.crop)
         for existing_c in crops_present:
             if existing_c == crop:
                 continue
@@ -2536,29 +2661,65 @@ class ShelfZeroStateManager:
                 return "Odor contamination risk: Onion (strong odor) sharing airspace with other crops."
         return None
 
-    def get_storage_options(self, crop: str, quantity_q: float) -> List[StorageOptionView]:
+    @staticmethod
+    def compute_storage_billing(
+        unit_price: float,
+        price_unit: str,
+        quantity_q: float,
+        duration_days: int,
+    ) -> tuple[float, float]:
+        """
+        Authoritative storage pricing rule:
+        Prorate the facility's quoted period rate (`week` = 7 days, `month` = 30 days)
+        to a per-quintal daily equivalent rounded to 4 decimals, then multiply by
+        `duration_days` and `quantity_q` rounded to 2 decimal INR.
+        """
+        unit_days = 7 if price_unit == "week" else 30
+        daily_rate = round(float(unit_price) / unit_days, 4)
+        total = round(daily_rate * int(duration_days) * float(quantity_q), 2)
+        return daily_rate, total
+
+    def get_storage_options(
+        self,
+        crop: str,
+        quantity_q: float,
+        duration_days: int = 7,
+        lot_id: Optional[str] = None,
+    ) -> List[StorageOptionView]:
         tier_cost = {
             t["tier_id"]: float(t.get("cost_inr_per_q_day") or 0.0)
             for t in self.tiers_cfg.get("tiers", [])
         }
         is_tomato = crop == "tomato"
         mult = 7 if is_tomato else 30
-        unit: str = "week" if is_tomato else "month"
-        farm_lat, farm_lng = 20.1670, 73.9810
+        default_unit: str = "week" if is_tomato else "month"
+        eff_days = max(1, min(180, int(duration_days)))
 
-        options: List[tuple[StorageOptionView, bool]] = []
+        farm_lat, farm_lng = 20.1670, 73.9810
+        if lot_id and lot_id in self.lots:
+            lot_obj = self.lots[lot_id]
+            if lot_obj.location and (abs(lot_obj.location.lat) > 0.1 and abs(lot_obj.location.lng) > 0.1):
+                farm_lat = float(lot_obj.location.lat)
+                farm_lng = float(lot_obj.location.lng)
+
+        options: List[tuple[StorageOptionView, bool, bool]] = []
         for hub in self.hubs:
             setting = self.storage_crop_settings.get((hub.hub_id, crop))
             if setting is not None and not setting.accepted:
                 continue
             dist_km = round(max(1.5, haversine_km(farm_lat, farm_lng, hub.lat, hub.lng) * 1.2), 1)
             for ch in hub.chambers:
-                reserved_q = round(inv.get_chamber_reserved_qty(ch.chamber_id), 2)
-                free_q = round(max(0.0, ch.capacity_q - ch.occupied_q - reserved_q), 2)
-                daily_rate = tier_cost.get(ch.storage_tier, 8.5)
-                unit_price = setting.price_inr_per_q if setting is not None else round(daily_rate * mult, 2)
-                eff_unit = setting.price_unit if setting is not None else unit
-                total_batch_price = round(unit_price * quantity_q, 2)
+                cap_sum = inv.get_chamber_capacity_summary(ch.chamber_id, ch.capacity_q, ch.occupied_q)
+                free_q = cap_sum["available_q"]
+                daily_tier_rate = tier_cost.get(ch.storage_tier, 8.5)
+                unit_price = setting.price_inr_per_q if setting is not None else round(daily_tier_rate * mult, 2)
+                eff_unit = setting.price_unit if setting is not None else default_unit
+                daily_rate, total_batch_price = self.compute_storage_billing(
+                    unit_price=unit_price,
+                    price_unit=eff_unit,
+                    quantity_q=quantity_q,
+                    duration_days=eff_days,
+                )
                 fits = free_q >= quantity_q
                 compat_issue = self.check_crop_chamber_compatibility_issue(crop, ch)
                 compat_ok = compat_issue is None
@@ -2566,14 +2727,15 @@ class ShelfZeroStateManager:
                     (100.0 if fits else 20.0)
                     + (40.0 if compat_ok else -80.0)
                     - dist_km * 0.8
-                    - (unit_price / mult) * 0.5,
+                    - daily_rate * 0.5,
                     2,
                 )
-                reason = (
-                    f"{ch.temp_c}°C, {free_q}q free, {dist_km} km away"
-                    if compat_ok
-                    else str(compat_issue)
-                )
+                if not compat_ok:
+                    reason = str(compat_issue)
+                elif not fits:
+                    reason = f"Insufficient space ({free_q}q free < {quantity_q}q needed) · {ch.temp_c}°C, {dist_km} km away"
+                else:
+                    reason = f"Crop-safe {ch.temp_c}°C · {free_q}q free · {dist_km} km away"
                 view = StorageOptionView(
                     hub_id=hub.hub_id,
                     hub_name=hub.name,
@@ -2588,19 +2750,70 @@ class ShelfZeroStateManager:
                     rh_pct=ch.rh_pct,
                     price=unit_price,
                     price_unit=eff_unit,  # type: ignore[arg-type]
+                    daily_rate_inr_q=round(daily_rate, 2),
+                    duration_days=eff_days,
                     total_batch_price=total_batch_price,
                     fit_score=fit_score,
                     recommended=False,
+                    compatible=compat_ok,
+                    incompatibility_reason=str(compat_issue) if compat_issue else None,
                     reason=reason,
                 )
-                options.append((view, compat_ok))
+                options.append((view, compat_ok, fits))
 
         options.sort(key=lambda pair: (-pair[0].fit_score, pair[0].distance_km))
-        for view, compat_ok in options:
-            if view.free_q >= quantity_q and compat_ok:
+        if not options:
+            return []
+
+        min_dist_all = min(v.distance_km for v, _, _ in options)
+        eligible_pairs = [(v, ok, fits) for v, ok, fits in options if ok and fits]
+        min_dist_compat = min((v.distance_km for v, _, _ in eligible_pairs), default=None)
+
+        recommended_marked = False
+        for view, compat_ok, fits in options:
+            is_nearest_all = abs(view.distance_km - min_dist_all) < 0.05
+            is_nearest_comp = bool(
+                compat_ok and fits and min_dist_compat is not None and abs(view.distance_km - min_dist_compat) < 0.05
+            )
+            view.is_nearest_facility = is_nearest_all
+            view.is_nearest_compatible = is_nearest_comp
+
+            if not recommended_marked and compat_ok and fits:
                 view.recommended = True
-                break
-        return [view for view, _ in options]
+                recommended_marked = True
+                if is_nearest_all:
+                    view.recommendation_tag = "BEST_NEAREST"
+                    view.recommendation_reason = (
+                        f"Best match & nearest facility ({view.distance_km} km away, {view.free_q}q free, "
+                        f"crop-safe at {view.temp_c}°C, ₹{view.daily_rate_inr_q}/q/day)."
+                    )
+                else:
+                    closer_ineligible = [
+                        f"{v.hub_name} ({v.distance_km} km: {v.reason})"
+                        for v, ok2, fits2 in options
+                        if v.distance_km + 0.05 < view.distance_km and (not ok2 or not fits2)
+                    ]
+                    view.recommendation_tag = "BEST_OVERALL"
+                    if closer_ineligible:
+                        view.recommendation_reason = (
+                            f"Best compatible & available facility ({view.distance_km} km away, {view.free_q}q free) — "
+                            f"closer hub(s) cannot safely take this batch ({closer_ineligible[0]})."
+                        )
+                    else:
+                        view.recommendation_reason = (
+                            f"Best overall score combining safety, {view.free_q}q free capacity, {view.distance_km} km distance, "
+                            f"and ₹{view.daily_rate_inr_q}/q/day tariff."
+                        )
+            elif is_nearest_comp and not view.recommended:
+                view.recommendation_tag = "NEAREST_COMPATIBLE"
+                view.recommendation_reason = (
+                    f"Nearest crop-safe facility with sufficient space ({view.distance_km} km away, {view.free_q}q free)."
+                )
+            elif is_nearest_all and (not compat_ok or not fits):
+                view.recommendation_tag = "NEAREST_INELIGIBLE"
+                view.recommendation_reason = f"Closest facility ({view.distance_km} km), but ineligible: {view.reason}"
+
+        return [view for view, _, _ in options]
 
     def release_storage_slot(self, lot_id: str, chamber_id: str, quantity_q: float = 0.0) -> StorageChamber:
         chamber = self._find_chamber(chamber_id)
@@ -2930,6 +3143,12 @@ class ShelfZeroStateManager:
             rec.status = status  # type: ignore[assignment]
             if rec.type == "storage":
                 if status == "STORED":
+                    ch = self._find_chamber(rec.provider_id)
+                    if ch is None:
+                        raise ValueError(f"Chamber '{rec.provider_id}' not found")
+                    compat_issue = self.check_crop_chamber_compatibility_issue(rec.crop, ch)
+                    if compat_issue:
+                        raise ValueError(compat_issue)
                     inv.transition_reservation(
                         external_ref_id=booking_id,
                         resource_type="storage_chamber",
@@ -2939,11 +3158,18 @@ class ShelfZeroStateManager:
                         reason=f"Checked in {rec.quantity_q}q into {rec.provider_id}",
                     )
                     if rec.lot_id in self.lots:
-                        self.book_storage_slot(rec.lot_id, rec.provider_id)
+                        self.book_storage_slot(
+                            rec.lot_id,
+                            rec.provider_id,
+                            enforce_compatibility=True,
+                            qty_q=rec.quantity_q,
+                        )
                     else:
-                        ch = self._find_chamber(rec.provider_id)
-                        if ch:
-                            ch.occupied_q = round(min(ch.capacity_q, ch.occupied_q + rec.quantity_q), 2)
+                        res_q = inv.get_chamber_reserved_qty(ch.chamber_id)
+                        free_q = ch.capacity_q - ch.occupied_q - res_q
+                        if free_q < rec.quantity_q - 1e-6:
+                            raise ValueError(f"Insufficient capacity in {ch.chamber_id}: {max(0.0, free_q):.1f}q free")
+                        ch.occupied_q = round(min(ch.capacity_q, ch.occupied_q + rec.quantity_q), 2)
                 elif status == "TAKEN_OUT":
                     inv.transition_reservation(
                         external_ref_id=booking_id,
