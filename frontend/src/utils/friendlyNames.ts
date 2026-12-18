@@ -74,17 +74,24 @@ export function friendlyStage(stage: string): string {
     IN_TRANSIT: 'On the Way',
     IN_TRANSIT_DISPATCHED: 'Dispatched in Transit',
     CRISIS_DETECTED: 'Freshness Alert',
-    INV_HARVEST_REGISTERED: 'Ledger Harvest Registered',
-    INV_RESERVED: 'Ledger Stock Reserved',
-    INV_ALLOCATED: 'Ledger Consignment Allocated',
-    INV_DISPATCHED: 'Ledger Dispatched',
-    INV_DELIVERED: 'Ledger Delivered / Settled',
+    INV_HARVEST_REGISTERED: 'Harvest Added to Ledger',
+    INV_RESERVED: 'Stock Reserved',
+    INV_ALLOCATED: 'Consignment Stock Allocated',
+    INV_CONSIGNMENT_ALLOCATED: 'Consignment Stock Allocated',
+    INV_TRANSPORT_TRIP_RESERVED: 'Shared Truck Space Reserved',
+    SHARED_TRUCK_REQUESTED: 'Transport Request Sent',
+    INV_DISPATCHED: 'Dispatched for Delivery',
+    INV_DELIVERED: 'Delivered & Settled',
     RESCUE_TIER_1: 'Moved to Nearby Market',
+    RESCUE_TIER_1_APPROVED: 'Crop Rescue Plan Approved',
     RESCUE_TIER_2: 'Sold to Nearby Buyer',
+    RESCUE_TIER_2_APPROVED: 'Buyer Rescue Plan Approved',
     RESCUE_TIER_3: 'Sent to Processing Plant',
+    RESCUE_TIER_3_APPROVED: 'Processor Salvage Approved',
     RESCUE_TIER_4: 'Donated to Food Bank',
+    RESCUE_TIER_4_APPROVED: 'Food Bank Donation Approved',
   };
-  return MAP[stage] ?? stage.replace(/_/g, ' ');
+  return MAP[stage] ?? stage.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
 export function friendlyWarning(raw: string): string {
