@@ -56,69 +56,6 @@ export const LP = {
       hi: 'कहाँ और कब बेचते हैं, इसी से कमाई तय होती है।',
     },
   },
-  statement: {
-    en: 'A harvest starts losing value the moment it is cut. ShelfZero reads the *crop*, the *weather* and the *market* — then tells every farmer whether to *sell*, *store* or *move* before the loss happens.',
-    mr: 'काढणी होताच पिकाची किंमत कमी होऊ लागते. ShelfZero *पीक*, *हवामान* आणि *बाजार* तपासते — आणि नुकसान होण्याआधीच प्रत्येक शेतकऱ्याला सांगते की माल *विकावा*, *साठवावा* की *हलवावा*.',
-    hi: 'कटाई होते ही फसल की कीमत घटने लगती है। ShelfZero *फसल*, *मौसम* और *बाज़ार* को पढ़ता है — और नुकसान से पहले हर किसान को बताता है कि माल *बेचें*, *रखें* या *भेजें*।',
-  } as L,
-  journey: {
-    kicker: { en: 'From harvest to settlement', mr: 'काढणीपासून पेमेंटपर्यंत', hi: 'कटाई से भुगतान तक' },
-    title: {
-      en: 'One harvest. Seven hand-offs. Nothing lost in between.',
-      mr: 'एक पीक. सात टप्पे. मधे काहीही वाया नाही.',
-      hi: 'एक फसल. सात पड़ाव. बीच में कुछ नहीं खोता.',
-    },
-    sub: {
-      en: 'Every step keeps the produce fresh while each farmer’s lot identity and net payout stay intact.',
-      mr: 'प्रत्येक टप्प्यावर माल ताजा राहतो आणि प्रत्येक शेतकऱ्याची बॅच व हिशोब अचूक राहतो.',
-      hi: 'हर चरण में फसल ताज़ा रहती है और हर किसान की लॉट पहचान व भुगतान सुरक्षित रहता है।',
-    },
-    step: { en: 'Step', mr: 'टप्पा', hi: 'चरण' },
-    steps: [
-      {
-        title: { en: 'Harvest logged', mr: 'पीक नोंद', hi: 'फसल दर्ज' },
-        desc: { en: 'Voice, crop photo or guided taps record the batch and its grade.', mr: 'आवाज, फोटो किंवा सोप्या टॅपने बॅच व प्रतवारी नोंदवा.', hi: 'आवाज़, फोटो या आसान टैप से बैच और ग्रेड दर्ज करें।' },
-        img: 'hero-farmer',
-        pos: '78% 40%',
-      },
-      {
-        title: { en: 'FPO collection', mr: 'एफपीओ संकलन', hi: 'FPO संग्रह' },
-        desc: { en: 'Lots are pooled, but every farmer’s original lot ID stays intact.', mr: 'माल एकत्र होतो, पण प्रत्येक शेतकऱ्याचा मूळ बॅच क्रमांक कायम राहतो.', hi: 'माल एक साथ जुड़ता है, पर हर किसान का मूल लॉट नंबर बना रहता है।' },
-        img: 'fpo-collection-center',
-        pos: '50% 50%',
-      },
-      {
-        title: { en: 'Freshness check', mr: 'ताजेपणा तपासणी', hi: 'ताज़गी जांच' },
-        desc: { en: 'Live weather and crop biology estimate how urgent each batch is.', mr: 'हवामान आणि पिकाच्या स्वभावावरून प्रत्येक बॅचची तातडी ठरते.', hi: 'मौसम और फसल जीवविज्ञान से हर बैच की तात्कालिकता का अनुमान।' },
-        img: 'farm-sunrise',
-        pos: '50% 60%',
-      },
-      {
-        title: { en: 'Smart storage', mr: 'योग्य साठवणूक', hi: 'स्मार्ट भंडारण' },
-        desc: { en: 'Crop-safe cool chambers prevent chilling damage and mixing.', mr: 'पिकाला योग्य शीतकक्ष — थंडीचे नुकसान आणि मिसळ टळते.', hi: 'फसल-अनुकूल कूल चैंबर ठंड से नुकसान और मिलावट रोकते हैं।' },
-        img: 'cold-storage-hub',
-        pos: '50% 50%',
-      },
-      {
-        title: { en: 'Market matching', mr: 'बाजार जुळवणी', hi: 'बाज़ार मिलान' },
-        desc: { en: 'Buyer contracts, mandis and cooling are compared on net return.', mr: 'खरेदीदार करार, बाजार समिती आणि साठवणूक — निव्वळ नफ्यावर तुलना.', hi: 'खरीदार अनुबंध, मंडी और भंडारण की शुद्ध लाभ पर तुलना।' },
-        img: 'mandi-market-corridor',
-        pos: '50% 55%',
-      },
-      {
-        title: { en: 'Pooled transport', mr: 'सामायिक वाहतूक', hi: 'साझा परिवहन' },
-        desc: { en: 'Compatible lots share reefer truck space along the route.', mr: 'जुळणारा माल एकाच रीफर ट्रकमध्ये मार्गावर जागा वाटून घेतो.', hi: 'मेल खाने वाला माल रास्ते में रीफर ट्रक की जगह साझा करता है।' },
-        img: 'reefer-freight-corridor',
-        pos: '70% 55%',
-      },
-      {
-        title: { en: 'QR & settlement', mr: 'QR व हिशोब', hi: 'QR और भुगतान' },
-        desc: { en: 'The buyer confirms weight and a transparent net payout settles.', mr: 'खरेदीदार वजन निश्चित करतो आणि पारदर्शक निव्वळ रक्कम मिळते.', hi: 'खरीदार वज़न पुष्टि करता है और पारदर्शी शुद्ध भुगतान होता है।' },
-        img: 'wholesale-buyer-crates',
-        pos: '50% 50%',
-      },
-    ],
-  },
   crops: {
     kicker: { en: 'Core corridor crops', mr: 'प्रमुख पिके', hi: 'प्रमुख फसलें' },
     title: {
@@ -132,7 +69,6 @@ export const LP = {
     items: [
       {
         crop: 'tomato' as CropType,
-        img: 'tomato',
         name: { en: 'Tomatoes', mr: 'टोमॅटो', hi: 'टमाटर' },
         region: { en: 'Nashik · Pimpalgaon belt', mr: 'नाशिक · पिंपळगाव पट्टा', hi: 'नाशिक · पिंपलगांव क्षेत्र' },
         temp: { en: '13–15°C safe zone', mr: '१३–१५°C सुरक्षित तापमान', hi: '13–15°C सुरक्षित तापमान' },
@@ -144,7 +80,6 @@ export const LP = {
       },
       {
         crop: 'onion' as CropType,
-        img: 'onion',
         name: { en: 'Red onions', mr: 'लाल कांदा', hi: 'लाल प्याज़' },
         region: { en: 'Lasalgaon · Niphad', mr: 'लासलगाव · निफाड', hi: 'लासलगांव · निफाड' },
         temp: { en: 'Low-humidity ventilated', mr: 'कोरडी हवाशीर साठवण', hi: 'कम नमी, हवादार' },
@@ -156,7 +91,6 @@ export const LP = {
       },
       {
         crop: 'potato' as CropType,
-        img: 'potato',
         name: { en: 'Table potatoes', mr: 'बटाटा', hi: 'आलू' },
         region: { en: 'Pune · Khed corridor', mr: 'पुणे · खेड पट्टा', hi: 'पुणे · खेड क्षेत्र' },
         temp: { en: '4–10°C cold vault', mr: '४–१०°C शीतगृह', hi: '4–10°C कोल्ड वॉल्ट' },
@@ -209,8 +143,6 @@ export const LP = {
     open: { en: 'Open workspace', mr: 'कार्यमंच उघडा', hi: 'कार्यक्षेत्र खोलें' },
     items: [
       {
-        img: 'hero-farmer',
-        pos: '78% 40%',
         title: { en: 'Farmer', mr: 'शेतकरी', hi: 'किसान' },
         badge: { en: 'Mobile-first', mr: 'मोबाइलसाठी', hi: 'मोबाइल-प्रथम' },
         desc: {
@@ -220,8 +152,6 @@ export const LP = {
         },
       },
       {
-        img: 'fpo-collection-center',
-        pos: '50% 50%',
         title: { en: 'FPO / Aggregator', mr: 'एफपीओ / संकलक', hi: 'FPO / संग्राहक' },
         badge: { en: 'Collection hub', mr: 'संकलन केंद्र', hi: 'संग्रह केंद्र' },
         desc: {
@@ -231,8 +161,6 @@ export const LP = {
         },
       },
       {
-        img: 'wholesale-buyer-crates',
-        pos: '50% 50%',
         title: { en: 'Commercial buyer', mr: 'व्यापारी खरेदीदार', hi: 'व्यापारिक खरीदार' },
         badge: { en: 'Direct supply', mr: 'थेट पुरवठा', hi: 'सीधी आपूर्ति' },
         desc: {
@@ -242,8 +170,6 @@ export const LP = {
         },
       },
       {
-        img: 'cold-storage-hub',
-        pos: '50% 50%',
         title: { en: 'Storage owner', mr: 'शीतगृह चालक', hi: 'भंडारण मालिक' },
         badge: { en: 'Chamber control', mr: 'कक्ष नियंत्रण', hi: 'चैंबर नियंत्रण' },
         desc: {
@@ -253,8 +179,6 @@ export const LP = {
         },
       },
       {
-        img: 'reefer-freight-corridor',
-        pos: '70% 55%',
         title: { en: 'Transporter', mr: 'वाहतूकदार', hi: 'ट्रांसपोर्टर' },
         badge: { en: 'Pooled fleet', mr: 'सामायिक ताफा', hi: 'साझा बेड़ा' },
         desc: {
@@ -264,8 +188,6 @@ export const LP = {
         },
       },
       {
-        img: 'mandi-market-corridor',
-        pos: '50% 55%',
         title: { en: 'Network operator', mr: 'नेटवर्क संचालक', hi: 'नेटवर्क संचालक' },
         badge: { en: 'Control tower', mr: 'नियंत्रण केंद्र', hi: 'नियंत्रण केंद्र' },
         desc: {
@@ -353,5 +275,3 @@ export const tl = (s: L, lang: FarmerLanguage): string => s[lang] ?? s.en;
 
 export const fill = (s: string, vars: Record<string, string | number>): string =>
   s.replace(/\{(\w+)\}/g, (_, k: string) => String(vars[k] ?? ''));
-
-export const img = (name: string, size: 'lg' | 'sm' = 'lg'): string => `/images/landing/${name}-${size}.webp`;
