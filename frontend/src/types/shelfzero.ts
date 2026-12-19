@@ -43,6 +43,8 @@ export interface AuthConfigResponse {
   demo_accounts_enabled: boolean;
   demo_mode_enabled?: boolean;
   demo_password_configured?: boolean;
+  /** Our own help number. Not shown until it is set on the server. */
+  helpline_phone?: string | null;
 }
 
 export interface Location {

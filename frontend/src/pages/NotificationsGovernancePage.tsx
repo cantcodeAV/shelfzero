@@ -168,7 +168,6 @@ export const NotificationsGovernancePage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Governance', to: '/' }, { label: 'Alerts & Privacy' }]} />
       <PageHeader
-        eyebrow={deliveryInfo.external_whatsapp_enabled ? 'In-App + WhatsApp Ready' : 'In-App Feed Active'}
         title="Alerts, Privacy & Governance"
         subtitle={`Notification settings, privacy consents, and disputes for ${authSession?.farmer_name ?? productRole}.`}
         action={
@@ -184,23 +183,23 @@ export const NotificationsGovernancePage: React.FC = () => {
       )}
 
       {/* Compact 1-Row Hairline Summary Strip */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Alerts</div>
+          <div className="text-xs font-semibold text-ink-muted">Active Alerts</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{notifications.length}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">High Priority</div>
+          <div className="text-xs font-semibold text-ink-muted">High Priority</div>
           <div className={`mt-1 sz-num text-2xl font-extrabold ${notifications.some((n) => n.severity === 'CRITICAL') ? 'text-brick' : 'text-ink'}`}>
             {notifications.filter((n) => n.severity === 'CRITICAL' || n.severity === 'HIGH').length}
           </div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Disputes</div>
+          <div className="text-xs font-semibold text-ink-muted">Disputes</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ochre">{disputes.length}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Audit Log</div>
+          <div className="text-xs font-semibold text-ink-muted">Audit Log</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{auditLogs.length}</div>
         </div>
       </div>
@@ -219,7 +218,7 @@ export const NotificationsGovernancePage: React.FC = () => {
       />
 
       {tab === 'notifications' && (
-        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
             <h2 className="font-heading text-base font-bold text-ink">Alert Feed</h2>
             <div className="flex flex-wrap items-center gap-3">
@@ -323,7 +322,7 @@ export const NotificationsGovernancePage: React.FC = () => {
       )}
 
       {tab === 'preferences' && (
-        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="border-b border-border/70 px-5 py-4">
             <h2 className="font-heading text-base font-bold text-ink">Alert Categories</h2>
           </div>
@@ -340,7 +339,7 @@ export const NotificationsGovernancePage: React.FC = () => {
                     disabled={busy}
                     value={p.min_priority}
                     onChange={(e) => void handlePriorityChange(p, e.target.value)}
-                    className="h-9 rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink"
+                    className="h-9 rounded-sm border border-border bg-bg px-2.5 text-xs font-semibold text-ink"
                   >
                     {['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'].map((lvl) => (
                       <option key={lvl} value={lvl}>{lvl}</option>
@@ -359,13 +358,13 @@ export const NotificationsGovernancePage: React.FC = () => {
       {tab === 'governance' && (
         <div className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-2">
-            <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
+            <section className="rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
               <h2 className="border-b border-border/70 pb-3 font-heading text-base font-bold text-ink">
                 Order &amp; Quality Disputes ({disputes.length})
               </h2>
               {['farmer', 'aggregator', 'buyer', 'operator'].includes(productRole) && (
-                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mt-4 space-y-2.5 rounded-[14px] bg-wash p-4">
-                  <div className="text-xs font-bold uppercase text-ink-muted">Raise New Dispute</div>
+                <form onSubmit={(e) => void handleRaiseDispute(e)} className="mt-4 space-y-2.5 rounded-md bg-wash p-4">
+                  <div className="text-xs font-bold text-ink-muted">Raise New Dispute</div>
                   <Input aria-label="Order or consignment ID" type="text" placeholder="Order ID (optional)" value={dspOrderId} onChange={(e) => setDspOrderId(e.target.value)} />
                   <Input aria-label="Dispute discrepancy details" type="text" required placeholder="Describe weight/quality issue..." value={dspReason} onChange={(e) => setDspReason(e.target.value)} />
                   <Button type="submit" size="sm" disabled={busy}>Submit Dispute</Button>
@@ -382,7 +381,7 @@ export const NotificationsGovernancePage: React.FC = () => {
                         <StatusPill status={d.status === 'RESOLVED' ? 'GREEN' : 'AMBER'} label={d.status} />
                       </div>
                       <p className="mt-1 text-xs text-ink">{d.reason}</p>
-                      <div className="mt-1 text-[11px] text-ink-muted">By {d.raised_by} ({d.raised_role}) · Order: {d.order_id || '-'}</div>
+                      <div className="mt-1 text-xs text-ink-muted">By {d.raised_by} ({d.raised_role}) · Order: {d.order_id || '-'}</div>
                       {productRole === 'operator' && d.status !== 'RESOLVED' && (
                         <Button variant="secondary" size="sm" className="mt-2" disabled={busy} onClick={() => void handleResolveDispute(d.dispute_id)}>
                           Mark Resolved
@@ -394,13 +393,13 @@ export const NotificationsGovernancePage: React.FC = () => {
               )}
             </section>
 
-            <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
+            <section className="rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
               <h2 className="border-b border-border/70 pb-3 font-heading text-base font-bold text-ink">
                 Privacy &amp; Pool Consents
               </h2>
               <div className="mt-4 space-y-4 text-xs">
                 <div>
-                  <div className="mb-1.5 font-bold uppercase text-ink-muted">QR Passport Privacy ({(consents.passport_consents ?? []).length})</div>
+                  <div className="mb-1.5 font-bold text-ink-muted">QR Passport Privacy ({(consents.passport_consents ?? []).length})</div>
                   <div className="divide-y divide-border/60">
                     {(consents.passport_consents ?? []).slice(0, 6).map((p: Record<string, any>) => (
                       <div key={p.lot_id} className="flex items-center justify-between py-2">
@@ -413,7 +412,7 @@ export const NotificationsGovernancePage: React.FC = () => {
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1.5 font-bold uppercase text-ink-muted">Collective Consents ({(consents.collective_consents ?? []).length})</div>
+                  <div className="mb-1.5 font-bold text-ink-muted">Collective Consents ({(consents.collective_consents ?? []).length})</div>
                   <div className="divide-y divide-border/60">
                     {(consents.collective_consents ?? []).slice(0, 6).map((c: Record<string, any>, idx: number) => (
                       <div key={`${c.collective_id}-${c.lot_id}-${idx}`} className="flex items-center justify-between py-2">
@@ -427,7 +426,7 @@ export const NotificationsGovernancePage: React.FC = () => {
             </section>
           </div>
 
-          <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75">
             <h2 className="mb-3 font-heading text-base font-bold text-ink">
               Access &amp; Action Audit Log ({auditLogs.length})
             </h2>

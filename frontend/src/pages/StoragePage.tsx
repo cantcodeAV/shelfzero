@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FarmerStorageView } from '../components/farmer/FarmerStorageView';
+import { StorePage } from './farmer/StorePage';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useLotDecisions, useShelfZeroState } from '../hooks';
@@ -10,7 +10,7 @@ import { friendlyCrop, friendlyDateTime, friendlyWarning } from '../utils/friend
 export const StoragePage: React.FC = () => {
   const { productRole } = useShelfZeroState();
   if (productRole === 'farmer') {
-    return <FarmerStorageView />;
+    return <StorePage />;
   }
   return <StorageOperationsView />;
 };
@@ -141,7 +141,7 @@ const StorageOperationsView: React.FC = () => {
       <section className="rounded-sm border border-border bg-surface p-5">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">
+            <h1 className="font-heading text-2xl font-semibold text-soil">
               Nearby Storage Rooms &amp; Space
             </h1>
 

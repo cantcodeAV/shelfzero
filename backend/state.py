@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from data_loader import get_provenance_summary
 import inventory_service as inv
+import sell_options
 import workflow_store as wf_store
 from db_store import (
     clear_traceability_for_lots,
@@ -50,6 +51,7 @@ from engines.rescue_cascade import (
 from engines.storage_advisor import check_chamber_compatibility, sort_lots_fefo
 from engines.traceability import TraceabilityLedger, compute_counterfactual_and_kpis
 from engines.weather_service import compute_evaporative_cooled_conditions, get_hub_current_ambient
+from workflow_models import FarmerPlanRecord
 from models import (
     AggregatorInfo,
     AlertEvent,
@@ -100,6 +102,10 @@ REAL_BATCHES_PATH = Path(__file__).resolve().parent / "data" / "farmer_batches.j
 def _load_json(filename: str) -> Dict[str, Any]:
     with open(CONFIG_DIR / filename, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+IST = timezone(timedelta(hours=5, minutes=30))
+SAMPLE_TRIP_PREFIXES = ("TRIP-DEMO-", "TRP-SHD-DEMO-")
 
 
 class ShelfZeroStateManager:
@@ -676,10 +682,11 @@ class ShelfZeroStateManager:
                 parsed_d = datetime.strptime(str(req.harvest_date).strip()[:10], "%Y-%m-%d").date()
             except ValueError as exc:
                 raise ValueError("Invalid harvest_date format (expected YYYY-MM-DD).") from exc
-            if parsed_d > now_dt.date():
+            today = now_dt.astimezone(IST).date()  # the farmer's own calendar day, not London's
+            if parsed_d > today:
                 raise ValueError("Harvest date cannot be in the future.")
-            if parsed_d < now_dt.date():
-                harvest_iso = f"{parsed_d.strftime('%Y-%m-%d')}T06:00:00Z"
+            if parsed_d < today:
+                harvest_iso = f"{parsed_d.strftime('%Y-%m-%d')}T00:30:00Z"  # 6 in the morning in India
 
         lot = Lot(
             lot_id=lot_id,
@@ -923,7 +930,17 @@ class ShelfZeroStateManager:
             if farmer_id:
                 for lid in lot_ids:
                     self.assert_lot_owner(lid, farmer_id)
-            selected = [self.lots[lid] for lid in lot_ids if lid in self.lots]
+            missing = [lid for lid in lot_ids if lid not in self.lots]
+            if missing:
+                raise KeyError(f"Lot '{missing[0]}' not found")
+            selected = [self.lots[lid] for lid in lot_ids]
+            closed = ("SOLD", "DELIVERED", "SETTLEMENT_PENDING", "PARTIALLY_PAID", "SETTLED", "PAID", "RESCUED", "DISPOSED", "QUARANTINED")
+            for l in selected if apply else []:
+                inv_lot = inv.get_inventory_lot(l.lot_id)
+                if l.status in closed or (l.status == "IN_TRANSIT" and not l.pooled):
+                    raise ValueError(f"Lot {l.lot_id} is {l.status.replace('_', ' ').lower()} and cannot be dispatched.")
+                if inv_lot and inv_lot.sold_qty_q > 0:
+                    raise ValueError(f"Lot {l.lot_id} is already partly sold and cannot be pooled whole.")
         elif farmer_id:
             selected = [
                 l
@@ -1178,7 +1195,7 @@ class ShelfZeroStateManager:
         eff_mode = req.transport_mode or "shared"
         if req.offer_inr_per_q is not None and req.offer_inr_per_q > 0:
             t_cost_q = (
-                200.0 if eff_mode == "shared" else (0.0 if eff_mode == "self" else 316.0)
+                sell_options.plan_truck_rate(self, lot, req.buyer_id) if eff_mode == "shared" else (0.0 if eff_mode == "self" else 316.0)
             )
             lot.shelfzero_net_inr = round(max(0.0, (req.offer_inr_per_q - t_cost_q) * lot.quantity_q), 2)
 
@@ -1203,6 +1220,26 @@ class ShelfZeroStateManager:
         if not intent_only and req.transport_mode == "shared":
             self.pool_dispatch(lot_ids=[lot_id], apply=True, farmer_id=farmer_id)
 
+        rate = float(req.offer_inr_per_q or 0.0)
+        wf_store.save_farmer_plan(
+            FarmerPlanRecord(
+                lot_id=lot.lot_id,
+                farmer_id=lot.farmer_id,
+                option_id=req.buyer_id or "",
+                action_type=intent_str,
+                label=req.buyer_name,
+                buyer_name=req.buyer_name,
+                target_market=req.buyer_id or lot.destination_id,
+                storage_tier=lot.storage_tier,
+                hold_days=int(req.hold_days or 0),
+                expected_gross_inr=round(rate * lot.quantity_q, 2),
+                estimated_charges_inr=round(max(0.0, rate * lot.quantity_q - lot.shelfzero_net_inr), 2) if rate else 0.0,
+                expected_net_inr=round(lot.shelfzero_net_inr, 2),
+                data_source="mandi price" if req.buyer_type == "mandi" else "buyer offer",
+                data_date="",
+                confirmed_at=datetime.now(timezone.utc).isoformat(),
+            )
+        )
         self.ledger.append_event(
             lot_id=lot.lot_id,
             stage="PLAN_CONFIRMED",
@@ -1505,13 +1542,15 @@ class ShelfZeroStateManager:
                     if target_buyer is not None:
                         wf_store.adjust_buyer_capacity(target_buyer.buyer_id, -lot.quantity_q)
                     raise
-            if target_buyer is not None and lot.is_real_batch:
+            if lot.is_real_batch:
                 wf_store.create_rescue_operation(
                     lot_id=lot.lot_id,
                     tier=tier,
-                    target_id=target_buyer.buyer_id,
-                    target_name=target_buyer.name,
-                    target_category=target_buyer.category,
+                    target_id=chosen.target_id,
+                    target_name=chosen.target_name,
+                    target_category=target_buyer.category if target_buyer is not None else "apmc_mandi",
+                    prev_destination_id=lot.destination_id,
+                    prev_lot_status=lot.status,
                     quantity_q=lot.quantity_q,
                     unit_price_inr_q=chosen.unit_price_inr_per_q,
                     salvage_value_inr=chosen.salvage_value_inr,
@@ -2225,7 +2264,7 @@ class ShelfZeroStateManager:
             if offer_price is None:
                 offer_price = float(agg.offer_inr_per_q.get(lot.crop, lot.expected_price_inr_q or 0.0))
             farmer_profile = get_farmer(lot.farmer_id)
-            farmer_phone = (farmer_profile or {}).get("phone", "+91-90000-20001")
+            farmer_phone = (farmer_profile or {}).get("phone", "")
             inv.ensure_inventory_lot(
                 lot_id=lot.lot_id,
                 farmer_id=lot.farmer_id,
@@ -2260,7 +2299,7 @@ class ShelfZeroStateManager:
                 quantity_q=lot.quantity_q,
                 expected_price_inr_q=round(float(offer_price), 2),
                 status="LISTED",
-                created_ts=self.sim_time_iso,
+                created_ts=datetime.now(timezone.utc).isoformat(),
             )
             self.listings[lid] = rec
             save_listing(rec)
@@ -2356,6 +2395,40 @@ class ShelfZeroStateManager:
             )
             return rec
 
+    def withdraw_listing(self, listing_id: str) -> ListingRecord:
+        """The farmer takes the crop back before the group has collected it."""
+        with inv._TX_LOCK:
+            rec = self.listings.get(listing_id)
+            if rec is None:
+                raise KeyError(f"Listing '{listing_id}' not found")
+            if rec.status == "WITHDRAWN":
+                return rec
+            if rec.status not in ("LISTED", "ACCEPTED"):
+                raise ValueError("The group already has this crop.")
+            hold = next(iter(inv.list_reservations(external_ref_id=listing_id, resource_type="listing")), None)
+            if hold is not None and hold.status == "COMPLETED":
+                raise ValueError("The group has already put this crop in a load.")
+            inv.transition_reservation(
+                external_ref_id=listing_id,
+                resource_type="listing",
+                new_status="CANCELLED" if hold is not None and hold.status != "REQUESTED" else "REJECTED",
+                actor_id=rec.farmer_id,
+                actor_role="farmer",
+                reason=f"The farmer took back listing {listing_id}",
+            )
+            rec.status = "WITHDRAWN"
+            save_listing(rec)
+            wf_store.append_event(
+                entity_type="listing",
+                entity_id=listing_id,
+                event_type="LISTING_WITHDRAWN",
+                actor_id=rec.farmer_id,
+                actor_role="farmer",
+                details=f"{rec.farmer_name} took back {rec.quantity_q}q {rec.crop} from {rec.aggregator_name}",
+                lot_id=rec.lot_id,
+            )
+            return rec
+
     def collect_listing(self, listing_id: str, collected_quantity_q: float) -> ListingRecord:
         with inv._TX_LOCK:
             rec = self.listings.get(listing_id)
@@ -2423,7 +2496,7 @@ class ShelfZeroStateManager:
             )
             rec.sale_price_inr_q = round(float(sale_price_inr_q), 2)
             rec.buyer_name = buyer_name.strip()
-            rec.sold_ts = self.sim_time_iso
+            rec.sold_ts = datetime.now(timezone.utc).isoformat()
             rec.status = "SOLD"
             save_listing(rec)
             if rec.lot_id in self.lots:
@@ -2475,6 +2548,32 @@ class ShelfZeroStateManager:
             )
         return "Compatible", "Safe to load together."
 
+    def _roll_sample_trips(self) -> None:
+        """The built-in sample trucks run every day, so there is always a next departure to book."""
+        now = datetime.now(timezone.utc)
+        for raw in self.shared_trips:
+            if not str(raw.get("trip_id", "")).startswith(SAMPLE_TRIP_PREFIXES) or not self.trip_has_left(raw):
+                continue
+            try:
+                leaves = datetime.fromisoformat(str(raw["departure_ts"]).replace("Z", "+00:00"))
+                arrives = datetime.fromisoformat(str(raw["arrival_ts"]).replace("Z", "+00:00"))
+            except (KeyError, ValueError):
+                continue
+            days = timedelta(days=(now - leaves).days + 1)
+            raw["departure_ts"], raw["arrival_ts"] = (leaves + days).isoformat(), (arrives + days).isoformat()
+            save_shared_trip(raw)
+
+    @staticmethod
+    def trip_has_left(raw: Dict[str, Any]) -> bool:
+        """True once the departure time has passed. A time nobody can read never blocks a booking."""
+        try:
+            leaves = datetime.fromisoformat(str(raw.get("departure_ts") or "").replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if leaves.tzinfo is None:
+            leaves = leaves.replace(tzinfo=IST)
+        return leaves < datetime.now(timezone.utc)
+
     def _trip_to_view(self, raw: Dict[str, Any], crop: Optional[str] = None) -> SharedTripView:
         free_q = round(max(0.0, float(raw["capacity_q"]) - float(raw["load_q"])), 2)
         cargo = [SharedTripCargo(**c) for c in raw.get("loaded_cargo", [])]
@@ -2501,6 +2600,7 @@ class ShelfZeroStateManager:
             loaded_cargo=cargo,
             compatibility=compat,  # type: ignore[arg-type]
             compatibility_reason=reason,
+            has_left=self.trip_has_left(raw),
         )
 
     def get_shared_trips(
@@ -2508,10 +2608,14 @@ class ShelfZeroStateManager:
         destination_id: Optional[str] = None,
         crop: Optional[str] = None,
         owner_id: Optional[str] = None,
+        upcoming_only: bool = False,
     ) -> List[SharedTripView]:
+        self._roll_sample_trips()
         views: List[SharedTripView] = []
         for raw in self.shared_trips:
             if destination_id and raw["destination_id"] != destination_id:
+                continue
+            if upcoming_only and self.trip_has_left(raw):
                 continue
             if owner_id and raw.get("owner_id") != owner_id:
                 continue
@@ -2557,6 +2661,8 @@ class ShelfZeroStateManager:
         raw = next((t for t in self.shared_trips if t["trip_id"] == trip_id), None)
         if raw is None:
             raise KeyError(f"Trip '{trip_id}' not found")
+        if req.capacity_q is not None and req.capacity_q < float(raw.get("load_q", 0.0)) - 1e-6:
+            raise ValueError(f"Capacity cannot be less than the {raw['load_q']}q already booked.")
         for field in (
             "origin_village",
             "destination_id",
@@ -2858,7 +2964,7 @@ class ShelfZeroStateManager:
                     lst.farmer_id,
                     lst.aggregator_id,
                     agg.name if agg else lst.aggregator_name,
-                    agg.phone if agg else "+91-90000-11001",
+                    agg.phone if agg else "",
                     agg.village if agg else lst.village,
                     lst.crop,
                     qty,
@@ -2874,7 +2980,7 @@ class ShelfZeroStateManager:
             lot.farmer_id,
             requester_id or lot.farmer_id,
             lot.farmer_name,
-            (fp or {}).get("phone", "+91-90000-20001"),
+            (fp or {}).get("phone", ""),
             lot.village or lot.location.node_id,
             lot.crop,
             lot.quantity_q,
@@ -2962,7 +3068,7 @@ class ShelfZeroStateManager:
                 quantity_q=res_qty,
                 duration_days=duration_days,
                 status="REQUESTED",
-                created_ts=self.sim_time_iso,
+                created_ts=datetime.now(timezone.utc).isoformat(),
             )
             # Note: REQUESTED reserves ch.reserved_q atomically without changing ch.occupied_q until STORED
             self.farmer_bookings[bid] = rec
@@ -3007,9 +3113,12 @@ class ShelfZeroStateManager:
                 res_qty,
             ) = self._resolve_booking_target(lot_id, listing_id, requester_type, requester_id, farmer_id)
 
+            self._roll_sample_trips()
             trip = next((t for t in self.shared_trips if t["trip_id"] == trip_id), None)
             if trip is None:
                 raise KeyError(f"Trip '{trip_id}' not found")
+            if self.trip_has_left(trip):
+                raise ValueError("This truck has already left. Please choose another truck.")
             active_trip_res_q = sum(
                 r.quantity_q
                 for r in inv.list_reservations(
@@ -3070,7 +3179,7 @@ class ShelfZeroStateManager:
                 quantity_q=res_qty,
                 duration_days=None,
                 status="REQUESTED",
-                created_ts=self.sim_time_iso,
+                created_ts=datetime.now(timezone.utc).isoformat(),
             )
             self.farmer_bookings[bid] = rec
             save_booking(rec)
@@ -3139,8 +3248,17 @@ class ShelfZeroStateManager:
                 return rec
             if prev_status in ("REJECTED", "TAKEN_OUT", "DELIVERED") and status != prev_status:
                 raise ValueError(f"Booking '{booking_id}' is already finalized in status '{prev_status}'.")
+            next_steps = {
+                "storage": {"REQUESTED": {"STORED", "REJECTED"}, "STORED": {"TAKEN_OUT"}},
+                "transport": {
+                    "REQUESTED": {"BOOKED", "IN_TRANSIT", "REJECTED"},
+                    "BOOKED": {"IN_TRANSIT", "REJECTED"},
+                    "IN_TRANSIT": {"DELIVERED"},
+                },
+            }[rec.type]
+            if status not in next_steps.get(prev_status, set()):
+                raise ValueError(f"Cannot move booking '{booking_id}' from {prev_status} to {status}.")
 
-            rec.status = status  # type: ignore[assignment]
             if rec.type == "storage":
                 if status == "STORED":
                     ch = self._find_chamber(rec.provider_id)
@@ -3205,7 +3323,7 @@ class ShelfZeroStateManager:
                         inv.transition_reservation(
                             external_ref_id=booking_id,
                             resource_type="transport_trip",
-                            new_status="REJECTED",
+                            new_status="CANCELLED" if prev_status == "BOOKED" else "REJECTED",
                             actor_id=rec.provider_id,
                             actor_role="transport",
                             reason=f"Transport booking {booking_id} rejected/cancelled",
@@ -3260,6 +3378,7 @@ class ShelfZeroStateManager:
                     if lot.is_real_batch:
                         save_farmer_batch(lot)
 
+            rec.status = status  # type: ignore[assignment]
             wf_store.append_event(
                 entity_type="storage_booking" if rec.type == "storage" else "transport_booking",
                 entity_id=booking_id,

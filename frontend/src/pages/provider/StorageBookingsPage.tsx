@@ -138,17 +138,17 @@ export const StorageBookingsPage: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <div className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pending Requests</div>
+          <div className="text-xs font-semibold text-ink-muted">Pending Requests</div>
           <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked / Stored</div>
+          <div className="text-xs font-semibold text-ink-muted">Booked / Stored</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{activeStoredCount}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Space Load</div>
+          <div className="text-xs font-semibold text-ink-muted">Active Space Load</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{usedLoadQ.toFixed(1)} / {totalCapQ.toFixed(1)} q</div>
         </div>
       </div>

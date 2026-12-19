@@ -72,13 +72,13 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
   const last = series.days[series.days.length - 1];
 
   return (
-    <div className="rounded-[16px] bg-moss-tint/55 p-5" data-testid="market-risk-card">
+    <div className="rounded-lg bg-moss-tint/55 p-5" data-testid="market-risk-card">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-heading text-base font-bold text-ink">Price &amp; Risk Guide (Next 7 Days)</h3>
             {data.is_stale !== false && (
-              <span className="rounded-[6px] border border-ochre/40 bg-ochre-tint px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-ochre">
+              <span className="rounded-xs border border-ochre/40 bg-ochre-tint px-2 py-0.5 text-xs font-bold text-ochre">
                 Historical Archive ({friendlyDate(series.as_of)})
               </span>
             )}
@@ -91,7 +91,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
         <select
           value={seriesId}
           onChange={(e) => setSeriesId(e.target.value)}
-          className="min-h-[40px] rounded-[10px] border border-border/80 bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs"
+          className="min-h-[40px] rounded-sm border border-border/80 bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs"
           aria-label="Choose market"
         >
           {(data.series ?? []).map((s) => (
@@ -104,13 +104,13 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
 
       {/* Quiet Horizontal Risk Strip */}
       <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
-        <span className="inline-flex items-center gap-2 rounded-[8px] bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
+        <span className="inline-flex items-center gap-2 rounded-sm bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
           <span>Price Drop Risk (15%+):</span>
-          <strong className={`rounded-[6px] px-2 py-0.5 ${crash.cls}`}>{crash.label}</strong>
+          <strong className={`rounded-xs px-2 py-0.5 ${crash.cls}`}>{crash.label}</strong>
         </span>
-        <span className="inline-flex items-center gap-2 rounded-[8px] bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
+        <span className="inline-flex items-center gap-2 rounded-sm bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
           <span>Heavy Arrival Risk:</span>
-          <strong className={`rounded-[6px] px-2 py-0.5 ${glut.cls}`}>{glut.label}</strong>
+          <strong className={`rounded-xs px-2 py-0.5 ${glut.cls}`}>{glut.label}</strong>
         </span>
       </div>
 
@@ -119,7 +119,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
         <summary className="cursor-pointer font-semibold text-moss hover:text-moss-dark">
           View 7-day expected price range breakdown ▼
         </summary>
-        <div className="mt-2.5 grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-[12px] border border-border/75 bg-surface sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
+        <div className="mt-2.5 grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-md border border-border/75 bg-surface sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
           {series.days.map((d) => (
             <div key={d.date} className="flex flex-col p-2.5">
               <span className="font-semibold text-soil">{shortDate(d.date)}</span>
@@ -129,7 +129,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
             </div>
           ))}
         </div>
-        <p className="mt-2 text-[11px] text-ink-muted">
+        <p className="mt-2 text-xs text-ink-muted">
           Based on historical market records up to {friendlyDate(series.as_of)} (modeled CQR estimate ~80% historical coverage — guide only, not a guarantee).
         </p>
       </details>

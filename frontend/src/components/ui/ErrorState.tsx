@@ -23,7 +23,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
     return (
       <div
         role="alert"
-        className={`flex flex-wrap items-center justify-between gap-3 rounded-sm border border-brick/40 bg-brick-tint px-4 py-3 text-sm text-brick ${className}`}
+        className={`flex flex-wrap items-center justify-between gap-3 rounded-md border border-brick/25 bg-brick-tint px-4 py-3 text-sm text-brick ${className}`}
       >
         <div className="flex min-w-0 items-center gap-2.5">
           <Icon name="alert" className="h-4 w-4 shrink-0" />

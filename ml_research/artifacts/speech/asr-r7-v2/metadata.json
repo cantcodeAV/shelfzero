@@ -1,0 +1,51 @@
+{
+ "artifact_tag": "asr-r7-v2",
+ "base_model": "openai/whisper-small",
+ "languages": [
+  "mr",
+  "hi"
+ ],
+ "training_data": "IndicVoices (AI4Bharat) Marathi+Hindi, ~93 h, speaker-disjoint custom split",
+ "selection": "best dev mean WER at step 6836 of 6836",
+ "text_normalisation_for_metrics": "NFC, punctuation removed",
+ "test": {
+  "hindi": {
+   "n": 2823,
+   "WER": 0.1634033565475511,
+   "CER": 0.10984797606691495
+  },
+  "marathi": {
+   "n": 2182,
+   "WER": 0.17436577054146157,
+   "CER": 0.11792936937469081
+  },
+  "mean_WER": 0.16888456354450632
+ },
+ "dev": {
+  "step": 6836,
+  "hindi": 0.14312955177246306,
+  "marathi": 0.15191263689710358,
+  "mean_WER": 0.14752109433478333
+ },
+ "zero_shot_whisper_small_test": {
+  "hindi": {
+   "n": 2823,
+   "WER": 1.0566131978536362,
+   "CER": 0.8373221808413212
+  },
+  "marathi": {
+   "n": 2182,
+   "WER": 1.1251592027813155,
+   "CER": 0.8620391768866705
+  },
+  "mean_WER": 1.0908862003174757
+ },
+ "weights_in_git": false,
+ "weights_location_note": "Weights (~0.9 GB) are not committed. Put this folder at ml_research/artifacts/speech/asr-r7-v2 or set SHELFZERO_ASR_DIR; otherwise asr-r7-v1 is used if it is there.",
+ "model_safetensors_sha256": "964e1cd7daf6729c267cf9685aec33c35fa92fcab7c6d2f6846ca82f3e084229",
+ "training_method": "Same data and split as asr-r7-v1, plus SpecAugment, run to the end",
+ "previous_version": {
+  "artifact_tag": "asr-r7-v1",
+  "test_mean_WER": 0.17830499168527844
+ }
+}

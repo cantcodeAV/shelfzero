@@ -55,7 +55,6 @@ export const DigitalTwinPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Live Digital Twin' }]} />
       <PageHeader
-        eyebrow={twin?.virtual_mode ? 'Corridor Twin · Simulated Sensors' : 'Corridor Twin · Live Telemetry'}
         title="Live Agricultural Digital Twin"
         subtitle="Corridor map, real-time storage load, bottlenecks, and supply-demand balance."
         action={
@@ -63,7 +62,7 @@ export const DigitalTwinPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setProvOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
             >
               <Icon name="info" className="h-3.5 w-3.5" />
               <span>Data Sources</span>
@@ -78,7 +77,7 @@ export const DigitalTwinPage: React.FC = () => {
       {error && <ErrorState variant="inline" message={error} onRetry={() => void loadTwin()} />}
 
       {/* Compact Single Filter Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/75">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/75">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Select
             aria-label="Filter by crop"
@@ -151,7 +150,7 @@ export const DigitalTwinPage: React.FC = () => {
         <>
           {/* Map + Quiet Bottleneck & Supply-Demand Rail */}
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-            <div className="h-[520px] overflow-hidden rounded-[20px] bg-surface shadow-sm ring-1 ring-inset ring-border/75 xl:col-span-8">
+            <div className="h-[520px] overflow-hidden rounded-lg bg-surface shadow-sm ring-1 ring-inset ring-border/75 xl:col-span-8">
               <AgriRadarMap
                 lots={twin.lots}
                 hubs={twin.hubs}
@@ -165,9 +164,9 @@ export const DigitalTwinPage: React.FC = () => {
               />
             </div>
 
-            <aside className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:col-span-4 xl:h-[520px]">
+            <aside className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:col-span-4 xl:h-[520px]">
               <div className="flex-1 overflow-y-auto p-5">
-                <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-ink-muted">
+                <h2 className="font-heading text-sm font-bold text-ink-muted">
                   Bottlenecks &amp; Hotspots ({twin.bottlenecks.length})
                 </h2>
                 {twin.bottlenecks.length === 0 ? (
@@ -187,7 +186,7 @@ export const DigitalTwinPage: React.FC = () => {
               </div>
 
               <div className="bg-bg/35 p-5">
-                <h3 className="font-heading text-xs font-bold uppercase tracking-wider text-ink-muted">
+                <h3 className="font-heading text-xs font-bold text-ink-muted">
                   Supply vs Buyer Demand
                 </h3>
                 <div className="mt-2.5 divide-y divide-border/60 text-xs">
@@ -206,7 +205,7 @@ export const DigitalTwinPage: React.FC = () => {
           </div>
 
           {/* Segmented Bottom Network Inspector */}
-          <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
             <div className="border-b border-border/70 px-5 py-3.5">
               <Tabs
                 variant="segmented"
@@ -283,17 +282,17 @@ export const DigitalTwinPage: React.FC = () => {
                 <ModalCloseButton onClick={() => setProvOpen(false)} />
               </div>
               <div className="mt-4 space-y-3 text-xs text-ink-muted">
-                <div className="rounded-[12px] bg-wash p-3">
+                <div className="rounded-md bg-wash p-3">
                   <strong className="text-moss-dark">LIVE REAL:</strong> User Harvest Batches, Buyer Orders &amp; Contract Demands
                 </div>
-                <div className="rounded-[12px] bg-wash p-3">
+                <div className="rounded-md bg-wash p-3">
                   <strong className="text-ink">GEO &amp; TARIFFS:</strong> Historical APMC rates &amp; OSRM corridor distances
                 </div>
-                <div className="rounded-[12px] bg-wash p-3">
+                <div className="rounded-md bg-wash p-3">
                   <strong className="text-ochre">{twin.virtual_mode ? 'SIMULATED TELEMETRY:' : 'LIVE IOT:'}</strong>{' '}
                   {twin.virtual_mode ? 'Virtual chamber/vehicle thermal telemetry mode active' : 'Live sensor webhooks active'}
                 </div>
-                <div className="rounded-[12px] bg-wash p-3">
+                <div className="rounded-md bg-wash p-3">
                   <strong className="text-ink">MODELED PREDICTIONS:</strong> Q10 shelf-life &amp; CQR price ranges (estimates only)
                 </div>
               </div>

@@ -37,7 +37,7 @@ def _read_json_if_exists(path: Path) -> Optional[Dict[str, Any]]:
 
 VISION_TAGS = ("tomato-r3b-v1", "tomato-r3-v1")  # field-photo model first, lab-only model as fallback
 MARKET_TAG = "market-r2-v2"
-ASR_TAG = "asr-r7-v1"
+ASR_TAGS = ("asr-r7-v2", "asr-r7-v1")  # newest speech model first, older one as backup
 
 
 def _artifact_dirs(kind: str, tag: str) -> list[Path]:
@@ -160,9 +160,9 @@ def get_ml_status() -> Dict[str, Any]:
         },
         "speech_r7_asr": {
             "available": asr_dir is not None,
-            "artifact_tag": ASR_TAG,
+            "artifact_tag": _asr_info(asr_dir)[0],
             "languages": ["mr", "hi"],
-            "test_WER": {"hindi": 0.170, "marathi": 0.187, "zero_shot_whisper_small_mean": 1.091},
+            "test_WER": {"hindi": _asr_info(asr_dir)[1], "marathi": _asr_info(asr_dir)[2], "zero_shot_whisper_small_mean": 1.091},
             "fallback": "openai-whisper for English, unknown language, or when the fine-tuned weights are absent",
         },
     }
@@ -328,16 +328,26 @@ def _load_whisper_model():
 
 def _find_asr_dir() -> Optional[Path]:
     env_dir = os.environ.get("SHELFZERO_ASR_DIR")
-    cands = ([Path(env_dir)] if env_dir else []) + _artifact_dirs("speech", ASR_TAG)
+    cands = ([Path(env_dir)] if env_dir else []) + [d for tag in ASR_TAGS for d in _artifact_dirs("speech", tag)]
     for d in cands:
         if (d / "model.safetensors").exists() and (d / "config.json").exists():
             return d
     return None
 
 
+def _asr_info(asr_dir: Optional[Path]) -> tuple[str, Optional[float], Optional[float]]:
+    """(tag, Hindi WER, Marathi WER) of the speech model really in use, read from its own metadata."""
+    meta = _read_json_if_exists(asr_dir / "metadata.json") if asr_dir is not None else None
+    if not meta:
+        return (asr_dir.name if asr_dir is not None else ASR_TAGS[0]), None, None
+    test = meta.get("test") or {}
+    rates = [round(float(test[k]["WER"]), 3) if k in test else None for k in ("hindi", "marathi")]
+    return str(meta.get("artifact_tag") or asr_dir.name), rates[0], rates[1]
+
+
 @lru_cache(maxsize=1)
 def _load_finetuned_asr():
-    """R7 Whisper-small fine-tuned on IndicVoices Marathi+Hindi (test WER 17.0% hi / 18.7% mr vs ~109% zero-shot)."""
+    """Whisper-small fine-tuned on IndicVoices Marathi+Hindi; scores are in the model folder's metadata.json."""
     d = _find_asr_dir()
     if d is None:
         return None
@@ -438,12 +448,13 @@ def is_bhashini_configured() -> bool:
 def get_voice_status() -> Dict[str, Any]:
     """Truthfully evaluate ASR model availability, BHASHINI config, and WER disclosures."""
     asr_dir = _find_asr_dir()
+    asr_tag, wer_hi, wer_mr = _asr_info(asr_dir)
     bhashini_ready = is_bhashini_configured()
     return {
         "supported_languages": ["mr", "hi", "en"],
         "deterministic_parser_ready": True,
         "fine_tuned_asr_ready": asr_dir is not None,
-        "artifact_tag": ASR_TAG,
+        "artifact_tag": asr_tag,
         "bhashini_configured": bhashini_ready,
         "bhashini_evaluation": (
             "Configured for ULCA pipeline"
@@ -460,23 +471,23 @@ def get_voice_status() -> Dict[str, Any]:
             "mr": {
                 "asr_ready": bool(asr_dir is not None or bhashini_ready),
                 "engine": (
-                    f"shelfzero-{ASR_TAG}-whisper-small-ft"
+                    f"shelfzero-{asr_tag}-whisper-small-ft"
                     if asr_dir is not None
                     else ("bhashini-asr" if bhashini_ready else "UNAVAILABLE_REQUIRES_TYPED_OR_FINETUNED_ASR")
                 ),
                 "disclosed_zero_shot_wer": 1.091,
-                "fine_tuned_test_wer": 0.187,
+                "fine_tuned_test_wer": wer_mr,
                 "typed_fallback_available": True,
             },
             "hi": {
                 "asr_ready": bool(asr_dir is not None or bhashini_ready),
                 "engine": (
-                    f"shelfzero-{ASR_TAG}-whisper-small-ft"
+                    f"shelfzero-{asr_tag}-whisper-small-ft"
                     if asr_dir is not None
                     else ("bhashini-asr" if bhashini_ready else "UNAVAILABLE_REQUIRES_TYPED_OR_FINETUNED_ASR")
                 ),
                 "disclosed_zero_shot_wer": 1.091,
-                "fine_tuned_test_wer": 0.170,
+                "fine_tuned_test_wer": wer_hi,
                 "typed_fallback_available": True,
             },
         },
@@ -490,14 +501,15 @@ def transcribe_and_parse_voice(
     """Transcribe farmer audio ONLY when an accurate model is available; never silently fall back to 109%-WER zero-shot Whisper for mr/hi."""
     lang_code = language if language in ("mr", "hi", "en") else None
     asr_dir = _find_asr_dir()
+    asr_tag = _asr_info(asr_dir)[0]
 
     if lang_code in ("mr", "hi") and asr_dir is None and not is_bhashini_configured():
         localized_msg = {
-            "mr": "मराठी व्हॉइस ASR मॉडेल (asr-r7-v1) किंवा BHASHINI की उपलब्ध नाही. चुकीच्या ओळखीऐवजी कृपया खाली टाइप करून नोंदणी करा किंवा इंग्रजी बोला.",
-            "hi": "हिंदी वॉइस ASR मॉडल (asr-r7-v1) या BHASHINI कुंजी उपलब्ध नहीं है। गलत पहचान से बचने के लिए कृपया नीचे टाइप करें या अंग्रेज़ी चुनें।",
+            "mr": "मराठी व्हॉइस मॉडेल किंवा BHASHINI की उपलब्ध नाही. चुकीच्या ओळखीऐवजी कृपया खाली टाइप करून नोंदणी करा किंवा इंग्रजी बोला.",
+            "hi": "हिंदी वॉइस मॉडल या BHASHINI कुंजी उपलब्ध नहीं है। गलत पहचान से बचने के लिए कृपया नीचे टाइप करें या अंग्रेज़ी चुनें।",
         }[lang_code]
         return {
-            "model": "none (asr-r7-v1 absent; zero-shot blocked for mr/hi)",
+            "model": "none (fine-tuned model absent; zero-shot blocked for mr/hi)",
             "transcript": "",
             "detected_language": lang_code,
             "requires_typed_input": True,
@@ -528,7 +540,7 @@ def transcribe_and_parse_voice(
         text = _transcribe_finetuned(audio_np, lang_code)
         if text is not None:
             return {
-                "model": f"shelfzero-{ASR_TAG}-whisper-small-ft",
+                "model": f"shelfzero-{asr_tag}-whisper-small-ft",
                 "transcript": text,
                 "detected_language": lang_code,
                 "requires_typed_input": False,
@@ -536,7 +548,7 @@ def transcribe_and_parse_voice(
                 "slots": parse_voice_utterance(text),
             }
         return {
-            "model": f"shelfzero-{ASR_TAG}-unavailable",
+            "model": f"shelfzero-{asr_tag}-unavailable",
             "transcript": "",
             "detected_language": lang_code,
             "requires_typed_input": True,

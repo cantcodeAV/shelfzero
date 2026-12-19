@@ -40,7 +40,6 @@ export const OperationalAnalyticsPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Operations', to: '/' }, { label: 'Analytics' }]} />
       <PageHeader
-        eyebrow="Ledger & Performance"
         title="Operational Analytics"
         subtitle="Unified inventory accounting, net farmer payouts, rescue recovery, and facility utilization."
         action={
@@ -49,7 +48,7 @@ export const OperationalAnalyticsPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCatalogOpen(true)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
               >
                 <Icon name="info" className="h-3.5 w-3.5" />
                 <span>Formulas &amp; Dictionary ({(data?.kpi_catalog ?? []).length})</span>
@@ -63,19 +62,19 @@ export const OperationalAnalyticsPage: React.FC = () => {
       />
 
       {error && (
-        <div className="rounded-[14px] bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+        <div className="rounded-md bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
 
       {/* Compact Single-Row Filter Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-[16px] bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/75">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/75">
         <div className="flex flex-wrap items-center gap-2.5 text-sm">
           <select
             aria-label="Analytics time range"
             value={days}
             onChange={(e) => setDays(Number(e.target.value))}
-            className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
+            className="min-h-[38px] rounded-sm border border-border bg-bg px-3 text-xs font-semibold text-ink"
           >
             <option value={7}>Last 7 days</option>
             <option value={30}>Last 30 days</option>
@@ -86,7 +85,7 @@ export const OperationalAnalyticsPage: React.FC = () => {
             aria-label="Analytics crop filter"
             value={crop}
             onChange={(e) => setCrop(e.target.value)}
-            className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs font-semibold text-ink"
+            className="min-h-[38px] rounded-sm border border-border bg-bg px-3 text-xs font-semibold text-ink"
           >
             <option value="">All Crops</option>
             <option value="tomato">Tomato</option>
@@ -98,7 +97,7 @@ export const OperationalAnalyticsPage: React.FC = () => {
             placeholder="Location filter (e.g. HUB, PUNE)"
             value={location}
             onChange={(e) => setLocation(e.target.value)}
-            className="min-h-[38px] rounded-[10px] border border-border bg-bg px-3 text-xs text-ink"
+            className="min-h-[38px] rounded-sm border border-border bg-bg px-3 text-xs text-ink"
           />
         </div>
         {data?.reconciliation && (
@@ -118,32 +117,32 @@ export const OperationalAnalyticsPage: React.FC = () => {
       ) : (
         <>
           {/* UNIFIED 2-ROW HAIRLINE LEDGER BAR */}
-          <section className="divide-y divide-border/70 overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
             <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Harvested</div>
+                <div className="text-xs font-semibold text-ink-muted">Harvested</div>
                 <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{k.harvested_q ?? 0} q</div>
               </div>
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Available Open</div>
+                <div className="text-xs font-semibold text-ink-muted">Available Open</div>
                 <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{k.available_q ?? 0} q</div>
               </div>
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Reserved / Alloc</div>
+                <div className="text-xs font-semibold text-ink-muted">Reserved / Alloc</div>
                 <div className="mt-1 sz-num text-2xl font-extrabold text-ochre">{k.reserved_and_allocated_q ?? 0} q</div>
               </div>
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">In Transit</div>
+                <div className="text-xs font-semibold text-ink-muted">In Transit</div>
                 <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{k.dispatched_q ?? 0} q</div>
               </div>
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Sold / Rescued</div>
+                <div className="text-xs font-semibold text-ink-muted">Sold / Rescued</div>
                 <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">
                   {k.sold_q ?? 0} / {k.rescued_q ?? 0} q
                 </div>
               </div>
               <div className="px-5 py-4">
-                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Spoilage</div>
+                <div className="text-xs font-semibold text-ink-muted">Spoilage</div>
                 <div className={`mt-1 sz-num text-2xl font-extrabold ${(k.spoilage_q ?? 0) > 0 ? 'text-brick' : 'text-ink'}`}>
                   {k.spoilage_q ?? 0} q
                 </div>
@@ -152,28 +151,28 @@ export const OperationalAnalyticsPage: React.FC = () => {
 
             <div className="grid grid-cols-2 divide-x divide-y divide-border/70 bg-bg/35 sm:grid-cols-5 sm:divide-y-0">
               <div className="px-5 py-3.5">
-                <div className="text-[11px] font-semibold text-ink-muted">Farmer Net Paid</div>
+                <div className="text-xs font-semibold text-ink-muted">Farmer Net Paid</div>
                 <div className="mt-0.5 sz-num text-lg font-extrabold text-moss-dark">
                   ₹{Number(k.farmer_net_paid_inr ?? k.farmer_net_realization_inr ?? 0).toLocaleString('en-IN')}
                 </div>
-                <div className="text-[11px] text-ink-muted">Pending ₹{Number(k.farmer_net_pending_inr ?? 0).toLocaleString('en-IN')}</div>
+                <div className="text-xs text-ink-muted">Pending ₹{Number(k.farmer_net_pending_inr ?? 0).toLocaleString('en-IN')}</div>
               </div>
               <div className="px-5 py-3.5">
-                <div className="text-[11px] font-semibold text-ink-muted">Rescue Recovered</div>
+                <div className="text-xs font-semibold text-ink-muted">Rescue Recovered</div>
                 <div className="mt-0.5 sz-num text-lg font-extrabold text-ochre">
                   ₹{Number(k.confirmed_value_recovered_inr ?? 0).toLocaleString('en-IN')}
                 </div>
               </div>
               <div className="px-5 py-3.5">
-                <div className="text-[11px] font-semibold text-ink-muted">Storage Utilization</div>
+                <div className="text-xs font-semibold text-ink-muted">Storage Utilization</div>
                 <div className="mt-0.5 sz-num text-lg font-bold text-ink">{k.storage_utilization_pct ?? 0}%</div>
               </div>
               <div className="px-5 py-3.5">
-                <div className="text-[11px] font-semibold text-ink-muted">Demand Fulfilment</div>
+                <div className="text-xs font-semibold text-ink-muted">Demand Fulfilment</div>
                 <div className="mt-0.5 sz-num text-lg font-bold text-ink">{k.buyer_demand_fulfilment_pct ?? 0}%</div>
               </div>
               <div className="px-5 py-3.5">
-                <div className="text-[11px] font-semibold text-ink-muted">Freshness Risk Mix</div>
+                <div className="text-xs font-semibold text-ink-muted">Freshness Risk Mix</div>
                 <div className="mt-0.5 sz-num text-sm font-bold">
                   <span className="text-moss-dark">{risk.GREEN ?? 0}G</span> · <span className="text-ochre">{risk.AMBER ?? 0}A</span> · <span className="text-brick">{risk.RED ?? 0}R</span>
                 </div>
@@ -182,7 +181,7 @@ export const OperationalAnalyticsPage: React.FC = () => {
           </section>
 
           {/* TABBED CHART VS DRILLDOWN WORKBENCH */}
-          <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-3.5">
               <Tabs
                 variant="segmented"
@@ -284,7 +283,7 @@ export const OperationalAnalyticsPage: React.FC = () => {
                 <ModalCloseButton onClick={() => setCatalogOpen(false)} />
               </div>
               {data?.reconciliation && (
-                <div className="mt-4 rounded-[12px] bg-wash p-3.5 text-xs text-ink">
+                <div className="mt-4 rounded-md bg-wash p-3.5 text-xs text-ink">
                   <strong>Conservation Equation:</strong> Harvested ({data.reconciliation.harvested_q}q) = Available ({data.reconciliation.available_q}q) + Reserved ({data.reconciliation.reserved_q}q) + Allocated ({data.reconciliation.allocated_q}q) + Dispatched ({data.reconciliation.dispatched_q}q) + Sold ({data.reconciliation.sold_q}q) + Rescued ({data.reconciliation.rescued_q ?? 0}q) + Spoilage ({data.reconciliation.spoilage_q}q). Returned flow: {data.reconciliation.returned_q ?? 0}q.
                 </div>
               )}
@@ -293,11 +292,11 @@ export const OperationalAnalyticsPage: React.FC = () => {
                   <div key={item.key} className="py-3">
                     <div className="flex items-center justify-between gap-2">
                       <strong className="text-ink">{item.name} ({item.unit})</strong>
-                      <span className="rounded bg-wash px-2 py-0.5 text-[10px] font-bold uppercase text-ink-muted">{item.classification}</span>
+                      <span className="rounded bg-wash px-2 py-0.5 text-xs font-bold text-ink-muted">{item.classification}</span>
                     </div>
                     <div className="mt-0.5 text-ink-muted">{item.definition}</div>
-                    <div className="mt-0.5 font-mono text-[11px] text-ink">{item.formula}</div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted">{item.source} · {item.missing_data_behaviour}</div>
+                    <div className="mt-0.5 font-mono text-xs text-ink">{item.formula}</div>
+                    <div className="mt-0.5 text-xs text-ink-muted">{item.source} · {item.missing_data_behaviour}</div>
                   </div>
                 ))}
               </div>

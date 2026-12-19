@@ -1,3 +1,4 @@
+import { placeName } from '../lib/places';
 const PLACE_NAMES: Record<string, string> = {
   'APMC-PUNE': 'Pune Gultekdi Mandi',
   'APMC-MUM': 'Mumbai Vashi Mandi',
@@ -32,6 +33,7 @@ const PLACE_NAMES: Record<string, string> = {
 };
 
 export function friendlyPlace(id?: string | null): string {
+  if (id?.startsWith('TOWN-')) return placeName('en', id, id);
   if (!id) return '';
   if (PLACE_NAMES[id]) return PLACE_NAMES[id];
   if (id.startsWith('TRK-POOL-')) {

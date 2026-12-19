@@ -112,7 +112,7 @@ export const TomatoPhotoCheck: React.FC<{ language: FarmerLanguage }> = ({ langu
           <h2 className="text-lg font-semibold text-soil">{t.title}</h2>
           <p className="text-sm text-ink-muted">{t.subtitle}</p>
         </div>
-        <span className="rounded-full border border-ochre/40 bg-ochre-tint px-2.5 py-0.5 text-[11px] font-semibold text-ochre">
+        <span className="rounded-full border border-ochre/40 bg-ochre-tint px-2.5 py-0.5 text-xs font-semibold text-ochre">
           {t.experimentalBadge}
         </span>
       </div>

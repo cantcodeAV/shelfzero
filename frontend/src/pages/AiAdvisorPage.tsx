@@ -59,19 +59,18 @@ export const AiAdvisorPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Ask Advisor' }]} />
       <PageHeader
-        eyebrow="Post-Harvest Advisor"
         title="Ask ShelfZero"
         subtitle="Clear answers grounded in freshness, market prices, storage safety, and shared trucks."
       />
 
       {error && (
-        <div className="rounded-[14px] bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+        <div className="rounded-md bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
 
       {/* CLEAN SINGLE PROMPT BAR */}
-      <section className="rounded-[22px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75 sm:p-6">
+      <section className="rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75 sm:p-6">
         <form
           onSubmit={(e) => {
             e.preventDefault();
@@ -83,7 +82,7 @@ export const AiAdvisorPage: React.FC = () => {
             aria-label="Select lot context"
             value={selectedLotId}
             onChange={(e) => setSelectedLotId(e.target.value)}
-            className="min-h-[46px] rounded-[12px] border border-border bg-bg px-3 text-sm font-semibold text-ink sm:w-64"
+            className="min-h-[46px] rounded-md border border-border bg-bg px-3 text-sm font-semibold text-ink sm:w-64"
           >
             <option value="">All open batches</option>
             {lots.map((l) => (
@@ -97,7 +96,7 @@ export const AiAdvisorPage: React.FC = () => {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Ask in English, Marathi, or Hindi..."
-            className="min-h-[46px] flex-1 rounded-[12px] border border-border bg-bg px-4 text-sm text-ink"
+            className="min-h-[46px] flex-1 rounded-md border border-border bg-bg px-4 text-sm text-ink"
           />
           <Button type="submit" variant="primary" disabled={busy} className="min-h-[46px] px-5">
             {busy ? 'Thinking...' : 'Ask'}
@@ -126,7 +125,7 @@ export const AiAdvisorPage: React.FC = () => {
           description="ShelfZero recommends clear actions backed by freshness, market, and transport checks."
         />
       ) : (
-        <section className="space-y-5 rounded-[24px] bg-surface p-6 shadow-sm ring-1 ring-inset ring-moss/25 sm:p-7">
+        <section className="space-y-5 rounded-lg bg-surface p-6 shadow-sm ring-1 ring-inset ring-moss/25 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <StatusPill
               status={answer.question_type === 'unsupported_query' ? 'AMBER' : 'GREEN'}
@@ -162,7 +161,7 @@ export const AiAdvisorPage: React.FC = () => {
                     {items.slice(0, 3).map((it, idx) => (
                       <div
                         key={it.lotId || idx}
-                        className={`rounded-[16px] p-4 ring-1 ring-inset ${
+                        className={`rounded-lg p-4 ring-1 ring-inset ${
                           it.risk === 'RED'
                             ? 'bg-brick-tint/60 ring-brick/30'
                             : it.risk === 'AMBER'
@@ -170,7 +169,7 @@ export const AiAdvisorPage: React.FC = () => {
                               : 'bg-moss-tint/55 ring-moss/25'
                         }`}
                       >
-                        <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                        <div className="flex items-center justify-between text-xs font-bold text-ink-muted">
                           <span>Priority #{idx + 1}</span>
                           {it.lotId && <span className="font-mono">{it.lotId}</span>}
                         </div>
@@ -227,14 +226,14 @@ export const AiAdvisorPage: React.FC = () => {
                   }
                   return rt;
                 })()}
-                className="inline-flex min-h-[44px] items-center rounded-[12px] bg-moss px-5 text-sm font-bold text-surface hover:bg-moss-dark"
+                className="inline-flex min-h-[44px] items-center rounded-md bg-moss px-5 text-sm font-bold text-surface hover:bg-moss-dark"
               >
                 {answer.suggested_next_step.label} →
               </Link>
             </div>
           )}
 
-          <details className="rounded-[14px] bg-wash/75 p-4 text-xs">
+          <details className="rounded-md bg-wash/75 p-4 text-xs">
             <summary className="cursor-pointer font-bold text-moss-dark">
               Evidence, Uncertainty &amp; Sources
             </summary>

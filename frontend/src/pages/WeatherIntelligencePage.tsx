@@ -76,7 +76,6 @@ export const WeatherIntelligencePage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Corridor Weather' }]} />
       <PageHeader
-        eyebrow={data?.has_live_api_data ? 'Live Weather Feed' : 'Cached Weather Snapshot'}
         title="Corridor Weather & Early Warnings"
         subtitle="See heat exposure on your crops, evaporative cooling limits, and rain risks before dispatch."
         action={
@@ -88,7 +87,7 @@ export const WeatherIntelligencePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setTechOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
             >
               <Icon name="info" className="h-3.5 w-3.5" />
               <span>Sources &amp; Timestamps</span>
@@ -101,7 +100,7 @@ export const WeatherIntelligencePage: React.FC = () => {
       />
 
       {error && data && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-[14px] bg-brick-tint px-4 py-3 text-xs font-semibold text-brick">
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-brick-tint px-4 py-3 text-xs font-semibold text-brick">
           <span>Live refresh failed ({error}) — showing cached observations below.</span>
           <Button variant="secondary" size="sm" disabled={retrying} onClick={() => void load(true)}>
             Retry
@@ -111,7 +110,7 @@ export const WeatherIntelligencePage: React.FC = () => {
 
       {/* ONE FOCAL WEATHER HAZARD STAGE */}
       {leadWarning ? (
-        <section className="overflow-hidden rounded-[22px] bg-ochre-tint/45 ring-1 ring-inset ring-ochre/45">
+        <section className="overflow-hidden rounded-lg bg-ochre-tint/45 ring-1 ring-inset ring-ochre/45">
           <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
@@ -147,9 +146,9 @@ export const WeatherIntelligencePage: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="flex items-center justify-between rounded-[20px] bg-moss-tint/50 px-6 py-4 ring-1 ring-inset ring-moss/25">
+        <section className="flex items-center justify-between rounded-lg bg-moss-tint/50 px-6 py-4 ring-1 ring-inset ring-moss/25">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">Corridor Outlook Clear</div>
+            <div className="text-xs font-bold text-moss-dark">Corridor Outlook Clear</div>
             <div className="mt-0.5 font-heading text-lg font-bold text-ink">
               No severe heat, rain, or wind disruptions active along farm routes.
             </div>
@@ -159,7 +158,7 @@ export const WeatherIntelligencePage: React.FC = () => {
       )}
 
       {/* CARDLESS HAIRLINE CORRIDOR STATIONS STRIP */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+      <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
         <div className="flex items-center justify-between border-b border-border/70 px-6 py-4">
           <h3 className="font-heading text-base font-bold text-ink">Corridor Hubs ({hubs.length})</h3>
           <span className="text-xs text-ink-muted">Temperature, humidity &amp; 48-hour rainfall</span>
@@ -196,7 +195,7 @@ export const WeatherIntelligencePage: React.FC = () => {
 
       {/* QUIET 2-COLUMN CROP & ROUTE IMPACTS */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="border-b border-border/70 px-5 py-4">
             <h3 className="font-heading text-base font-bold text-ink">Impact on Harvest Batches ({lotImpacts.length})</h3>
           </div>
@@ -224,7 +223,7 @@ export const WeatherIntelligencePage: React.FC = () => {
           )}
         </section>
 
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="border-b border-border/70 px-5 py-4">
             <h3 className="font-heading text-base font-bold text-ink">
               Cooling Hubs ({storageImpacts.length}) &amp; Dispatch Routes ({tripImpacts.length})
@@ -259,13 +258,13 @@ export const WeatherIntelligencePage: React.FC = () => {
             <ModalCloseButton onClick={() => setTechOpen(false)} />
           </div>
           <div className="mt-4 space-y-4 text-xs text-ink-muted">
-            <div className="rounded-[12px] bg-wash p-3.5 text-ink">
+            <div className="rounded-md bg-wash p-3.5 text-ink">
               <div className="font-bold">Feed Status: {data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT'}</div>
               <div className="mt-1">Generated: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}</div>
               {data?.provenance_note && <div className="mt-1 text-ink-muted">{data.provenance_note}</div>}
             </div>
             {hubs.map((h) => (
-              <div key={h.hub_key} className="rounded-[12px] border border-border/75 p-3">
+              <div key={h.hub_key} className="rounded-md border border-border/75 p-3">
                 <div className="font-bold text-ink">{h.name} ({h.lat}, {h.lon})</div>
                 <div className="mt-1">Observed: {h.observed_at} · Source: {h.source}</div>
                 <div>Dew Pt: {h.current?.dew_point_c}°C · Solar 30d: {h.solar_intelligence?.recent_30d_kwh_m2_day ?? '-'} kWh/m2</div>

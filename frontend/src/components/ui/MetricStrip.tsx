@@ -33,17 +33,17 @@ const COL_CLASSES: Record<NonNullable<MetricStripProps['columns']>, string> = {
 
 export const MetricStrip: React.FC<MetricStripProps> = ({ items, columns = 4, className = '' }) => (
   <div
-    className={`grid gap-px overflow-hidden rounded-lg border border-border/80 bg-border/80 shadow-xs ${COL_CLASSES[columns]} ${className}`}
+    className={`grid gap-px overflow-hidden rounded-lg border border-border bg-border shadow-xs ${COL_CLASSES[columns]} ${className}`}
   >
     {items.map((item, idx) => (
       <div key={idx} className="flex flex-col justify-between bg-surface p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-1.5">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <span className="text-sm font-semibold text-ink-muted">
             {item.label}
           </span>
           {item.provenance && <ProvenanceBadge kind={item.provenance} />}
         </div>
-        <div className={`mt-1.5 font-heading text-xl font-bold tabular-nums sm:text-2xl ${TONE_CLASSES[item.tone ?? 'default']}`}>
+        <div className={`mt-1.5 text-2xl font-extrabold tabular-nums ${TONE_CLASSES[item.tone ?? 'default']}`}>
           {item.value}
         </div>
         {item.sublabel && (

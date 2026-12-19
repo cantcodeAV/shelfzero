@@ -136,7 +136,6 @@ export const MarketMatchingPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Markets', to: '/' }, { label: 'Buyer Matching' }]} />
       <PageHeader
-        eyebrow="Market Matching"
         title="Compare Verified Buyers & Markets"
         subtitle="See estimated net realization after transport, handling, and transit freshness loss — you always review and confirm."
         action={
@@ -144,7 +143,7 @@ export const MarketMatchingPage: React.FC = () => {
             {productRole === 'buyer' && (
               <Link
                 to="/buyer"
-                className="inline-flex min-h-[42px] items-center rounded-[12px] bg-moss px-4 text-xs font-bold text-surface hover:bg-moss-dark"
+                className="inline-flex min-h-[42px] items-center rounded-md bg-moss px-4 text-xs font-bold text-surface hover:bg-moss-dark"
               >
                 Post Buyer Demand →
               </Link>
@@ -174,7 +173,7 @@ export const MarketMatchingPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setExcludedOpen(true)}
-                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
               >
                 <Icon name="info" className="h-3.5 w-3.5" />
                 <span>Excluded ({excludedInfeasible.length + report.rejected_demands.length})</span>
@@ -199,7 +198,7 @@ export const MarketMatchingPage: React.FC = () => {
       ) : (
         <>
           {/* ONE FOCAL STRATEGY VERDICT STRIP */}
-          <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-6 py-4">
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 className="font-heading text-lg font-extrabold text-ink">
@@ -225,7 +224,7 @@ export const MarketMatchingPage: React.FC = () => {
 
             <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-2 md:divide-x md:divide-y-0">
               <div className="p-6">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Sell Immediately</div>
+                <div className="text-xs font-bold text-ink-muted">Sell Immediately</div>
                 {report.sell_now_vs_store.best_sell_now ? (
                   <>
                     <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">
@@ -240,7 +239,7 @@ export const MarketMatchingPage: React.FC = () => {
               </div>
 
               <div className="p-6">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">Store &amp; Sell Later</div>
+                <div className="text-xs font-bold text-ink-muted">Store &amp; Sell Later</div>
                 {report.sell_now_vs_store.best_store_and_sell ? (
                   <>
                     <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">
@@ -257,7 +256,7 @@ export const MarketMatchingPage: React.FC = () => {
           </section>
 
           {/* SINGLE SEGMENTED CHANNEL BENCH */}
-          <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+          <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-5 py-4">
               <Tabs
                 variant="segmented"
@@ -271,7 +270,7 @@ export const MarketMatchingPage: React.FC = () => {
                 ]}
               />
               {channelTab === 'mandi' && report.mandi_arrivals_disclaimer && (
-                <span className="text-[11px] text-ink-muted">{report.mandi_arrivals_disclaimer}</span>
+                <span className="text-xs text-ink-muted">{report.mandi_arrivals_disclaimer}</span>
               )}
             </div>
 
@@ -295,7 +294,7 @@ export const MarketMatchingPage: React.FC = () => {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-heading text-base font-bold text-ink">{m.target_name}</span>
-                        <span className="rounded-full bg-wash px-2.5 py-0.5 sz-num text-[11px] font-bold text-ink">
+                        <span className="rounded-full bg-wash px-2.5 py-0.5 sz-num text-xs font-bold text-ink">
                           Fit {m.matching_score}/100
                         </span>
                         <StatusPill
@@ -314,7 +313,7 @@ export const MarketMatchingPage: React.FC = () => {
                         <summary className="cursor-pointer font-semibold text-moss hover:underline">
                           Cost breakdown ({m.matched_qty_q}q · {m.cost_breakdown.route_km} km · {m.cost_breakdown.eta_hours}h)
                         </summary>
-                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-[10px] bg-wash px-3 py-2 text-[11px] tabular-nums">
+                        <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 rounded-sm bg-wash px-3 py-2 text-xs tabular-nums">
                           {m.cost_breakdown.gross_value_inr != null && (
                             <span>Gross: ₹{m.cost_breakdown.gross_value_inr.toLocaleString('en-IN')}</span>
                           )}
@@ -366,7 +365,7 @@ export const MarketMatchingPage: React.FC = () => {
               </div>
               <div className="mt-4 space-y-3 text-xs">
                 {excludedInfeasible.map((m) => (
-                  <div key={m.match_id} className="rounded-[12px] border border-border/75 p-3">
+                  <div key={m.match_id} className="rounded-md border border-border/75 p-3">
                     <div className="font-bold text-ink">
                       {m.target_name} ({m.cost_breakdown.route_km} km · {m.cost_breakdown.eta_hours}h)
                     </div>
@@ -374,7 +373,7 @@ export const MarketMatchingPage: React.FC = () => {
                   </div>
                 ))}
                 {report.rejected_demands.map((rd) => (
-                  <div key={rd.demand_id} className="rounded-[12px] border border-border/75 p-3">
+                  <div key={rd.demand_id} className="rounded-md border border-border/75 p-3">
                     <div className="font-bold text-ink">
                       {rd.buyer_name} ({rd.demand_id})
                     </div>
@@ -418,7 +417,7 @@ export const MarketMatchingPage: React.FC = () => {
                   }
                 />
 
-                <div className="space-y-1.5 rounded-[12px] bg-wash p-3.5 text-xs">
+                <div className="space-y-1.5 rounded-md bg-wash p-3.5 text-xs">
                   <div className="flex justify-between">
                     <span className="text-ink-muted">Offer Rate:</span>
                     <strong>₹{confirmMatch.opt.offer_rate_inr_q.toLocaleString('en-IN')}/q</strong>

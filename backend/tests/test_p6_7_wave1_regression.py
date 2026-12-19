@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 
 import inventory_service as inv
@@ -65,6 +66,7 @@ def test_wave1_task1_buyer_order_authorization_and_state_machine():
     client.post("/api/crisis/reset", headers=h_op)
 
     lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="tomato", quantity_q=10.0)
+    farmer_says_yes(client, h_agg, h_f, lot["lot_id"], 10.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,
@@ -296,6 +298,8 @@ def test_wave1_task4_consignment_procurement_eligibility():
     l1 = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="tomato", quantity_q=8.0)
     l2 = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="onion", quantity_q=8.0)
 
+    farmer_says_yes(client, h_agg, h_f, l1["lot_id"], 8.0)
+    farmer_says_yes(client, h_agg, h_f, l2["lot_id"], 8.0)
     c_open = client.post(
         "/api/consignments",
         headers=h_agg,
@@ -406,6 +410,7 @@ def test_wave1_task5_market_matcher_zero_missing_and_partial_inventory():
     assert all(m["matched_qty_q"] <= 4.0 + 1e-6 for m in feasible_matches)
 
     # 3. Fully reserved / allocated -> 0q available: NEVER substitute 10q, all feasible == False
+    farmer_says_yes(client, h_agg, h_f, lot_full["lot_id"], 4.0)
     client.post(
         "/api/consignments",
         headers=h_agg,

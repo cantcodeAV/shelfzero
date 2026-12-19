@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -158,6 +158,28 @@ DEMO_ACCOUNTS: List[Dict[str, str]] = [
 
 DEMO_PRIMARY_EMAIL = "farmer.demo1@shelfzero.local"
 DEMO_PRIMARY_ACCOUNT = DEMO_ACCOUNTS[0]
+
+
+def _demo_ts(written: str) -> str:
+    """The demo story was written for 17 December 2026. Move it so it always happens around today."""
+    days = timedelta(days=(datetime.now(timezone.utc).date() - date(2026, 12, 17)).days)
+    moved = datetime.fromisoformat(written.replace("Z", "+00:00")) + days
+    return moved.strftime("%Y-%m-%dT%H:%M:%SZ") if written.endswith("Z") else moved.isoformat()
+
+
+def keep_demo_demands_open() -> None:
+    """A demo left running for days would have only expired buyer requests; move those on by two days."""
+    now = datetime.now(timezone.utc)
+    later = (now + timedelta(days=2)).strftime("%Y-%m-%dT18:00:00Z")
+    with wf_store._connect() as conn:
+        for row in conn.execute("SELECT demand_id, needed_by FROM buyer_demands WHERE status = 'OPEN'").fetchall():
+            try:
+                due = datetime.fromisoformat(str(row["needed_by"]).replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if due.tzinfo is not None and due < now:
+                conn.execute("UPDATE buyer_demands SET needed_by = ? WHERE demand_id = ?", (later, row["demand_id"]))
+        conn.commit()
 
 
 def get_demo_account_password() -> str:
@@ -380,7 +402,7 @@ def build_demo_lots() -> List[Lot]:
             crop="tomato",
             variety="Vaishali",
             quantity_q=14.0,
-            harvest_ts="2026-12-16T05:30:00Z",
+            harvest_ts=_demo_ts("2026-12-16T05:30:00Z"),
             grade="A",
             status="AT_HUB",
             location=Location(lat=20.168, lng=73.988, node_id="HUB-DEMO-01"),
@@ -412,7 +434,7 @@ def build_demo_lots() -> List[Lot]:
             crop="tomato",
             variety="Abhinav",
             quantity_q=9.0,
-            harvest_ts="2026-12-15T06:00:00Z",
+            harvest_ts=_demo_ts("2026-12-15T06:00:00Z"),
             grade="B",
             status="AT_RISK",
             location=Location(lat=20.172, lng=73.992, node_id="FARM-DEMO-01"),
@@ -445,7 +467,7 @@ def build_demo_lots() -> List[Lot]:
             crop="onion",
             variety="Nashik Red",
             quantity_q=22.0,
-            harvest_ts="2026-12-14T07:00:00Z",
+            harvest_ts=_demo_ts("2026-12-14T07:00:00Z"),
             grade="A",
             status="LISTED",
             location=Location(lat=20.145, lng=74.236, node_id="FARM-DEMO-02"),
@@ -477,7 +499,7 @@ def build_demo_lots() -> List[Lot]:
             crop="tomato",
             variety="Heem Sohna",
             quantity_q=7.5,
-            harvest_ts="2026-12-16T07:30:00Z",
+            harvest_ts=_demo_ts("2026-12-16T07:30:00Z"),
             grade="A",
             status="AT_FARM",
             location=Location(lat=20.149, lng=74.229, node_id="FARM-DEMO-02"),
@@ -510,7 +532,7 @@ def build_demo_lots() -> List[Lot]:
             crop="potato",
             variety="Kufri Jyoti",
             quantity_q=30.0,
-            harvest_ts="2026-12-12T06:15:00Z",
+            harvest_ts=_demo_ts("2026-12-12T06:15:00Z"),
             grade="A",
             status="AT_HUB",
             location=Location(lat=19.845, lng=73.998, node_id="HUB-DEMO-02"),
@@ -542,7 +564,7 @@ def build_demo_lots() -> List[Lot]:
             crop="onion",
             variety="Bhima Shakti",
             quantity_q=11.0,
-            harvest_ts="2026-12-15T08:00:00Z",
+            harvest_ts=_demo_ts("2026-12-15T08:00:00Z"),
             grade="B",
             status="AT_FARM",
             location=Location(lat=19.852, lng=74.006, node_id="FARM-DEMO-03"),
@@ -684,7 +706,7 @@ def _seed_demo_workflows_idempotent() -> None:
         grade="A",
         village="Pimpalgaon Baswant",
         requested_qty_q=4.0,
-        proposed_pickup_ts="2026-12-17T09:00:00Z",
+        proposed_pickup_ts=_demo_ts("2026-12-17T09:00:00Z"),
         destination_id="APMC-PUNE",
         aggregator_id="AGG-DEMO-01",
     )
@@ -699,7 +721,7 @@ def _seed_demo_workflows_idempotent() -> None:
         grade="A",
         village="Lasalgaon",
         requested_qty_q=10.0,
-        proposed_pickup_ts="2026-12-17T10:30:00Z",
+        proposed_pickup_ts=_demo_ts("2026-12-17T10:30:00Z"),
         destination_id="APMC-MUM",
         aggregator_id="AGG-DEMO-02",
     )
@@ -760,7 +782,7 @@ def _seed_demo_workflows_idempotent() -> None:
         qty_q=15.0,
         max_price_inr_q=3150.0,
         destination_id="APMC-PUNE",
-        needed_by="2026-12-18T12:00:00Z",
+        needed_by=_demo_ts("2026-12-18T12:00:00Z"),
         notes="Grade A firm tomatoes for Pune hotel chain",
     )
     wf_store.create_buyer_demand(
@@ -771,7 +793,7 @@ def _seed_demo_workflows_idempotent() -> None:
         qty_q=25.0,
         max_price_inr_q=2650.0,
         destination_id="APMC-MUM",
-        needed_by="2026-12-19T10:00:00Z",
+        needed_by=_demo_ts("2026-12-19T10:00:00Z"),
         notes="Cured Nashik Red onions for Vashi distribution",
     )
     wf_store.create_buyer_demand(
@@ -782,7 +804,7 @@ def _seed_demo_workflows_idempotent() -> None:
         qty_q=15.0,
         max_price_inr_q=2120.0,
         destination_id="APMC-MUM",
-        needed_by="2026-12-20T10:00:00Z",
+        needed_by=_demo_ts("2026-12-20T10:00:00Z"),
         notes="Cold-chain Grade A table potatoes",
     )
 
@@ -794,7 +816,7 @@ def _seed_demo_workflows_idempotent() -> None:
         crop="tomato",
         agreed_qty_q=4.0,
         agreed_rate_inr_q=3150.0,
-        delivery_deadline="2026-12-17T18:00:00Z",
+        delivery_deadline=_demo_ts("2026-12-17T18:00:00Z"),
         terms="Payment on dockside grade inspection",
     )
     wf_store.update_buyer_order(order_id=ord1.order_id, status="ACCEPTED")
@@ -812,7 +834,7 @@ def _seed_demo_workflows_idempotent() -> None:
         crop="onion",
         agreed_qty_q=10.0,
         agreed_rate_inr_q=2650.0,
-        delivery_deadline="2026-12-18T16:00:00Z",
+        delivery_deadline=_demo_ts("2026-12-18T16:00:00Z"),
         terms="Vashi APMC bay 4 delivery",
     )
 
@@ -978,7 +1000,7 @@ def _seed_demo_workflows_idempotent() -> None:
         destination_id="APMC-PUNE",
         total_qty_q=4.0,
         freight_total_inr=1850.0,
-        eta_ts="2026-12-17T16:30:00Z",
+        eta_ts=_demo_ts("2026-12-17T16:30:00Z"),
         owner_id="TRN-DEMO-01",
     )
     wf_store.update_trip(
@@ -1015,7 +1037,7 @@ def _seed_demo_workflows_idempotent() -> None:
         destination_id="APMC-MUM",
         total_qty_q=10.0,
         freight_total_inr=2900.0,
-        eta_ts="2026-12-18T14:00:00Z",
+        eta_ts=_demo_ts("2026-12-18T14:00:00Z"),
         owner_id="TRN-DEMO-02",
     )
 
@@ -1026,8 +1048,8 @@ def _seed_demo_workflows_idempotent() -> None:
             truck_id="VEH-DEMO-1A",
             origin_village="Pimpalgaon Baswant",
             destination_id="APMC-PUNE",
-            departure_ts="2026-12-17T08:00:00+05:30",
-            arrival_ts="2026-12-17T13:30:00+05:30",
+            departure_ts=_demo_ts("2026-12-17T08:00:00+05:30"),
+            arrival_ts=_demo_ts("2026-12-17T13:30:00+05:30"),
             capacity_q=40.0,
             load_q=4.0,
             free_q=36.0,
@@ -1046,8 +1068,8 @@ def _seed_demo_workflows_idempotent() -> None:
             truck_id="VEH-DEMO-2A",
             origin_village="Lasalgaon",
             destination_id="APMC-MUM",
-            departure_ts="2026-12-17T20:00:00+05:30",
-            arrival_ts="2026-12-18T02:30:00+05:30",
+            departure_ts=_demo_ts("2026-12-17T20:00:00+05:30"),
+            arrival_ts=_demo_ts("2026-12-18T02:30:00+05:30"),
             capacity_q=50.0,
             load_q=10.0,
             free_q=40.0,
@@ -1072,7 +1094,7 @@ def _seed_demo_workflows_idempotent() -> None:
             requester_phone="+91-91111-10001",
             pickup_location="Pimpalgaon Baswant",
             hub_id="HUB-DEMO-01",
-            provider_id="TRN-DEMO-01",
+            provider_id="TRP-SHD-DEMO-01",
             provider_name="Sahyadri Reefer Freight",
             crop="tomato",
             quantity_q=4.0,
@@ -1093,7 +1115,7 @@ def _seed_demo_workflows_idempotent() -> None:
             requester_phone="+91-91111-10002",
             pickup_location="Lasalgaon",
             hub_id="",
-            provider_id="TRN-DEMO-02",
+            provider_id="TRP-SHD-DEMO-02",
             provider_name="Godavari Express Agri Logistics",
             crop="onion",
             quantity_q=10.0,
@@ -1146,21 +1168,21 @@ def _seed_demo_workflows_idempotent() -> None:
     seed_ledger = TraceabilityLedger()
     block_seq = db_store.get_max_traceability_seq()
     demo_custody_steps = [
-        ("lot", "LOT-DEMO-101", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 14.0q Grade-A tomato (10q open + 4q pooled slice)", "LOT-DEMO-101", "2026-12-16T05:30:00Z"),
-        ("collection_request", cr1.request_id, "COLLECTION_ACCEPTED", "AGG-DEMO-01", "aggregator", "Sahyadri FPO accepted 4.0q Grade-A tomato pickup", "LOT-DEMO-101", "2026-12-17T08:15:00Z"),
-        ("collection_request", cr1.request_id, "COLLECTED", "AGG-DEMO-01", "aggregator", "Collected 4.0q tomato at Pimpalgaon Baswant", "LOT-DEMO-101", "2026-12-17T09:10:00Z"),
-        ("storage_booking", sb1.booking_id, "STORAGE_RECEIVED", "HUB-DEMO-01", "storage", "Received 4.0q into Evaporative Cool Chamber E1 (CHM-DEMO-1A, 14.2C)", "LOT-DEMO-101", "2026-12-17T10:00:00Z"),
-        ("consignment", con1.consignment_id, "CONSIGNMENT_CREATED", "AGG-DEMO-01", "aggregator", "Pooled 4.0q tomato into CON-DEMO-01 for Pune Gultekdi APMC", "LOT-DEMO-101", "2026-12-17T10:45:00Z"),
-        ("buyer_order", ord1.order_id, "BUYER_ORDER_ACCEPTED", "AGG-DEMO-01", "aggregator", "Accepted Pune FreshMart & Hospitality bid (4.0q @ Rs 3,150/q)", "LOT-DEMO-101", "2026-12-17T11:30:00Z"),
-        ("storage_booking", sb1.booking_id, "STORAGE_RELEASED", "HUB-DEMO-01", "storage", "Released 4.0q from CHM-DEMO-1A for dispatch on TRP-SHD-DEMO-01", "LOT-DEMO-101", "2026-12-17T12:15:00Z"),
-        ("transport_trip", tr1.trip_id, "TRIP_DISPATCHED", "TRN-DEMO-01", "transport", "Dispatched 4.0q on VEH-DEMO-1A towards APMC Pune", "LOT-DEMO-101", "2026-12-17T12:30:00Z"),
-        ("transport_trip", tr1.trip_id, "TRIP_DELIVERED", "TRN-DEMO-01", "transport", "Delivered 4.0q tomato to Pune FreshMart & Hospitality dock", "LOT-DEMO-101", "2026-12-17T17:10:00Z"),
-        ("buyer_order", ord1.order_id, "ORDER_COMPLETED", "BUY-DEMO-01", "buyer", "Buyer confirmed 4.0q receipt (Gross Rs 12,600; Settlement pending payout)", "LOT-DEMO-101", "2026-12-17T17:25:00Z"),
-        ("lot", "LOT-DEMO-102", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 9.0q Grade-B tomato (ambient risk watch)", "LOT-DEMO-102", "2026-12-15T06:00:00Z"),
-        ("lot", "LOT-DEMO-201", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 22.0q Grade-A onion at Lasalgaon", "LOT-DEMO-201", "2026-12-16T07:00:00Z"),
-        ("lot", "LOT-DEMO-202", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 7.5q Grade-A tomato", "LOT-DEMO-202", "2026-12-16T08:00:00Z"),
-        ("lot", "LOT-DEMO-301", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 30.0q Grade-A potato at Sinnar Cold Store", "LOT-DEMO-301", "2026-12-15T09:00:00Z"),
-        ("lot", "LOT-DEMO-302", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 11.0q Grade-B onion", "LOT-DEMO-302", "2026-12-15T10:00:00Z"),
+        ("lot", "LOT-DEMO-101", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 14.0q Grade-A tomato (10q open + 4q pooled slice)", "LOT-DEMO-101", _demo_ts("2026-12-16T05:30:00Z")),
+        ("collection_request", cr1.request_id, "COLLECTION_ACCEPTED", "AGG-DEMO-01", "aggregator", "Sahyadri FPO accepted 4.0q Grade-A tomato pickup", "LOT-DEMO-101", _demo_ts("2026-12-17T08:15:00Z")),
+        ("collection_request", cr1.request_id, "COLLECTED", "AGG-DEMO-01", "aggregator", "Collected 4.0q tomato at Pimpalgaon Baswant", "LOT-DEMO-101", _demo_ts("2026-12-17T09:10:00Z")),
+        ("storage_booking", sb1.booking_id, "STORAGE_RECEIVED", "HUB-DEMO-01", "storage", "Received 4.0q into Evaporative Cool Chamber E1 (CHM-DEMO-1A, 14.2C)", "LOT-DEMO-101", _demo_ts("2026-12-17T10:00:00Z")),
+        ("consignment", con1.consignment_id, "CONSIGNMENT_CREATED", "AGG-DEMO-01", "aggregator", "Pooled 4.0q tomato into CON-DEMO-01 for Pune Gultekdi APMC", "LOT-DEMO-101", _demo_ts("2026-12-17T10:45:00Z")),
+        ("buyer_order", ord1.order_id, "BUYER_ORDER_ACCEPTED", "AGG-DEMO-01", "aggregator", "Accepted Pune FreshMart & Hospitality bid (4.0q @ Rs 3,150/q)", "LOT-DEMO-101", _demo_ts("2026-12-17T11:30:00Z")),
+        ("storage_booking", sb1.booking_id, "STORAGE_RELEASED", "HUB-DEMO-01", "storage", "Released 4.0q from CHM-DEMO-1A for dispatch on TRP-SHD-DEMO-01", "LOT-DEMO-101", _demo_ts("2026-12-17T12:15:00Z")),
+        ("transport_trip", tr1.trip_id, "TRIP_DISPATCHED", "TRN-DEMO-01", "transport", "Dispatched 4.0q on VEH-DEMO-1A towards APMC Pune", "LOT-DEMO-101", _demo_ts("2026-12-17T12:30:00Z")),
+        ("transport_trip", tr1.trip_id, "TRIP_DELIVERED", "TRN-DEMO-01", "transport", "Delivered 4.0q tomato to Pune FreshMart & Hospitality dock", "LOT-DEMO-101", _demo_ts("2026-12-17T17:10:00Z")),
+        ("buyer_order", ord1.order_id, "ORDER_COMPLETED", "BUY-DEMO-01", "buyer", "Buyer confirmed 4.0q receipt (Gross Rs 12,600; Settlement pending payout)", "LOT-DEMO-101", _demo_ts("2026-12-17T17:25:00Z")),
+        ("lot", "LOT-DEMO-102", "HARVEST_LOGGED", "FRM-DEMO-01", "farmer", "Ramesh Patil (Demo) logged 9.0q Grade-B tomato (ambient risk watch)", "LOT-DEMO-102", _demo_ts("2026-12-15T06:00:00Z")),
+        ("lot", "LOT-DEMO-201", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 22.0q Grade-A onion at Lasalgaon", "LOT-DEMO-201", _demo_ts("2026-12-16T07:00:00Z")),
+        ("lot", "LOT-DEMO-202", "HARVEST_LOGGED", "FRM-DEMO-02", "farmer", "Sunita Deshmukh (Demo) logged 7.5q Grade-A tomato", "LOT-DEMO-202", _demo_ts("2026-12-16T08:00:00Z")),
+        ("lot", "LOT-DEMO-301", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 30.0q Grade-A potato at Sinnar Cold Store", "LOT-DEMO-301", _demo_ts("2026-12-15T09:00:00Z")),
+        ("lot", "LOT-DEMO-302", "HARVEST_LOGGED", "FRM-DEMO-03", "farmer", "Vitthal Shinde (Demo) logged 11.0q Grade-B onion", "LOT-DEMO-302", _demo_ts("2026-12-15T10:00:00Z")),
     ]
     for etype, eid, ev_type, act_id, act_role, details, lid, ts_val in demo_custody_steps:
         wf_store.append_event(

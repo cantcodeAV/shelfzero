@@ -117,7 +117,7 @@ export const FarmerLitePage: React.FC = () => {
         {/* Header + Voice Read-Aloud */}
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
           <div>
-            <h1 className="font-heading text-2xl font-semibold tracking-tight text-soil">{copy.title}</h1>
+            <h1 className="font-heading text-2xl font-semibold text-soil">{copy.title}</h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -240,7 +240,7 @@ export const FarmerLitePage: React.FC = () => {
               Crop advice &amp; 1-tap approval
             </div>
           </div>
-          <span className="rounded-sm bg-soil-dark px-2.5 py-1 tabular-nums text-sm font-semibold uppercase text-surface">
+          <span className="rounded-sm bg-soil-dark px-2.5 py-1 tabular-nums text-sm font-semibold text-surface">
             {language.toUpperCase()}
           </span>
         </div>

@@ -50,13 +50,13 @@ export const VerifyPage: React.FC = () => {
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
-      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-ochre-tint px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ochre">
+            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-ochre-tint px-2.5 py-0.5 font-mono text-xs font-bold text-ochre">
               Modeled Counterfactual Estimate (Ambient Baseline vs ShelfZero)
             </div>
-            <h1 className="sz-editorial-title text-2xl font-bold tracking-tight text-soil sm:text-3xl">
+            <h1 className="sz-editorial-title text-2xl font-bold text-soil sm:text-3xl">
               Earnings Saved &amp; Corridor Impact
             </h1>
           </div>
@@ -80,7 +80,7 @@ export const VerifyPage: React.FC = () => {
         </div>
 
         {horizonData && (
-          <div className="mt-4 space-y-2 rounded-[14px] border border-border/80 bg-bg p-4">
+          <div className="mt-4 space-y-2 rounded-md border border-border/80 bg-bg p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
               <span className="font-semibold text-ink">
                 Projected Net Recovery Over Storage Horizon
@@ -128,7 +128,7 @@ export const VerifyPage: React.FC = () => {
       </section>
 
       {/* MIDDLE: BATCH-BY-BATCH SAVINGS TABLE */}
-      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs">
+      <section className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold text-soil">
             Batch-by-Batch Savings ({rows.length} Batches)

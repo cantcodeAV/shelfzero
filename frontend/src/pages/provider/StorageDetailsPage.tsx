@@ -131,19 +131,18 @@ export const StorageDetailsPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Storage Facility', to: '/store/details' }, { label: 'Capacity & Rates' }]} />
       <PageHeader
-        eyebrow="Facility Operations"
         title="Storage Details"
         subtitle="Proportional capacity allocation, simulated chamber conditions, and crop tariff management."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/store/bookings"
-              className="inline-flex min-h-[40px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-3.5 text-sm font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
+              className="inline-flex min-h-[40px] items-center rounded-sm border border-moss/40 bg-moss-tint px-3.5 text-sm font-semibold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
             >
               Manage Bookings →
             </Link>
             {isLockedOrg ? (
-              <span className="inline-flex min-h-[40px] items-center gap-2 rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+              <span className="inline-flex min-h-[40px] items-center gap-2 rounded-sm border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
                 <span>{hub.name} ({hub.block})</span>
                 {isDirty && <StatusBadge tone="warning" label="Unsaved" />}
               </span>
@@ -169,7 +168,7 @@ export const StorageDetailsPage: React.FC = () => {
       )}
 
       {/* Warehouse Twin Architectural Blueprint Stage */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+      <section className="overflow-hidden rounded-lg bg-surface shadow-sm ring-1 ring-inset ring-border/75">
         <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0F3D24] px-6 py-6 text-white sm:py-7">
           <img
             src="/images/cold-storage-hub.jpg"
@@ -178,10 +177,10 @@ export const StorageDetailsPage: React.FC = () => {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2E1B] via-[#0F3D24]/95 to-[#0F3D24]/30" />
           <div className="relative z-10 max-w-xl">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            <div className="text-xs font-bold text-emerald-200/90">
               Cold-Chain Spatial Blueprint
             </div>
-            <h2 className="mt-1 sz-editorial-title text-2xl font-bold tracking-tight sm:text-[28px]">{hub.name}</h2>
+            <h2 className="mt-1 sz-editorial-title text-2xl font-bold sm:text-2xl">{hub.name}</h2>
             <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">
               {hub.block} · {storageTypes} · Avg Climate (Simulated):{' '}
               <strong className="sz-num text-white">{avgTemp}°C · {avgRh}% RH</strong>
@@ -200,7 +199,7 @@ export const StorageDetailsPage: React.FC = () => {
             const occPct = Math.round((totalOccupied / cap) * 100);
             const resPct = Math.round((totalReserved / cap) * 100);
             return (
-              <div className="rounded-[16px] bg-wash p-4 sm:p-5">
+              <div className="rounded-lg bg-wash p-4 sm:p-5">
                 <div className="flex flex-wrap items-baseline justify-between gap-3">
                   <div className="flex flex-wrap items-baseline gap-4">
                     <div>
@@ -209,11 +208,11 @@ export const StorageDetailsPage: React.FC = () => {
                     </div>
                     <div className="flex items-center gap-3 text-xs text-ink-muted tabular-nums">
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-[3px] bg-moss" />
+                        <span className="h-2.5 w-2.5 rounded-xs bg-moss" />
                         Occupied <strong className="text-ink">{totalOccupied} q</strong>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <span className="h-2.5 w-2.5 rounded-[3px] bg-ochre" />
+                        <span className="h-2.5 w-2.5 rounded-xs bg-ochre" />
                         Reserved <strong className="text-ochre">{totalReserved} q</strong>
                       </span>
                     </div>
@@ -233,10 +232,10 @@ export const StorageDetailsPage: React.FC = () => {
           {/* Physical Chamber Rooms — Visual Thermal Gauges & Bay Allocation */}
           <div className="mt-6">
             <div className="mb-3 flex items-center justify-between">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+              <h3 className="text-xs font-bold text-ink-muted">
                 Chamber Room Twins ({hub.chambers.length} rooms)
               </h3>
-              <span className="text-[11px] text-ink-muted">Click a room to inspect sensor log below</span>
+              <span className="text-xs text-ink-muted">Click a room to inspect sensor log below</span>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {hub.chambers.map((ch) => {
@@ -261,7 +260,7 @@ export const StorageDetailsPage: React.FC = () => {
                         setSelectedChamberId(ch.chamber_id);
                       }
                     }}
-                    className={`sz-spotlight-lift cursor-pointer rounded-[18px] p-5 text-sm ring-1 transition-all ${
+                    className={`sz-spotlight-lift cursor-pointer rounded-lg p-5 text-sm ring-1 transition-all ${
                       isInspected
                         ? 'bg-surface ring-2 ring-moss shadow-sm'
                         : 'bg-bg/50 ring-border/75 hover:bg-surface'
@@ -271,21 +270,21 @@ export const StorageDetailsPage: React.FC = () => {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-heading text-base font-bold text-ink">{ch.name}</span>
-                          <span className="rounded-[6px] bg-wash px-2 py-0.5 font-mono text-[10px] font-bold uppercase text-soil">
+                          <span className="rounded-xs bg-wash px-2 py-0.5 font-mono text-xs font-bold text-soil">
                             {ch.storage_tier}
                           </span>
                         </div>
-                        <div className="mt-0.5 font-mono text-[11px] text-ink-muted">{ch.chamber_id}</div>
+                        <div className="mt-0.5 font-mono text-xs text-ink-muted">{ch.chamber_id}</div>
                       </div>
                       <div className="text-right sz-num">
                         <div className="text-base font-bold text-ink">{ch.temp_c}°C</div>
-                        <div className="text-[11px] font-medium text-ink-muted">{ch.rh_pct}% RH</div>
+                        <div className="text-xs font-medium text-ink-muted">{ch.rh_pct}% RH</div>
                       </div>
                     </div>
 
                     {/* Thermal Comfort Band Visual Gauge (4°C -> 30°C) */}
                     <div className="mt-4">
-                      <div className="flex items-center justify-between text-[11px] font-semibold">
+                      <div className="flex items-center justify-between text-xs font-semibold">
                         <span className={ch.temp_c < 10 ? 'text-ochre' : 'text-moss'}>
                           {ch.temp_c < 10
                             ? `Cold zone (${ch.temp_c}°C): Tomato restricted`
@@ -329,7 +328,7 @@ export const StorageDetailsPage: React.FC = () => {
               <h2 className="font-heading text-base font-bold text-ink">
                 Chamber Telemetry History
               </h2>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-xs text-ink-muted">
                 Live sensor trend curve activates once 2+ chamber readings arrive.
               </p>
             </div>
@@ -349,15 +348,15 @@ export const StorageDetailsPage: React.FC = () => {
 
           {chamberHealth ? (
             <div className="space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] bg-wash/80 p-3.5 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-wash/80 p-3.5 text-sm">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <div className="text-xs font-semibold text-ink-muted">
                     Current Reading
                   </div>
                   <div className="sz-num text-lg font-bold text-ink">
                     {chamberHealth.chamber.temp_c}°C · {chamberHealth.chamber.rh_pct}% RH
                   </div>
-                  <div className="mt-0.5 text-[11px] text-ink-muted">
+                  <div className="mt-0.5 text-xs text-ink-muted">
                     Door Open: <strong>{chamberHealth.chamber.door_open_sec}s</strong> · Points:{' '}
                     <strong className="sz-num">{chamberHealth.history_count}</strong>
                   </div>
@@ -390,7 +389,7 @@ export const StorageDetailsPage: React.FC = () => {
                   </ResponsiveContainer>
                 </div>
               ) : (
-                <div className="rounded-[12px] bg-bg p-3.5 text-xs leading-relaxed text-ink-muted">
+                <div className="rounded-md bg-bg p-3.5 text-xs leading-relaxed text-ink-muted">
                   <strong>Historical series unavailable:</strong>{' '}
                   {chamberHealth.history_unavailable_reason ??
                     'At least 2 persisted readings are required to plot historical trends.'}
@@ -427,7 +426,7 @@ export const StorageDetailsPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="overflow-x-auto rounded-[14px] ring-1 ring-inset ring-border/75">
+          <div className="overflow-x-auto rounded-md ring-1 ring-inset ring-border/75">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border bg-wash font-semibold text-soil">
                 <tr>
@@ -445,7 +444,7 @@ export const StorageDetailsPage: React.FC = () => {
                         <CropVisual crop={s.crop} size="sm" />
                         <div>
                           <div className="font-bold capitalize text-ink">{s.crop}</div>
-                          <div className="text-[11px] font-normal text-ink-muted">
+                          <div className="text-xs font-normal text-ink-muted">
                             {CROP_BIO_RULES[s.crop] ?? 'Standard storage conditions'}
                           </div>
                         </div>
@@ -455,7 +454,7 @@ export const StorageDetailsPage: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => handleToggle(s.crop)}
-                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-[10px] border px-3 text-xs font-semibold transition-colors ${
+                        className={`inline-flex min-h-[38px] items-center gap-2 rounded-sm border px-3 text-xs font-semibold transition-colors ${
                           s.accepted
                             ? 'border-moss/40 bg-moss-tint text-moss-dark'
                             : 'border-border bg-bg text-ink-muted'

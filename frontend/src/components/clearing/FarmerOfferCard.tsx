@@ -46,7 +46,7 @@ export const FarmerOfferCard: React.FC<FarmerOfferCardProps> = ({ offer, lot, la
   return (
     <article
       aria-label={`${tt('offerTitle', lang)} ${lot.lot_id}`}
-      className={`overflow-hidden rounded-[20px] border bg-surface shadow-sm ${
+      className={`overflow-hidden rounded-lg border bg-surface shadow-sm ${
         committed ? 'border-moss/40' : lot.terms_changed ? 'border-ochre/60' : 'border-moss/25'
       }`}
     >
@@ -55,7 +55,7 @@ export const FarmerOfferCard: React.FC<FarmerOfferCardProps> = ({ offer, lot, la
         <div className="flex min-w-0 items-center gap-3">
           <CropVisual crop={lot.crop} size="sm" />
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss">{tt('offerTitle', lang)}</div>
+            <div className="text-xs font-bold text-moss">{tt('offerTitle', lang)}</div>
             <div className="truncate font-heading text-lg font-bold text-ink">
               {qtyLabel(lot.quantity_q, lang)} {cropLabel(lot.crop, lang)}
             </div>
@@ -79,17 +79,17 @@ export const FarmerOfferCard: React.FC<FarmerOfferCardProps> = ({ offer, lot, la
 
       {/* Alone vs Together */}
       <div className="grid grid-cols-1 gap-3 p-4 sm:grid-cols-3 sm:p-5">
-        <div className="rounded-[14px] border border-border bg-bg/60 p-3.5">
+        <div className="rounded-md border border-border bg-bg/60 p-3.5">
           <div className="text-xs font-semibold text-ink-muted">{tt('aloneLabel', lang)}</div>
           <div className="mt-1 font-heading text-2xl font-bold text-ink-muted">{formatInr(alone, lang)}</div>
           <div className="mt-1 text-xs text-ink-muted">{planSentence(lot.independent, lang)}</div>
         </div>
-        <div className="rounded-[14px] border border-moss/30 bg-moss-tint/40 p-3.5">
+        <div className="rounded-md border border-moss/30 bg-moss-tint/40 p-3.5">
           <div className="text-xs font-semibold text-moss">{tt('togetherLabel', lang)}</div>
           <div className="mt-1 font-heading text-2xl font-bold text-ink">{formatInr(together, lang)}</div>
           <div className="mt-1 text-xs font-medium text-ink">{togetherPlan}</div>
         </div>
-        <div className="flex flex-col justify-center rounded-[14px] bg-moss p-3.5 text-on-moss">
+        <div className="flex flex-col justify-center rounded-md bg-moss p-3.5 text-on-moss">
           <div className="text-xs font-semibold opacity-90">{tt('extraLabel', lang)}</div>
           <div className="mt-1 font-heading text-3xl font-extrabold">{formatInr(gain, lang, true)}</div>
         </div>
@@ -152,7 +152,7 @@ export const FarmerOfferCard: React.FC<FarmerOfferCardProps> = ({ offer, lot, la
             {tt('decline', lang)}
           </Button>
         )}
-        <p className="text-[11px] leading-snug text-ink-muted">{tt('estimateNote', lang)}</p>
+        <p className="text-xs leading-snug text-ink-muted">{tt('estimateNote', lang)}</p>
       </div>
 
       <ConfirmationDialog

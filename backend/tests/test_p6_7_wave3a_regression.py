@@ -11,6 +11,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 
 import inventory_service as inv
@@ -192,6 +193,7 @@ def test_sz15_analytics_provenance_paid_vs_pending_sla_and_filters():
     lot_id = lot_pot["lot_id"]
 
     # Route lot through aggregator -> consignment -> buyer order -> completed -> PENDING settlement
+    farmer_says_yes(client, h_agg, h_frm, lot_id, 10.0)
     cons = client.post(
         "/api/consignments",
         headers=h_agg,

@@ -112,7 +112,6 @@ export const RescueNetworkPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Recovery', to: '/' }, { label: 'Crop Rescue' }]} />
       <PageHeader
-        eyebrow="Surplus Recovery"
         title="Quick Crop Rescue"
         subtitle="Redirect unsold or ripening batches into faster buyers, local processors, food banks, or compost — zero silent action."
         action={
@@ -121,7 +120,7 @@ export const RescueNetworkPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setCapacityDrawerOpen(true)}
-                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+                className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
               >
                 <Icon name="info" className="h-3.5 w-3.5" />
                 <span>Destination Capacity ({data.buyer_capacities.length})</span>
@@ -135,7 +134,7 @@ export const RescueNetworkPage: React.FC = () => {
       />
 
       {error && (
-        <div className="rounded-[14px] bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
+        <div className="rounded-md bg-brick-tint px-4 py-3 text-sm font-semibold text-brick">
           {error}
         </div>
       )}
@@ -148,38 +147,38 @@ export const RescueNetworkPage: React.FC = () => {
       ) : (
         <>
           {/* CALM HAIRLINE RESCUE TELEMETRY STRIP (replaces 13 stacked KPI + funnel + buyer boxes) */}
-          <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+          <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
             <div className="px-5 py-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">At-Risk Stock</div>
+              <div className="text-xs font-semibold text-ink-muted">At-Risk Stock</div>
               <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
                 {(data.totals.at_risk_q ?? 0).toFixed(1)} q
               </div>
-              <div className="text-[11px] text-ink-muted">{(data.totals.eligible_q ?? 0).toFixed(1)} q rescue-eligible</div>
+              <div className="text-xs text-ink-muted">{(data.totals.eligible_q ?? 0).toFixed(1)} q rescue-eligible</div>
             </div>
             <div className="px-5 py-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">In Recovery</div>
+              <div className="text-xs font-semibold text-ink-muted">In Recovery</div>
               <div className="mt-1 sz-num text-2xl font-extrabold text-ochre">
                 {(data.totals.committed_qty_q ?? 0).toFixed(1)} q
               </div>
-              <div className="text-[11px] text-ink-muted">
+              <div className="text-xs text-ink-muted">
                 Est. ₹{Math.round(data.totals.potential_recovery_value_inr ?? 0).toLocaleString('en-IN')} salvage
               </div>
             </div>
             <div className="px-5 py-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Confirmed Saved</div>
+              <div className="text-xs font-semibold text-ink-muted">Confirmed Saved</div>
               <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">
                 {(data.totals.received_q ?? data.totals.recovered_qty_q).toFixed(1)} q
               </div>
-              <div className="text-[11px] text-ink-muted">
+              <div className="text-xs text-ink-muted">
                 ₹{(data.totals.confirmed_value_recovered_inr ?? data.totals.value_recovered_inr).toLocaleString('en-IN')} settled
               </div>
             </div>
             <div className="px-5 py-4">
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Disposal / Loss</div>
+              <div className="text-xs font-semibold text-ink-muted">Disposal / Loss</div>
               <div className={`mt-1 sz-num text-2xl font-extrabold ${data.totals.disposed_spoilage_q > 0 ? 'text-brick' : 'text-ink'}`}>
                 {data.totals.disposed_spoilage_q} q
               </div>
-              <div className="text-[11px] text-ink-muted">Compost &amp; audited spoilage</div>
+              <div className="text-xs text-ink-muted">Compost &amp; audited spoilage</div>
             </div>
           </div>
 
@@ -206,10 +205,10 @@ export const RescueNetworkPage: React.FC = () => {
                   const viableOptions = s.options.filter((o) => o.feasible && o.eligible_for_safety);
                   const blockedOptions = s.options.filter((o) => !o.feasible || !o.eligible_for_safety);
                   return (
-                    <section key={s.lot_id} className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+                    <section key={s.lot_id} className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
                       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-border/70 px-6 py-5">
                         <div className="flex items-start gap-4">
-                          <CropVisual crop={s.crop} size="sm" className="h-14 w-16 rounded-[12px]" />
+                          <CropVisual crop={s.crop} size="sm" className="h-14 w-16 rounded-md" />
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <h2 className="font-heading text-lg font-extrabold text-ink">
@@ -315,7 +314,7 @@ export const RescueNetworkPage: React.FC = () => {
                             <div key={`${s.lot_id}-t${opt.tier}`} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 transition-colors hover:bg-bg/45">
                               <div className="min-w-[200px] flex-1">
                                 <div className="flex items-center gap-2">
-                                  <span className="rounded-full bg-wash px-2 py-0.5 sz-num text-[11px] font-bold text-ink">
+                                  <span className="rounded-full bg-wash px-2 py-0.5 sz-num text-xs font-bold text-ink">
                                     Tier {opt.tier}
                                   </span>
                                   <span className="font-heading text-sm font-bold text-ink">{opt.target_name}</span>
@@ -396,7 +395,7 @@ export const RescueNetworkPage: React.FC = () => {
             data.rescue_operations.length === 0 ? (
               <EmptyState title="No rescue dispatches yet" description="Approved rescue operations appear here for dispatch and delivery receipt." />
             ) : (
-              <section className="divide-y divide-border/70 overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+              <section className="divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
                 {data.rescue_operations.map((op) => (
                   <div key={op.rescue_id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4 text-xs">
                     <div>
@@ -560,7 +559,7 @@ export const RescueNetworkPage: React.FC = () => {
                 placeholder="e.g. MPCB-HAZ-2026-041"
                 value={authDisposalRef}
                 onChange={(e) => setAuthDisposalRef(e.target.value)}
-                className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-ink"
               />
             </label>
           ) : pendingRescue?.kind === 'update' && pendingRescue.status === 'COMPLETED' ? (
@@ -575,7 +574,7 @@ export const RescueNetworkPage: React.FC = () => {
                     step="0.1"
                     value={receiptQty}
                     onChange={(e) => setReceiptQty(e.target.value)}
-                    className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                    className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-ink"
                   />
                 </label>
                 <label className="block">
@@ -587,7 +586,7 @@ export const RescueNetworkPage: React.FC = () => {
                     step="0.1"
                     value={receiptSpoilage}
                     onChange={(e) => setReceiptSpoilage(e.target.value)}
-                    className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                    className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-ink"
                   />
                 </label>
               </div>
@@ -598,7 +597,7 @@ export const RescueNetworkPage: React.FC = () => {
                   placeholder="e.g. Sahyadri Intake Supervisor"
                   value={receiverName}
                   onChange={(e) => setReceiverName(e.target.value)}
-                  className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                  className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-ink"
                 />
               </label>
               <label className="block">
@@ -608,7 +607,7 @@ export const RescueNetworkPage: React.FC = () => {
                   placeholder="Slip / quality check reference"
                   value={receiptProof}
                   onChange={(e) => setReceiptProof(e.target.value)}
-                  className="mt-1 w-full rounded-[8px] border border-border bg-bg px-2.5 py-1.5 text-ink"
+                  className="mt-1 w-full rounded-sm border border-border bg-bg px-2.5 py-1.5 text-ink"
                 />
               </label>
             </div>

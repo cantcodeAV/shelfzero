@@ -294,20 +294,19 @@ export const AggregatorPage: React.FC = () => {
         ]}
       />
       <PageHeader
-        eyebrow="FPO & AGGREGATOR WORKBENCH"
         title="Consignments & Farmer Payouts"
         subtitle="Review incoming farm requests, pool graded single-crop lots into buyer consignments, and distribute transparent per-farmer payouts."
         action={
           <div className="flex flex-wrap gap-2">
             <Link
               to="/agg/listings"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+              className="inline-flex min-h-[42px] items-center rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
             >
               Farmer Listings
             </Link>
             <Link
               to="/agg/stock"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+              className="inline-flex min-h-[42px] items-center rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
             >
               Stock &amp; Rates
             </Link>
@@ -328,21 +327,21 @@ export const AggregatorPage: React.FC = () => {
       )}
 
       {/* Hairline FPO Consignment Telemetry */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Awaiting Collection</div>
+          <div className="text-xs font-semibold text-ink-muted">Awaiting Collection</div>
           <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Collected Qty</div>
+          <div className="text-xs font-semibold text-ink-muted">Collected Qty</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{acceptedQty} q</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Consignments</div>
+          <div className="text-xs font-semibold text-ink-muted">Pooled Consignments</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{consignments.length}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Settlements Tracked</div>
+          <div className="text-xs font-semibold text-ink-muted">Settlements Tracked</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{settlements.length}</div>
         </div>
       </div>
@@ -409,7 +408,7 @@ export const AggregatorPage: React.FC = () => {
                 return (
                   <div
                     key={req.request_id}
-                    className="rounded-[14px] border border-border/80 bg-bg/50 p-4"
+                    className="rounded-md border border-border/80 bg-bg/50 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -482,7 +481,7 @@ export const AggregatorPage: React.FC = () => {
                             onChange={(e) =>
                               setPartialQtys((p) => ({ ...p, [req.request_id]: e.target.value }))
                             }
-                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                            className="mt-1 min-h-[40px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                           />
                         </label>
                         <label className="block sm:col-span-5">
@@ -494,7 +493,7 @@ export const AggregatorPage: React.FC = () => {
                             onChange={(e) =>
                               setRejectReasons((p) => ({ ...p, [req.request_id]: e.target.value }))
                             }
-                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                            className="mt-1 min-h-[40px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                           />
                         </label>
                         <div className="flex flex-wrap gap-2 sm:col-span-4 sm:justify-end">
@@ -534,7 +533,7 @@ export const AggregatorPage: React.FC = () => {
                 return (
                   <div
                     key={lot.lot_id}
-                    className={`rounded-[14px] border p-4 transition-all ${
+                    className={`rounded-md border p-4 transition-all ${
                       checked
                         ? 'border-moss bg-moss-tint/60 shadow-xs'
                         : 'border-border/80 bg-bg/50 hover:border-moss/50'
@@ -580,7 +579,7 @@ export const AggregatorPage: React.FC = () => {
                                 [lot.lot_id]: Number(e.target.value) || 0,
                               }))
                             }
-                            className="h-7 w-16 rounded-[6px] border border-moss/40 bg-surface px-2 text-right text-xs font-bold text-ink"
+                            className="h-7 w-16 rounded-xs border border-moss/40 bg-surface px-2 text-right text-xs font-bold text-ink"
                           />
                         </label>
                       )}
@@ -591,7 +590,7 @@ export const AggregatorPage: React.FC = () => {
             </div>
 
             {mixedCropWarning && (
-              <div className="rounded-[12px] border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-semibold text-soil">
+              <div className="rounded-md border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-semibold text-soil">
                 Mixed crops selected ({selectedCrops.map(friendlyCrop).join(' + ')}). Bundle one crop type per consignment to maintain biological compatibility and clean buyer grading.
               </div>
             )}
@@ -638,7 +637,7 @@ export const AggregatorPage: React.FC = () => {
                   Active Consignments &amp; Provenance Manifests
                 </h3>
                 {consignments.map((con) => (
-                  <div key={con.consignment_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4">
+                  <div key={con.consignment_id} className="rounded-md border border-border/80 bg-bg/50 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-ink">
                         <span className="font-mono">{con.consignment_id}</span> · {friendlyCrop(con.crop)} ({con.total_qty_q} q) →{' '}
@@ -653,7 +652,7 @@ export const AggregatorPage: React.FC = () => {
                       {con.items.map((it) => (
                         <span
                           key={it.item_id}
-                          className="rounded-[8px] border border-border bg-surface px-2.5 py-1 text-ink"
+                          className="rounded-sm border border-border bg-surface px-2.5 py-1 text-ink"
                         >
                           {it.farmer_name} (<span className="font-mono">{it.lot_id}</span>): <strong>{it.allocated_qty_q} q</strong>
                         </span>
@@ -672,7 +671,7 @@ export const AggregatorPage: React.FC = () => {
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {(activeTab === 'all' || activeTab === 'orders') && (
             <Card title="3. Commercial Buyer Offers & Orders">
-              <div className="space-y-3 rounded-[14px] border border-border/75 bg-bg/50 p-4">
+              <div className="space-y-3 rounded-md border border-border/75 bg-bg/50 p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Select
                     label="Consignment Lot"
@@ -748,7 +747,7 @@ export const AggregatorPage: React.FC = () => {
 
               <div className="mt-4 space-y-2.5">
                 {orders.map((ord) => (
-                  <div key={ord.order_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-3.5 text-sm">
+                  <div key={ord.order_id} className="rounded-md border border-border/80 bg-bg/50 p-3.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                       <span>{ord.buyer_name}</span>
                       <span className="text-moss tabular-nums">
@@ -789,7 +788,7 @@ export const AggregatorPage: React.FC = () => {
                   aria-label="Select order to settle"
                   value={settleOrderId}
                   onChange={(e) => setSettleOrderId(e.target.value)}
-                  className="col-span-2 min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm sm:col-span-3"
+                  className="col-span-2 min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm sm:col-span-3"
                 >
                   <option value="">Select buyer order to settle</option>
                   {orders.map((o) => (
@@ -804,7 +803,7 @@ export const AggregatorPage: React.FC = () => {
                     type="number"
                     value={transportFee}
                     onChange={(e) => setTransportFee(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                    className="mt-1 min-h-[38px] w-full rounded-sm border border-border bg-bg px-2.5 text-sm text-ink"
                   />
                 </label>
                 <label className="text-xs font-semibold text-ink-muted">
@@ -813,7 +812,7 @@ export const AggregatorPage: React.FC = () => {
                     type="number"
                     value={storageFee}
                     onChange={(e) => setStorageFee(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                    className="mt-1 min-h-[38px] w-full rounded-sm border border-border bg-bg px-2.5 text-sm text-ink"
                   />
                 </label>
                 <label className="text-xs font-semibold text-ink-muted">
@@ -823,13 +822,13 @@ export const AggregatorPage: React.FC = () => {
                       type="number"
                       value={handlingFee}
                       onChange={(e) => setHandlingFee(e.target.value)}
-                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
+                      className="min-h-[38px] w-1/2 rounded-sm border border-border bg-bg px-2 text-sm text-ink"
                     />
                     <input
                       type="number"
                       value={commPct}
                       onChange={(e) => setCommPct(e.target.value)}
-                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
+                      className="min-h-[38px] w-1/2 rounded-sm border border-border bg-bg px-2 text-sm text-ink"
                     />
                   </div>
                 </label>
@@ -840,7 +839,7 @@ export const AggregatorPage: React.FC = () => {
 
               <div className="mt-4 space-y-3">
                 {settlements.map((s) => (
-                  <div key={s.settlement_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4 text-sm">
+                  <div key={s.settlement_id} className="rounded-md border border-border/80 bg-bg/50 p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                       <span>{s.buyer_name}</span>
                       <StatusPill
@@ -881,7 +880,7 @@ export const AggregatorPage: React.FC = () => {
                               [s.settlement_id]: { amount: e.target.value, ref: p[s.settlement_id]?.ref ?? '' },
                             }))
                           }
-                          className="min-h-[38px] w-28 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                          className="min-h-[38px] w-28 rounded-sm border border-border bg-surface px-2.5 text-sm"
                         />
                         <input
                           type="text"
@@ -893,7 +892,7 @@ export const AggregatorPage: React.FC = () => {
                               [s.settlement_id]: { amount: p[s.settlement_id]?.amount ?? '', ref: e.target.value },
                             }))
                           }
-                          className="min-h-[38px] flex-1 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                          className="min-h-[38px] flex-1 rounded-sm border border-border bg-surface px-2.5 text-sm"
                         />
                         <Button variant="primary" onClick={() => void handleRecordPayment(s.settlement_id)}>
                           Record Payout

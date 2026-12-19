@@ -74,7 +74,7 @@ export const FarmerLoginPage: React.FC = () => {
       <div className="mb-6 flex w-full max-w-5xl flex-wrap items-center justify-between gap-3">
         <Link
           to="/"
-          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[10px] border border-border/80 bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-moss hover:text-moss"
+          className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm border border-border/80 bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs transition-colors hover:border-moss hover:text-moss"
         >
           <span>←</span>
           <span>ShelfZero Overview</span>
@@ -95,18 +95,18 @@ export const FarmerLoginPage: React.FC = () => {
               u.lang = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
               window.speechSynthesis.speak(u);
             }}
-            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border/80 bg-surface px-3.5 text-xs font-semibold text-moss-dark shadow-xs transition-colors hover:border-moss hover:bg-moss-tint/40"
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border/80 bg-surface px-3.5 text-xs font-semibold text-moss-dark shadow-xs transition-colors hover:border-moss hover:bg-moss-tint/40"
           >
             <Icon name="speaker" className="h-4 w-4" />
             <span>{language === 'mr' ? 'ऐकून घ्या' : language === 'hi' ? 'आवाज़ में सुनें' : 'Voice Guide'}</span>
           </button>
-          <div className="flex items-center gap-1 rounded-[12px] border border-border/80 bg-surface p-1 shadow-xs">
+          <div className="flex items-center gap-1 rounded-md border border-border/80 bg-surface p-1 shadow-xs">
             {LANG_CHOICES.map((l) => (
               <button
                 key={l.code}
                 type="button"
                 onClick={() => setLanguage(l.code)}
-                className={`rounded-[9px] px-4 py-1.5 text-sm font-semibold transition-colors ${
+                className={`rounded-sm px-4 py-1.5 text-sm font-semibold transition-colors ${
                   language === l.code
                     ? 'bg-moss text-surface shadow-xs'
                     : 'text-ink-muted hover:text-ink'
@@ -125,7 +125,7 @@ export const FarmerLoginPage: React.FC = () => {
         } space-y-6 lg:space-y-0`}
       >
         {/* Main Production / Normal Auth Card with Editorial Farmland Visual Header */}
-        <div className="w-full overflow-hidden rounded-[20px] border border-border/80 bg-surface shadow-md">
+        <div className="w-full overflow-hidden rounded-lg border border-border/80 bg-surface shadow-md">
           <div className="relative h-32 w-full overflow-hidden bg-moss-dark">
             <img
               src="/images/farm-sunrise.jpg"
@@ -134,11 +134,11 @@ export const FarmerLoginPage: React.FC = () => {
             />
             <div className="absolute inset-0 bg-gradient-to-t from-[#0F2417]/85 via-[#0F2417]/35 to-transparent" />
             <div className="absolute bottom-3 left-5 right-5 flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-surface/95 text-moss shadow-xs">
+              <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-surface/95 text-moss shadow-xs">
                 <Icon name="sprout" className="h-5 w-5" />
               </div>
               <div className="text-left text-white">
-                <h1 className="sz-editorial-title text-2xl font-bold tracking-tight">ShelfZero</h1>
+                <h1 className="sz-editorial-title text-2xl font-bold">ShelfZero</h1>
                 <p className="text-xs text-white/85">{t.loginSubtitle}</p>
               </div>
             </div>
@@ -166,7 +166,7 @@ export const FarmerLoginPage: React.FC = () => {
           {infoMsg && (
             <div
               role="status"
-              className="mt-4 rounded-[12px] border border-moss bg-moss-tint px-3.5 py-2.5 text-sm font-semibold text-moss-dark"
+              className="mt-4 rounded-md border border-moss bg-moss-tint px-3.5 py-2.5 text-sm font-semibold text-moss-dark"
             >
               {infoMsg}
             </div>
@@ -249,7 +249,7 @@ export const FarmerLoginPage: React.FC = () => {
           </form>
 
           {/* Encrypted Storage Status Badge */}
-          <div className="mt-4 flex items-center justify-center gap-1.5 rounded-[10px] bg-bg px-3 py-2 text-center text-xs font-medium text-ink-muted">
+          <div className="mt-4 flex items-center justify-center gap-1.5 rounded-sm bg-bg px-3 py-2 text-center text-xs font-medium text-ink-muted">
             <Icon name="shield" className="h-3.5 w-3.5 shrink-0 text-moss" />
             <span>
               {authConfig?.supabase_configured ? t.securityBadgeSupabase : t.securityBadgeLocal}
@@ -259,7 +259,7 @@ export const FarmerLoginPage: React.FC = () => {
         </div>
 
         {/* Explore Demo & CONTINUE AS DEMO Panel (strictly gated by SHELFZERO_DEMO_MODE) */}
-        {showExploreDemo && <DemoExplorerPanel title="Explore Demo" />}
+        {showExploreDemo && <DemoExplorerPanel />}
       </div>
     </div>
   );
