@@ -120,7 +120,7 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
   return (
     <section
       data-no-translate="true"
-      className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs"
+      className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs"
     >
       <div className={`${expanded ? 'mb-3 border-b border-border pb-3' : ''} flex flex-wrap items-center justify-between gap-2`}>
         <div>
@@ -146,7 +146,7 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
         <>
 
       {cancelErr && (
-        <div role="alert" className="mb-3 rounded-[10px] border border-brick bg-brick-tint px-3.5 py-2 text-xs font-semibold text-brick">
+        <div role="alert" className="mb-3 rounded-sm border border-brick bg-brick-tint px-3.5 py-2 text-xs font-semibold text-brick">
           {cancelErr}
         </div>
       )}
@@ -166,7 +166,7 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
                     <Link
                       key={`${item.kind}-${item.lot_id}-${idx}`}
                       to={`/passport/${encodeURIComponent(item.lot_id)}`}
-                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-[14px] border border-border bg-bg px-4 py-2.5 text-sm hover:border-moss"
+                      className="flex min-h-[44px] flex-wrap items-center justify-between gap-2 rounded-md border border-border bg-bg px-4 py-2.5 text-sm hover:border-moss"
                     >
                       <div className="min-w-0 flex-1">
                         <div className="font-semibold text-ink">
@@ -188,7 +188,7 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
                                 e.stopPropagation();
                                 void handleCancelBooking(item.ref_id!);
                               }}
-                              className="min-h-[32px] rounded-[8px] border border-brick/40 bg-brick-tint/60 px-2.5 text-xs font-semibold text-brick transition-colors hover:bg-brick hover:text-surface disabled:opacity-50"
+                              className="min-h-[32px] rounded-sm border border-brick/40 bg-brick-tint/60 px-2.5 text-xs font-semibold text-brick transition-colors hover:bg-brick hover:text-surface disabled:opacity-50"
                             >
                               {busyCancelId === item.ref_id
                                 ? '...'

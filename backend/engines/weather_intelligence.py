@@ -22,6 +22,9 @@ from engines.weather_service import (
 
 _LIVE_WEATHER_V2_CACHE: Dict[str, tuple[float, Dict[str, Any]]] = {}
 _CACHE_TTL_SECONDS = 900.0
+# After a failed fetch, use the offline data for a while instead of making every page wait again.
+_FETCH_FAILED_AT: Dict[str, float] = {}
+_FAILURE_RETRY_SECONDS = 60.0
 
 # Hub node mapping without fabricating arbitrary coordinates
 _NODE_PREFIX_TO_HUB = {
@@ -75,6 +78,8 @@ def _fetch_live_open_meteo_extended(hub_key: str) -> Optional[Dict[str, Any]]:
     cached = _LIVE_WEATHER_V2_CACHE.get(hub_key)
     if cached and (now - cached[0]) < _CACHE_TTL_SECONDS:
         return cached[1]
+    if now - _FETCH_FAILED_AT.get(hub_key, 0.0) < _FAILURE_RETRY_SECONDS:
+        return None
     meta = CORRIDOR_HUBS.get(hub_key)
     if not meta:
         return None
@@ -107,6 +112,7 @@ def _fetch_live_open_meteo_extended(hub_key: str) -> Optional[Dict[str, Any]]:
         _LIVE_WEATHER_V2_CACHE[hub_key] = (now, parsed)
         return parsed
     except Exception:
+        _FETCH_FAILED_AT[hub_key] = time.time()
         return None
 
 

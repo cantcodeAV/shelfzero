@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 
 import inventory_service as inv
@@ -462,6 +463,7 @@ def test_p3_governance_consents_disputes_and_cross_module_flow():
     assert any(p["lot_id"] == lot_id for p in r_cons.json()["passport_consents"])
 
     # Create consignment -> buyer order -> notification emitted to farmer/aggregator -> dispute -> operator resolves
+    farmer_says_yes(client, h_agg, h_f, lot_id, 6.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,

@@ -195,7 +195,6 @@ export const TransportPage: React.FC = () => {
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
       <PageHeader
-        eyebrow="Pooled Dispatch & Fleet"
         title="Load Planner & Trip Delivery"
         subtitle="Plan shared truck loads with route/compatibility rules, assign drivers, and record delivery proof. Route ETAs are planned/simulated, not live GPS."
         action={
@@ -207,7 +206,7 @@ export const TransportPage: React.FC = () => {
 
       {error && <ErrorState variant="inline" message={error} onRetry={() => void loadTransport()} />}
       {notice && (
-        <div className="rounded-[12px] border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
+        <div className="rounded-md border border-moss/40 bg-moss-tint px-4 py-3 text-sm font-semibold text-moss-dark">
           {notice}
         </div>
       )}
@@ -309,7 +308,7 @@ export const TransportPage: React.FC = () => {
                 const steps = NEXT_TRIP_STEPS[trip.status] ?? [];
                 const canDeliver = trip.status === 'ARRIVED' || trip.status === 'IN_TRANSIT';
                 return (
-                  <div key={trip.trip_id} className="rounded-[12px] border border-border/75 bg-bg p-4 text-sm">
+                  <div key={trip.trip_id} className="rounded-md border border-border/75 bg-bg p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-ink">
                         {trip.trip_id} · Driver: {trip.driver_name} ({trip.total_qty_q}q)
@@ -440,7 +439,7 @@ export const TransportPage: React.FC = () => {
           </h2>
           <div className="space-y-2.5">
             {vehicles.map((v) => (
-              <div key={v.vehicle_id} className="rounded-[12px] border border-border/75 bg-bg p-3 text-sm">
+              <div key={v.vehicle_id} className="rounded-md border border-border/75 bg-bg p-3 text-sm">
                 <div className="flex items-center justify-between font-bold text-ink">
                   <span>{v.name}</span>
                   <StatusBadge tone={v.available ? 'success' : 'warning'} label={v.available ? 'Available' : 'On Trip'} dot />

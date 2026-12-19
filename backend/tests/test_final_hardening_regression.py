@@ -9,6 +9,7 @@ import inventory_service as inv
 import notification_service as ntf
 import pytest
 import workflow_store as ws
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 from main import app, state_manager
 
@@ -90,7 +91,7 @@ def test_02_concurrent_rescue_approval_race() -> None:
     def _attempt() -> int:
         r = client.post(
             f"/api/rescue/lots/{lid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 10.0, "action": "APPROVE"},
         )
         return r.status_code
@@ -357,7 +358,7 @@ def test_11_partial_delivery_and_receipt_discrepancy() -> None:
     lid = lot["lot_id"]
     r_exec = client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 10.0, "action": "APPROVE"},
     ).json()
     rid = r_exec["rescue_id"]
@@ -397,7 +398,7 @@ def test_12_rescue_destination_safety_tier_crop_rejection() -> None:
     # Tier mismatch: BUY-T3-01 is tier 3, calling with tier=2 must return 409
     assert client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 2, "target_id": "BUY-T3-01", "quantity_q": 6.0},
     ).status_code == 409
     # Crop mismatch: onion cannot go to tomato/grape-only processor BUY-T3-01 under tier=3
@@ -405,7 +406,7 @@ def test_12_rescue_destination_safety_tier_crop_rejection() -> None:
     if "onion" not in accepted_crops:
         assert client.post(
             f"/api/rescue/lots/{lid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 6.0},
         ).status_code == 409
 
@@ -436,6 +437,7 @@ def test_14_inventory_conservation_across_partial_splits_and_rescue() -> None:
 
     lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="tomato", quantity_q=15.0)
     lid = lot["lot_id"]
+    farmer_says_yes(client, h_agg, h_f, lid, 9.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,
@@ -456,7 +458,7 @@ def test_14_inventory_conservation_across_partial_splits_and_rescue() -> None:
     # Rescue remaining 6q
     r_rsc = client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 6.0, "action": "COMPLETE"},
     )
     assert r_rsc.status_code == 201, r_rsc.text

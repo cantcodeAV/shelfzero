@@ -116,6 +116,8 @@ export function formatApiErrorDetail(raw: unknown, fallback: string): string {
   return String(raw);
 }
 
+export { request as apiRequest };
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const authHeader: Record<string, string> = _authToken
     ? { Authorization: `Bearer ${_authToken}` }

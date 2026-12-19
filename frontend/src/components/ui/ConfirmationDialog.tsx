@@ -12,11 +12,12 @@ export interface ConfirmationDialogProps {
   details?: React.ReactNode;
   confirmLabel?: string;
   cancelLabel?: string;
-  variant?: 'primary' | 'warn' | 'danger';
+  variant?: 'primary' | 'next' | 'warn' | 'danger';
   loading?: boolean;
   error?: string | null;
 }
 
+/** Asks before anything that cannot be undone with one tap. Says what will happen in plain words. */
 export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   open,
   onClose,
@@ -25,30 +26,26 @@ export const ConfirmationDialog: React.FC<ConfirmationDialogProps> = ({
   message,
   details,
   confirmLabel = 'Confirm',
-  cancelLabel = 'Cancel',
+  cancelLabel = 'Go back',
   variant = 'primary',
   loading = false,
   error = null,
 }) => (
-  <Modal open={open} onClose={onClose} title={title} maxWidthClass="max-w-md" closeDisabled={loading}>
-    <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
-      <h2 className="font-heading text-lg font-bold text-ink">{title}</h2>
+  <Modal open={open} onClose={onClose} title={title} maxWidthClass="max-w-lg" closeDisabled={loading}>
+    <div className="flex items-start justify-between gap-3 px-5 pb-2 pt-5 sm:px-6">
+      <h2 className="text-xl font-extrabold text-ink">{title}</h2>
       <ModalCloseButton onClick={onClose} />
     </div>
-    <div className="space-y-3 px-5 py-4 text-sm text-ink">
-      <div className="leading-relaxed">{message}</div>
-      {details && (
-        <div className="rounded-sm border border-border bg-soil-tint/60 p-3 text-xs text-ink-muted">
-          {details}
-        </div>
-      )}
+    <div className="space-y-4 overflow-y-auto px-5 pb-5 text-base text-ink sm:px-6">
+      <div>{message}</div>
+      {details && <div className="rounded-md bg-soil-tint p-4 text-sm text-ink">{details}</div>}
       {error && <ErrorState variant="inline" message={error} />}
     </div>
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border bg-soil-tint/40 px-5 py-3.5">
+    <div className="flex flex-col-reverse gap-2.5 border-t border-border px-5 py-4 sm:flex-row sm:justify-end sm:px-6">
       <Button variant="secondary" onClick={onClose} disabled={loading}>
         {cancelLabel}
       </Button>
-      <Button variant={variant} onClick={onConfirm} loading={loading}>
+      <Button variant={variant === 'primary' ? 'next' : variant} onClick={onConfirm} loading={loading}>
         {confirmLabel}
       </Button>
     </div>

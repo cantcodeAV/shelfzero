@@ -631,11 +631,14 @@ def reserve_inventory_resource(
     reason: str = "",
     idempotency_key: Optional[str] = None,
     convert_from_collections: bool = False,
+    promised_only: bool = False,
+    promised_to: Optional[str] = None,
 ) -> ReservationRecord:
     """
     Concurrency-safe unified reservation & allocation entry point.
     - Enforces idempotency_key when provided.
     - Prevents double-listing, double-booking, negative balances, or capacity overruns.
+    - promised_only: a load may use only what the farmer promised (to promised_to, if given), never the open stock.
     - Links storage_chamber and transport_trip onto shared plan_group_id without double-deducting inventory.
     """
     qty = _round_q(quantity_q)
@@ -774,13 +777,15 @@ def reserve_inventory_resource(
                 if convert_from_collections or avail < qty - 1e-6:
                     convertible_rows = conn.execute(
                         """
-                        SELECT reservation_id, quantity_q, status FROM reservations
+                        SELECT reservation_id, quantity_q, status, resource_id FROM reservations
                         WHERE lot_id = ? AND resource_type IN ('collection', 'listing')
                           AND status IN ('REQUESTED', 'APPROVED', 'CONFIRMED', 'ACTIVE')
                         ORDER BY created_at ASC
                         """,
                         (lot_id,),
                     ).fetchall()
+                    if promised_to is not None:
+                        convertible_rows = [cr for cr in convertible_rows if str(cr["resource_id"]) == promised_to]
                     accepted_rows = [
                         cr for cr in convertible_rows
                         if str(cr["status"] or "").upper() in ("APPROVED", "CONFIRMED", "ACTIVE")
@@ -793,7 +798,10 @@ def reserve_inventory_resource(
                     requested_convertible = sum(float(cr["quantity_q"]) for cr in requested_rows)
                     max_convertible = accepted_convertible + requested_convertible
 
-                    if convert_from_collections:
+                    if promised_only:
+                        need_from_accepted = min(qty, accepted_convertible)
+                        need_from_requested = _round_q(qty - need_from_accepted)
+                    elif convert_from_collections:
                         # Convert already-accepted/collected holds into consignment allocation before touching open stock,
                         # but only draw from unaccepted REQUESTED holds if open stock cannot cover the remainder.
                         need_from_accepted = min(qty, accepted_convertible)

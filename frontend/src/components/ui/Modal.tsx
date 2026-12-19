@@ -105,7 +105,7 @@ export const Modal: React.FC<BaseOverlayProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-backdrop/60 p-4 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-backdrop/60 p-3 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -139,7 +139,7 @@ export const Drawer: React.FC<BaseOverlayProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-backdrop/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-backdrop/60"
       role="dialog"
       aria-modal="true"
       aria-label={title}
@@ -167,7 +167,7 @@ export const ModalCloseButton: React.FC<{ onClick: () => void; label?: string }>
     type="button"
     onClick={onClick}
     aria-label={label}
-    className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-sm border border-border bg-surface text-ink-muted transition-colors hover:border-border-strong hover:bg-soil-tint hover:text-ink"
+    className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-soil-tint text-ink transition-colors hover:bg-border"
   >
     <Icon name="close" className="h-5 w-5" />
   </button>

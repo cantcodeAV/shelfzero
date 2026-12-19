@@ -198,7 +198,7 @@ export function DataTable<T>({
                   const labelText = col && typeof col.header === 'string' ? col.header : k;
                   setSortAnnouncement(`Sorted by ${labelText}, ${d === 'asc' ? 'ascending' : 'descending'}`);
                 }}
-                className="min-h-[38px] rounded-xs border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
+                className="min-h-[44px] rounded-sm border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus"
               >
                 <option value="">Default order</option>
                 {sortableCols.map((col) => {
@@ -236,7 +236,7 @@ export function DataTable<T>({
               >
                 {columns.map((col) => (
                   <div key={col.key} className="flex items-start justify-between gap-3">
-                    <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                    <span className="shrink-0 text-xs font-semibold text-ink-muted">
                       {col.header}
                     </span>
                     <div className="min-w-0 text-right text-ink">{col.render(row)}</div>
@@ -250,9 +250,9 @@ export function DataTable<T>({
 
       {/* Full semantic table (desktop/tablet, or all widths when mobileLayout === 'scroll') */}
       <div className={`${mobileLayout === 'cards' ? 'hidden sm:block' : 'block'} overflow-x-auto`}>
-        <table className="w-full min-w-[600px] border-collapse text-left text-sm">
+        <table className="w-full min-w-[640px] border-collapse text-left text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
-          <thead className="border-b border-border bg-soil-tint/60 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+          <thead className="border-b border-border text-sm font-semibold text-ink-muted">
             <tr>
               {columns.map((col) => {
                 const isSorted = sortKey === col.key;
@@ -273,10 +273,10 @@ export function DataTable<T>({
                       <button
                         type="button"
                         onClick={() => toggleSort(col)}
-                        className={`inline-flex min-h-[44px] w-full items-center ${justifyCls} gap-1.5 rounded-xs px-1.5 py-1.5 font-semibold uppercase tracking-wider text-ink-muted transition-colors hover:bg-soil-tint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
+                        className={`inline-flex min-h-[44px] w-full items-center ${justifyCls} gap-1.5 rounded-xs px-1.5 py-1.5 font-semibold text-ink-muted transition-colors hover:bg-soil-tint hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus`}
                       >
                         <span>{col.header}</span>
-                        <span aria-hidden="true" className="shrink-0 text-[10px]">
+                        <span aria-hidden="true" className="shrink-0 text-xs">
                           {isSorted ? (sortDir === 'asc' ? '▲' : '▼') : '↕'}
                         </span>
                       </button>

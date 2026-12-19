@@ -378,7 +378,7 @@ def get_farmer(farmer_id: str) -> Optional[Dict[str, Any]]:
         "farmer_name": row[1],
         "village": row[2],
         "email": row[3],
-        "phone": row[4] or "+91-90000-20001",
+        "phone": row[4] or "",  # never show a made-up number
         "role": row[5] or "farmer",
         "org_id": row[6] or row[0],
         "is_demo": bool(row[7]),

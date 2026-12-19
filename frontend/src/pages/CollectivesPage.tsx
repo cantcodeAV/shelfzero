@@ -160,7 +160,6 @@ export const CollectivesPage: React.FC = () => {
       <div className="sz-shell">
         <Breadcrumbs items={[{ label: 'Coordination', to: '/' }, { label: 'Group Selling' }]} />
         <PageHeader
-          eyebrow="Farmer Collectives"
           title="Group Selling & Pooled Transport"
           subtitle="Pool same-crop harvests with nearby farmers to lower freight cost per quintal — each farmer explicitly consents before commitment."
           action={
@@ -207,7 +206,7 @@ export const CollectivesPage: React.FC = () => {
               const progressPct = Math.round(((activeStepIdx + 1) / stages.length) * 100);
 
               return (
-                <section key={colv.collective_id} className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+                <section key={colv.collective_id} className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-5">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -352,7 +351,7 @@ export const CollectivesPage: React.FC = () => {
 
       {/* Discover & Create Voluntary Collective */}
       {viewTab === 'compose' && discovery && (productRole === 'farmer' || productRole === 'aggregator' || productRole === 'operator') && (
-        <section className="rounded-[22px] bg-surface p-6 shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="rounded-lg bg-surface p-6 shadow-xs ring-1 ring-inset ring-border/75">
           <h2 className="border-b border-border/70 pb-3 font-heading text-lg font-bold text-ink">
             Select Compatible Farmer Lots to Pool
           </h2>
@@ -408,8 +407,8 @@ export const CollectivesPage: React.FC = () => {
 
             <div className="space-y-4">
               {discovery.compatible_groups.map((grp) => (
-                <div key={grp.crop} className="overflow-hidden rounded-[16px] border border-border/75 bg-bg/40">
-                  <div className="border-b border-border/60 bg-wash/65 px-4 py-2.5 text-xs font-bold tracking-wide text-ink">
+                <div key={grp.crop} className="overflow-hidden rounded-lg border border-border/75 bg-bg/40">
+                  <div className="border-b border-border/60 bg-wash/65 px-4 py-2.5 text-xs font-bold text-ink">
                     <span className="capitalize">{friendlyCrop(grp.crop)}</span> · <span className="sz-num">{grp.lot_count} lot(s) · {grp.total_available_q} q open</span>
                   </div>
                   <div className="divide-y divide-border/60">
@@ -450,7 +449,7 @@ export const CollectivesPage: React.FC = () => {
               const pickedVeh = discovery.available_vehicles.find((v) => v.vehicle_id === vehicleId);
               const vehOverCap = pickedVeh ? pickedQty > pickedVeh.capacity_q + 1e-6 : false;
               return (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-wash px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-wash px-4 py-3 text-xs">
                   <div>
                     <span className="font-bold text-ink">
                       Selected: {picked.length} lot(s) · {pickedQty.toFixed(1)} q → {friendlyPlace(destId)}

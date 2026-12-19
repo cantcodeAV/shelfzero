@@ -127,17 +127,17 @@ export const CommandCenter: React.FC = () => {
       <Breadcrumbs items={[{ label: 'Network Operator', to: '/command' }, { label: 'Command Center' }]} />
 
       {/* Unified Obsidian Mission Control Bar (Header + Hairline Telemetry in One Surface) */}
-      <div className="overflow-hidden rounded-[16px] border border-border/80 bg-surface shadow-sm">
+      <div className="overflow-hidden rounded-lg border border-border/80 bg-surface shadow-sm">
         <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5">
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="h-2 w-2 rounded-full bg-moss" />
-              <span className="font-mono text-[10px] font-bold uppercase tracking-widest text-moss">
+              <span className="font-mono text-xs font-bold text-moss">
                 Obsidian Corridor Mission Control
               </span>
               <ProvenanceBadge kind="MODELED_Q10" text="Corridor Digital Twin" />
             </div>
-            <h1 className="mt-0.5 font-heading text-xl font-bold tracking-tight text-ink sm:text-2xl">
+            <h1 className="mt-0.5 font-heading text-xl font-bold text-ink sm:text-2xl">
               Live Maharashtra Post-Harvest Network
             </h1>
           </div>
@@ -147,7 +147,7 @@ export const CommandCenter: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowExtraKpis((v) => !v)}
-                className="min-h-[38px] rounded-[10px] border border-border bg-elevated px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-moss hover:text-ink"
+                className="min-h-[38px] rounded-sm border border-border bg-elevated px-3 text-xs font-semibold text-ink-muted transition-colors hover:border-moss hover:text-ink"
               >
                 {showExtraKpis ? 'Compact ▲' : 'Metrics & Legend ▼'}
               </button>
@@ -161,34 +161,34 @@ export const CommandCenter: React.FC = () => {
         {overview && productRole === 'operator' && (
           <div className="grid grid-cols-2 divide-x divide-y divide-border/70 border-t border-border/70 bg-bg/35 sm:grid-cols-3 lg:grid-cols-6 lg:divide-y-0">
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Lots</div>
+              <div className="text-xs font-semibold text-ink-muted">Active Lots</div>
               <div className="mt-0.5 sz-num text-xl font-extrabold text-ink">{overview.counts.active_lots}</div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Freshness Alerts</div>
+              <div className="text-xs font-semibold text-ink-muted">Freshness Alerts</div>
               <div className={`mt-0.5 sz-num text-xl font-extrabold ${(overview.counts.freshness_risk_alerts ?? redLots.length) > 0 ? 'text-brick' : 'text-moss'}`}>
                 {overview.counts.freshness_risk_alerts ?? redLots.length}
-                <span className="ml-1.5 font-sans text-[10px] font-normal text-ink-muted">Q10 red</span>
+                <span className="ml-1.5 font-sans text-xs font-normal text-ink-muted">Q10 red</span>
               </div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Weather Warnings</div>
+              <div className="text-xs font-semibold text-ink-muted">Weather Warnings</div>
               <div className={`mt-0.5 sz-num text-xl font-extrabold ${(overview.counts.weather_warnings ?? 0) > 0 ? 'text-ochre' : 'text-ink'}`}>
                 {overview.counts.weather_warnings ?? 0}
               </div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Open Incidents</div>
+              <div className="text-xs font-semibold text-ink-muted">Open Incidents</div>
               <div className={`mt-0.5 sz-num text-xl font-extrabold ${overview.counts.open_incidents > 0 ? 'text-brick' : 'text-ink'}`}>
                 {overview.counts.open_incidents}
               </div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Storage Used</div>
+              <div className="text-xs font-semibold text-ink-muted">Storage Used</div>
               <div className="mt-0.5 sz-num text-xl font-extrabold text-moss">{overview.counts.storage_utilization_pct}%</div>
             </div>
             <div className="px-4 py-3">
-              <div className="text-[10px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+              <div className="text-xs font-semibold text-ink-muted">Active Trips</div>
               <div className="mt-0.5 sz-num text-xl font-extrabold text-sky-400">{overview.counts.active_trips}</div>
             </div>
           </div>
@@ -201,36 +201,36 @@ export const CommandCenter: React.FC = () => {
 
       {/* Expandable Secondary KPIs & Signal Definitions Drawer */}
       {overview && productRole === 'operator' && showExtraKpis && (
-        <div className="overflow-hidden rounded-[16px] border border-border/80 bg-surface shadow-sm">
+        <div className="overflow-hidden rounded-lg border border-border/80 bg-surface shadow-sm">
           <div className="grid grid-cols-2 divide-y divide-border/60 bg-bg/50 sm:grid-cols-6 sm:divide-x sm:divide-y-0">
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Watch (Amber)</div>
+              <div className="text-xs text-ink-muted">Watch (Amber)</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.freshness_watch_lots ?? 0}</div>
             </div>
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Collections Pending</div>
+              <div className="text-xs text-ink-muted">Collections Pending</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.pending_collections}</div>
             </div>
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Consignments</div>
+              <div className="text-xs text-ink-muted">Consignments</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-ink">{overview.counts.active_consignments}</div>
             </div>
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Storage Pending</div>
+              <div className="text-xs text-ink-muted">Storage Pending</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-ochre">{overview.counts.pending_storage_bookings}</div>
             </div>
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Settlements Due</div>
+              <div className="text-xs text-ink-muted">Settlements Due</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-soil">
                 ₹{overview.counts.pending_settlements_inr.toLocaleString('en-IN')}
               </div>
             </div>
             <div className="px-4 py-2.5">
-              <div className="text-[11px] text-ink-muted">Open Buyer Demands</div>
+              <div className="text-xs text-ink-muted">Open Buyer Demands</div>
               <div className="mt-0.5 sz-num text-lg font-bold text-moss">{overview.counts.open_buyer_demands ?? 0}</div>
             </div>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-bg/40 px-4 py-2 text-[11px] text-ink-muted">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 bg-bg/40 px-4 py-2 text-xs text-ink-muted">
             <span>
               Crop freshness alerts show modeled Q10 spoilage urgency; Operational Incidents track verified faults, disputes, or operator-escalated disruptions.
             </span>
@@ -245,9 +245,9 @@ export const CommandCenter: React.FC = () => {
           {showSignalLegend && overview.definitions && (
             <div className="grid gap-2 border-t border-border/60 bg-bg/60 px-4 py-3 text-xs text-ink-muted sm:grid-cols-2 lg:grid-cols-3">
               {Object.entries(overview.definitions).map(([k, desc]) => (
-                <div key={k} className="rounded-[8px] border border-border/60 bg-surface/70 p-2.5">
+                <div key={k} className="rounded-sm border border-border/60 bg-surface/70 p-2.5">
                   <div className="font-bold capitalize text-ink">{k.replace(/_/g, ' ')}</div>
-                  <div className="mt-0.5 text-[11px]">{desc}</div>
+                  <div className="mt-0.5 text-xs">{desc}</div>
                 </div>
               ))}
             </div>
@@ -260,9 +260,9 @@ export const CommandCenter: React.FC = () => {
         const primaryRed = redLots[0];
         const linkedInc = findLinkedIncidentForLot(primaryRed.lot_id);
         return (
-          <div className="flex flex-wrap items-center justify-between gap-4 rounded-[14px] border border-brick/45 bg-brick-tint/80 px-4 py-3 text-sm text-ink shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-md border border-brick/45 bg-brick-tint/80 px-4 py-3 text-sm text-ink shadow-xs">
             <div className="flex items-center gap-3">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px] bg-brick/15 text-brick">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-sm bg-brick/15 text-brick">
                 <Icon name="alert" className="h-4 w-4" />
               </span>
               <div>
@@ -281,7 +281,7 @@ export const CommandCenter: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setRailTab('incidents')}
-                    className="inline-flex min-h-[40px] shrink-0 items-center rounded-[10px] border border-brick/50 bg-surface px-3.5 py-2 text-xs font-bold text-brick shadow-xs transition-colors hover:bg-brick-tint"
+                    className="inline-flex min-h-[40px] shrink-0 items-center rounded-sm border border-brick/50 bg-surface px-3.5 py-2 text-xs font-bold text-brick shadow-xs transition-colors hover:bg-brick-tint"
                   >
                     View Incident {linkedInc.incident_id}
                   </button>
@@ -289,7 +289,7 @@ export const CommandCenter: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleEscalateLotToIncident(primaryRed)}
-                    className="inline-flex min-h-[40px] shrink-0 items-center rounded-[10px] border border-brick/50 bg-surface px-3.5 py-2 text-xs font-bold text-brick shadow-xs transition-colors hover:bg-brick-tint"
+                    className="inline-flex min-h-[40px] shrink-0 items-center rounded-sm border border-brick/50 bg-surface px-3.5 py-2 text-xs font-bold text-brick shadow-xs transition-colors hover:bg-brick-tint"
                   >
                     Escalate to Incident
                   </button>
@@ -309,7 +309,7 @@ export const CommandCenter: React.FC = () => {
 
       {/* Dominant Map Showcase (Left 8 cols) + Command Rail (Right 4 cols) */}
       <div className="grid grid-cols-1 items-stretch gap-4 xl:grid-cols-12">
-        <div className="h-[520px] overflow-hidden rounded-[16px] border border-border/80 bg-surface shadow-md xl:col-span-7 xl:h-[640px] 2xl:col-span-8">
+        <div className="h-[520px] overflow-hidden rounded-lg border border-border/80 bg-surface shadow-md xl:col-span-7 xl:h-[640px] 2xl:col-span-8">
           <AgriRadarMap
             lots={lots}
             hubs={hubs}
@@ -321,7 +321,7 @@ export const CommandCenter: React.FC = () => {
         </div>
 
         <div className="flex flex-col xl:col-span-5 xl:h-[640px] 2xl:col-span-4">
-          <div className="flex h-full flex-col rounded-[16px] border border-border/80 bg-surface p-4 shadow-sm">
+          <div className="flex h-full flex-col rounded-lg border border-border/80 bg-surface p-4 shadow-sm">
             {/* Single-Row Compact Rail Tabs (never wraps Activity onto 2nd line) */}
             <div
               role="tablist"
@@ -346,14 +346,14 @@ export const CommandCenter: React.FC = () => {
                     role="tab"
                     aria-selected={active}
                     onClick={() => setRailTab(tab.id as typeof railTab)}
-                    className={`flex min-h-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-[8px] px-1.5 text-[11px] font-bold transition-colors ${
+                    className={`flex min-h-[36px] items-center justify-center gap-1 whitespace-nowrap rounded-sm px-1.5 text-xs font-bold transition-colors ${
                       active
                         ? 'bg-moss/20 text-moss ring-1 ring-inset ring-moss/40'
                         : 'text-ink-muted hover:bg-elevated hover:text-ink'
                     }`}
                   >
                     <span>{tab.label}</span>
-                    <span className="rounded-full bg-bg/70 px-1.5 py-0.5 font-mono text-[10px] tabular-nums">
+                    <span className="rounded-full bg-bg/70 px-1.5 py-0.5 font-mono text-xs tabular-nums">
                       {tab.badge}
                     </span>
                   </button>
@@ -364,7 +364,7 @@ export const CommandCenter: React.FC = () => {
             {railTab === 'batches' && (
               <>
                 <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-ink-muted">
+                  <h2 className="font-heading text-sm font-bold text-ink-muted">
                     Active Crop Batches ({filteredLots.length})
                   </h2>
                   <Select
@@ -387,7 +387,7 @@ export const CommandCenter: React.FC = () => {
                       key={lot.lot_id}
                       type="button"
                       onClick={() => setSelectedLotId(lot.lot_id)}
-                      className={`group block w-full rounded-[12px] border p-3 text-left transition-all ${
+                      className={`group block w-full rounded-md border p-3 text-left transition-all ${
                         lot.risk_status === 'RED'
                           ? 'border-brick/50 bg-brick-tint/60 hover:border-brick'
                           : 'border-border/75 bg-bg/60 hover:border-moss/60 hover:bg-bg'
@@ -400,7 +400,7 @@ export const CommandCenter: React.FC = () => {
                             <div className="text-sm font-bold text-ink group-hover:text-moss">
                               {lot.farmer_name}
                             </div>
-                            <div className="text-[11px] font-medium text-ink-muted">
+                            <div className="text-xs font-medium text-ink-muted">
                               <span className="capitalize">{lot.crop}</span> · <span className="sz-num">{lot.quantity_q} q</span> · <span className="font-mono">{lot.lot_id}</span>
                             </div>
                           </div>
@@ -433,10 +433,10 @@ export const CommandCenter: React.FC = () => {
                   overview.action_queue.map((q) => (
                     <div
                       key={`${q.category}-${q.id}`}
-                      className="space-y-2 rounded-[12px] border border-border/75 bg-bg/60 p-3 text-sm"
+                      className="space-y-2 rounded-md border border-border/75 bg-bg/60 p-3 text-sm"
                     >
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 text-[11px] font-semibold text-soil">
+                        <span className="rounded-xs bg-soil-tint px-2 py-0.5 text-xs font-semibold text-soil">
                           {q.category}
                         </span>
                         <span className="font-medium text-ink">{q.title}</span>
@@ -455,7 +455,7 @@ export const CommandCenter: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setRailTab('incidents')}
-                            className="rounded-[6px] bg-brick-tint px-2 py-0.5 text-[11px] font-semibold text-brick hover:underline"
+                            className="rounded-xs bg-brick-tint px-2 py-0.5 text-xs font-semibold text-brick hover:underline"
                           >
                             Incident {q.linked_incident_id}
                           </button>
@@ -463,7 +463,7 @@ export const CommandCenter: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => navigate(ROLE_WORKSPACE_ROUTE[q.target_role] ?? '/command')}
-                          className="rounded-[8px] border border-border bg-surface px-3 py-1 text-xs font-semibold text-soil hover:border-moss hover:bg-soil-tint"
+                          className="rounded-sm border border-border bg-surface px-3 py-1 text-xs font-semibold text-soil hover:border-moss hover:bg-soil-tint"
                         >
                           Inspect {q.target_role} desk →
                         </button>
@@ -481,7 +481,7 @@ export const CommandCenter: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIncidentFilter('open')}
-                      className={`rounded-[8px] px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${
                         incidentFilter === 'open' ? 'bg-brick text-surface' : 'border border-border bg-bg text-ink-muted'
                       }`}
                     >
@@ -490,7 +490,7 @@ export const CommandCenter: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setIncidentFilter('all')}
-                      className={`rounded-[8px] px-2.5 py-1 text-xs font-semibold ${
+                      className={`rounded-sm px-2.5 py-1 text-xs font-semibold ${
                         incidentFilter === 'all' ? 'bg-ink text-surface' : 'border border-border bg-bg text-ink-muted'
                       }`}
                     >
@@ -504,15 +504,15 @@ export const CommandCenter: React.FC = () => {
                   </p>
                 ) : (
                   visibleIncidents.map((inc) => (
-                    <div key={inc.incident_id} className="rounded-[12px] border border-border/75 bg-bg/60 p-3 text-sm">
+                    <div key={inc.incident_id} className="rounded-md border border-border/75 bg-bg/60 p-3 text-sm">
                       <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                         <span>{inc.title}</span>
                         <div className="flex items-center gap-1.5">
-                          <span className="rounded-[6px] border border-border px-1.5 py-0.5 text-[10px] font-bold uppercase text-ink-muted">
+                          <span className="rounded-xs border border-border px-1.5 py-0.5 text-xs font-bold text-ink-muted">
                             {inc.severity}
                           </span>
                           <span
-                            className={`rounded-[6px] px-2 py-0.5 text-xs font-semibold ${
+                            className={`rounded-xs px-2 py-0.5 text-xs font-semibold ${
                               inc.status === 'RESOLVED' ? 'bg-moss-tint text-moss' : 'bg-brick-tint text-brick'
                             }`}
                           >
@@ -520,19 +520,19 @@ export const CommandCenter: React.FC = () => {
                           </span>
                         </div>
                       </div>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+                      <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-ink-muted">
                         <span className="font-mono font-semibold text-ink">{inc.incident_id}</span>
                         {inc.source && <span>· Source: {inc.source}</span>}
                         <span>· {friendlyDateTime(inc.updated_at || inc.created_at)}</span>
                       </div>
                       <p className="mt-1 text-xs text-ink-muted">{inc.summary}</p>
                       {inc.status_reason && (
-                        <p className="mt-1 rounded-[6px] bg-surface/80 px-2 py-1 text-[11px] text-ink">
+                        <p className="mt-1 rounded-xs bg-surface/80 px-2 py-1 text-xs text-ink">
                           <strong>{inc.status === 'RESOLVED' ? 'Resolved reason:' : 'Status reason:'}</strong> {inc.status_reason}
                         </p>
                       )}
                       {(inc.affected_lot_ids.length > 0 || inc.trip_id || inc.chamber_id) && (
-                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px]">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs">
                           {inc.affected_lot_ids.slice(0, 3).map((lid) => (
                             <button
                               key={lid}
@@ -596,10 +596,10 @@ export const CommandCenter: React.FC = () => {
                 {(overview.recent_events ?? []).slice(0, 25).map((ev) => (
                   <div
                     key={ev.event_id}
-                    className="rounded-[12px] border border-border/75 bg-bg/60 p-2.5 text-xs"
+                    className="rounded-md border border-border/75 bg-bg/60 p-2.5 text-xs"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
+                      <span className="rounded-xs bg-soil-tint px-2 py-0.5 font-semibold text-soil">
                         {ev.actor_role} · {friendlyStage(ev.event_type)}
                       </span>
                       <span className="text-ink-muted">{friendlyDateTime(ev.ts)}</span>

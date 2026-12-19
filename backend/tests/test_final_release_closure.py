@@ -6,6 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import numpy as np
 import pytest
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 from PIL import Image
 
@@ -95,7 +96,7 @@ def test_s1_1_destination_specific_disposal_and_safety_states() -> None:
 
     # Tiers 1-4 AND ordinary compost (Tier 5 COMPOST) MUST fail with 409
     for tier in (1, 2, 3, 4):
-        assert client.post(f"/api/rescue/lots/{cid}/execute", headers=h_op, json={"tier": tier}).status_code == 409
+        assert client.post(f"/api/rescue/lots/{cid}/execute", headers=h_f, json={"tier": tier}).status_code == 409
     assert client.post(
         f"/api/rescue/lots/{cid}/execute",
         headers=h_op,
@@ -176,8 +177,8 @@ def test_s1_1_destination_specific_disposal_and_safety_states() -> None:
     p_safety = assess_lot_safety_eligibility(state_manager.lots[pid])
     assert p_safety["operational_state"] == "PROCESSING_ELIGIBLE"
     assert p_safety["human_edible_eligible"] is False and p_safety["processing_eligible"] is True
-    assert client.post(f"/api/rescue/lots/{pid}/execute", headers=h_op, json={"tier": 2}).status_code == 409
-    assert client.post(f"/api/rescue/lots/{pid}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01"}).status_code == 201
+    assert client.post(f"/api/rescue/lots/{pid}/execute", headers=h_f, json={"tier": 2}).status_code == 409
+    assert client.post(f"/api/rescue/lots/{pid}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01"}).status_code == 201
 
     # 3. Human-food + processing rejection, independently verified animal-feed eligibility
     feed_lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="tomato", quantity_q=5.0)
@@ -190,9 +191,9 @@ def test_s1_1_destination_specific_disposal_and_safety_states() -> None:
     f_safety = assess_lot_safety_eligibility(state_manager.lots[fid])
     assert f_safety["operational_state"] == "ANIMAL_FEED_ELIGIBLE"
     assert f_safety["feed_eligible"] is True
-    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_op, json={"tier": 3}).status_code == 409
-    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_op, json={"tier": 4, "target_id": "BUY-T4-01"}).status_code == 409
-    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_op, json={"tier": 4, "target_id": "BUY-T4-02"}).status_code == 201
+    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_f, json={"tier": 3}).status_code == 409
+    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_f, json={"tier": 4, "target_id": "BUY-T4-01"}).status_code == 409
+    assert client.post(f"/api/rescue/lots/{fid}/execute", headers=h_f, json={"tier": 4, "target_id": "BUY-T4-02"}).status_code == 201
 
     # 4. Contradictory state where no destination is permitted (all False, no contamination) -> NO_SAFE_DESTINATION
     no_dest_lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="onion", quantity_q=3.0)
@@ -310,20 +311,20 @@ def test_s1_3_rescue_failure_boundaries_idempotency_and_concurrency(monkeypatch:
     with monkeypatch.context() as m:
         m.setattr(ws, "adjust_buyer_capacity", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("cap fail")))
         with pytest.raises(RuntimeError, match="cap fail"):
-            client.post(f"/api/rescue/lots/{lid}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 4.0})
+            client.post(f"/api/rescue/lots/{lid}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 4.0})
     assert _cap("BUY-T3-01") == cap0 and inv.get_inventory_lot(lid).available_qty_q == 10.0  # type: ignore[union-attr]
 
     # Boundary 2: Inventory movement recording fails inside execute -> buyer capacity & inventory rolled back
     with monkeypatch.context() as m:
         m.setattr(inv, "_record_movement", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("movement fail")))
         with pytest.raises(RuntimeError, match="movement fail"):
-            client.post(f"/api/rescue/lots/{lid}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 4.0})
+            client.post(f"/api/rescue/lots/{lid}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 4.0})
     assert _cap("BUY-T3-01") == cap0 and inv.get_inventory_lot(lid).available_qty_q == 10.0  # type: ignore[union-attr]
 
     # Boundary 3: Approve cleanly (4q)
     r_ok = client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 4.0, "action": "APPROVE", "idempotency_key": f"key-{lid}-4q"},
     )
     assert r_ok.status_code == 201
@@ -332,12 +333,12 @@ def test_s1_3_rescue_failure_boundaries_idempotency_and_concurrency(monkeypatch:
     # Idempotency conflict when reusing key with different lot, quantity, or target
     assert client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 6.0, "action": "APPROVE", "idempotency_key": f"key-{lid}-4q"},
     ).status_code == 409
     assert client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-02", "quantity_q": 4.0, "action": "APPROVE", "idempotency_key": f"key-{lid}-4q"},
     ).status_code == 409
 
@@ -398,6 +399,7 @@ def test_s2_financial_settlements_multi_consignment_and_duplicate_guards() -> No
     lid = lot["lot_id"]
 
     # Split 14q into TWO consignments (6q + 5q) leaving 3q open
+    farmer_says_yes(client, h_agg, h_f, lid, 11.0)
     c1 = client.post("/api/consignments", headers=h_agg, json={"allocations": [{"lot_id": lid, "allocated_qty_q": 6.0}], "destination_id": "APMC-PUNE"}).json()
     c2 = client.post("/api/consignments", headers=h_agg, json={"allocations": [{"lot_id": lid, "allocated_qty_q": 5.0}], "destination_id": "APMC-PUNE"}).json()
 
@@ -411,7 +413,7 @@ def test_s2_financial_settlements_multi_consignment_and_duplicate_guards() -> No
     assert client.patch(f"/api/buyer-orders/{o2['order_id']}", headers=h_b, json={"status": "DISPUTED", "received_qty_q": 0.0, "discrepancy_notes": "Rejected at dock"}).status_code == 200
 
     # Rescue remaining 3q (partial 2.5q received, 0.5q transit spoilage) -> separate from commercial sales
-    r_rsc = client.post(f"/api/rescue/lots/{lid}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 3.0, "action": "APPROVE"})
+    r_rsc = client.post(f"/api/rescue/lots/{lid}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 3.0, "action": "APPROVE"})
     assert r_rsc.status_code == 201
     assert client.patch(f"/api/rescue/operations/{r_rsc.json()['rescue_id']}", headers=h_op, json={"status": "COMPLETED", "received_qty_q": 2.5, "spoilage_loss_q": 0.5}).status_code == 200
 

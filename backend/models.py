@@ -441,7 +441,7 @@ class LotCreateRequest(BaseModel):
     farmer_id: str = "FRM-NEW"
     farmer_name: str
     crop: CropType
-    quantity_q: float = Field(..., gt=0)
+    quantity_q: float = Field(..., gt=0, le=10000)
     grade: GradeType = "A"
     storage_tier: StorageTierType = "ambient"
     destination_id: str = "APMC-PUNE"
@@ -595,12 +595,19 @@ class FarmerAuthResponse(BaseModel):
     requires_email_confirmation: bool = False
 
 
+class FarmerAnswerRequest(BaseModel):
+    """The farmer's own yes or no to a question about their crop."""
+
+    yes: bool
+
+
 class AuthConfigResponse(BaseModel):
     provider: str
     supabase_configured: bool
     demo_accounts_enabled: bool
     demo_mode_enabled: bool = False
     demo_password_configured: bool = False
+    helpline_phone: Optional[str] = None
 
 
 class FarmerPlanRequest(BaseModel):
@@ -614,7 +621,7 @@ class FarmerPlanRequest(BaseModel):
     hold_days: Optional[int] = Field(default=None, ge=1, le=30)
 
 
-ListingStatus = Literal["LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD", "REJECTED"]
+ListingStatus = Literal["LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD", "REJECTED", "WITHDRAWN"]
 FarmerBookingType = Literal["storage", "transport"]
 FarmerBookingStatus = Literal[
     "REQUESTED",
@@ -773,6 +780,7 @@ class SharedTripView(BaseModel):
     loaded_cargo: List[SharedTripCargo] = Field(default_factory=list)
     compatibility: Literal["Compatible", "Needs separate deck", "Not recommended"] = "Compatible"
     compatibility_reason: str = ""
+    has_left: bool = False
 
 
 class StorageCropSetting(BaseModel):

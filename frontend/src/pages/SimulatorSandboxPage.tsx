@@ -86,7 +86,6 @@ export const SimulatorSandboxPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Planning', to: '/' }, { label: 'What-If Simulator' }]} />
       <PageHeader
-        eyebrow="Safe Sandbox · Real Data Untouched"
         title="Try What-If Options"
         subtitle="Test storing longer, choosing another market, or weather delays — real inventory never changes."
         action={
@@ -106,7 +105,7 @@ export const SimulatorSandboxPage: React.FC = () => {
       {error && <ErrorState variant="inline" message={error} />}
 
       {tab === 'whatif' && (
-        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="flex flex-wrap items-end gap-3 border-b border-border/70 bg-bg/35 p-5">
             <Select
               label="Crop Batch"
@@ -150,7 +149,7 @@ export const SimulatorSandboxPage: React.FC = () => {
               ]}
               wrapperClassName="min-w-[170px]"
             />
-            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-ink">
+            <label className="flex min-h-[40px] cursor-pointer items-center gap-2 rounded-sm border border-border bg-surface px-3 text-xs font-semibold text-ink">
               <input
                 type="checkbox"
                 checked={includeWeather}
@@ -188,7 +187,7 @@ export const SimulatorSandboxPage: React.FC = () => {
                     Baseline Sell Now: <strong className="sz-num text-ink">₹{Number(whatIfRes.baseline_summary.baseline_net_inr).toLocaleString('en-IN')}</strong> · Freshness Left:{' '}
                     <strong className="sz-num text-ink">{whatIfRes.current_rsl_hours}h</strong>
                   </span>
-                  <span className="text-[11px] text-ink-muted">Modeled comparison only</span>
+                  <span className="text-xs text-ink-muted">Modeled comparison only</span>
                 </div>
               )}
 
@@ -211,7 +210,7 @@ export const SimulatorSandboxPage: React.FC = () => {
                         <p className="mt-0.5 text-xs text-ink-muted">
                           {sc.trade_offs} {sc.infeasibility_reason && <span className="font-bold text-brick">· {sc.infeasibility_reason}</span>}
                         </p>
-                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 sz-num text-[11px] text-ink-muted">
+                        <div className="mt-1 flex flex-wrap gap-x-4 gap-y-0.5 sz-num text-xs text-ink-muted">
                           <span>Costs: ₹{Number((sc.storage_cost_inr || 0) + (sc.transport_cost_inr || 0) + (sc.handling_cost_inr || 0)).toLocaleString('en-IN')}</span>
                           <span>Loss: {sc.deterioration_pct}%</span>
                           <span>Fresh Left: {sc.projected_rsl_hours}h</span>
@@ -239,7 +238,7 @@ export const SimulatorSandboxPage: React.FC = () => {
       )}
 
       {tab === 'crisis' && (
-        <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="flex flex-wrap items-end gap-3 border-b border-border/70 bg-bg/35 p-5">
             <Select
               label="Disruption Scenario"
@@ -261,19 +260,19 @@ export const SimulatorSandboxPage: React.FC = () => {
             <div>
               <div className="grid grid-cols-2 divide-x divide-y divide-border/70 border-b border-border/70 sm:grid-cols-4 sm:divide-y-0">
                 <div className="px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase text-ink-muted">Affected Batches</div>
+                  <div className="text-xs font-semibold text-ink-muted">Affected Batches</div>
                   <div className="sz-num text-2xl font-extrabold text-ink">{crisisRes.affected_lots_count}</div>
                 </div>
                 <div className="px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase text-ink-muted">Capacity Impact</div>
+                  <div className="text-xs font-semibold text-ink-muted">Capacity Impact</div>
                   <div className="sz-num text-2xl font-extrabold text-ink">{crisisRes.capacity_impact_q} q</div>
                 </div>
                 <div className="px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase text-ink-muted">Delay Added</div>
+                  <div className="text-xs font-semibold text-ink-muted">Delay Added</div>
                   <div className="sz-num text-2xl font-extrabold text-ochre">+{crisisRes.delivery_delay_hours} h</div>
                 </div>
                 <div className="px-5 py-4">
-                  <div className="text-[11px] font-semibold uppercase text-ink-muted">Est. Recovery</div>
+                  <div className="text-xs font-semibold text-ink-muted">Est. Recovery</div>
                   <div className="sz-num text-2xl font-extrabold text-moss-dark">₹{Number(crisisRes.expected_recovery_inr).toLocaleString('en-IN')}</div>
                 </div>
               </div>

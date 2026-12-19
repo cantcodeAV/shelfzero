@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional
 import workflow_store as wf
 
 NOTIFICATION_CATEGORIES = (
+    "farmer_answer",
     "lot_freshness_risk",
     "storage_condition_warning",
     "storage_booking_update",
@@ -509,6 +510,7 @@ def resolve_dispute(
 
 def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, Any]] = None) -> None:
     """Idempotently mirror lot freshness risks and weather warnings into actor-isolated in-app notifications."""
+    import farmer_messages
     import inventory_service as inv
 
     for lot in state_mgr.lots.values():
@@ -529,26 +531,10 @@ def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, 
                 category="surplus_rescue_opportunity" if is_red else "lot_freshness_risk",
                 recipient_role="farmer",
                 recipient_org_id=lot.farmer_id,
-                title=f"{'Urgent Action' if is_red else 'Monitor'}: {lot.crop.title()} ({lot.lot_id})",
-                message=(
-                    f"{avail_q:.1f}q open Grade-{lot.grade} {lot.crop} has ~{rsl_disp}h modeled freshness left "
-                    f"({lot.spoilage_pct:.1f}% estimated risk). Open Surplus Rescue or sell immediately."
-                    if is_red
-                    else f"{avail_q:.1f}q open Grade-{lot.grade} {lot.crop} has ~{rsl_disp}h modeled freshness left "
-                    f"({lot.spoilage_pct:.1f}% estimated loss risk)."
-                ),
-                message_mr=(
-                    f"{avail_q:.1f} क्विंटल {lot.crop} ({lot.lot_id}) चा ताजेपणा अंदाजे {rsl_disp} तास शिल्लक आहे. "
-                    f"कृपया त्वरित विक्री, थंड साठवण किंवा Surplus Rescue निवडा."
-                ),
-                message_hi=(
-                    f"{avail_q:.1f} क्विंटल {lot.crop} ({lot.lot_id}) की अनुमानित ताजगी {rsl_disp} घंटे शेष है। "
-                    f"कृपया तुरंत बिक्री, कोल्ड स्टोरेज या Surplus Rescue चुनें।"
-                ),
+                **farmer_messages.freshness(lot, avail_q, is_red),
                 priority="CRITICAL" if is_red else "HIGH",
                 entity_type="lot",
                 entity_id=lot.lot_id,
-                action_url=f"/rescue?lot={lot.lot_id}" if is_red else f"/passport/{lot.lot_id}",
                 dedupe_key=f"lot_priority:{lot.lot_id}",
                 update_existing_on_conflict=True,
             )
@@ -576,14 +562,10 @@ def sync_state_notifications(state_mgr: Any, weather_report: Optional[Dict[str, 
                     category="weather_warning",
                     recipient_role="farmer",
                     recipient_org_id=str(w["farmer_id"]),
-                    title=f"Weather Warning: {w.get('location_name', 'Hub')}",
-                    message=str(w.get("summary", "")),
-                    message_mr=str(w.get("summary_mr") or w.get("summary", "")),
-                    message_hi=str(w.get("summary_hi") or w.get("summary", "")),
+                    **farmer_messages.weather(str(w.get("crop", "")), list(w.get("codes") or []), str(w.get("entity_id", ""))),
                     priority="HIGH" if w.get("severity") == "HIGH" else "MEDIUM",
                     entity_type="lot",
                     entity_id=str(w.get("entity_id", "")),
-                    action_url="/weather",
                     dedupe_key=f"wx:{w.get('warning_id')}",
                     update_existing_on_conflict=True,
                 )

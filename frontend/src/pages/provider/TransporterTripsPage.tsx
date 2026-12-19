@@ -119,13 +119,12 @@ export const TransporterTripsPage: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'My Trips' }]} />
       <PageHeader
-        eyebrow="Fleet & Route Operations"
         title="My Trips"
         subtitle="Manage scheduled corridor trips, track live free capacity, and pool partial farmer loads."
         action={
           <div className="flex flex-wrap items-center gap-2.5">
             {isLockedOrg ? (
-              <span className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+              <span className="inline-flex min-h-[40px] items-center rounded-sm border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
                 {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
               </span>
             ) : (
@@ -153,7 +152,7 @@ export const TransporterTripsPage: React.FC = () => {
       )}
 
       {/* Sahyadri Corridor Visual Strip + Hairline Fleet Telemetry Bar */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+      <section className="overflow-hidden rounded-lg bg-surface shadow-sm ring-1 ring-inset ring-border/75">
         <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0E3621] px-6 py-5 text-white">
           <img
             src="/images/reefer-freight-corridor.jpg"
@@ -162,10 +161,10 @@ export const TransporterTripsPage: React.FC = () => {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2B1A] via-[#0E3621]/92 to-[#0E3621]/25" />
           <div className="relative z-10">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            <div className="text-xs font-bold text-emerald-200/90">
               Sahyadri Cold Freight Corridor
             </div>
-            <div className="mt-0.5 sz-editorial-title text-xl font-bold tracking-tight sm:text-2xl">
+            <div className="mt-0.5 sz-editorial-title text-xl font-bold sm:text-2xl">
               {activeTrObj ? activeTrObj.name : 'Active Corridor Fleet'}
             </div>
             <p className="mt-0.5 text-xs text-emerald-100/90">
@@ -182,28 +181,28 @@ export const TransporterTripsPage: React.FC = () => {
 
         <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-4 sm:divide-y-0">
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
+            <div className="text-xs font-semibold text-ink-muted">Active Trips</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{trips.length}</div>
-            <div className="text-[11px] text-ink-muted">Published corridor runs</div>
+            <div className="text-xs text-ink-muted">Published corridor runs</div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
+            <div className="text-xs font-semibold text-ink-muted">Free Capacity</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-moss">
               {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
             </div>
-            <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+            <div className="text-xs text-ink-muted">Open space for pooling</div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
+            <div className="text-xs font-semibold text-ink-muted">Fleet Utilized</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
               {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
               {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
             </div>
-            <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
+            <div className="text-xs text-ink-muted">Assigned cargo weight</div>
           </div>
           <div className="flex items-center justify-between px-5 py-4">
             <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
+              <div className="text-xs font-semibold text-ink-muted">Dispatch Queue</div>
               <Link to="/transport/bookings" className="mt-1 inline-block text-sm font-bold text-moss hover:underline">
                 Open Booking Requests →
               </Link>
@@ -356,11 +355,11 @@ export const TransporterTripsPage: React.FC = () => {
       {/* Map-Anchored Corridor Fleet Workbench (5/7 Split) */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
         {/* Left 5 Cols: Corridor Route Map */}
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:sticky xl:top-20 xl:col-span-5">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:sticky xl:top-20 xl:col-span-5">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div>
               <h2 className="font-heading text-sm font-bold text-ink">Nashik — Pune/Mumbai Route Map</h2>
-              <p className="text-[11px] text-ink-muted">Pickup hubs, APMC markets &amp; scheduled route links</p>
+              <p className="text-xs text-ink-muted">Pickup hubs, APMC markets &amp; scheduled route links</p>
             </div>
             <StatusPill status="GREEN" label="Corridor View" />
           </div>
@@ -407,13 +406,13 @@ export const TransporterTripsPage: React.FC = () => {
                 </div>
                 <div className="flex items-center gap-5 text-right">
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked Freight</div>
+                    <div className="text-xs font-semibold text-ink-muted">Booked Freight</div>
                     <div className="tabular-nums text-lg font-bold text-ink">
                       ₹{estFreightEarnings.toLocaleString('en-IN')}
                     </div>
                   </div>
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Space Left</div>
+                    <div className="text-xs font-semibold text-ink-muted">Space Left</div>
                     <div className="tabular-nums text-xl font-bold text-moss">
                       {tr.free_q} / {tr.capacity_q} q
                     </div>
@@ -422,11 +421,11 @@ export const TransporterTripsPage: React.FC = () => {
               </div>
 
               {/* Route Progress Corridor Ribbon */}
-              <div className="mt-3.5 flex items-center gap-2 rounded-[12px] bg-moss-tint/40 px-3.5 py-2.5 text-xs">
+              <div className="mt-3.5 flex items-center gap-2 rounded-md bg-moss-tint/40 px-3.5 py-2.5 text-xs">
                 <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-moss" />
                 <span className="font-semibold text-ink">{tr.origin_village}</span>
                 <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-moss-dark">
+                <span className="rounded-full bg-surface px-2.5 py-0.5 text-xs font-semibold text-moss-dark">
                   Pooled Pickup Window
                 </span>
                 <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
@@ -435,7 +434,7 @@ export const TransporterTripsPage: React.FC = () => {
               </div>
 
               <div className="mt-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted">
+                <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
                   <span>Load utilization ({loadPct}%)</span>
                   <span>{usedQ.toFixed(1)} q loaded</span>
                 </div>
@@ -447,7 +446,7 @@ export const TransporterTripsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-3.5 grid grid-cols-1 gap-3 rounded-[12px] border border-border/75 bg-bg/60 p-3.5 text-xs text-ink sm:grid-cols-3">
+              <div className="mt-3.5 grid grid-cols-1 gap-3 rounded-md border border-border/75 bg-bg/60 p-3.5 text-xs text-ink sm:grid-cols-3">
                 <div>
                   <span className="text-ink-muted">Schedule:</span>{' '}
                   <strong>{friendlyDateTime(tr.departure_ts)}</strong> → <strong>{friendlyDateTime(tr.arrival_ts)}</strong>
@@ -464,7 +463,7 @@ export const TransporterTripsPage: React.FC = () => {
                     tr.loaded_cargo.map((c, idx) => (
                       <span
                         key={`${c.crop}-${idx}`}
-                        className="inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface px-2 py-0.5 font-semibold"
+                        className="inline-flex items-center gap-1 rounded-xs border border-border bg-surface px-2 py-0.5 font-semibold"
                       >
                         <CropVisual crop={c.crop} size="sm" />
                         <span className="capitalize">{c.crop}</span> {c.quantity_q}q

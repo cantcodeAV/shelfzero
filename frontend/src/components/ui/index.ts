@@ -1,7 +1,11 @@
 export { ActionCard } from './ActionCard';
 export { Breadcrumbs } from './Breadcrumbs';
 export type { BreadcrumbItem, BreadcrumbsProps } from './Breadcrumbs';
-export { Button } from './Button';
+export { Button, buttonClass } from './Button';
+export { CallCard } from './CallCard';
+export { CropFace } from './CropFace';
+export { Listen } from './Listen';
+export { PipSays } from './PipSays';
 export type { ButtonProps, ButtonSize, ButtonVariant } from './Button';
 export { Card } from './Card';
 export type { CardProps, CardVariant } from './Card';

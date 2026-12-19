@@ -109,7 +109,6 @@ export const AggregatorListingsPage: React.FC = () => {
       <Breadcrumbs items={[{ label: 'FPO / Aggregator', to: '/agg/listings' }, { label: 'Farmer Listings' }]} />
 
       <PageHeader
-        eyebrow="FPO & Aggregator Network"
         title="Farmer Listings"
         subtitle="Accept farmer harvest listings, coordinate pickups, and confirm collected produce into FPO stock."
         action={
@@ -137,11 +136,11 @@ export const AggregatorListingsPage: React.FC = () => {
       {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
       <nav
         aria-label="FPO workflow stages"
-        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         <div className="flex items-center justify-between gap-3 bg-moss-tint/55 px-5 py-4">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
+            <div className="text-xs font-bold text-moss-dark">
               1. Intake Requests
             </div>
             <div className="mt-0.5 sz-num text-sm font-bold text-ink">
@@ -157,7 +156,7 @@ export const AggregatorListingsPage: React.FC = () => {
           className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            <div className="text-xs font-bold text-ink-muted">
               2. Collected Stock
             </div>
             <div className="mt-0.5 sz-num text-sm font-semibold text-ink">
@@ -176,7 +175,7 @@ export const AggregatorListingsPage: React.FC = () => {
           className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+            <div className="text-xs font-bold text-ink-muted">
               3. Consignments &amp; Payouts
             </div>
             <div className="mt-0.5 sz-num text-sm font-semibold text-ink">
@@ -224,7 +223,7 @@ export const AggregatorListingsPage: React.FC = () => {
                 .map((rec) => (
                   <article
                     key={rec.listing_id}
-                    className="sz-spotlight-lift overflow-hidden rounded-[18px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75"
+                    className="sz-spotlight-lift overflow-hidden rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-4">
                       <div className="flex items-center gap-4">
@@ -253,8 +252,8 @@ export const AggregatorListingsPage: React.FC = () => {
                       </div>
 
                       <div className="flex items-center gap-4">
-                        <div className="rounded-[12px] bg-wash px-4 py-2 text-right">
-                          <div className="text-[10px] font-bold uppercase tracking-wider text-ink-muted">Expected Benchmark</div>
+                        <div className="rounded-md bg-wash px-4 py-2 text-right">
+                          <div className="text-xs font-bold text-ink-muted">Expected Benchmark</div>
                           <div className="sz-num text-lg font-extrabold text-moss">
                             ₹{Number(rec.expected_price_inr_q ?? 0).toLocaleString('en-IN')}/q
                           </div>
@@ -266,7 +265,7 @@ export const AggregatorListingsPage: React.FC = () => {
                       {rec.farmer_phone ? (
                         <a
                           href={`tel:${rec.farmer_phone.replace(/[^+\d]/g, '')}`}
-                          className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-bg px-3.5 text-xs font-semibold text-ink hover:border-moss"
+                          className="inline-flex min-h-[40px] items-center rounded-sm border border-border bg-bg px-3.5 text-xs font-semibold text-ink hover:border-moss"
                         >
                           Call farmer ({rec.farmer_phone})
                         </a>
@@ -328,7 +327,7 @@ export const AggregatorListingsPage: React.FC = () => {
 
         {/* Sticky Right FPO Intake Mix & Benchmark Rail */}
         <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
-          <div className="overflow-hidden rounded-[20px] bg-wash ring-1 ring-inset ring-moss/15 shadow-xs">
+          <div className="overflow-hidden rounded-lg bg-wash ring-1 ring-inset ring-moss/15 shadow-xs">
             <div className="relative h-36 w-full overflow-hidden bg-moss-dark">
               <img
                 src="/images/fpo-collection-center.jpg"
@@ -337,7 +336,7 @@ export const AggregatorListingsPage: React.FC = () => {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-[#0D2E1B]/90 via-[#0D2E1B]/30 to-transparent" />
               <div className="absolute bottom-3 left-4 right-4 text-white">
-                <div className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-200">
+                <div className="text-xs font-bold text-emerald-200">
                   {activeAggObj ? activeAggObj.name : activeAggId}
                 </div>
                 <div className="font-heading text-base font-bold leading-snug">
@@ -355,7 +354,7 @@ export const AggregatorListingsPage: React.FC = () => {
                     .filter((l) => l.crop === c && l.status !== 'REJECTED')
                     .reduce((s, l) => s + Number(l.quantity_q || 0), 0);
                   return (
-                    <div key={c} className="flex items-center justify-between rounded-[12px] bg-surface px-3.5 py-2.5 text-sm shadow-xs">
+                    <div key={c} className="flex items-center justify-between rounded-md bg-surface px-3.5 py-2.5 text-sm shadow-xs">
                       <span className="font-semibold capitalize text-ink">{c}</span>
                       <span className="sz-num font-bold text-moss">
                         {sumQ.toFixed(1)} q

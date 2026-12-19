@@ -38,7 +38,7 @@ const FarmerTogetherView: React.FC<{ lang: FarmerLanguage }> = ({ lang }) => {
 
   return (
     <div data-no-translate="true" className="sz-shell">
-      <PageHeader eyebrow={tt('pageEyebrow', lang)} title={tt('pageTitle', lang)} subtitle={tt('pageSub', lang)} />
+      <PageHeader title={tt('pageTitle', lang)} subtitle={tt('pageSub', lang)} />
 
       {error && (
         <ErrorState
@@ -78,7 +78,7 @@ const FarmerTogetherView: React.FC<{ lang: FarmerLanguage }> = ({ lang }) => {
                 />
               ))}
               {offer.my_opted_out.map((o) => (
-                <div key={o.lot_id} className="rounded-[16px] border border-border bg-bg/60 p-4 text-sm text-ink">
+                <div key={o.lot_id} className="rounded-lg border border-border bg-bg/60 p-4 text-sm text-ink">
                   <div className="font-semibold">
                     {tt('keptPlan', lang)} · {qtyLabel(o.quantity_q, lang)}{' '}
                     {o.crop === 'tomato' || o.crop === 'onion' || o.crop === 'potato' ? cropLabel(o.crop, lang) : o.crop}
@@ -222,7 +222,7 @@ const ParticipantsTable: React.FC<{
   <div className="overflow-x-auto">
     <table className="w-full min-w-[860px] text-left text-sm">
       <thead>
-        <tr className="border-b border-border text-xs uppercase tracking-wider text-ink-muted">
+        <tr className="border-b border-border text-xs text-ink-muted">
           <th className="py-2 pr-3">Farmer / lot</th>
           <th className="py-2 pr-3">Own plan (alone)</th>
           <th className="py-2 pr-3">Together plan</th>
@@ -271,7 +271,7 @@ const ParticipantsTable: React.FC<{
               </td>
               <td className="py-2.5 pr-3">
                 <StatusBadge tone={r.tone} label={r.label} />
-                {p.terms_changed && <div className="mt-1 text-[11px] font-semibold text-ochre">Terms updated</div>}
+                {p.terms_changed && <div className="mt-1 text-xs font-semibold text-ochre">Terms updated</div>}
               </td>
               {canRemove && (
                 <td className="py-2.5 text-right">
@@ -422,7 +422,6 @@ const CoordinatorView: React.FC = () => {
     <div className="sz-shell">
       <Breadcrumbs items={[{ label: 'Coordination', to: productRole === 'operator' ? '/command' : '/aggregator' }, { label: 'Sell Together' }]} />
       <PageHeader
-        eyebrow="Corridor Clearing · Cooperation Dividend"
         title="Sell Together"
         subtitle="Plan today's harvest wave jointly so markets are not flooded, then share the extra value so no farmer earns less than their own best plan. Farmers accept or decline; nothing is confirmed without everyone."
       />
@@ -716,7 +715,7 @@ export const SellTogetherPage: React.FC = () => {
   if (productRole === 'aggregator' || productRole === 'operator') return <CoordinatorView />;
   return (
     <div className="sz-shell">
-      <PageHeader eyebrow="Sell Together" title="Sell Together" subtitle="Farmers receive offers here; FPOs, aggregators and operators plan the wave." />
+      <PageHeader title="Sell Together" subtitle="Farmers receive offers here; FPOs, aggregators and operators plan the wave." />
       <EmptyState
         title="Not available for this role"
         description="Sell Together offers are made to farmers and planned by FPO / aggregator or operator accounts."

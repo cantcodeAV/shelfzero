@@ -1,6 +1,7 @@
 """Comprehensive P2 Flagship Intelligence & Coordination Tests."""
 from __future__ import annotations
 
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 
 import inventory_service as inv
@@ -75,6 +76,7 @@ def test_p2_step0_storage_book_adapter_and_inventory_return_invariants():
     # Partial delivery with explicit returned quantity + consignment cancel-after-dispatch audit
     lot2 = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="onion", quantity_q=10.0)
     l2_id = lot2["lot_id"]
+    farmer_says_yes(client, h_agg, h_f, l2_id, 10.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,
@@ -368,7 +370,7 @@ def test_p2_5_surplus_rescue_safety_capacity_and_repeat_prevention():
 
     r_exec = client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 10.0, "action": "APPROVE"},
     )
     assert r_exec.status_code == 201, r_exec.text
@@ -382,7 +384,7 @@ def test_p2_5_surplus_rescue_safety_capacity_and_repeat_prevention():
     assert (
         client.post(
             f"/api/rescue/lots/{lid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 2, "quantity_q": 10.0, "action": "APPROVE"},
         ).status_code
         == 409
@@ -399,7 +401,7 @@ def test_p2_5_surplus_rescue_safety_capacity_and_repeat_prevention():
     assert (
         client.post(
             f"/api/rescue/lots/{uid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 2, "action": "APPROVE"},
         ).status_code
         == 409
@@ -408,7 +410,7 @@ def test_p2_5_surplus_rescue_safety_capacity_and_repeat_prevention():
     assert (
         client.post(
             f"/api/rescue/lots/{uid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 4, "target_id": "BUY-T4-01", "action": "APPROVE"},
         ).status_code
         == 409

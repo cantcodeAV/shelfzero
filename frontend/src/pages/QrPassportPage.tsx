@@ -184,7 +184,6 @@ export const QrPassportPage: React.FC = () => {
         ]}
       />
       <PageHeader
-        eyebrow={isFarmerView ? (language === 'mr' ? 'देयके आणि नोंद' : language === 'hi' ? 'भुगतान और रिकॉर्ड' : 'Payments & Record') : 'Traceability Ledger'}
         title={
           isFarmerView
             ? language === 'mr'
@@ -335,8 +334,8 @@ export const QrPassportPage: React.FC = () => {
 
           {/* Scannable QR Code Card */}
           {passport && (
-            <div className="flex w-full flex-col items-center rounded-[14px] border border-border/75 bg-bg/70 p-4 text-ink sm:w-auto sm:min-w-[200px]">
-              <div className="rounded-[10px] bg-surface p-2 shadow-xs">
+            <div className="flex w-full flex-col items-center rounded-md border border-border/75 bg-bg/70 p-4 text-ink sm:w-auto sm:min-w-[200px]">
+              <div className="rounded-sm bg-surface p-2 shadow-xs">
                 <QRCodeSVG
                   value={`${window.location.origin}/public/verify/${passport.lot_id}`}
                   size={128}
@@ -364,10 +363,10 @@ export const QrPassportPage: React.FC = () => {
 
       {/* FARM-TO-PAYMENT STEPPER & SETTLEMENT STATUS */}
       {journey && (
-        <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+        <section className="rounded-lg border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-heading text-lg font-bold tracking-tight text-ink">
+              <h2 className="font-heading text-lg font-bold text-ink">
                 {language === 'mr'
                   ? 'पिकाचा प्रवास (शेतापासून पेमेंटपर्यंत)'
                   : language === 'hi'
@@ -383,7 +382,7 @@ export const QrPassportPage: React.FC = () => {
               </p>
             </div>
             {journey.plan && (
-              <span className="rounded-[8px] border border-moss/30 bg-moss-tint px-3 py-1 text-xs font-semibold text-moss-dark tabular-nums">
+              <span className="rounded-sm border border-moss/30 bg-moss-tint px-3 py-1 text-xs font-semibold text-moss-dark tabular-nums">
                 Plan: {journey.plan.label} (Est. ₹{journey.plan.expected_net_inr.toLocaleString('en-IN')})
               </span>
             )}
@@ -418,14 +417,14 @@ export const QrPassportPage: React.FC = () => {
               return (
                 <div
                   key={st.key}
-                  className={`inline-flex items-center gap-2 rounded-[10px] border px-3 py-2 text-xs ${pillCls}`}
+                  className={`inline-flex items-center gap-2 rounded-sm border px-3 py-2 text-xs ${pillCls}`}
                 >
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${circleCls}`}>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-full text-xs font-bold ${circleCls}`}>
                     {symbol}
                   </span>
                   <span>{localizeMilestone(st.label)}</span>
                   {stageStatus === 'in_progress' && (
-                    <span className="rounded bg-surface/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
+                    <span className="rounded bg-surface/80 px-1.5 py-0.5 text-xs font-bold">
                       {language === 'mr' ? 'सुरू आहे' : language === 'hi' ? 'प्रगति पर' : 'In Progress'}
                     </span>
                   )}
@@ -450,9 +449,9 @@ export const QrPassportPage: React.FC = () => {
           )}
 
           {journey.settlements.length > 0 && (
-            <div className="mt-4 space-y-2 rounded-[12px] border border-border/75 bg-bg/50 p-4 text-sm">
+            <div className="mt-4 space-y-2 rounded-md border border-border/75 bg-bg/50 p-4 text-sm">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-muted">
+                <span className="text-xs font-bold text-ink-muted">
                   Payment &amp; Deductions
                 </span>
                 {journey.settlement_summary && (
@@ -468,7 +467,7 @@ export const QrPassportPage: React.FC = () => {
                     {s.net_distributable_inr.toLocaleString('en-IN')}
                   </span>
                   <span
-                    className={`rounded-[8px] px-2.5 py-0.5 text-xs font-bold tabular-nums ${
+                    className={`rounded-sm px-2.5 py-0.5 text-xs font-bold tabular-nums ${
                       s.status === 'PAID'
                         ? 'bg-moss-tint text-moss-dark'
                         : 'bg-ochre-tint text-ochre'
@@ -485,7 +484,7 @@ export const QrPassportPage: React.FC = () => {
 
       {/* P2.4 Public Privacy Consent & Lineage Controls */}
       {enriched && (
-        <section className="rounded-[16px] border border-border/75 bg-surface p-5 text-sm shadow-xs">
+        <section className="rounded-lg border border-border/75 bg-surface p-5 text-sm shadow-xs">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h3 className="font-heading text-base font-bold text-ink">
@@ -574,7 +573,7 @@ export const QrPassportPage: React.FC = () => {
               </button>
             </div>
             {showTechDetails && (
-              <div className="mt-2 space-y-1.5 rounded-[10px] border border-ochre/40 bg-ochre-tint px-3.5 py-2.5 text-xs text-ink">
+              <div className="mt-2 space-y-1.5 rounded-sm border border-ochre/40 bg-ochre-tint px-3.5 py-2.5 text-xs text-ink">
                 <div>
                   Root Batch: <strong>{enriched.root_lot_id}</strong>
                   {enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: {enriched.variety} · Latest Hash:{' '}
@@ -588,7 +587,7 @@ export const QrPassportPage: React.FC = () => {
 
       {/* BODY: CHRONOLOGICAL RECORD TIMELINE + HANDOVER */}
       <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
-        <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6 xl:col-span-8">
+        <section className="rounded-lg border border-border/75 bg-surface p-5 shadow-xs sm:p-6 xl:col-span-8">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-heading text-lg font-bold text-ink">
               {language === 'mr'
@@ -598,7 +597,7 @@ export const QrPassportPage: React.FC = () => {
                   : 'Verified Crop History Timeline'}
             </h2>
             {auditResult?.simulated_tamper && (
-              <span className="rounded-[8px] border border-brick bg-brick-tint px-2.5 py-1 text-xs font-semibold text-brick">
+              <span className="rounded-sm border border-brick bg-brick-tint px-2.5 py-1 text-xs font-semibold text-brick">
                 Tamper test active
               </span>
             )}
@@ -623,7 +622,7 @@ export const QrPassportPage: React.FC = () => {
                 return (
                   <div
                     key={`${ev.event_id}-${idx}`}
-                    className={`relative rounded-[12px] border p-4 ${isCompromised
+                    className={`relative rounded-md border p-4 ${isCompromised
                       ? 'border-brick bg-brick-tint/60'
                       : isRescue
                         ? 'border-moss/50 bg-moss-tint/50'
@@ -645,11 +644,11 @@ export const QrPassportPage: React.FC = () => {
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-[6px] border border-border bg-surface px-2 py-0.5 tabular-nums text-xs font-semibold text-soil">
+                        <span className="rounded-xs border border-border bg-surface px-2 py-0.5 tabular-nums text-xs font-semibold text-soil">
                           {language === 'mr' ? `टप्पा ${fmtDigits(idx + 1, language)}` : language === 'hi' ? `चरण ${fmtDigits(idx + 1, language)}` : `Step ${idx + 1}`}
                         </span>
                         <span
-                          className={`rounded-[6px] px-2.5 py-0.5 text-xs font-semibold ${isRescue
+                          className={`rounded-xs px-2.5 py-0.5 text-xs font-semibold ${isRescue
                             ? 'bg-moss text-surface'
                             : isCrisis
                               ? 'bg-brick text-surface'
@@ -658,7 +657,7 @@ export const QrPassportPage: React.FC = () => {
                         >
                           {friendlyStage(ev.event_type, language)}
                         </span>
-                        <span className="rounded-[6px] bg-bg px-2 py-0.5 text-[11px] font-medium text-ink-muted">
+                        <span className="rounded-xs bg-bg px-2 py-0.5 text-xs font-medium text-ink-muted">
                           {ev.organization} · {ev.actor}
                         </span>
                       </div>
@@ -669,7 +668,7 @@ export const QrPassportPage: React.FC = () => {
 
                     <p className="mt-2 text-sm text-ink">{friendlyMessage(ev.details)}</p>
 
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
                       {ev.location && (
                         <span>
                           Location: <strong className="text-ink">{friendlyPlace(ev.location)}</strong>
@@ -694,18 +693,18 @@ export const QrPassportPage: React.FC = () => {
 
         {/* Right: Handover & Settlement Summary */}
         <section className="flex flex-col xl:col-span-4">
-          <div className="flex flex-1 flex-col justify-between rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs">
+          <div className="flex flex-1 flex-col justify-between rounded-lg border border-border/75 bg-surface p-5 shadow-xs">
             <div>
               <div className="font-heading text-base font-bold text-ink">
                 {language === 'mr' ? 'वाहतूक व सुपूर्दगी' : language === 'hi' ? 'परिवहन और हैंडओवर' : 'Transport & Handover'}
               </div>
 
               {assignedTruck ? (
-                <div className="mt-3 space-y-2 rounded-[12px] border border-border/75 bg-bg/60 p-4 text-sm">
+                <div className="mt-3 space-y-2 rounded-md border border-border/75 bg-bg/60 p-4 text-sm">
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-ink">{friendlyPlace(assignedTruck.truck_id)}</span>
                     {assignedTruck.rerouted && (
-                      <span className="rounded-[6px] bg-moss px-2 py-0.5 text-xs font-semibold text-surface">
+                      <span className="rounded-xs bg-moss px-2 py-0.5 text-xs font-semibold text-surface">
                         Rerouted
                       </span>
                     )}
@@ -726,10 +725,10 @@ export const QrPassportPage: React.FC = () => {
                   </div>
                 </div>
               ) : latestTrip ? (
-                <div className="mt-3 space-y-1.5 rounded-[12px] border border-border/75 bg-bg/60 p-4 text-xs leading-relaxed text-ink-muted">
+                <div className="mt-3 space-y-1.5 rounded-md border border-border/75 bg-bg/60 p-4 text-xs leading-relaxed text-ink-muted">
                   <div className="flex items-center justify-between">
                     <strong className="text-sm text-ink">{latestTrip.trip_id}</strong>
-                    <span className="rounded-[6px] bg-moss-tint px-2 py-0.5 font-semibold text-moss-dark">
+                    <span className="rounded-xs bg-moss-tint px-2 py-0.5 font-semibold text-moss-dark">
                       {friendlyStage(`TRIP_${latestTrip.status}`)}
                     </span>
                   </div>
@@ -746,7 +745,7 @@ export const QrPassportPage: React.FC = () => {
                   <SkeletonCard rows={2} />
                 </div>
               ) : (
-                <div className="mt-3 rounded-[12px] border border-border/75 bg-bg/60 p-4 text-sm text-ink-muted">
+                <div className="mt-3 rounded-md border border-border/75 bg-bg/60 p-4 text-sm text-ink-muted">
                   {(() => {
                     const locLabel = friendlyPlace(lot?.location?.node_id) || friendlyPlace(lot?.farmer_id);
                     const destLabel = friendlyPlace(lot?.destination_id);
@@ -778,8 +777,8 @@ export const QrPassportPage: React.FC = () => {
             </div>
 
             {lot && (
-              <div className="mt-4 rounded-[12px] border border-moss/30 bg-moss-tint/60 p-4 text-sm">
-                <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">
+              <div className="mt-4 rounded-md border border-moss/30 bg-moss-tint/60 p-4 text-sm">
+                <div className="text-xs font-bold text-moss-dark">
                   {language === 'mr'
                     ? 'अंदाजे नफा तुलना (सामान्य विक्रीपेक्षा)'
                     : language === 'hi'

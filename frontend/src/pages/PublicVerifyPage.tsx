@@ -35,9 +35,9 @@ export const PublicVerifyPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-bg p-4 text-ink sm:p-8">
       <div className="mx-auto max-w-4xl space-y-5">
-        <header className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-border bg-surface p-5">
+        <header className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border bg-surface p-5">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-moss">
+            <div className="text-xs font-bold text-moss">
               ShelfZero Public QR Quality Verification
             </div>
             <h1 className="font-heading text-2xl font-bold text-soil">
@@ -129,12 +129,12 @@ export const PublicVerifyPage: React.FC = () => {
                   </p>
                 </div>
 
-                <div className="rounded-[12px] border border-border bg-bg p-2">
+                <div className="rounded-md border border-border bg-bg p-2">
                   <QRCodeSVG value={window.location.href} size={96} />
                 </div>
               </div>
 
-              <div className="mt-4 rounded-[12px] border border-ochre bg-ochre-tint p-3 text-xs text-ink">
+              <div className="mt-4 rounded-md border border-ochre bg-ochre-tint p-3 text-xs text-ink">
                 <strong>Verification Scope Notice:</strong> {data.integrity_disclaimer}
               </div>
             </Card>
@@ -149,7 +149,7 @@ export const PublicVerifyPage: React.FC = () => {
                 ) : (
                   <div className="space-y-2 text-xs">
                     {data.inspections.map((ins) => (
-                      <div key={ins.inspection_id} className="rounded-[10px] border border-border bg-bg px-3 py-2">
+                      <div key={ins.inspection_id} className="rounded-sm border border-border bg-bg px-3 py-2">
                         <div className="font-semibold text-ink">
                           Grade {ins.grade} · {ins.edible_ok ? 'Food-safe' : 'Non-food'}{' '}
                           {ins.notes ? `— ${ins.notes}` : ''}
@@ -176,17 +176,17 @@ export const PublicVerifyPage: React.FC = () => {
                 ) : (
                   <div className="space-y-1.5 text-xs">
                     {data.storage_events.map((s) => (
-                      <div key={s.booking_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                      <div key={s.booking_id} className="rounded-sm border border-border bg-bg px-3 py-1.5">
                         Storage: <strong>{s.chamber_id}</strong> ({friendlyStage(s.status)})
                       </div>
                     ))}
                     {data.transport_events.map((t) => (
-                      <div key={t.trip_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                      <div key={t.trip_id} className="rounded-sm border border-border bg-bg px-3 py-1.5">
                         Transport: <strong>{t.origin_id} → {t.destination_id}</strong> ({friendlyStage(t.status)})
                       </div>
                     ))}
                     {data.buyer_delivery_status.map((b) => (
-                      <div key={b.order_id} className="rounded-[8px] border border-border bg-bg px-3 py-1.5">
+                      <div key={b.order_id} className="rounded-sm border border-border bg-bg px-3 py-1.5">
                         Buyer Order {b.order_id}: <strong>{friendlyStage(b.status)}</strong>
                       </div>
                     ))}
@@ -206,9 +206,9 @@ export const PublicVerifyPage: React.FC = () => {
               ) : (
                 <div className="space-y-2 text-xs">
                   {data.structured_events.map((ev) => (
-                    <div key={ev.event_id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-border bg-bg px-3 py-2">
+                    <div key={ev.event_id} className="flex flex-wrap items-center justify-between gap-2 rounded-sm border border-border bg-bg px-3 py-2">
                       <div>
-                        <span className="mr-2 rounded-[6px] bg-soil-tint px-2 py-0.5 font-semibold text-soil">
+                        <span className="mr-2 rounded-xs bg-soil-tint px-2 py-0.5 font-semibold text-soil">
                           {friendlyStage(ev.event_type)} ({ev.organization})
                         </span>
                         <span className="text-ink">{ev.details}</span>

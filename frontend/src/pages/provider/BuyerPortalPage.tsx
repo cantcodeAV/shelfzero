@@ -259,14 +259,13 @@ export const BuyerPortalPage: React.FC = () => {
         ]}
       />
       <PageHeader
-        eyebrow="COMMERCIAL PROCUREMENT DESK"
         title="Buyer Procurement & Orders"
         subtitle={`${authSession?.farmer_name ?? buyerProfile?.name ?? 'Commercial Buyer'} (${buyerOrgId}) · Inspect pooled FPO consignments, submit custom price & quantity bids, and verify traced deliveries.`}
         action={
           <div className="flex flex-wrap gap-2">
             <Link
               to="/matching"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-moss/40 bg-moss-tint px-4 text-sm font-bold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
+              className="inline-flex min-h-[42px] items-center rounded-sm border border-moss/40 bg-moss-tint px-4 text-sm font-bold text-moss-dark transition-colors hover:bg-moss hover:text-surface"
             >
               Supply Matcher →
             </Link>
@@ -287,7 +286,7 @@ export const BuyerPortalPage: React.FC = () => {
       )}
 
       {/* Commercial Procurement Hero Strip + Hairline Telemetry Bar */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
+      <section className="overflow-hidden rounded-lg bg-surface shadow-sm ring-1 ring-inset ring-border/75">
         <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0E3621] px-6 py-5 text-white">
           <img
             src="/images/wholesale-buyer-crates.jpg"
@@ -296,10 +295,10 @@ export const BuyerPortalPage: React.FC = () => {
           />
           <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2B1A] via-[#0E3621]/92 to-[#0E3621]/25" />
           <div className="relative z-10 max-w-xl">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
+            <div className="text-xs font-bold text-emerald-200/90">
               Verified Nashik Corridor Supply
             </div>
-            <div className="mt-0.5 sz-editorial-title text-xl font-bold tracking-tight sm:text-2xl">
+            <div className="mt-0.5 sz-editorial-title text-xl font-bold sm:text-2xl">
               {authSession?.farmer_name ?? buyerProfile?.name ?? 'Commercial Procurement Desk'}
             </div>
             <p className="mt-0.5 text-xs text-emerald-100/90">
@@ -316,30 +315,30 @@ export const BuyerPortalPage: React.FC = () => {
 
         <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-4 sm:divide-y-0">
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Supply Lots</div>
+            <div className="text-xs font-semibold text-ink-muted">Pooled Supply Lots</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-moss">{availableConsignments.length}</div>
-            <div className="text-[11px] text-ink-muted">
+            <div className="text-xs text-ink-muted">
               {availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)} q ready to bid
             </div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Open Requirements</div>
+            <div className="text-xs font-semibold text-ink-muted">Open Requirements</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
               {demands.filter((d) => d.status === 'OPEN').length}
             </div>
-            <div className="text-[11px] text-ink-muted">Direct contract specs</div>
+            <div className="text-xs text-ink-muted">Direct contract specs</div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Orders</div>
+            <div className="text-xs font-semibold text-ink-muted">Active Orders</div>
             <div className={`mt-1 sz-num text-2xl font-extrabold ${openOrders.length > 0 ? 'text-ochre' : 'text-ink'}`}>
               {openOrders.length}
             </div>
-            <div className="text-[11px] text-ink-muted">Pending acceptance / delivery</div>
+            <div className="text-xs text-ink-muted">Pending acceptance / delivery</div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Confirmed Receipts</div>
+            <div className="text-xs font-semibold text-ink-muted">Confirmed Receipts</div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-moss">{completedOrders.length}</div>
-            <div className="text-[11px] text-ink-muted">Completed settlements linked</div>
+            <div className="text-xs text-ink-muted">Completed settlements linked</div>
           </div>
         </div>
       </section>
@@ -362,7 +361,7 @@ export const BuyerPortalPage: React.FC = () => {
         <section className="space-y-4 lg:col-span-7">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="font-heading text-xl font-bold tracking-tight text-ink">
+              <h2 className="font-heading text-xl font-bold text-ink">
                 Available Pooled Consignments ({filteredConsignments.length})
               </h2>
               <p className="text-xs text-ink-muted">
@@ -396,7 +395,7 @@ export const BuyerPortalPage: React.FC = () => {
           </div>
 
           {filteredConsignments.length === 0 ? (
-            <div className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+            <div className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
               <div className="grid grid-cols-1 items-center sm:grid-cols-12">
                 <div className="relative h-44 w-full overflow-hidden bg-soil-tint sm:col-span-5 sm:h-full">
                   <img
@@ -406,7 +405,7 @@ export const BuyerPortalPage: React.FC = () => {
                   />
                 </div>
                 <div className="space-y-2.5 p-6 sm:col-span-7">
-                  <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-moss-dark">
+                  <div className="text-xs font-bold text-moss-dark">
                     Direct FPO Sourcing
                   </div>
                   <div className="font-heading text-lg font-extrabold text-ink">
@@ -441,7 +440,7 @@ export const BuyerPortalPage: React.FC = () => {
                   render: (c) => (
                     <div>
                       <div className="font-bold text-ink">{friendlyCrop(c.crop)} · Grade {c.grade}</div>
-                      <div className="font-mono text-[11px] text-ink-muted">{c.consignment_id}</div>
+                      <div className="font-mono text-xs text-ink-muted">{c.consignment_id}</div>
                     </div>
                   ),
                 },
@@ -509,7 +508,7 @@ export const BuyerPortalPage: React.FC = () => {
                 return (
                   <article
                     key={con.consignment_id}
-                    className="sz-spotlight-lift flex flex-col justify-between rounded-[18px] bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75"
+                    className="sz-spotlight-lift flex flex-col justify-between rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75"
                   >
                     <div>
                       <div className="flex items-start justify-between gap-3">
@@ -528,14 +527,14 @@ export const BuyerPortalPage: React.FC = () => {
                             <p className="mt-0.5 text-xs font-semibold text-ink-muted">
                               Grade {con.grade} • {friendlyPlace(con.destination_id)} • {con.target_window}
                             </p>
-                            <p className="mt-0.5 font-mono text-[11px] text-ink-muted">{con.consignment_id}</p>
+                            <p className="mt-0.5 font-mono text-xs text-ink-muted">{con.consignment_id}</p>
                           </div>
                         </div>
                       </div>
 
                       {con.items.length > 0 && (
-                        <div className="mt-4 rounded-[12px] bg-wash/75 p-3">
-                          <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+                        <div className="mt-4 rounded-md bg-wash/75 p-3">
+                          <div className="text-xs font-bold text-ink-muted">
                             Contributing Lots ({con.items.length} farmers)
                           </div>
                           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -543,12 +542,12 @@ export const BuyerPortalPage: React.FC = () => {
                               <Link
                                 key={it.item_id}
                                 to={`/public/verify/${encodeURIComponent(it.lot_id)}`}
-                                className="inline-flex items-center gap-1.5 rounded-[8px] border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-moss hover:text-moss-dark"
+                                className="inline-flex items-center gap-1.5 rounded-sm border border-border bg-surface px-2.5 py-1 text-xs font-medium text-ink transition-colors hover:border-moss hover:text-moss-dark"
                                 title="Verify traceable farmer lot passport"
                               >
                                 <Icon name="shield" className="h-3.5 w-3.5 text-moss" />
                                 <span>{it.farmer_name}</span>
-                                <span className="font-mono text-[11px] text-ink-muted">({it.allocated_qty_q}q)</span>
+                                <span className="font-mono text-xs text-ink-muted">({it.allocated_qty_q}q)</span>
                               </Link>
                             ))}
                           </div>
@@ -592,7 +591,7 @@ export const BuyerPortalPage: React.FC = () => {
               {orders.slice(0, 3).map((ord) => (
                 <div
                   key={ord.order_id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/70"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/70"
                 >
                   <div className="flex items-center gap-3">
                     <CropVisual crop={ord.crop} size="sm" />
@@ -600,7 +599,7 @@ export const BuyerPortalPage: React.FC = () => {
                       <div className="text-sm font-bold text-ink">
                         {friendlyCrop(ord.crop)} · <span className="sz-num">{ord.agreed_qty_q} q @ ₹{ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q</span>
                       </div>
-                      <div className="text-[11px] text-ink-muted">
+                      <div className="text-xs text-ink-muted">
                         <span className="font-mono">{ord.order_id}</span> · <span className="sz-num">Value ₹{(ord.agreed_qty_q * ord.agreed_rate_inr_q).toLocaleString('en-IN')}</span>
                       </div>
                     </div>
@@ -707,7 +706,7 @@ export const BuyerPortalPage: React.FC = () => {
                 {demands.map((d) => (
                   <div
                     key={d.demand_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[12px] bg-wash/75 p-3.5 text-sm"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-wash/75 p-3.5 text-sm"
                   >
                     <div>
                       <div className="flex flex-wrap items-center gap-2 font-semibold text-ink">
@@ -770,7 +769,7 @@ export const BuyerPortalPage: React.FC = () => {
               return (
                 <div
                   key={ord.order_id}
-                  className="rounded-[14px] border border-border/80 bg-bg/50 p-4 transition-colors"
+                  className="rounded-md border border-border/80 bg-bg/50 p-4 transition-colors"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="flex items-center gap-3">
@@ -804,7 +803,7 @@ export const BuyerPortalPage: React.FC = () => {
 
                     {isPendingApproval && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-[8px] border border-ochre/40 bg-ochre-tint px-3 py-1.5 text-xs font-semibold text-ochre">
+                        <span className="rounded-sm border border-ochre/40 bg-ochre-tint px-3 py-1.5 text-xs font-semibold text-ochre">
                           Awaiting Aggregator Approval
                         </span>
                         <Button
@@ -852,7 +851,7 @@ export const BuyerPortalPage: React.FC = () => {
                           onChange={(e) =>
                             setReceivedQtys((p) => ({ ...p, [ord.order_id]: e.target.value }))
                           }
-                          className="mt-1 min-h-[42px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                          className="mt-1 min-h-[42px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                         />
                       </label>
                       <label className="block sm:col-span-5">
@@ -864,7 +863,7 @@ export const BuyerPortalPage: React.FC = () => {
                           onChange={(e) =>
                             setDisputeNotes((p) => ({ ...p, [ord.order_id]: e.target.value }))
                           }
-                          className="mt-1 min-h-[42px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                          className="mt-1 min-h-[42px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                         />
                       </label>
                       <div className="flex flex-wrap gap-2 sm:col-span-4 sm:justify-end">
@@ -894,7 +893,7 @@ export const BuyerPortalPage: React.FC = () => {
                   )}
 
                   {ord.discrepancy_notes && (
-                    <p className="mt-2 rounded-[8px] bg-ochre-tint/40 px-3 py-1.5 text-xs font-medium text-soil">
+                    <p className="mt-2 rounded-sm bg-ochre-tint/40 px-3 py-1.5 text-xs font-medium text-soil">
                       Inspection Note: {ord.discrepancy_notes}
                     </p>
                   )}
@@ -921,7 +920,7 @@ export const BuyerPortalPage: React.FC = () => {
               header: 'Stage',
               sortValue: (ev) => friendlyStage(ev.event_type),
               render: (ev) => (
-                <span className="inline-flex rounded-[6px] bg-moss-tint px-2 py-0.5 text-xs font-semibold text-moss">
+                <span className="inline-flex rounded-xs bg-moss-tint px-2 py-0.5 text-xs font-semibold text-moss">
                   {friendlyStage(ev.event_type)}
                 </span>
               ),
