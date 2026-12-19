@@ -79,21 +79,43 @@ export const FarmerLoginPage: React.FC = () => {
           <span>←</span>
           <span>ShelfZero Overview</span>
         </Link>
-        <div className="flex items-center gap-1 rounded-[12px] border border-border/80 bg-surface p-1 shadow-xs">
-          {LANG_CHOICES.map((l) => (
-            <button
-              key={l.code}
-              type="button"
-              onClick={() => setLanguage(l.code)}
-              className={`rounded-[9px] px-4 py-1.5 text-sm font-semibold transition-colors ${
-                language === l.code
-                  ? 'bg-moss text-surface shadow-xs'
-                  : 'text-ink-muted hover:text-ink'
-              }`}
-            >
-              {l.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+              window.speechSynthesis.cancel();
+              const msg =
+                language === 'mr'
+                  ? 'शेल्व्हझिरो मध्ये आपले स्वागत आहे. तुमचा ईमेल आणि पासवर्ड टाकून लॉगिन करा, किंवा त्वरित डेमो पाहण्यासाठी हिरवे कंटिन्यू ॲज डेमो बटण दाबा.'
+                  : language === 'hi'
+                    ? 'शेल्फज़ीरो में आपका स्वागत है। अपना ईमेल और पासवर्ड डालकर साइन इन करें, या तुरंत डेमो देखने के लिए हरा कंटिन्यू ऐज़ डेमो बटन दबाएं।'
+                    : 'Welcome to ShelfZero. Enter your email and password to sign in, or press Continue as Demo on the right for instant guided access.';
+              const u = new SpeechSynthesisUtterance(msg);
+              u.lang = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
+              window.speechSynthesis.speak(u);
+            }}
+            className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border/80 bg-surface px-3.5 text-xs font-semibold text-moss-dark shadow-xs transition-colors hover:border-moss hover:bg-moss-tint/40"
+          >
+            <Icon name="speaker" className="h-4 w-4" />
+            <span>{language === 'mr' ? 'ऐकून घ्या' : language === 'hi' ? 'आवाज़ में सुनें' : 'Voice Guide'}</span>
+          </button>
+          <div className="flex items-center gap-1 rounded-[12px] border border-border/80 bg-surface p-1 shadow-xs">
+            {LANG_CHOICES.map((l) => (
+              <button
+                key={l.code}
+                type="button"
+                onClick={() => setLanguage(l.code)}
+                className={`rounded-[9px] px-4 py-1.5 text-sm font-semibold transition-colors ${
+                  language === l.code
+                    ? 'bg-moss text-surface shadow-xs'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                {l.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

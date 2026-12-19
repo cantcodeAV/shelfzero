@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { useShelfZeroState } from '../../hooks';
+import { useFarmerActions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { SharedTripView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
@@ -18,10 +18,12 @@ import {
   Tabs,
   ToastBanner,
 } from '../ui';
+import { Icon } from '../ui/Icon';
 import { MyActivity } from './MyActivity';
 
 export const FarmerTransportView: React.FC = () => {
   const { lots, activeFarmerId, refreshState, tickCount } = useShelfZeroState();
+  const { speakText } = useFarmerActions();
   const { language } = useSiteLanguage();
   const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
@@ -125,11 +127,49 @@ export const FarmerTransportView: React.FC = () => {
     return { label: t.compatNotRecommended, cls: 'bg-brick-tint text-brick' };
   };
 
+  const localizeTripReason = (raw: string): string => {
+    if (language === 'en') return raw;
+    const low = raw.toLowerCase();
+    if (low.includes('same-crop') || low.includes('no mixing')) {
+      return language === 'mr'
+        ? 'एकाच पिकाचा भार: वास किंवा मिसळण्याचा धोका नाही.'
+        : 'एक ही फसल का लोड: कोई मिश्रण या गंध जोखिम नहीं।';
+    }
+    if (low.includes('onion') && low.includes('partition')) {
+      return language === 'mr'
+        ? 'कांद्याचा तीव्र वास असल्यामुळे ट्रकमध्ये वेगळा कप्पा आवश्यक.'
+        : 'प्याज की तेज गंध के कारण अलग पार्टीशन आवश्यक है।';
+    }
+    if (low.includes('empty')) {
+      return language === 'mr' ? 'रिकामी गाडी — सर्व पिकांसाठी सुरक्षित.' : 'खाली ट्रक — सभी फसलों के लिए सुरक्षित।';
+    }
+    return raw;
+  };
+
+  const handleSpeakTransportSummary = () => {
+    if (!selectedBatch) return;
+    const compat = trips.filter((tr) => tr.compatibility === 'Compatible' && tr.free_q >= selectedBatch.quantity_q);
+    const best = compat[0] ?? trips[0];
+    const cLabel = cropName(selectedBatch.crop, language);
+    const msg = best
+      ? language === 'mr'
+        ? `${fmtDigits(selectedBatch.quantity_q, 'mr')} क्विंटल ${cLabel} साठी ${fmtDigits(compat.length, 'mr')} सामायिक ट्रक उपलब्ध आहेत. सर्वोत्तम दर ${fmtDigits(best.price_inr_per_q, 'mr')} रुपये प्रति क्विंटल आहे.`
+        : language === 'hi'
+          ? `${fmtDigits(selectedBatch.quantity_q, 'hi')} क्विंटल ${cLabel} के लिए ${fmtDigits(compat.length, 'hi')} साझा ट्रक उपलब्ध हैं। सबसे कम भाड़ा ${fmtDigits(best.price_inr_per_q, 'hi')} रुपये प्रति क्विंटल है।`
+          : `${compat.length} compatible shared trucks found for ${selectedBatch.quantity_q} quintals ${cLabel}, starting at ${best.price_inr_per_q} rupees per quintal.`
+      : language === 'mr'
+        ? `सध्या सामायिक ट्रक उपलब्ध नाही. एकट्या गाडीचा अंदाजे खर्च ${fmtDigits(soloCostInr, 'mr')} रुपये आहे.`
+        : language === 'hi'
+          ? `अभी साझा ट्रक उपलब्ध नहीं है। अकेले ट्रक का अनुमानित खर्च ${fmtDigits(soloCostInr, 'hi')} रुपये है।`
+          : `No shared truck is currently listed. Estimated solo vehicle cost is ${soloCostInr} rupees.`;
+    speakText(msg);
+  };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.transportViewTitle }]} />
 
-      <div className="relative overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
+      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
         <img
           src="/images/reefer-freight-corridor.jpg"
           alt="Shared refrigerated truck along Sahyadri corridor"
@@ -145,6 +185,15 @@ export const FarmerTransportView: React.FC = () => {
           </h1>
           <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.transportViewSub}</p>
         </div>
+        <button
+          type="button"
+          onClick={handleSpeakTransportSummary}
+          disabled={!selectedBatch}
+          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922] disabled:opacity-50"
+        >
+          <Icon name="speaker" className="h-4 w-4" />
+          <span>{t.readAloud}</span>
+        </button>
       </div>
 
       {intentParam && selectedBatch && (
@@ -206,12 +255,29 @@ export const FarmerTransportView: React.FC = () => {
             return (
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-wash/75 px-4 py-2.5 text-xs text-ink-muted tabular-nums">
                 <span>
-                  <strong className="text-ink">{compatTrips.length}</strong> compatible shared truck{compatTrips.length === 1 ? '' : 's'}
-                  {lowestPerQ !== null ? ` · Best rate ₹${fmtDigits(lowestPerQ, language)}/q` : ''}
+                  <strong className="text-ink">{fmtDigits(compatTrips.length, language)}</strong>{' '}
+                  {language === 'mr'
+                    ? 'योग्य सामायिक ट्रक'
+                    : language === 'hi'
+                      ? 'उपयुक्त साझा ट्रक'
+                      : `compatible shared truck${compatTrips.length === 1 ? '' : 's'}`}
+                  {lowestPerQ !== null
+                    ? language === 'mr'
+                      ? ` · सर्वोत्तम दर ₹${fmtDigits(lowestPerQ, language)}/${t.quintalsUnit}`
+                      : language === 'hi'
+                        ? ` · सबसे कम दर ₹${fmtDigits(lowestPerQ, language)}/${t.quintalsUnit}`
+                        : ` · Best rate ₹${fmtDigits(lowestPerQ, language)}/q`
+                    : ''}
                 </span>
                 <span>
                   {savings && savings > 0
-                    ? <strong className="text-moss-dark">Save up to ₹{fmtDigits(savings.toLocaleString('en-IN'), language)} vs Solo (₹{fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})</strong>
+                    ? <strong className="text-moss-dark">
+                        {language === 'mr'
+                          ? `एकट्या ट्रकपेक्षा ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} वाचवा (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`
+                          : language === 'hi'
+                            ? `अकेले ट्रक से ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} बचाएं (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`
+                            : `Save up to ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} vs Solo (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`}
+                      </strong>
                     : <span>{t.estimatedSoloCostLabel}: ₹{fmtDigits(soloCostInr.toLocaleString('en-IN'), language)}</span>}
                 </span>
               </div>
@@ -303,7 +369,7 @@ export const FarmerTransportView: React.FC = () => {
                               {badge.label}
                             </span>
                           </div>
-                          <p className="text-sm text-ink-muted">{trip.compatibility_reason}</p>
+                          <p className="text-sm text-ink-muted">{localizeTripReason(trip.compatibility_reason)}</p>
                         </div>
 
                         <div className="text-left sm:text-right">
@@ -347,7 +413,7 @@ export const FarmerTransportView: React.FC = () => {
                               : trip.loaded_cargo
                                   .map(
                                     (c) =>
-                                      `${cropName(c.crop, language)} (${fmtDigits(c.quantity_q, language)}q)`,
+                                      `${cropName(c.crop, language)} (${fmtDigits(c.quantity_q, language)} ${t.quintalsUnit})`,
                                   )
                                   .join(', ')}
                           </div>

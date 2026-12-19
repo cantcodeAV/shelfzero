@@ -32,7 +32,7 @@ export const DEMO_ROLE_CARDS: {
   {
     role: 'buyer',
     title: 'Buyer',
-    subtitle: 'Post demands, bid on consignments & confirm receipt',
+    subtitle: 'Post demands, bid & confirm receipts',
     countLabel: '2 accounts',
     icon: 'check-box',
     homeRoute: '/buyer',
@@ -81,7 +81,7 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
 
   const [accounts, setAccounts] = useState<FarmerProfile[]>([]);
   const [selectedRole, setSelectedRole] = useState<ProductRole>('farmer');
-  const [selectedEmail, setSelectedEmail] = useState<string>('farmer.demo2@shelfzero.local');
+  const [selectedEmail, setSelectedEmail] = useState<string>('farmer.demo1@shelfzero.local');
   const [demoPassword, setDemoPassword] = useState<string>('');
   const [showPw, setShowPw] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
@@ -120,10 +120,7 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
     setSelectedRole(nextRole);
     setErrorMsg(null);
     const matching = accounts.filter((a) => (a.role || 'farmer') === nextRole);
-    const preferred =
-      nextRole === 'farmer'
-        ? matching.find((a) => a.email !== 'farmer.demo1@shelfzero.local') ?? matching[0]
-        : matching[0];
+    const preferred = matching[0];
     if (preferred?.email) {
       setSelectedEmail(preferred.email);
     }

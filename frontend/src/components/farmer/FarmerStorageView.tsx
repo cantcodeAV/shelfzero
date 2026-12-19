@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { useShelfZeroState } from '../../hooks';
+import { useFarmerActions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 import type { StorageOptionView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
@@ -18,10 +18,12 @@ import {
   StatusBadge,
   ToastBanner,
 } from '../ui';
+import { Icon } from '../ui/Icon';
 import { MyActivity } from './MyActivity';
 
 export const FarmerStorageView: React.FC = () => {
   const { lots, activeFarmerId, refreshState } = useShelfZeroState();
+  const { speakText } = useFarmerActions();
   const { language } = useSiteLanguage();
   const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
@@ -169,11 +171,62 @@ export const FarmerStorageView: React.FC = () => {
   const unitLabel = (unit: 'week' | 'month') =>
     unit === 'week' ? t.perWeekLabel : t.perMonthLabel;
 
+  const localizeStorageReason = (opt: StorageOptionView): string => {
+    const raw = opt.incompatibility_reason || opt.recommendation_reason || opt.reason || '';
+    if (language === 'en') return raw;
+    if (!opt.compatible || opt.incompatibility_reason) {
+      if (raw.toLowerCase().includes('chilling')) {
+        return language === 'mr'
+          ? `टोमॅटोसाठी अति थंड धोका (${fmtDigits(opt.temp_c, language)}°C < १०°C) — येथे साठवू नका.`
+          : `टमाटर के लिए अधिक ठंड का जोखिम (${fmtDigits(opt.temp_c, language)}°C < १०°C) — यहाँ न रखें।`;
+      }
+      if (raw.toLowerCase().includes('odor') || raw.toLowerCase().includes('ethylene')) {
+        return language === 'mr'
+          ? 'मिश्र पिकांचा वास किंवा खराब होण्याचा धोका — वेगळी खोली आवश्यक.'
+          : 'मिश्रित फसल की गंध या खराब होने का जोखिम — अलग कमरा आवश्यक।';
+      }
+    }
+    if (opt.recommendation_tag === 'BEST_NEAREST') {
+      return language === 'mr'
+        ? `सर्वोत्तम व सर्वात जवळचे गोदाम (${fmtDigits(opt.distance_km, language)} किमी, ${fmtDigits(opt.free_q, language)} क्विं. जागा, सुरक्षित ${fmtDigits(opt.temp_c, language)}°C).`
+        : `सबसे अच्छा और नजदीकी स्टोरेज (${fmtDigits(opt.distance_km, language)} किमी, ${fmtDigits(opt.free_q, language)} क्विं. जगह, सुरक्षित ${fmtDigits(opt.temp_c, language)}°C)।`;
+    }
+    if (opt.recommendation_tag === 'NEAREST_COMPATIBLE') {
+      return language === 'mr'
+        ? `पुरेशी जागा असलेले जवळचे सुरक्षित गोदाम (${fmtDigits(opt.distance_km, language)} किमी, ${fmtDigits(opt.free_q, language)} क्विं. रिकामे).`
+        : `पर्याप्त जगह वाला नजदीकी सुरक्षित गोदाम (${fmtDigits(opt.distance_km, language)} किमी, ${fmtDigits(opt.free_q, language)} क्विं. खाली)।`;
+    }
+    return language === 'mr'
+      ? `पिकासाठी सुरक्षित (${fmtDigits(opt.temp_c, language)}°C · ${fmtDigits(opt.free_q, language)} क्विं. रिकामे · ${fmtDigits(opt.distance_km, language)} किमी)`
+      : `फसल के लिए सुरक्षित (${fmtDigits(opt.temp_c, language)}°C · ${fmtDigits(opt.free_q, language)} क्विं. खाली · ${fmtDigits(opt.distance_km, language)} किमी)`;
+  };
+
+  const handleSpeakStorageSummary = () => {
+    if (!selectedBatch || !recommendedOpt) {
+      speakText(
+        language === 'mr'
+          ? 'जवळची सुरक्षित गोदामे तपासत आहे, कृपया थोडा वेळ थांबा.'
+          : language === 'hi'
+            ? 'नजदीकी सुरक्षित गोदाम देख रहे हैं, कृपया प्रतीक्षा करें।'
+            : 'Checking nearby safe cold storage rooms for your crop.',
+      );
+      return;
+    }
+    const cLabel = cropName(selectedBatch.crop, language);
+    const msg =
+      language === 'mr'
+        ? `${fmtDigits(selectedBatch.quantity_q, 'mr')} क्विंटल ${cLabel} साठी सर्वोत्तम सुरक्षित गोदाम ${recommendedOpt.hub_name}, ${fmtDigits(recommendedOpt.distance_km, 'mr')} किलोमीटर अंतरावर आहे. ${fmtDigits(durationDays, 'mr')} दिवसांचा खर्च ${fmtDigits(recommendedOpt.total_batch_price, 'mr')} रुपये.`
+        : language === 'hi'
+          ? `${fmtDigits(selectedBatch.quantity_q, 'hi')} क्विंटल ${cLabel} के लिए सबसे अच्छा सुरक्षित स्टोरेज ${recommendedOpt.hub_name}, ${fmtDigits(recommendedOpt.distance_km, 'hi')} किलोमीटर दूर है। ${fmtDigits(durationDays, 'hi')} दिन का खर्च ${fmtDigits(recommendedOpt.total_batch_price, 'hi')} रुपये है।`
+          : `For ${selectedBatch.quantity_q} quintals ${cLabel}, the best safe storage is ${recommendedOpt.hub_name}, ${recommendedOpt.distance_km} km away, costing ${recommendedOpt.total_batch_price} rupees for ${durationDays} days.`;
+    speakText(msg);
+  };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.storageViewTitle }]} />
 
-      <div className="relative overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
+      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
         <img
           src="/images/cold-storage-hub.jpg"
           alt="Cold and evaporative crop cooling facility"
@@ -189,6 +242,14 @@ export const FarmerStorageView: React.FC = () => {
           </h1>
           <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.storageViewSub}</p>
         </div>
+        <button
+          type="button"
+          onClick={handleSpeakStorageSummary}
+          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/30 bg-black/30 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922]"
+        >
+          <Icon name="speaker" className="h-4 w-4" />
+          <span>{t.readAloud}</span>
+        </button>
       </div>
 
       {intentParam && selectedBatch && (
@@ -300,12 +361,12 @@ export const FarmerStorageView: React.FC = () => {
                     {recommendedOpt.hub_name} — {recommendedOpt.chamber_name}
                   </h2>
                   <p className="text-sm text-ink-muted">
-                    {recommendedOpt.recommendation_reason || recommendedOpt.reason}
+                    {localizeStorageReason(recommendedOpt)}
                   </p>
                   <div className="flex flex-wrap items-center gap-3 pt-1 text-sm font-medium text-ink">
                     <span>
                       {t.distanceLabel}:{' '}
-                      <strong>{fmtDigits(recommendedOpt.distance_km, language)} km</strong>
+                      <strong>{fmtDigits(recommendedOpt.distance_km, language)} {language === 'mr' ? 'किमी' : language === 'hi' ? 'किमी' : 'km'}</strong>
                     </span>
                     <span>
                       {t.freeSpaceLabel}:{' '}
@@ -331,7 +392,10 @@ export const FarmerStorageView: React.FC = () => {
                   <div className="text-xs text-ink-muted">
                     ₹{fmtDigits(recommendedOpt.price, language)} / {unitLabel(recommendedOpt.price_unit)} / {t.quintalsUnit}
                     {recommendedOpt.daily_rate_inr_q !== undefined && (
-                      <span> (₹{fmtDigits(recommendedOpt.daily_rate_inr_q, language)}/q/day)</span>
+                      <span>
+                        {' '}
+                        (₹{fmtDigits(recommendedOpt.daily_rate_inr_q, language)}/{t.quintalsUnit}/{language === 'mr' ? 'दिवस' : language === 'hi' ? 'दिन' : 'day'})
+                      </span>
                     )}
                   </div>
                   <div className="tabular-nums text-2xl font-extrabold text-moss-dark">
@@ -405,10 +469,10 @@ export const FarmerStorageView: React.FC = () => {
                           )}
                         </div>
                         <div className={`text-sm ${!compatOk ? 'font-medium text-brick' : 'text-ink-muted'}`}>
-                          {opt.incompatibility_reason || opt.recommendation_reason || opt.reason}
+                          {localizeStorageReason(opt)}
                         </div>
                         <div className="text-xs font-medium text-ink tabular-nums">
-                          {t.distanceLabel}: {fmtDigits(opt.distance_km, language)} km ·{' '}
+                          {t.distanceLabel}: {fmtDigits(opt.distance_km, language)} {language === 'mr' ? 'किमी' : language === 'hi' ? 'किमी' : 'km'} ·{' '}
                           {t.freeSpaceLabel}: {fmtDigits(opt.free_q, language)} {t.quintalsUnit}
                         </div>
                       </div>
@@ -420,7 +484,8 @@ export const FarmerStorageView: React.FC = () => {
                           </div>
                           <div className="text-xs text-ink-muted">
                             ₹{fmtDigits(opt.price, language)} / {unitLabel(opt.price_unit)} ·{' '}
-                            {fmtDigits(selectedBatch.quantity_q, language)}q × {fmtDigits(opt.duration_days ?? durationDays, language)}d
+                            {fmtDigits(selectedBatch.quantity_q, language)} {t.quintalsUnit} × {fmtDigits(opt.duration_days ?? durationDays, language)}{' '}
+                            {language === 'mr' ? 'दिवस' : language === 'hi' ? 'दिन' : 'd'}
                           </div>
                         </div>
                         <Button

@@ -511,6 +511,53 @@ export const FarmerSellBuyView: React.FC = () => {
       {/* STICKY 8/4 DECISION STUDIO */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
+          {/* Mobile-first Quick Decision Bar (so primary actions never require scrolling 2 screens down) */}
+          {(() => {
+            const { sellBlocked: sellNowBlocked, storeBlocked, storeWins: bestIsStore, sellNet: sellNowNet } =
+              strategyComparison;
+            return (
+              <div className="rounded-[18px] bg-surface p-4 shadow-sm ring-1 ring-inset ring-moss/30 lg:hidden">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-moss-dark">
+                      {cropName(crop, language)} · {fmtDigits(effectiveQtyQ, language)} {t.quintalsUnit}
+                    </div>
+                    <div className="text-sm font-bold text-ink">
+                      {selectedBuyer?.buyer_name ?? '—'} ·{' '}
+                      <span className="sz-num text-moss-dark">
+                        ₹{fmtDigits(sellNowNet.toLocaleString('en-IN'), language)} {t.netLabel}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={savingPlan || !selectedBuyer || sellNowBlocked || hasZeroAvailableBatch}
+                    onClick={() => void handleProceed('sell_now')}
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                      !bestIsStore && !sellNowBlocked ? 'bg-moss text-surface' : 'border border-moss/50 bg-bg text-moss-dark'
+                    }`}
+                  >
+                    <Icon name="truck" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{language === 'mr' ? 'आता विका' : language === 'hi' ? 'अभी बेचें' : 'Sell Now'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingPlan || !selectedBuyer || storeBlocked || hasZeroAvailableBatch}
+                    onClick={() => void handleProceed('store_then_sell')}
+                    className={`flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] px-3 text-xs font-bold transition-colors disabled:opacity-50 ${
+                      bestIsStore && !storeBlocked ? 'bg-moss text-surface' : 'border border-border bg-bg text-ink'
+                    }`}
+                  >
+                    <Icon name="warehouse" className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{language === 'mr' ? 'आधी साठवा' : language === 'hi' ? 'पहले स्टोर करें' : 'Store First'}</span>
+                  </button>
+                </div>
+              </div>
+            );
+          })()}
+
           {/* BUYER & MANDI WORKBENCH */}
           <section className="rounded-[18px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-3">

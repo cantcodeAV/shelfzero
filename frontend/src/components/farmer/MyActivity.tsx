@@ -110,10 +110,10 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
 
   const groups: { kind: FarmerActivityItem['kind']; title: string }[] = [
     { kind: 'listing', title: t.activityGroupListing },
-    { kind: 'collection', title: 'Collection Requests' },
+    { kind: 'collection', title: language === 'mr' ? 'संकलन विनंत्या' : language === 'hi' ? 'संग्रह अनुरोध' : 'Collection Requests' },
     { kind: 'storage', title: t.activityGroupStorage },
     { kind: 'transport', title: t.activityGroupTransport },
-    { kind: 'settlement', title: 'Settlements & Payouts' },
+    { kind: 'settlement', title: language === 'mr' ? 'देयके व मोबदला' : language === 'hi' ? 'भुगतान व निपटान' : 'Settlements & Payouts' },
     { kind: 'plan', title: t.activityGroupPlan },
   ];
 
@@ -135,7 +135,9 @@ export const MyActivity: React.FC<MyActivityProps> = ({ refreshKey = 0, collapse
             onClick={() => setExpanded((v) => !v)}
             className="min-h-[40px] rounded-full border border-border bg-bg px-4 text-xs font-semibold text-soil hover:bg-soil-tint"
           >
-            {expanded ? 'Hide list ▲' : 'Show list ▼'}
+            {expanded
+              ? language === 'mr' ? 'यादी लपवा ▲' : language === 'hi' ? 'सूची छिपाएं ▲' : 'Hide list ▲'
+              : language === 'mr' ? 'यादी पहा ▼' : language === 'hi' ? 'सूची देखें ▼' : 'Show list ▼'}
           </button>
         </div>
       </div>

@@ -1,16 +1,24 @@
 import React, { useState } from 'react';
 import { Icon } from '../ui/Icon';
+import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 
 export const DemoFooterBar: React.FC = () => {
   const { virtualMode, toggleSensorMode, setAssumptionsOpen } = useShelfZeroState();
+  const { language } = useSiteLanguage();
   const { busy, triggerCrisis, reset } = useCrisisRescue();
   const [open, setOpen] = useState(false);
 
   return (
-    <footer className="border-t border-border/70 bg-surface/60 px-5 py-2.5 text-xs text-ink-muted sm:px-7">
+    <footer data-no-translate="true" className="border-t border-border/70 bg-surface/60 px-5 py-2.5 text-xs text-ink-muted sm:px-7">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <span className="font-medium tracking-tight">ShelfZero · Maharashtra Post-Harvest Corridor</span>
+        <span className="font-medium tracking-tight">
+          {language === 'mr'
+            ? 'ShelfZero · महाराष्ट्र काढणी-पश्चात नेटवर्क'
+            : language === 'hi'
+              ? 'ShelfZero · महाराष्ट्र कटाई-पश्चात नेटवर्क'
+              : 'ShelfZero · Maharashtra Post-Harvest Corridor'}
+        </span>
 
         <div className="relative flex flex-wrap items-center gap-2">
           <button
@@ -19,7 +27,9 @@ export const DemoFooterBar: React.FC = () => {
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-soil/40 hover:text-ink"
           >
             <Icon name="info" className="h-3.5 w-3.5 text-moss" />
-            <span>Data &amp; Freshness Notes</span>
+            <span>
+              {language === 'mr' ? 'डेटा व ताजेपणा माहिती' : language === 'hi' ? 'डेटा व ताज़गी जानकारी' : 'Data & Freshness Notes'}
+            </span>
           </button>
 
           <button
@@ -29,7 +39,7 @@ export const DemoFooterBar: React.FC = () => {
             className="inline-flex min-h-[36px] items-center gap-1.5 rounded-[8px] border border-border/80 bg-surface px-3 py-1 text-xs font-medium text-ink-muted transition-colors hover:border-soil/40 hover:text-ink"
           >
             <Icon name="sliders" className="h-3.5 w-3.5 text-soil" />
-            <span>Demo Simulator</span>
+            <span>{language === 'mr' ? 'डेमो सिम्युलेटर' : language === 'hi' ? 'डेमो सिम्युलेटर' : 'Demo Simulator'}</span>
           </button>
 
           {open && (
