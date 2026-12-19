@@ -61,6 +61,7 @@ import type {
   FarmerActivityItem,
   TransporterInfo,
 } from '../types/shelfzero';
+import type { ClearingCrowding, ClearingRound, FarmerClearingOffer } from '../types/clearing';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '';
 
@@ -1215,4 +1216,41 @@ export const shelfZeroApi = {
 
   getGovernanceConsents: (): Promise<Record<string, any>> =>
     request<Record<string, any>>('/api/governance/consents'),
+
+  // Sell Together — Corridor Clearing with Cooperation Dividend
+  simulateClearing: (body: { crop?: string; crowding?: ClearingCrowding; room_scale?: number }): Promise<ClearingRound> =>
+    request<ClearingRound>('/api/clearing/simulate', { method: 'POST', body: JSON.stringify(body) }),
+
+  createClearingRound: (body: { crop?: string; crowding?: ClearingCrowding; room_scale?: number }): Promise<ClearingRound> =>
+    request<ClearingRound>('/api/clearing/rounds', { method: 'POST', body: JSON.stringify(body) }),
+
+  listClearingRounds: (limit = 10): Promise<ClearingRound[]> =>
+    request<ClearingRound[]>(`/api/clearing/rounds?limit=${limit}`),
+
+  getClearingRound: (roundId: string): Promise<ClearingRound> =>
+    request<ClearingRound>(`/api/clearing/rounds/${encodeURIComponent(roundId)}`),
+
+  getMyClearingOffers: (): Promise<FarmerClearingOffer[]> =>
+    request<FarmerClearingOffer[]>('/api/clearing/my-offers'),
+
+  respondClearingOffer: (
+    roundId: string,
+    body: { lot_id: string; decision: 'ACCEPT' | 'DECLINE'; version: number },
+  ): Promise<FarmerClearingOffer> =>
+    request<FarmerClearingOffer>(`/api/clearing/rounds/${encodeURIComponent(roundId)}/respond`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  removeClearingLot: (roundId: string, body: { lot_id: string; reason?: string }): Promise<ClearingRound> =>
+    request<ClearingRound>(`/api/clearing/rounds/${encodeURIComponent(roundId)}/remove`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  commitClearingRound: (roundId: string): Promise<ClearingRound> =>
+    request<ClearingRound>(`/api/clearing/rounds/${encodeURIComponent(roundId)}/commit`, { method: 'POST' }),
+
+  cancelClearingRound: (roundId: string): Promise<ClearingRound> =>
+    request<ClearingRound>(`/api/clearing/rounds/${encodeURIComponent(roundId)}/cancel`, { method: 'POST' }),
 };

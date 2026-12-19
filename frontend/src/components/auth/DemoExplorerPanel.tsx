@@ -77,13 +77,11 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
   title = 'Explore Demo',
 }) => {
   const navigate = useNavigate();
-  const { authConfig, continueAsDemo, loginFarmer } = useShelfZeroContext();
+  const { authConfig, continueAsDemo, loginWithDemoAccount } = useShelfZeroContext();
 
   const [accounts, setAccounts] = useState<FarmerProfile[]>([]);
   const [selectedRole, setSelectedRole] = useState<ProductRole>('farmer');
   const [selectedEmail, setSelectedEmail] = useState<string>('farmer.demo1@shelfzero.local');
-  const [demoPassword, setDemoPassword] = useState<string>('');
-  const [showPw, setShowPw] = useState<boolean>(false);
   const [busy, setBusy] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -96,7 +94,12 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
     void shelfZeroApi
       .getDemoAccounts()
       .then((rows) => {
-        if (active) setAccounts(rows);
+        if (!active) return;
+        setAccounts(rows);
+        const firstForRole = rows.find((a) => (a.role || 'farmer') === 'farmer') ?? rows[0];
+        if (firstForRole?.email) {
+          setSelectedEmail(firstForRole.email);
+        }
       })
       .catch(() => {
         if (active) setAccounts([]);
@@ -120,20 +123,26 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
     setSelectedRole(nextRole);
     setErrorMsg(null);
     const matching = accounts.filter((a) => (a.role || 'farmer') === nextRole);
-    const preferred = matching[0];
-    if (preferred?.email) {
-      setSelectedEmail(preferred.email);
+    if (matching[0]?.email) {
+      setSelectedEmail(matching[0].email);
     }
   };
 
-  const handleContinueAsDemo = async () => {
+  const signInWithDemoAccount = async (account: FarmerProfile | null) => {
     if (busy) return;
     setErrorMsg(null);
     setBusy(true);
     try {
-      await continueAsDemo();
-      onSuccess?.();
-      navigate('/farmer');
+      if (account?.farmer_id) {
+        const targetRole = ((account.role as ProductRole) || selectedRole);
+        const res = await loginWithDemoAccount(targetRole, account.farmer_id);
+        onSuccess?.();
+        navigate(getRoleHomeRoute((res.role as ProductRole) || targetRole));
+      } else {
+        await continueAsDemo();
+        onSuccess?.();
+        navigate('/farmer');
+      }
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Unable to start demo session');
     } finally {
@@ -141,25 +150,14 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
     }
   };
 
+  const handleContinueAsDemo = async () => {
+    await signInWithDemoAccount(activeAccount);
+  };
+
   const handleAccountLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (busy || !activeAccount?.email) return;
-    setErrorMsg(null);
-    if (!demoPassword) {
-      setErrorMsg('Please enter the configured shared demo password (SHELFZERO_DEMO_ACCOUNT_PASSWORD).');
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await loginFarmer(activeAccount.email, demoPassword);
-      setDemoPassword('');
-      onSuccess?.();
-      navigate(getRoleHomeRoute((res.role as ProductRole) || selectedRole));
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Demo login failed');
-    } finally {
-      setBusy(false);
-    }
+    if (!activeAccount) return;
+    await signInWithDemoAccount(activeAccount);
   };
 
   return (
@@ -173,14 +171,18 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
           <div>
             <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-moss">
               <span className="h-1.5 w-1.5 rounded-full bg-moss" />
-              <span>One-Click Farmer Demo</span>
+              <span>
+                One-Click {DEMO_ROLE_CARDS.find((c) => c.role === selectedRole)?.title ?? 'Farmer'} Demo
+              </span>
             </div>
             <h2 className="mt-1 font-heading text-lg font-bold text-ink">
               Instant Walkthrough Access
             </h2>
             <p className="text-xs text-ink-muted">
               Signs in via server-signed demo session as{' '}
-              <span className="font-mono font-semibold text-ink">farmer.demo1@shelfzero.local</span>
+              <span className="font-mono font-semibold text-ink">
+                {activeAccount?.email ?? 'farmer.demo1@shelfzero.local'}
+              </span>
             </p>
           </div>
           <button
@@ -301,7 +303,7 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
             })}
           </div>
 
-          {/* Server-Verified Shared Password Login Form */}
+          {/* Server-Signed Frictionless Demo Session Action */}
           {activeAccount && (
             <form onSubmit={(e) => void handleAccountLogin(e)} className="mt-3 border-t border-border pt-3">
               {errorMsg && (
@@ -312,30 +314,12 @@ export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
                   {errorMsg}
                 </div>
               )}
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="font-semibold text-ink">
-                  Sign in as <span className="font-mono text-[#1E4D2B]">{activeAccount.email}</span>
-                </span>
-                <span className="text-ink-muted">Shared demo password</span>
-              </div>
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <div className="relative flex-1">
-                  <input
-                    type={showPw ? 'text' : 'password'}
-                    value={demoPassword}
-                    onChange={(e) => setDemoPassword(e.target.value)}
-                    placeholder="Enter configured demo password"
-                    aria-label="Demo shared password"
-                    required
-                    className="min-h-[42px] w-full rounded-[10px] border border-border bg-surface px-3 pr-14 text-sm text-ink focus:border-[#2D6A3E] focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPw((s) => !s)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#2D6A3E] hover:underline"
-                  >
-                    {showPw ? 'Hide' : 'Show'}
-                  </button>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0 text-xs">
+                  <div className="truncate font-semibold text-ink">
+                    Sign in as <span className="font-mono text-[#1E4D2B]">{activeAccount.email}</span>
+                  </div>
+                  <div className="text-ink-muted">Server-signed demo session</div>
                 </div>
                 <button
                   type="submit"
