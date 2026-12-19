@@ -3569,3 +3569,132 @@ async def websocket_live(websocket: WebSocket) -> None:
                 await websocket.close(code=1011)
             except Exception:
                 pass
+
+
+# ---------------------------------------------------------------------------
+# Sell Together — Corridor Clearing with Cooperation Dividend
+# ---------------------------------------------------------------------------
+import clearing_service as clearing_svc  # noqa: E402
+
+
+class ClearingScenarioRequest(BaseModel):
+    crop: Optional[str] = Field(default=None, max_length=16)
+    crowding: Optional[str] = Field(default=None, max_length=16)
+    room_scale: Optional[float] = Field(default=None)
+
+
+class ClearingRespondRequest(BaseModel):
+    lot_id: str = Field(min_length=1, max_length=64)
+    decision: Literal["ACCEPT", "DECLINE"]
+    version: int = Field(ge=1)
+
+
+class ClearingRemoveRequest(BaseModel):
+    lot_id: str = Field(min_length=1, max_length=64)
+    reason: Optional[str] = Field(default=None, max_length=300)
+
+
+_CLEARING_COORDINATORS = ("aggregator", "operator")
+
+
+@app.post("/api/clearing/simulate")
+def clearing_simulate_api(
+    payload: ClearingScenarioRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Read-only preview of a Sell Together round. Saves and reserves nothing."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "preview Sell Together plans")
+    return clearing_svc.preview(state_manager, payload.crop, payload.crowding, payload.room_scale)
+
+
+@app.post("/api/clearing/rounds", status_code=201)
+async def clearing_create_round_api(
+    payload: ClearingScenarioRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "send Sell Together offers")
+    rnd = clearing_svc.create_round(state_manager, payload.crop, payload.crowding, payload.room_scale, actor)
+    await _broadcast_event("clearing_updated", {"round_id": rnd["round_id"], "status": rnd["status"]})
+    return rnd
+
+
+@app.get("/api/clearing/rounds")
+def clearing_list_rounds_api(
+    limit: int = Query(default=10, ge=1, le=50),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[Dict[str, Any]]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "view Sell Together rounds")
+    return clearing_svc.list_rounds(limit=limit)
+
+
+@app.get("/api/clearing/my-offers")
+def clearing_my_offers_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[Dict[str, Any]]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer",), "view your Sell Together offers")
+    return clearing_svc.farmer_offers(actor["farmer_ctx_id"] or actor["actor_id"])
+
+
+@app.get("/api/clearing/rounds/{round_id}")
+def clearing_get_round_api(
+    round_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "view a Sell Together round")
+    return clearing_svc.get_round(round_id)
+
+
+@app.post("/api/clearing/rounds/{round_id}/respond")
+async def clearing_respond_api(
+    round_id: str,
+    payload: ClearingRespondRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer",), "accept or decline a Sell Together offer")
+    rnd = clearing_svc.respond(state_manager, round_id, payload.lot_id, payload.decision, payload.version, actor)
+    await _broadcast_event("clearing_updated", {"round_id": round_id, "status": rnd["status"]})
+    mine = [o for o in clearing_svc.farmer_offers(actor["farmer_ctx_id"]) if o["round_id"] == round_id]
+    return mine[0] if mine else {"round_id": round_id, "status": rnd["status"], "my_lots": [], "my_opted_out": []}
+
+
+@app.post("/api/clearing/rounds/{round_id}/remove")
+async def clearing_remove_api(
+    round_id: str,
+    payload: ClearingRemoveRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "remove a lot from a Sell Together round")
+    rnd = clearing_svc.remove_lot(state_manager, round_id, payload.lot_id, payload.reason or "", actor)
+    await _broadcast_event("clearing_updated", {"round_id": round_id, "status": rnd["status"]})
+    return rnd
+
+
+@app.post("/api/clearing/rounds/{round_id}/commit")
+async def clearing_commit_api(
+    round_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "confirm Sell Together plans")
+    rnd = clearing_svc.commit_round(state_manager, round_id, actor)
+    await _broadcast_event("clearing_updated", {"round_id": round_id, "status": rnd["status"]})
+    return rnd
+
+
+@app.post("/api/clearing/rounds/{round_id}/cancel")
+async def clearing_cancel_api(
+    round_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], _CLEARING_COORDINATORS, "cancel a Sell Together round")
+    rnd = clearing_svc.cancel_round(round_id, actor)
+    await _broadcast_event("clearing_updated", {"round_id": round_id, "status": rnd["status"]})
+    return rnd

@@ -26,6 +26,7 @@ const PROVIDER_NAV: Record<'aggregator' | 'buyer' | 'storage' | 'transport', Pro
     {
       heading: 'Markets & Network',
       items: [
+        { to: '/together', label: 'Sell Together ★', icon: 'sprout' },
         { to: '/matching', label: 'Buyer Matching', icon: 'chart' },
         { to: '/collectives', label: 'Collective Pooling', icon: 'truck' },
         { to: '/rescue', label: 'Surplus Rescue', icon: 'alert' },

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
 import { Icon, type IconName } from '../ui/Icon';
+import { TOGETHER_T } from '../clearing/clearingText';
 import type { FarmerLanguage } from '../../types/shelfzero';
 
 interface FarmerSidebarProps {
@@ -148,6 +149,22 @@ export const FarmerSidebar: React.FC<FarmerSidebarProps> = ({
             </NavLink>
           ))}
         </nav>
+
+        {/* Sell Together (Corridor Clearing) — highlighted entry */}
+        <NavLink
+          to="/together"
+          onClick={onCloseMobile}
+          className={({ isActive }) =>
+            `flex min-h-[46px] items-center gap-3 rounded-sm border px-3.5 py-2 text-[15px] font-semibold transition-colors ${
+              isActive
+                ? 'border-moss/30 bg-moss-tint font-bold text-moss'
+                : 'border-moss/20 bg-moss-tint/40 text-moss hover:bg-moss-tint'
+            }`
+          }
+        >
+          <Icon name="sprout" className="h-5 w-5 shrink-0 text-moss" />
+          <span className="flex-1">{TOGETHER_T.navLabel[language]}</span>
+        </NavLink>
 
         {/* Collapsible Progressive Disclosure: More Help */}
         <div className="border-t border-border/70 pt-3">

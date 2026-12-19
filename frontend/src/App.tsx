@@ -37,6 +37,7 @@ const TransporterTripsPage = lazy(() => import('./pages/provider/TransporterTrip
 const PublicVerifyPage = lazy(() => import('./pages/PublicVerifyPage').then((m) => ({ default: m.PublicVerifyPage })));
 const QrPassportPage = lazy(() => import('./pages/QrPassportPage').then((m) => ({ default: m.QrPassportPage })));
 const RescueNetworkPage = lazy(() => import('./pages/RescueNetworkPage').then((m) => ({ default: m.RescueNetworkPage })));
+const SellTogetherPage = lazy(() => import('./pages/SellTogetherPage').then((m) => ({ default: m.SellTogetherPage })));
 const SimulatorSandboxPage = lazy(() => import('./pages/SimulatorSandboxPage').then((m) => ({ default: m.SimulatorSandboxPage })));
 const StoragePage = lazy(() => import('./pages/StoragePage').then((m) => ({ default: m.StoragePage })));
 const TransportPage = lazy(() => import('./pages/TransportPage').then((m) => ({ default: m.TransportPage })));
@@ -186,6 +187,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/intelligence/:lotId" element={<LotIntelligencePage />} />
             <Route path="/matching" element={<MarketMatchingPage />} />
             <Route path="/collectives" element={<CollectivesPage />} />
+            <Route path="/together" element={<SellTogetherPage />} />
             <Route path="/rescue" element={<RescueNetworkPage />} />
             <Route path="/twin" element={<DigitalTwinPage />} />
             <Route path="/weather" element={<WeatherIntelligencePage />} />

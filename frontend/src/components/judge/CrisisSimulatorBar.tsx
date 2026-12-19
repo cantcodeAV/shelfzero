@@ -10,6 +10,7 @@ import type { FarmerLanguage } from '../../types/shelfzero';
 
 const OPERATOR_PRIMARY = [
   { to: '/command', label: 'Control Tower' },
+  { to: '/together', label: 'Sell Together' },
   { to: '/twin', label: 'Digital Twin' },
   { to: '/analytics', label: 'Analytics' },
   { to: '/weather', label: 'Weather' },

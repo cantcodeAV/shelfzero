@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MyActivity } from '../components/farmer/MyActivity';
+import { SellTogetherHomeCard } from '../components/clearing/SellTogetherHomeCard';
 import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
 import { useNavigate } from 'react-router-dom';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
@@ -766,6 +767,9 @@ export const FarmerHomePage: React.FC = () => {
           }
         />
       )}
+
+      {/* Sell Together (Corridor Clearing) offer banner */}
+      <SellTogetherHomeCard language={language} />
 
       {/* 3. 8/4 MORNING FARM WORKBENCH (Left: Priority Spotlight + Open Roster | Right: Voice Helper & Activity Rail) */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
