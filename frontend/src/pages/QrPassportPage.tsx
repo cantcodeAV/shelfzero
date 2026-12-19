@@ -3,9 +3,9 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import { Breadcrumbs, Button, CropVisual, EmptyState, MetricStrip, PageHeader, Select, SkeletonCard, StatusBadge } from '../components/ui';
 import { Icon } from '../components/ui/Icon';
-import { usePassport, useShelfZeroState } from '../hooks';
+import { useFarmerActions, usePassport, useShelfZeroState } from '../hooks';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
-import { FARMER_T } from '../utils/farmerTranslations';
+import { cropName, FARMER_T, fmtDigits } from '../utils/farmerTranslations';
 import { shelfZeroApi } from '../services/api';
 import {
   friendlyCrop,
@@ -21,6 +21,7 @@ export const QrPassportPage: React.FC = () => {
   const { lotId: routeLotId } = useParams<{ lotId?: string }>();
   const navigate = useNavigate();
   const { lots, trucks, role, productRole } = useShelfZeroState();
+  const { speakText } = useFarmerActions();
   const { language } = useSiteLanguage();
   const t = FARMER_T[language];
   const isFarmerView = productRole === 'farmer';
@@ -128,6 +129,52 @@ export const QrPassportPage: React.FC = () => {
   const completedStages = journey?.stages.filter((s) => s.done).length ?? 0;
   const totalStages = journey?.stages.length ?? 10;
 
+  const localizeMilestone = (rawLabel: string): string => {
+    if (language === 'en') return rawLabel;
+    const MR: Record<string, string> = {
+      'Harvest registered': 'काढणी नोंद झाली',
+      'Collection requested / accepted': 'संकलन विनंती / मंजूर',
+      'Collected by aggregator': 'गटाने माल संकलित केला',
+      'Storage booking confirmed': 'गोदाम बुकिंग निश्चित',
+      'Received into storage': 'गोदामात माल जमा',
+      'Released from storage': 'गोदामातून माल बाहेर',
+      'Transport assigned': 'वाहतूक ट्रक ठरवला',
+      'Picked up / in transit': 'वाहतूक सुरू आहे',
+      'Delivered to buyer': 'खरेदीदाराकडे पोहोचले',
+      'Awaiting delivery confirmation': 'पोहोचण्याची पुष्टी बाकी',
+      'Delivery confirmed': 'माल पोहोचल्याची पुष्टी',
+      'Settlement calculated / paid': 'हिशोब / पैसे जमा',
+    };
+    const HI: Record<string, string> = {
+      'Harvest registered': 'फसल दर्ज हो गई',
+      'Collection requested / accepted': 'संग्रह अनुरोध / स्वीकृत',
+      'Collected by aggregator': 'समूह ने उपज एकत्र की',
+      'Storage booking confirmed': 'स्टोरेज बुकिंग पक्की',
+      'Received into storage': 'स्टोरेज में जमा',
+      'Released from storage': 'स्टोरेज से निकाला गया',
+      'Transport assigned': 'ट्रक तय हो गया',
+      'Picked up / in transit': 'रास्ते में / परिवहन जारी',
+      'Delivered to buyer': 'खरीदार को डिलीवरी हुई',
+      'Awaiting delivery confirmation': 'डिलीवरी पुष्टि बाकी',
+      'Delivery confirmed': 'डिलीवरी पक्की हुई',
+      'Settlement calculated / paid': 'भुगतान / हिसाब पूरा',
+    };
+    return (language === 'mr' ? MR[rawLabel] : HI[rawLabel]) ?? rawLabel;
+  };
+
+  const handleSpeakRecord = () => {
+    if (!passport) return;
+    const cLabel = cropName(passport.crop, language);
+    const extra = lot ? Math.max(0, Math.round(lot.shelfzero_net_inr - lot.baseline_net_inr)) : 0;
+    const msg =
+      language === 'mr'
+        ? `${passport.farmer_name} यांची ${fmtDigits(passport.quantity_q, 'mr')} क्विंटल ${cLabel} नोंद. ${fmtDigits(completedStages, 'mr')} पैकी ${fmtDigits(totalStages, 'mr')} टप्पे नोंदवले आहेत.${extra > 0 ? ` शेल्व्हझिरोमुळे अंदाजे ${fmtDigits(extra, 'mr')} रुपये जास्त फायदा.` : ''}`
+        : language === 'hi'
+          ? `${passport.farmer_name} का ${fmtDigits(passport.quantity_q, 'hi')} क्विंटल ${cLabel} रिकॉर्ड। ${fmtDigits(totalStages, 'hi')} में से ${fmtDigits(completedStages, 'hi')} चरण दर्ज हैं।${extra > 0 ? ` शेल्फज़ीरो से अनुमानित ${fmtDigits(extra, 'hi')} रुपये अतिरिक्त लाभ।` : ''}`
+          : `${passport.farmer_name}'s ${passport.quantity_q} quintal ${cLabel} record. ${completedStages} of ${totalStages} stages completed.${extra > 0 ? ` Estimated ${extra} rupees extra gain with ShelfZero.` : ''}`;
+    speakText(msg);
+  };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <Breadcrumbs
@@ -201,10 +248,24 @@ export const QrPassportPage: React.FC = () => {
               tone={enriched?.physical_inspection_status === 'VERIFIED' ? 'success' : 'warning'}
               label={
                 enriched?.physical_inspection_status === 'VERIFIED'
-                  ? `Physical Inspection: Recorded (${enriched?.inspections?.length ?? 1})`
-                  : 'Physical Inspection: Unverified'
+                  ? language === 'mr'
+                    ? `प्रत्यक्ष तपासणी: नोंदलेली (${fmtDigits(enriched?.inspections?.length ?? 1, language)})`
+                    : language === 'hi'
+                      ? `भौतिक जांच: दर्ज (${fmtDigits(enriched?.inspections?.length ?? 1, language)})`
+                      : `Physical Inspection: Recorded (${enriched?.inspections?.length ?? 1})`
+                  : language === 'mr'
+                    ? 'प्रत्यक्ष तपासणी: अपूर्ण'
+                    : language === 'hi'
+                      ? 'भौतिक जांच: असत्यापित'
+                      : 'Physical Inspection: Unverified'
               }
             />
+            {isFarmerView && passport && (
+              <Button variant="secondary" onClick={handleSpeakRecord}>
+                <Icon name="speaker" className="h-4 w-4 text-moss" />
+                <span>{t.readAloud}</span>
+              </Button>
+            )}
             <Button
               variant="primary"
               loading={auditing}
@@ -362,10 +423,10 @@ export const QrPassportPage: React.FC = () => {
                   <span className={`flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold ${circleCls}`}>
                     {symbol}
                   </span>
-                  <span>{st.label}</span>
+                  <span>{localizeMilestone(st.label)}</span>
                   {stageStatus === 'in_progress' && (
                     <span className="rounded bg-surface/80 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                      In Progress
+                      {language === 'mr' ? 'सुरू आहे' : language === 'hi' ? 'प्रगति पर' : 'In Progress'}
                     </span>
                   )}
                 </div>
@@ -438,7 +499,11 @@ export const QrPassportPage: React.FC = () => {
               </h3>
               <p className="text-xs text-ink-muted">
                 {isFarmerView
-                  ? `Payment Status: ${enriched.settlement_status === 'NOT_SETTLED' ? 'Pending settlement' : enriched.settlement_status}`
+                  ? language === 'mr'
+                    ? `पेमेंट स्थिती: ${enriched.settlement_status === 'NOT_SETTLED' ? 'पेमेंट प्रलंबित' : friendlyStatus(enriched.settlement_status)}`
+                    : language === 'hi'
+                      ? `भुगतान स्थिति: ${enriched.settlement_status === 'NOT_SETTLED' ? 'भुगतान लंबित' : friendlyStatus(enriched.settlement_status)}`
+                      : `Payment Status: ${enriched.settlement_status === 'NOT_SETTLED' ? 'Pending settlement' : enriched.settlement_status}`
                   : `Root Lot: ${enriched.root_lot_id}${enriched.parent_lot_id ? ` (split from ${enriched.parent_lot_id})` : ''} · Variety: ${enriched.variety}${!enriched.variety_recorded && enriched.category_reference_variety ? ` (category ref: ${enriched.category_reference_variety})` : ''} · Origin: ${enriched.farmer_identity.village} · Settlement: ${enriched.settlement_status}`}
               </p>
             </div>
@@ -457,7 +522,13 @@ export const QrPassportPage: React.FC = () => {
                       )
                     }
                   />
-                  <span>Show farmer name on public QR page</span>
+                  <span>
+                    {language === 'mr'
+                      ? 'QR पानावर माझे नाव दाखवा'
+                      : language === 'hi'
+                        ? 'QR पेज पर मेरा नाम दिखाएं'
+                        : 'Show farmer name on public QR page'}
+                  </span>
                 </label>
                 <label className="flex min-h-[40px] cursor-pointer items-center gap-2">
                   <input
@@ -472,7 +543,13 @@ export const QrPassportPage: React.FC = () => {
                       )
                     }
                   />
-                  <span>Show village on public QR page</span>
+                  <span>
+                    {language === 'mr'
+                      ? 'QR पानावर गावाचे नाव दाखवा'
+                      : language === 'hi'
+                        ? 'QR पेज पर गांव का नाम दिखाएं'
+                        : 'Show village on public QR page'}
+                  </span>
                 </label>
               </div>
             )}
@@ -480,14 +557,20 @@ export const QrPassportPage: React.FC = () => {
           <div className="mt-2.5 border-t border-border/60 pt-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
               <span>
-                {enriched.integrity_disclaimer}
+                {language === 'mr'
+                  ? 'डिजिटल नोंदी नोंदवल्यापासून छेडछाड-प्रतिरोधक आहेत; प्रत्यक्ष मालाच्या गुणवत्तेची खात्री तपासणी नोंद दर्शवते.'
+                  : language === 'hi'
+                    ? 'डिजिटल रिकॉर्ड दर्ज होने के बाद छेड़छाड़-रोधी हैं; वास्तविक गुणवत्ता की पुष्टि जांच प्रविष्टि दिखाती है।'
+                    : enriched.integrity_disclaimer}
               </span>
               <button
                 type="button"
                 onClick={() => setShowTechDetails((v) => !v)}
                 className="shrink-0 font-semibold text-moss hover:text-moss-dark"
               >
-                {showTechDetails ? 'Hide lineage details ▲' : 'Show lineage details ▼'}
+                {showTechDetails
+                  ? language === 'mr' ? 'मूळ तपशील लपवा ▲' : language === 'hi' ? 'मूल विवरण छिपाएं ▲' : 'Hide lineage details ▲'
+                  : language === 'mr' ? 'मूळ तपशील पहा ▼' : language === 'hi' ? 'मूल विवरण देखें ▼' : 'Show lineage details ▼'}
               </button>
             </div>
             {showTechDetails && (
@@ -563,7 +646,7 @@ export const QrPassportPage: React.FC = () => {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="rounded-[6px] border border-border bg-surface px-2 py-0.5 tabular-nums text-xs font-semibold text-soil">
-                          Step {idx + 1}
+                          {language === 'mr' ? `टप्पा ${fmtDigits(idx + 1, language)}` : language === 'hi' ? `चरण ${fmtDigits(idx + 1, language)}` : `Step ${idx + 1}`}
                         </span>
                         <span
                           className={`rounded-[6px] px-2.5 py-0.5 text-xs font-semibold ${isRescue
@@ -573,7 +656,7 @@ export const QrPassportPage: React.FC = () => {
                               : 'border border-border bg-surface text-ink'
                             }`}
                         >
-                          {friendlyStage(ev.event_type)}
+                          {friendlyStage(ev.event_type, language)}
                         </span>
                         <span className="rounded-[6px] bg-bg px-2 py-0.5 text-[11px] font-medium text-ink-muted">
                           {ev.organization} · {ev.actor}
@@ -614,7 +697,7 @@ export const QrPassportPage: React.FC = () => {
           <div className="flex flex-1 flex-col justify-between rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs">
             <div>
               <div className="font-heading text-base font-bold text-ink">
-                Transport &amp; Handover
+                {language === 'mr' ? 'वाहतूक व सुपूर्दगी' : language === 'hi' ? 'परिवहन और हैंडओवर' : 'Transport & Handover'}
               </div>
 
               {assignedTruck ? (
@@ -697,24 +780,32 @@ export const QrPassportPage: React.FC = () => {
             {lot && (
               <div className="mt-4 rounded-[12px] border border-moss/30 bg-moss-tint/60 p-4 text-sm">
                 <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">
-                  Modeled Impact Estimate (vs Ambient)
+                  {language === 'mr'
+                    ? 'अंदाजे नफा तुलना (सामान्य विक्रीपेक्षा)'
+                    : language === 'hi'
+                      ? 'अनुमानित लाभ तुलना (सामान्य बिक्री से)'
+                      : 'Modeled Impact Estimate (vs Ambient)'}
                 </div>
                 <div className="mt-2 flex justify-between text-sm">
-                  <span className="text-ink-muted">Usual selling:</span>
+                  <span className="text-ink-muted">
+                    {language === 'mr' ? 'सामान्य विक्री:' : language === 'hi' ? 'सामान्य बिक्री:' : 'Usual selling:'}
+                  </span>
                   <span className="sz-num text-ink">
-                    ₹{lot.baseline_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    ₹{fmtDigits(Math.round(lot.baseline_net_inr).toLocaleString('en-IN'), language)}
                   </span>
                 </div>
                 <div className="mt-1 flex justify-between text-sm">
-                  <span className="text-ink">With ShelfZero:</span>
+                  <span className="text-ink">
+                    {language === 'mr' ? 'ShelfZero सह:' : language === 'hi' ? 'ShelfZero के साथ:' : 'With ShelfZero:'}
+                  </span>
                   <span className="sz-num font-bold text-ink">
-                    ₹{lot.shelfzero_net_inr.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    ₹{fmtDigits(Math.round(lot.shelfzero_net_inr).toLocaleString('en-IN'), language)}
                   </span>
                 </div>
                 <div className="mt-2.5 flex justify-between border-t border-moss/25 pt-2 font-bold text-moss-dark">
-                  <span>Extra earned:</span>
+                  <span>{language === 'mr' ? 'जास्त कमाई:' : language === 'hi' ? 'अतिरिक्त कमाई:' : 'Extra earned:'}</span>
                   <span className="sz-num">
-                    +₹{Math.max(0, lot.shelfzero_net_inr - lot.baseline_net_inr).toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                    +₹{fmtDigits(Math.round(Math.max(0, lot.shelfzero_net_inr - lot.baseline_net_inr)).toLocaleString('en-IN'), language)}
                   </span>
                 </div>
               </div>

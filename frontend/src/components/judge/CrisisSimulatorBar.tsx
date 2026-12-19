@@ -267,7 +267,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
               <>
                 <span className="hidden items-center gap-1.5 rounded-[8px] bg-ochre-tint px-2.5 py-1 text-[11px] font-bold tracking-wide text-ochre lg:inline-flex">
                   <span className="h-1.5 w-1.5 rounded-full bg-ochre" />
-                  <span>DEMO</span>
+                  <span>{language === 'mr' || language === 'hi' ? 'डेमो' : 'DEMO'}</span>
                 </span>
                 {Boolean(authConfig?.demo_mode_enabled) && (
                   <button
@@ -280,7 +280,7 @@ export const CrisisSimulatorBar: React.FC<CrisisSimulatorBarProps> = ({
                     className="hidden h-10 items-center gap-1.5 rounded-[10px] border border-moss/30 bg-moss-tint/70 px-3 text-xs font-bold text-moss-dark transition-colors hover:bg-moss hover:text-surface lg:inline-flex"
                   >
                     <Icon name="refresh" className="h-3.5 w-3.5 shrink-0" />
-                    <span>Switch Demo Account</span>
+                    <span>{language === 'mr' ? 'डेमो खाते बदला' : language === 'hi' ? 'डेमो खाता बदलें' : 'Switch Demo Account'}</span>
                   </button>
                 )}
               </>
