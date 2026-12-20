@@ -39,7 +39,7 @@ sudo docker image prune -f >/dev/null
 echo "Waiting for the backend..."
 for _ in $(seq 60); do
   if sudo docker compose exec -T api python -c "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health')" 2>/dev/null; then
-    . ./.env; echo "Ready: https://$SITE_ADDRESS/api/health"; exit 0
+    . ./.env; echo "Ready: https://$SITE_ADDRESS"; exit 0
   fi
   sleep 3
 done

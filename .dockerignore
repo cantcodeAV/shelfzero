@@ -16,4 +16,4 @@ ml_research/artifacts/speech/**/model.safetensors
 *.ckpt
 *.part
 backend/data
-deploy
+deploy/azure/.env
