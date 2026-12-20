@@ -1,21 +1,77 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import type { FarmerLanguage } from '../types/shelfzero';
 
 const hasSpeech = () => typeof window !== 'undefined' && 'speechSynthesis' in window;
 
-/** Best installed voice. Hindi voices read Marathi text well, so they stand in when no Marathi voice exists. */
+const LOCALE: Record<FarmerLanguage, string> = { en: 'en-IN', mr: 'mr-IN', hi: 'hi-IN' };
+
+/** Indian voices first. Hindi voices read Marathi text well, so they stand in when no Marathi voice exists. */
+const VOICE_ORDER: Record<FarmerLanguage, string[]> = {
+  en: ['en-in', 'en-gb', 'en'],
+  mr: ['mr', 'hi'],
+  hi: ['hi', 'mr'],
+};
+
+/** Browser-made voices ("Natural", "Google") sound far more human than the older ones built into Windows. */
+const voiceQuality = (v: SpeechSynthesisVoice) => (/natural/i.test(v.name) ? 2 : /google/i.test(v.name) ? 1 : 0);
+
 function pickVoice(lang: FarmerLanguage): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices();
-  const order = lang === 'mr' ? ['mr', 'hi'] : lang === 'hi' ? ['hi', 'mr'] : ['en-IN', 'en'];
-  for (const code of order) {
-    const hit = voices.find((v) => v.lang.replace('_', '-').toLowerCase().startsWith(code.toLowerCase()));
-    if (hit) return hit;
+  for (const code of VOICE_ORDER[lang]) {
+    const hits = voices.filter((v) => v.lang.replace('_', '-').toLowerCase().startsWith(code));
+    if (hits.length) return hits.reduce((best, v) => (voiceQuality(v) > voiceQuality(best) ? v : best));
   }
   return null;
 }
 
+/** Chrome loads its voices late. Speaking before that uses the American default voice. */
+function whenVoicesReady(): Promise<void> {
+  const synth = window.speechSynthesis;
+  if (synth.getVoices().length > 0) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      window.clearTimeout(timer);
+      synth.removeEventListener?.('voiceschanged', done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, 1500);
+    synth.addEventListener?.('voiceschanged', done);
+  });
+}
+
+let speechTurn = 0;
+
+/** Reads text aloud with the best Indian voice on this device. The only place the app should speak from. */
+export async function speakText(text: string, lang: FarmerLanguage, onDone?: () => void): Promise<void> {
+  if (!hasSpeech() || !text.trim()) {
+    onDone?.();
+    return;
+  }
+  const synth = window.speechSynthesis;
+  synth.cancel();
+  const turn = ++speechTurn;
+  await whenVoicesReady();
+  if (turn !== speechTurn) {
+    onDone?.(); // stopped, or something newer is being read
+    return;
+  }
+  const voice = pickVoice(lang);
+  // One sentence at a time: Chrome cuts its online voices off after about 15 seconds.
+  const parts = text.replace(/([.!?।])\s+/g, '$1\n').split('\n').filter((p) => p.trim());
+  parts.forEach((part, i) => {
+    const u = new SpeechSynthesisUtterance(part);
+    if (voice) u.voice = voice;
+    u.lang = voice?.lang ?? LOCALE[lang];
+    u.rate = 0.92;
+    if (i === parts.length - 1) u.onend = () => onDone?.();
+    u.onerror = () => onDone?.();
+    synth.speak(u);
+  });
+}
+
 export function stopSpeaking(): void {
+  speechTurn += 1;
   if (hasSpeech()) window.speechSynthesis.cancel();
 }
 
@@ -23,6 +79,7 @@ export function stopSpeaking(): void {
 export function useSpeech() {
   const { language } = useSiteLanguage();
   const [speaking, setSpeaking] = useState(false);
+  const mine = useRef(0);
   const [voicesReady, setVoicesReady] = useState(() => hasSpeech() && window.speechSynthesis.getVoices().length > 0);
 
   useEffect(() => {
@@ -36,16 +93,11 @@ export function useSpeech() {
   const speak = useCallback(
     (text: string) => {
       if (!hasSpeech() || !text.trim()) return;
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      const voice = pickVoice(language);
-      if (voice) u.voice = voice;
-      u.lang = voice?.lang ?? (language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN');
-      u.rate = 0.92;
-      u.onend = () => setSpeaking(false);
-      u.onerror = () => setSpeaking(false);
+      const id = ++mine.current;
       setSpeaking(true);
-      window.speechSynthesis.speak(u);
+      void speakText(text, language, () => {
+        if (mine.current === id) setSpeaking(false);
+      });
     },
     [language],
   );
