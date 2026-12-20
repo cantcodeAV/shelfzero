@@ -32,7 +32,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   onChange,
   placeholder = 'Select...',
   searchPlaceholder = 'Search...',
-  noResultsText = 'No matches',
+  noResultsText = 'Nothing found',
   clearLabel = 'Clear',
   clearable = false,
   disabled = false,

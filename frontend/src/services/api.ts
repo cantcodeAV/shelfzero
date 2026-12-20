@@ -60,6 +60,7 @@ import type {
   StorageOptionView,
   FarmerActivityItem,
   TransporterInfo,
+  MonteCarloResult,
 } from '../types/shelfzero';
 import type { ClearingCrowding, ClearingRound, FarmerClearingOffer } from '../types/clearing';
 
@@ -1184,6 +1185,10 @@ export const shelfZeroApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
+
+  /** Monte Carlo: the most probable money, alone and together. Takes no settings. */
+  getMostLikelyMoney: (): Promise<MonteCarloResult> =>
+    request<MonteCarloResult>('/api/simulation/monte-carlo', { method: 'POST', body: '{}' }),
 
   simulateWhatIf: (body: {
     lot_id: string;

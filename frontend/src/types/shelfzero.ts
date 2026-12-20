@@ -548,6 +548,9 @@ export interface RescueApproveResponse {
   traceability_block: TraceabilityBlock;
   kpis: KPIs;
   alert_to_action_sec: number;
+  /** Set instead of everything above when someone else suggested it and the farmer must answer first. */
+  waiting_for_farmer?: boolean;
+  farmer_name?: string;
 }
 
 export interface IotTelemetryRequest {
@@ -1645,4 +1648,28 @@ export interface DigitalTwinSnapshot {
   bottlenecks: { kind: string; severity: string; target_id: string; message: string }[];
   timeline: WorkflowEventRecord[];
   data_provenance_legend: Record<string, string>;
+}
+
+/** Money across many possible weeks. `median` is the most likely amount, p10 to p90 the usual range. */
+export interface MoneyOdds {
+  mean: number;
+  median: number;
+  p05: number;
+  p10: number;
+  p90: number;
+  p95: number;
+}
+
+export interface MonteCarloResult {
+  n_trials: number;
+  n_lots: number;
+  month?: number;
+  independent_policy: { net_inr: MoneyOdds };
+  bccn_cooperative_policy: { net_inr: MoneyOdds };
+  cooperative_gain_inr: MoneyOdds;
+  chance_together_pays_more: number;
+  /** Crops whose price in the app is far from the last mandi reports. */
+  price_check?: { crop: string; used_inr_q: number; reported_inr_q: number }[];
+  /** Only for a signed-in farmer who has a crop for sale. */
+  mine?: { n_lots: number; crops: string[]; quantity_q: number; alone_inr: MoneyOdds; together_inr: MoneyOdds; gain_inr: MoneyOdds } | null;
 }
