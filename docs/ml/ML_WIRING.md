@@ -21,7 +21,8 @@ To enable the fine-tuned model on another machine or deployment:
 Without the weights the backend falls back to `openai-whisper` as before.
 
 ## Container & Deployment Notes
-- `backend/Dockerfile` uses `python:3.12-slim` with `git`, `ffmpeg`, CPU-only PyTorch, and `--workers 1` (required while SQLite stores operational workflow state).
+- To put the backend on Azure, follow `deploy/azure/STEPS.md`.
+- `backend/Dockerfile` uses `python:3.12-slim` with `ffmpeg`, CPU-only PyTorch, fixed package versions, and `--workers 1` (required while SQLite stores operational workflow state).
 - Mount a persistent disk at `/data` (`SHELFZERO_DB_PATH=/data/shelfzero.db`) and configure `SHELFZERO_CORS_ORIGINS` plus Supabase credentials in your platform's secret manager.
 - On split-origin frontend hosts, set `VITE_API_BASE_URL` (WebSocket URL is automatically derived unless `VITE_WS_URL` is explicitly set) and configure SPA fallback rewrites (`/* -> /index.html`).
 

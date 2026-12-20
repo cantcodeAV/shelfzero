@@ -1,0 +1,40 @@
+name: shelfzero
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: ../../backend/.env
+    environment:
+      SHELFZERO_DB_PATH: /data/shelfzero.db
+      SHELFZERO_AUTH_SECRET_PATH: /data/auth_secret.json
+      SHELFZERO_PRELOAD_VOICE: "1"
+    volumes:
+      - /var/lib/shelfzero:/data
+      # The 922 MB Marathi/Hindi model, copied to the server by hand (STEPS.md, step 3).
+      - ../../ml_research/artifacts/speech/asr-r7-v2:/app/ml_research/artifacts/speech/asr-r7-v2:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/api/health', timeout=8)"]
+      interval: 30s
+      timeout: 10s
+      retries: 4
+      start_period: 120s
+    logging: &logs
+      options: { max-size: "10m", max-file: "3" }
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set by setup.sh}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    logging: *logs
+
+volumes:
+  caddy_data:

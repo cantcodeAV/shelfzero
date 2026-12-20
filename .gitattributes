@@ -1,3 +1,8 @@
 
 # exported model artifacts: byte-exact (sha256 in metadata.json)
 ml_research/artifacts/** -text
+
+# These run on a Linux server: Windows line endings would break them
+*.sh text eol=lf
+deploy/azure/** text eol=lf
+backend/Dockerfile text eol=lf
