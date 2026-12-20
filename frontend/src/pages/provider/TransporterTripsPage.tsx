@@ -161,14 +161,6 @@ export const TransporterTripsPage: React.FC = () => {
   return (
     <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title={w(l3('My trips', 'माझ्या फेऱ्या', 'मेरी यात्राएँ'))}
-        subtitle={w(
-          l3(
-            'Add a trip and let farmers fill the empty space in your truck.',
-            'फेरी जोडा आणि शेतकऱ्यांना मोकळी जागा भरू द्या.',
-            'यात्रा जोड़ें और किसानों को ट्रक की खाली जगह भरने दें।',
-          ),
-        )}
         action={
           <div className="flex flex-wrap items-center gap-2.5">
             {isLockedOrg ? (
@@ -208,7 +200,7 @@ export const TransporterTripsPage: React.FC = () => {
             alt="Refrigerated agricultural freight corridor"
             className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-2/3"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F4227] via-[#0F4227]/90 to-[#0F4227]/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-moss-dark via-moss-dark/90 to-moss-dark/25" />
           <div className="relative z-10">
             <div className="text-xs font-bold text-marigold">
               {w(l3('Nashik — Pune / Mumbai Corridor', 'नाशिक — पुणे / मुंबई मार्ग', 'नासिक — पुणे / मुंबई कॉरिडोर'))}

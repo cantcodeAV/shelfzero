@@ -170,14 +170,6 @@ export const StorageDetailsPage: React.FC = () => {
   return (
     <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title={w(l3('My rooms', 'माझ्या खोल्या', 'मेरे कमरे'))}
-        subtitle={w(
-          l3(
-            'Check free space, room temperature, and set your rates for each crop.',
-            'मोकळी जागा, तापमान आणि प्रत्येक पिकाचा दर पहा किंवा बदला.',
-            'खाली जगह, तापमान और हर फसल के दाम देखें या बदलें।',
-          ),
-        )}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -223,7 +215,7 @@ export const StorageDetailsPage: React.FC = () => {
             alt="Cold storage facility with produce crates"
             className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-50 sm:w-2/3"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F4227] via-[#0F4227]/92 to-[#0F4227]/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-moss-dark via-moss-dark/90 to-moss-dark/25" />
           <div className="relative z-10">
             <div className="text-xs font-bold text-marigold">
               {w(l3('Cold-Chain Facility', 'शीतगृह केंद्र', 'कोल्ड-चेन केंद्र'))}
@@ -429,8 +421,8 @@ export const StorageDetailsPage: React.FC = () => {
                       <YAxis yAxisId="rh" orientation="right" stroke="rgb(var(--sz-moss))" tick={{ fontSize: 11 }} />
                       <Tooltip />
                       <Legend wrapperStyle={{ fontSize: '12px' }} />
-                      <Line yAxisId="temp" type="monotone" dataKey="temp" name="Temp (°C)" stroke="rgb(var(--sz-brick))" strokeWidth={2} />
-                      <Line yAxisId="rh" type="monotone" dataKey="rh" name="RH (%)" stroke="rgb(var(--sz-moss))" strokeWidth={2} />
+                      <Line isAnimationActive={false} yAxisId="temp" type="monotone" dataKey="temp" name="Temp (°C)" stroke="rgb(var(--sz-brick))" strokeWidth={2} />
+                      <Line isAnimationActive={false} yAxisId="rh" type="monotone" dataKey="rh" name="RH (%)" stroke="rgb(var(--sz-moss))" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>

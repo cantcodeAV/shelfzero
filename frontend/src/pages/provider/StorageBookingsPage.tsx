@@ -14,9 +14,12 @@ import {
   SkeletonCard,
   StatusPill,
 } from '../../components/ui';
+import { NextStep, type NextStepProps } from '../../components/guide/NextStep';
+import { WelcomeRoad } from '../../components/guide/WelcomeRoad';
 import { useShelfZeroState } from '../../hooks';
 import { statusText } from '../../lib/providerWords';
 import { l3, useWords } from '../../lib/words';
+import { showList } from '../../lib/showList';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, StorageBookingRecord } from '../../types/shelfzero';
 
@@ -150,17 +153,33 @@ export const StorageBookingsPage: React.FC = () => {
     return '';
   };
 
+  const next: NextStepProps = pendingReqCount > 0
+    ? {
+        icon: 'warehouse',
+        urgent: true,
+        title: pendingReqCount === 1
+          ? w(l3('1 farmer is waiting for your answer', '१ शेतकरी तुमच्या उत्तराची वाट पाहत आहे', '1 किसान आपके जवाब का इंतज़ार कर रहा है'))
+          : w(l3('{n} farmers are waiting for your answer', '{n} शेतकरी तुमच्या उत्तराची वाट पाहत आहेत', '{n} किसान आपके जवाब का इंतज़ार कर रहे हैं'), { n: num(pendingReqCount) }),
+        text: w(l3('Say yes or no, so they know where to bring the crop.', 'हो किंवा नाही सांगा, म्हणजे पीक कुठे आणायचे ते त्यांना कळेल.', 'हाँ या ना बताएँ, ताकि उन्हें पता चले कि फसल कहाँ लानी है।')),
+        action: { label: w(l3('Answer now', 'आता उत्तर द्या', 'अभी जवाब दें')), onClick: () => { setStatusFilter('REQUESTED'); showList(); } },
+      }
+    : activeStoredCount > 0
+      ? {
+          icon: 'check',
+          title: w(l3('No one is waiting', 'कोणीही वाट पाहत नाही', 'कोई इंतज़ार में नहीं है')),
+          text: w(l3('See the crops you are keeping now.', 'आत्ता ठेवलेली पिके पहा.', 'अभी रखी हुई फसलें देखें।')),
+          action: { label: w(l3('See stored crops', 'ठेवलेली पिके पहा', 'रखी फसलें देखें')), onClick: () => { setStatusFilter('ACTIVE'); showList(); } },
+        }
+      : {
+          icon: 'warehouse',
+          title: w(l3('Show farmers your free space', 'शेतकऱ्यांना मोकळी जागा दाखवा', 'किसानों को खाली जगह दिखाएँ')),
+          text: w(l3('Check your rooms and price. Requests will come here.', 'खोल्या आणि दर तपासा. विनंत्या इथे येतील.', 'कमरे और दाम जाँचें। अनुरोध यहाँ आएँगे।')),
+          action: { label: w(l3('My rooms', 'माझ्या खोल्या', 'मेरे कमरे')), to: '/store/details' },
+        };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title={w(l3('Bookings', 'बुकिंग', 'बुकिंग'))}
-        subtitle={w(
-          l3(
-            'See who wants to store a crop, when it arrives, and when it leaves.',
-            'कोणाला पीक ठेवायचे आहे, कधी येते आणि कधी जाते ते पहा.',
-            'देखें कौन फसल रखना चाहता है, कब आती है और कब जाती है।',
-          ),
-        )}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -187,8 +206,11 @@ export const StorageBookingsPage: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="px-5 py-4">
+      <NextStep {...next} />
+      <WelcomeRoad />
+
+      <div className="grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <div className="px-4 py-4 sm:px-5">
           <div className="text-xs font-semibold text-ink-muted">
             {w(l3('Waiting for you', 'तुमच्या उत्तराची वाट', 'आपके जवाब का इंतज़ार'))}
           </div>
@@ -212,6 +234,7 @@ export const StorageBookingsPage: React.FC = () => {
         </div>
       </div>
 
+      <div id="work-list" className="scroll-mt-24" />
       <SegmentedControl
         ariaLabel={w(l3('Filter bookings', 'बुकिंग गाळा', 'बुकिंग छाँटें'))}
         value={statusFilter}

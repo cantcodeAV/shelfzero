@@ -7,29 +7,41 @@ import { friendlyCrop, friendlyDateTime, friendlyPlace } from '../utils/friendly
 
 const NEXT_TRIP_STEPS: Record<string, { label: string; status: string }[]> = {
   ASSIGNED: [
-    { label: 'Driver Accept', status: 'DRIVER_ACCEPTED' },
-    { label: 'Mark Delayed', status: 'DELAYED' },
+    { label: 'Driver said yes', status: 'DRIVER_ACCEPTED' },
+    { label: 'It is late', status: 'DELAYED' },
   ],
   DRIVER_ACCEPTED: [
-    { label: 'Start Pickup', status: 'PICKUP_STARTED' },
-    { label: 'Mark Delayed', status: 'DELAYED' },
+    { label: 'Going to pick up', status: 'PICKUP_STARTED' },
+    { label: 'It is late', status: 'DELAYED' },
   ],
   PICKUP_STARTED: [
-    { label: 'Confirm Picked Up', status: 'PICKED_UP' },
-    { label: 'Mark Delayed', status: 'DELAYED' },
+    { label: 'Picked up', status: 'PICKED_UP' },
+    { label: 'It is late', status: 'DELAYED' },
   ],
   PICKED_UP: [
-    { label: 'In Transit', status: 'IN_TRANSIT' },
-    { label: 'Mark Delayed', status: 'DELAYED' },
+    { label: 'On the road', status: 'IN_TRANSIT' },
+    { label: 'It is late', status: 'DELAYED' },
   ],
   IN_TRANSIT: [
-    { label: 'Arrived at Buyer', status: 'ARRIVED' },
-    { label: 'Mark Delayed', status: 'DELAYED' },
+    { label: 'Reached the buyer', status: 'ARRIVED' },
+    { label: 'It is late', status: 'DELAYED' },
   ],
   DELAYED: [
-    { label: 'Resume In Transit', status: 'IN_TRANSIT' },
-    { label: 'Arrived at Buyer', status: 'ARRIVED' },
+    { label: 'On the road again', status: 'IN_TRANSIT' },
+    { label: 'Reached the buyer', status: 'ARRIVED' },
   ],
+};
+
+const TRIP_WORD: Record<string, string> = {
+  ASSIGNED: 'Truck chosen',
+  DRIVER_ACCEPTED: 'Driver said yes',
+  PICKUP_STARTED: 'Going to pick up',
+  PICKED_UP: 'Picked up',
+  IN_TRANSIT: 'On the road',
+  DELAYED: 'Late',
+  ARRIVED: 'Reached',
+  DELIVERED: 'Delivered',
+  CANCELLED: 'Cancelled',
 };
 
 export const TransportPage: React.FC = () => {
@@ -71,7 +83,7 @@ export const TransportPage: React.FC = () => {
       }
       setNotice(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load transport workspace');
+      setError(e instanceof Error ? e.message : 'Could not load this page. Try again.');
     }
   }, [selectedVehicleId]);
 
@@ -94,12 +106,12 @@ export const TransportPage: React.FC = () => {
 
   const handleAssignTrip = async () => {
     if (!selectedVehicleId) {
-      setError('Select an available vehicle.');
+      setError('Choose a free truck.');
       return;
     }
     const ids = selectedLotIds.length > 0 ? selectedLotIds : requests.slice(0, 2).map((r) => r.lot_id);
     if (ids.length === 0) {
-      setError('Select at least one transport-ready lot.');
+      setError('Choose at least one crop to load.');
       return;
     }
     setError(null);
@@ -114,10 +126,10 @@ export const TransportPage: React.FC = () => {
         freight_total_inr: freightTotal,
       });
       setSelectedLotIds([]);
-      setNotice(`Trip ${trip.trip_id} assigned (${trip.total_qty_q}q) to ${trip.driver_name}.`);
+      setNotice(`Trip given to ${trip.driver_name}, ${trip.total_qty_q} quintal.`);
       await Promise.all([loadTransport(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not assign trip');
+      setError(e instanceof Error ? e.message : 'Could not make the trip. Try again.');
     }
   };
 
@@ -136,7 +148,7 @@ export const TransportPage: React.FC = () => {
       setVehDriver('');
       await loadTransport();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to register vehicle');
+      setError(err instanceof Error ? err.message : 'Could not add the truck. Try again.');
     }
   };
 
@@ -148,10 +160,10 @@ export const TransportPage: React.FC = () => {
         status: nextStatus,
         delay_reason: nextStatus === 'DELAYED' ? 'Corridor traffic / manual delay report' : '',
       });
-      setNotice(`Trip ${trip.trip_id} updated to ${nextStatus}.`);
+      setNotice('Saved.');
       await Promise.all([loadTransport(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update trip');
+      setError(e instanceof Error ? e.message : 'Could not save. Try again.');
     }
   };
 
@@ -163,7 +175,7 @@ export const TransportPage: React.FC = () => {
     };
     const recQty = Number(form.qty);
     if (Number.isNaN(recQty) || recQty < 0) {
-      setError('Enter the actual received quantity in quintals.');
+      setError('Write the weight that arrived.');
       return;
     }
     setError(null);
@@ -178,12 +190,12 @@ export const TransportPage: React.FC = () => {
       });
       setNotice(
         updated.discrepancy_qty_q > 0
-          ? `Delivered with ${updated.discrepancy_qty_q}q discrepancy — exception raised for Operator & Aggregator.`
-          : `Trip ${updated.trip_id} delivered cleanly (${recQty}q).`,
+          ? `Delivered, but ${updated.discrepancy_qty_q} quintal less. We told the farmer company.`
+          : `Delivered in full, ${recQty} quintal.`,
       );
       await Promise.all([loadTransport(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not confirm delivery');
+      setError(e instanceof Error ? e.message : 'Could not save the delivery. Try again.');
     }
   };
 
@@ -195,8 +207,6 @@ export const TransportPage: React.FC = () => {
   return (
     <div className="w-full space-y-5 p-4 sm:p-6">
       <PageHeader
-        title="Load Planner & Trip Delivery"
-        subtitle="Plan shared truck loads with route/compatibility rules, assign drivers, and record delivery proof. Route ETAs are planned/simulated, not live GPS."
         action={
           <Button variant="secondary" onClick={() => void loadTransport()}>
             Refresh
@@ -215,25 +225,25 @@ export const TransportPage: React.FC = () => {
       <Card>
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3 border-b border-border/75 pb-3">
           <h2 className="font-heading text-lg font-bold text-ink">
-            1. Transport-Ready Loads &amp; Shared Truck Planner ({readyLots.length})
+            1. Crops ready for a truck ({readyLots.length})
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <Select
-              aria-label="Select available truck"
+              aria-label="Choose a truck"
               value={selectedVehicleId}
               onChange={(e) => setSelectedVehicleId(e.target.value)}
               options={[
-                { value: '', label: 'Select available truck' },
+                { value: '', label: 'Choose a truck' },
                 ...vehicles
                   .filter((v) => v.available)
                   .map((v) => ({
                     value: v.vehicle_id,
-                    label: `${v.name} (${v.capacity_q}q · ${v.driver_name})`,
+                    label: `${v.name} (carries ${v.capacity_q} quintal, ${v.driver_name})`,
                   })),
               ]}
             />
             <Select
-              aria-label="Select destination mandi"
+              aria-label="Choose the mandi"
               value={destId}
               onChange={(e) => setDestId(e.target.value)}
               options={[
@@ -243,10 +253,10 @@ export const TransportPage: React.FC = () => {
               ]}
             />
             <Button variant="secondary" disabled={poolLoading} onClick={() => void handlePlanPooled()}>
-              {poolLoading ? 'Calculating...' : 'Run Shared Load Planner'}
+              {poolLoading ? 'Working it out...' : 'Plan the load'}
             </Button>
             <Button variant="primary" onClick={() => void handleAssignTrip()}>
-              Assign Trip ({selectedLotIds.length} lots)
+              Start the trip ({selectedLotIds.length} crops)
             </Button>
           </div>
         </div>
@@ -268,7 +278,7 @@ export const TransportPage: React.FC = () => {
                 </div>
                 <div className="mt-1 text-ink-muted">
                   {lot.lot_id} · {friendlyCrop(lot.crop)} · To {friendlyPlace(lot.destination_id)} ·{' '}
-                  {lot.rsl_hours.toFixed(0)}h fresh
+                  {lot.rsl_hours.toFixed(0)} hours fresh
                 </div>
               </div>
             );
@@ -279,11 +289,11 @@ export const TransportPage: React.FC = () => {
           <div className="mt-4 rounded-sm border border-border bg-bg p-4 text-sm">
             <div className="flex flex-wrap items-center justify-between gap-2 font-semibold text-soil">
               <span>
-                Planner Summary ({comparison.solver_used}): {comparison.routes[0].total_load_q}q load ·{' '}
-                {comparison.routes[0].fill_rate_pct}% fill
+                The plan ({comparison.solver_used}): {comparison.routes[0].total_load_q}quintal ·{' '}
+                {comparison.routes[0].fill_rate_pct}% full
               </span>
               <span className="text-moss">
-                Solo ₹{comparison.unpooled_cost_per_q}/q → Shared ₹{comparison.pooled_cost_per_q}/q (Save{' '}
+                Alone ₹{comparison.unpooled_cost_per_q}per quintal → shared ₹{comparison.pooled_cost_per_q}per quintal (saves{' '}
                 {comparison.freight_savings_pct.toFixed(1)}%)
               </span>
             </div>
@@ -295,12 +305,12 @@ export const TransportPage: React.FC = () => {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <Card className="lg:col-span-8">
           <h2 className="mb-3 border-b border-border/75 pb-2 font-heading text-lg font-bold text-ink">
-            2. Active &amp; Completed Trips ({trips.length})
+            2. Trips ({trips.length})
           </h2>
           {trips.length === 0 ? (
             <EmptyState
-              title="No trips assigned yet"
-              description="Select ready lots and an available truck above to create a trip."
+              title="No trips yet"
+              description="Choose crops and a truck above to make a trip."
             />
           ) : (
             <div className="space-y-3">
@@ -311,16 +321,16 @@ export const TransportPage: React.FC = () => {
                   <div key={trip.trip_id} className="rounded-md border border-border/75 bg-bg p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-ink">
-                        {trip.trip_id} · Driver: {trip.driver_name} ({trip.total_qty_q}q)
+                        <span>Driver: {trip.driver_name}</span> · <span>{trip.total_qty_q} quintal</span> <span className="text-xs font-medium text-ink-muted">{trip.trip_id}</span>
                       </div>
                       <StatusBadge
                         tone={trip.status === 'DELAYED' ? 'warning' : trip.status === 'DELIVERED' ? 'success' : 'info'}
-                        label={trip.status}
+                        label={TRIP_WORD[trip.status] ?? trip.status}
                         dot
                       />
                     </div>
                     <div className="mt-1 text-ink-muted">
-                      {friendlyPlace(trip.origin_id)} → {friendlyPlace(trip.destination_id)} · Freight: ₹
+                      {friendlyPlace(trip.origin_id)} → {friendlyPlace(trip.destination_id)} · Truck cost: ₹
                       {trip.freight_total_inr.toLocaleString('en-IN')} (₹{trip.freight_per_q_inr}/q) ·{' '}
                       {friendlyDateTime(trip.updated_at)}
                     </div>
@@ -339,10 +349,10 @@ export const TransportPage: React.FC = () => {
 
                     {trip.status === 'DELIVERED' && (
                       <div className="mt-2 rounded-sm border border-moss bg-moss-tint px-3 py-2 text-xs font-medium text-ink">
-                        Received {trip.received_qty_q}q by {trip.receiver_name}
+                        Received {trip.received_qty_q}quintal, taken by {trip.receiver_name}
                         {trip.discrepancy_qty_q > 0 && (
                           <span className="ml-2 font-bold text-brick">
-                            (Discrepancy: {trip.discrepancy_qty_q}q short)
+                            (missing: {trip.discrepancy_qty_q}quintal)
                           </span>
                         )}
                       </div>
@@ -370,9 +380,9 @@ export const TransportPage: React.FC = () => {
                     {canDeliver && (
                       <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
                         <Input
-                          aria-label="Receiver name"
+                          aria-label="Who received it"
                           type="text"
-                          placeholder="Receiver name"
+                          placeholder="Who received it"
                           value={deliveryForm[trip.trip_id]?.receiver ?? ''}
                           onChange={(e) =>
                             setDeliveryForm((p) => ({
@@ -387,10 +397,10 @@ export const TransportPage: React.FC = () => {
                           wrapperClassName="w-36"
                         />
                         <Input
-                          aria-label="Received quantity in quintals"
+                          aria-label="Weight that arrived, in quintal"
                           type="number"
                           step="0.5"
-                          placeholder="Received qty (q)"
+                          placeholder="Weight that arrived (quintal)"
                           value={deliveryForm[trip.trip_id]?.qty ?? String(trip.total_qty_q)}
                           onChange={(e) =>
                             setDeliveryForm((p) => ({
@@ -405,9 +415,9 @@ export const TransportPage: React.FC = () => {
                           wrapperClassName="w-28"
                         />
                         <Input
-                          aria-label="Damage or shortage note"
+                          aria-label="Damage or missing weight"
                           type="text"
-                          placeholder="Damage/shortage note (if any)"
+                          placeholder="Any damage or missing weight?"
                           value={deliveryForm[trip.trip_id]?.notes ?? ''}
                           onChange={(e) =>
                             setDeliveryForm((p) => ({
@@ -422,7 +432,7 @@ export const TransportPage: React.FC = () => {
                           wrapperClassName="flex-1 min-w-[160px]"
                         />
                         <Button variant="primary" onClick={() => void handleConfirmDelivery(trip)}>
-                          Confirm Delivery Proof
+                          It was delivered
                         </Button>
                       </div>
                     )}
@@ -435,61 +445,61 @@ export const TransportPage: React.FC = () => {
 
         <Card className="lg:col-span-4">
           <h2 className="mb-3 border-b border-border/75 pb-2 font-heading text-lg font-bold text-ink">
-            3. Fleet &amp; Drivers ({vehicles.length})
+            3. Trucks and drivers ({vehicles.length})
           </h2>
           <div className="space-y-2.5">
             {vehicles.map((v) => (
               <div key={v.vehicle_id} className="rounded-md border border-border/75 bg-bg p-3 text-sm">
                 <div className="flex items-center justify-between font-bold text-ink">
                   <span>{v.name}</span>
-                  <StatusBadge tone={v.available ? 'success' : 'warning'} label={v.available ? 'Available' : 'On Trip'} dot />
+                  <StatusBadge tone={v.available ? 'success' : 'warning'} label={v.available ? 'Free' : 'On a trip'} dot />
                 </div>
                 <div className="mt-1 text-xs text-ink-muted">
-                  {v.vehicle_type} · {v.capacity_q}q · Driver: {v.driver_name}
+                  {v.vehicle_type} · {v.capacity_q} quintal · Driver: {v.driver_name}
                 </div>
               </div>
             ))}
           </div>
 
           <form onSubmit={(e) => void handleAddVehicle(e)} className="mt-4 space-y-2.5 border-t border-border pt-3">
-            <div className="text-sm font-semibold text-ink">Register Vehicle</div>
+            <div className="text-sm font-semibold text-ink">Add a truck</div>
             <Input
-              aria-label="Vehicle name"
+              aria-label="Truck name or number"
               type="text"
-              placeholder="Vehicle name"
+              placeholder="Truck name or number"
               value={vehName}
               onChange={(e) => setVehName(e.target.value)}
             />
             <div className="flex gap-2">
               <Input
-                aria-label="Driver name"
+                aria-label="Driver's name"
                 type="text"
-                placeholder="Driver name"
+                placeholder="Driver's name"
                 value={vehDriver}
                 onChange={(e) => setVehDriver(e.target.value)}
                 wrapperClassName="flex-1"
               />
               <Input
-                aria-label="Capacity in quintals"
+                aria-label="How much it carries, in quintal"
                 type="number"
-                placeholder="Cap (q)"
+                placeholder="Carries (quintal)"
                 value={vehCap}
                 onChange={(e) => setVehCap(e.target.value)}
                 wrapperClassName="w-24"
               />
             </div>
             <Select
-              aria-label="Cooling mode"
+              aria-label="Cooling"
               value={vehCooling}
               onChange={(e) => setVehCooling(e.target.value)}
               options={[
-                { value: 'ambient', label: 'Ambient / Ventilated' },
-                { value: 'evaporative', label: 'Evaporative Cooled' },
-                { value: 'cold', label: 'Refrigerated (Reefer)' },
+                { value: 'ambient', label: 'Open or with air' },
+                { value: 'evaporative', label: 'Water-cooled' },
+                { value: 'cold', label: 'Cold truck' },
               ]}
             />
             <Button type="submit" variant="primary" className="w-full">
-              Add Vehicle
+              Add this truck
             </Button>
           </form>
         </Card>

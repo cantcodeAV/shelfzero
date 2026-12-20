@@ -14,9 +14,12 @@ import {
   StatusPill,
   Tabs,
 } from '../../components/ui';
+import { NextStep, type NextStepProps } from '../../components/guide/NextStep';
+import { WelcomeRoad } from '../../components/guide/WelcomeRoad';
 import { useShelfZeroState } from '../../hooks';
 import { statusText } from '../../lib/providerWords';
 import { l3, useWords } from '../../lib/words';
+import { showList } from '../../lib/showList';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, TransporterInfo } from '../../types/shelfzero';
 
@@ -124,17 +127,45 @@ export const TransporterBookingsPage: React.FC = () => {
     return true;
   });
 
+  const next: NextStepProps = requestedCount > 0
+    ? {
+        icon: 'truck',
+        urgent: true,
+        title: requestedCount === 1
+          ? w(l3('1 farmer needs a truck', '१ शेतकऱ्याला ट्रक हवा आहे', '1 किसान को ट्रक चाहिए'))
+          : w(l3('{n} farmers need a truck', '{n} शेतकऱ्यांना ट्रक हवा आहे', '{n} किसानों को ट्रक चाहिए'), { n: num(requestedCount) }),
+        text: w(l3('Say yes or no to each request.', 'प्रत्येक विनंतीला हो किंवा नाही सांगा.', 'हर अनुरोध को हाँ या ना बताएँ।')),
+        action: { label: w(l3('Answer now', 'आता उत्तर द्या', 'अभी जवाब दें')), onClick: () => { setStatusFilter('REQUESTED'); showList(); } },
+      }
+    : bookedCount > 0
+      ? {
+          icon: 'pin',
+          urgent: true,
+          title: bookedCount === 1
+            ? w(l3('1 load is ready to pick up', '१ माल उचलायला तयार आहे', '1 माल उठाने के लिए तैयार है'))
+            : w(l3('{n} loads are ready to pick up', '{n} माल उचलायला तयार आहेत', '{n} माल उठाने के लिए तैयार हैं'), { n: num(bookedCount) }),
+          text: w(l3('Press the button on the job when the crop is on your truck.', 'पीक ट्रकमध्ये भरल्यावर त्या कामाचे बटण दाबा.', 'फसल ट्रक में चढ़ जाए तो उस काम का बटन दबाएँ।')),
+          action: { label: w(l3('See the pickup', 'उचलायचा माल पहा', 'उठाने का माल देखें')), onClick: () => { setStatusFilter('ACTIVE'); showList(); } },
+        }
+      : transitCount > 0
+        ? {
+            icon: 'truck',
+            title: transitCount === 1
+              ? w(l3('1 load is on the road', '१ माल वाटेत आहे', '1 माल रास्ते में है'))
+              : w(l3('{n} loads are on the road', '{n} माल वाटेत आहेत', '{n} माल रास्ते में हैं'), { n: num(transitCount) }),
+            text: w(l3('Tell us when it reaches, so everyone gets paid.', 'पोहोचल्यावर सांगा, म्हणजे सर्वांना पैसे मिळतील.', 'पहुँचने पर बताएँ, ताकि सबको पैसे मिलें।')),
+            action: { label: w(l3('Mark as reached', 'पोहोचले असे नोंदवा', 'पहुँच गया दर्ज करें')), onClick: () => { setStatusFilter('ACTIVE'); showList(); } },
+          }
+        : {
+            icon: 'truck',
+            title: w(l3('Going somewhere with empty space?', 'रिकामा ट्रक घेऊन जात आहात?', 'खाली ट्रक लेकर जा रहे हैं?')),
+            text: w(l3('Add your trip. Farmers on the way can fill it.', 'तुमची फेरी जोडा. वाटेतील शेतकरी जागा भरतील.', 'अपनी यात्रा जोड़ें। रास्ते के किसान जगह भर देंगे।')),
+            action: { label: w(l3('Add a trip', 'फेरी जोडा', 'यात्रा जोड़ें')), to: '/transport/trips' },
+          };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title={w(l3('Pickups and deliveries', 'माल उचलणे आणि पोहोचवणे', 'माल उठाना और पहुँचाना'))}
-        subtitle={w(
-          l3(
-            'Accept truck requests, then mark each job on the road and delivered.',
-            'ट्रकच्या विनंत्या स्वीकारा, मग वाटेत आहे आणि पोहोचले असे कळवा.',
-            'ट्रक के अनुरोध स्वीकार करें, फिर रास्ते में और पहुँच गया बताएँ।',
-          ),
-        )}
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
@@ -166,6 +197,9 @@ export const TransporterBookingsPage: React.FC = () => {
 
       {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
+      <NextStep {...next} />
+      <WelcomeRoad />
+
       <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
         <div className="px-5 py-4">
           <div className="text-xs font-semibold text-ink-muted">
@@ -195,6 +229,7 @@ export const TransporterBookingsPage: React.FC = () => {
         </div>
       </div>
 
+      <div id="work-list" className="scroll-mt-24" />
       <Tabs
         variant="segmented"
         ariaLabel={w(l3('Filter jobs', 'कामे गाळा', 'काम छाँटें'))}
