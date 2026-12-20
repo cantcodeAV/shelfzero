@@ -2851,19 +2851,19 @@ def list_rescue_surplus_overview(
             safety_note = None
             if o.tier in (1, 2) and not safety["human_edible_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for commercial human sale (failed edibility safety check)."
+                safety_note = "It is not safe to sell this for people to eat."
             elif o.tier == 3 and not safety["processing_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for food processing (past processing spoilage threshold)."
+                safety_note = "It is too spoiled for a food factory."
             elif o.tier == 4 and buyer and buyer.category == "food_bank" and not safety["human_edible_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for human food bank redistribution; use non-food feed or disposal."
+                safety_note = "It is not safe for a food bank. Use it as animal feed or compost."
             elif o.tier == 4 and buyer and buyer.category == "animal_feed" and not safety["feed_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for animal feed; use Tier-5 bio-compost disposal."
+                safety_note = "It is not safe for animals. Turn it into compost."
             has_cap = buyer is None or d.get("remaining_capacity_q", 999.0) >= avail_q - 1e-6
             if not has_cap and eligible_safe:
-                safety_note = f"Insufficient remaining capacity ({d.get('remaining_capacity_q', 0):.1f}q < {avail_q:.1f}q required)."
+                safety_note = f"They have space for {d.get('remaining_capacity_q', 0):.1f} quintal. This crop is {avail_q:.1f} quintal."
             d["eligible_for_safety"] = bool(eligible_safe and has_cap)
             d["safety_note"] = safety_note
             if d["feasible"] and d["eligible_for_safety"]:

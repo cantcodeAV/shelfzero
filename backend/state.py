@@ -2523,7 +2523,7 @@ class ShelfZeroStateManager:
     def _trip_compatibility(self, crop: str, loaded_cargo: List[Dict[str, Any]]) -> tuple[str, str]:
         crops = {c["crop"] for c in loaded_cargo if float(c.get("quantity_q", 0)) > 0}
         if not crops or crops == {crop}:
-            return "Compatible", "Same-crop load: no mixing conflicts."
+            return "Compatible", "The truck carries the same crop, so nothing can spoil it."
         crops_with = crops | {crop}
         has_eth_prod = any(self.crops_cfg[c]["ethylene_producer"] for c in crops_with)
         has_eth_sens = any(self.crops_cfg[c]["ethylene_sensitive"] for c in crops_with)
@@ -2534,17 +2534,17 @@ class ShelfZeroStateManager:
         if has_eth_prod and has_eth_sens:
             return (
                 "Not recommended",
-                "Tomatoes emit ripening gas that spoils potatoes; choose another truck.",
+                "Tomatoes make potatoes spoil faster. Choose another truck.",
             )
         if has_odor and len(crops_with) > 1:
             return (
                 "Needs separate deck",
-                "Strong onion odor requires an isolated front partition.",
+                "Onion smell gets into other crops, so it needs a separate part of the truck.",
             )
         if has_crush and has_heavy:
             return (
                 "Needs separate deck",
-                "Soft tomato crates must sit on the top shelf above heavy sacks.",
+                "Soft tomatoes must go on top of the heavy sacks.",
             )
         return "Compatible", "Safe to load together."
 
