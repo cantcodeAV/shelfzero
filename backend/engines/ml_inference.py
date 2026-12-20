@@ -6,6 +6,7 @@ import io
 import json
 import os
 import sys
+import threading
 from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -345,8 +346,20 @@ def _asr_info(asr_dir: Optional[Path]) -> tuple[str, Optional[float], Optional[f
     return str(meta.get("artifact_tag") or asr_dir.name), rates[0], rates[1]
 
 
-@lru_cache(maxsize=1)
+_asr_lock = threading.Lock()
+
+
 def _load_finetuned_asr():
+    with _asr_lock:  # someone speaking during start-up waits for the one copy instead of loading a second
+        return _load_finetuned_asr_once()
+
+
+def preload_voice_model() -> None:
+    print("Marathi/Hindi voice model:", "ready" if _load_finetuned_asr() is not None else "not available")
+
+
+@lru_cache(maxsize=1)
+def _load_finetuned_asr_once():
     """Whisper-small fine-tuned on IndicVoices Marathi+Hindi; scores are in the model folder's metadata.json."""
     d = _find_asr_dir()
     if d is None:

@@ -73,6 +73,7 @@ from engines.ml_inference import (
     get_voice_status,
     parse_farmer_voice,
     predict_thermal_rc,
+    preload_voice_model,
     transcribe_and_parse_voice,
 )
 from engines.monte_carlo import run_bccn_monte_carlo
@@ -441,6 +442,9 @@ async def _simulation_loop() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    if os.environ.get("SHELFZERO_PRELOAD_VOICE", "0") == "1":
+        # Servers only: load the Marathi/Hindi model now, so the first speaker does not wait for it.
+        threading.Thread(target=preload_voice_model, name="preload-voice", daemon=True).start()
     task = asyncio.create_task(_simulation_loop())
     try:
         yield
