@@ -75,7 +75,9 @@ from engines.ml_inference import (
     predict_thermal_rc,
     transcribe_and_parse_voice,
 )
+from engines.monte_carlo import run_bccn_monte_carlo
 from engines.price_forecaster import get_mandi_intelligence
+from engines.static_priors import get_static_priors_summary
 from pydantic import BaseModel
 from engines.weather_service import get_corridor_weather_summary
 from models import (
@@ -3738,6 +3740,37 @@ def list_governance_consents_api(
         "passport_consents": passport_consents,
         "collective_consents": collective_consents,
     }
+
+
+class MonteCarloRequest(BaseModel):
+    """Everything is optional: the app picks today's month and varies who joins by itself."""
+
+    n_trials: int = 1000
+    seed: int = 42
+    month: Optional[int] = None
+    participation_rate: Optional[float] = None
+
+
+@app.get("/api/priors/summary")
+def priors_summary() -> Dict[str, Any]:
+    return get_static_priors_summary()
+
+
+@app.post("/api/simulation/monte-carlo")
+def simulation_monte_carlo(
+    req: MonteCarloRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Totals for everyone; a signed-in farmer also gets the result for their own crops."""
+    farmer_id = _require_actor(authorization)["farmer_ctx_id"] if authorization else None
+    return run_bccn_monte_carlo(
+        state_manager,
+        n_trials=req.n_trials,
+        seed=req.seed,
+        month=req.month,
+        participation_rate=req.participation_rate,
+        farmer_id=farmer_id,
+    )
 
 
 # ---------------------------------------------------------------------------
