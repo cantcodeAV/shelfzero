@@ -9,7 +9,7 @@ type L = Record<FarmerLanguage, string>;
 export const STORY = {
   clock: {
     label: { en: 'Pip’s freshness', mr: 'पिपचा ताजेपणा', hi: 'पिप की ताज़गी' } as L,
-    note: { en: 'Story illustration, not live data', mr: 'कथेसाठीचे चित्रण, थेट माहिती नाही', hi: 'कहानी का चित्रण, लाइव डेटा नहीं' } as L,
+    note: { en: 'Just a story, not real numbers', mr: 'ही फक्त कथा आहे, खरे आकडे नाहीत', hi: 'यह सिर्फ़ कहानी है, असली आँकड़े नहीं' } as L,
   },
   harvest: {
     title: {
@@ -18,9 +18,9 @@ export const STORY = {
       hi: 'टमाटर बेल से टूटते ही घड़ी चलने लगती है.',
     } as L,
     body: {
-      en: 'Ganesh picked 600 kg this morning. From now on, heat, humidity and hours decide what it is worth. ShelfZero turns the weather and the crop’s biology into one freshness estimate for every batch.',
-      mr: 'गणेशने आज सकाळी ६०० किलो टोमॅटो तोडले. आता ऊन, आर्द्रता आणि वेळ त्यांची किंमत ठरवतात. ShelfZero हवामान आणि पिकाच्या स्वभावावरून प्रत्येक बॅचच्या ताजेपणाचा अंदाज देते.',
-      hi: 'गणेश ने आज सुबह 600 किलो टमाटर तोड़े। अब गर्मी, नमी और समय उनकी कीमत तय करेंगे। ShelfZero मौसम और फसल के स्वभाव से हर बैच की ताज़गी का अनुमान देता है।',
+      en: 'Ganesh picked 600 kg this morning. From now on, every hot hour makes it worth less. ShelfZero looks at the weather and tells him how long his tomatoes will stay fresh.',
+      mr: 'गणेशने आज सकाळी ६०० किलो टोमॅटो तोडले. आता उन्हातला प्रत्येक तास त्यांची किंमत कमी करतो. ShelfZero हवामान पाहून टोमॅटो किती वेळ ताजे राहतील ते सांगते.',
+      hi: 'गणेश ने आज सुबह 600 किलो टमाटर तोड़े। अब गर्मी का हर घंटा उनकी कीमत घटाता है। ShelfZero मौसम देखकर बताता है कि टमाटर कितनी देर ताज़ा रहेंगे।',
     } as L,
   },
   heat: {
@@ -31,63 +31,63 @@ export const STORY = {
   plan: {
     title: { en: 'One look, one clear next step.', mr: 'एक नजर, एक स्पष्ट पाऊल.', hi: 'एक नज़र, एक साफ़ अगला कदम.' } as L,
     body: {
-      en: 'ShelfZero reads the crop, the weather and the market, then suggests a move. Ganesh always makes the final call.',
-      mr: 'ShelfZero पीक, हवामान आणि बाजार तपासून पर्याय सुचवते. अंतिम निर्णय नेहमी गणेशचाच.',
-      hi: 'ShelfZero फसल, मौसम और बाज़ार देखकर सुझाव देता है। आख़िरी फैसला हमेशा गणेश का होता है।',
+      en: 'ShelfZero looks at the crop, the weather and the prices, then suggests what to do. Ganesh always decides.',
+      mr: 'ShelfZero पीक, हवामान आणि भाव पाहून काय करावे ते सुचवते. निर्णय नेहमी गणेशचाच.',
+      hi: 'ShelfZero फसल, मौसम और भाव देखकर सुझाता है कि क्या करें। फ़ैसला हमेशा गणेश का होता है।',
     } as L,
     options: [
       {
         name: { en: 'Sell', mr: 'विका', hi: 'बेचें' } as L,
         desc: {
-          en: 'Compare buyers and mandis on what is left after freight and fees.',
-          mr: 'वाहतूक व शुल्क वजा करून खरेदीदार आणि बाजार समित्यांची तुलना करा.',
-          hi: 'भाड़ा और शुल्क घटाकर खरीदारों और मंडियों की तुलना करें।',
+          en: 'See who pays most after the truck cost.',
+          mr: 'ट्रकचे भाडे वजा करून कोण जास्त देतो ते पहा.',
+          hi: 'ट्रक का भाड़ा घटाकर कौन ज़्यादा देता है, देखें।',
         } as L,
       },
       {
         name: { en: 'Store', mr: 'साठवा', hi: 'रखें' } as L,
         desc: {
-          en: 'Find a cooling hub with free space at the right temperature.',
-          mr: 'योग्य तापमान आणि मोकळी जागा असलेले शीतगृह शोधा.',
-          hi: 'सही तापमान और खाली जगह वाला कोल्ड हब खोजें।',
+          en: 'Find a cool room nearby with free space.',
+          mr: 'जवळची रिकामी थंड खोली शोधा.',
+          hi: 'पास का खाली ठंडा कमरा खोजें।',
         } as L,
       },
       {
         name: { en: 'Move', mr: 'पाठवा', hi: 'भेजें' } as L,
         desc: {
-          en: 'Share a refrigerated truck that is already going your way.',
-          mr: 'तुमच्याच मार्गावर जाणाऱ्या रीफर ट्रकमध्ये जागा घ्या.',
-          hi: 'आपके ही रास्ते जा रहे रीफर ट्रक में जगह साझा करें।',
+          en: 'Share a truck that is already going your way.',
+          mr: 'तुमच्याच मार्गावर जाणाऱ्या ट्रकमध्ये जागा घ्या.',
+          hi: 'आपके ही रास्ते जा रहे ट्रक में जगह लें।',
         } as L,
       },
     ],
-    fresh: { en: 'Freshness estimate', mr: 'ताजेपणाचा अंदाज', hi: 'ताज़गी का अनुमान' } as L,
+    fresh: { en: 'Stays fresh, about', mr: 'अंदाजे किती ताजे', hi: 'अंदाज़न कितना ताज़ा' } as L,
   },
   pool: {
     solo: { en: 'Truck to yourself', mr: 'एकट्यासाठी ट्रक', hi: 'अकेले का ट्रक' } as L,
     shared: { en: 'Shared truck', mr: 'सामायिक ट्रक', hi: 'साझा ट्रक' } as L,
-    note: { en: 'Demo freight rates per quintal. Real freight varies.', mr: 'प्रति क्विंटल डेमो वाहतूक दर. प्रत्यक्ष दर वेगळे असू शकतात.', hi: 'प्रति क्विंटल डेमो भाड़ा दर। असली भाड़ा अलग हो सकता है।' } as L,
+    note: { en: 'Sample truck rates for one quintal. Real rates may be different.', mr: 'एका क्विंटलसाठी नमुना ट्रक भाडे. खरे भाडे वेगळे असू शकते.', hi: 'एक क्विंटल का नमूना ट्रक भाड़ा। असली भाड़ा अलग हो सकता है।' } as L,
   },
   rescue: {
     title: { en: 'The cooling fails. The harvest doesn’t have to.', mr: 'कूलिंग बंद पडले. पीक मात्र वाचू शकते.', hi: 'कूलिंग बंद हुई. फसल फिर भी बच सकती है.' } as L,
     body: {
-      en: 'When something breaks on the road, ShelfZero works down four ways to save the load.',
-      mr: 'वाटेत बिघाड झाला, तर ShelfZero माल वाचवण्याचे चार मार्ग क्रमाने तपासते.',
-      hi: 'रास्ते में कुछ बिगड़े, तो ShelfZero माल बचाने के चार रास्ते एक-एक कर जांचता है।',
+      en: 'When something breaks on the road, ShelfZero looks for four ways to save the crop.',
+      mr: 'वाटेत बिघाड झाला, तर ShelfZero पीक वाचवण्याचे चार मार्ग शोधते.',
+      hi: 'रास्ते में कुछ बिगड़े, तो ShelfZero फसल बचाने के चार रास्ते ढूँढता है।',
     } as L,
     options: [
-      { name: { en: 'Another mandi', mr: 'दुसरी बाजार समिती', hi: 'दूसरी मंडी' } as L, desc: { en: 'Reroute to a market it can still reach in time.', mr: 'वेळेत पोहोचता येईल अशा बाजाराकडे वळवा.', hi: 'ऐसी मंडी की ओर मोड़ें जहाँ समय पर पहुँच सके।' } as L },
+      { name: { en: 'Another mandi', mr: 'दुसरी बाजार समिती', hi: 'दूसरी मंडी' } as L, desc: { en: 'Go to a nearer market it can reach in time.', mr: 'वेळेत पोहोचता येईल अशा जवळच्या बाजारात जा.', hi: 'पास की ऐसी मंडी जाएँ जहाँ समय पर पहुँच सके।' } as L },
       { name: { en: 'Sell nearby', mr: 'जवळपास विक्री', hi: 'पास में बिक्री' } as L, desc: { en: 'Offer it to buyers within 30 km.', mr: '३० किमीच्या आतील खरेदीदारांना द्या.', hi: '30 किमी के भीतर के खरीदारों को दें।' } as L },
-      { name: { en: 'Processing', mr: 'प्रक्रिया उद्योग', hi: 'प्रोसेसिंग' } as L, desc: { en: 'Turn it into puree or ketchup.', mr: 'प्युरी किंवा केचप बनवा.', hi: 'प्यूरी या केचप बनाएं।' } as L },
+      { name: { en: 'A factory', mr: 'कारखाना', hi: 'कारखाना' } as L, desc: { en: 'Turn it into puree or ketchup.', mr: 'प्युरी किंवा केचप बनवा.', hi: 'प्यूरी या केचप बनाएं।' } as L },
       { name: { en: 'Food bank', mr: 'अन्नपेढी', hi: 'फूड बैंक' } as L, desc: { en: 'Feed someone while it is still safe to eat.', mr: 'खाण्यायोग्य असेपर्यंत कुणाची तरी भूक भागवा.', hi: 'खाने लायक रहते किसी का पेट भरें।' } as L },
     ],
   },
   settle: {
-    title: { en: 'Weighed, scanned, settled.', mr: 'वजन, स्कॅन आणि हिशोब पूर्ण.', hi: 'तौला, स्कैन किया, हिसाब पूरा.' } as L,
+    title: { en: 'Weighed, checked, paid.', mr: 'वजन झाले, तपासले, पैसे मिळाले.', hi: 'तौला, जाँचा, पैसे मिले.' } as L,
     body: {
-      en: 'The buyer confirms the weight and Ganesh sees exactly how his net payout was worked out. Each hand-off stays on the crop’s QR passport, shared with his consent.',
-      mr: 'खरेदीदार वजन निश्चित करतो आणि गणेशला निव्वळ रक्कम कशी ठरली ते स्पष्ट दिसते. प्रत्येक टप्प्याची नोंद त्याच्या संमतीने QR पासपोर्टवर राहते.',
-      hi: 'खरीदार वज़न की पुष्टि करता है और गणेश साफ़ देखता है कि शुद्ध भुगतान कैसे बना। हर पड़ाव उसकी सहमति से QR पासपोर्ट पर दर्ज रहता है।',
+      en: 'The buyer checks the weight, and Ganesh sees how every rupee was counted. Each step is saved with the crop’s QR code, and he chooses what others can see.',
+      mr: 'खरेदीदार वजन तपासतो आणि प्रत्येक रुपयाचा हिशोब गणेशला दिसतो. प्रत्येक टप्पा पिकाच्या QR कोडसोबत जतन होतो, आणि इतरांना काय दिसावे ते तोच ठरवतो.',
+      hi: 'खरीदार वज़न जाँचता है और गणेश को हर रुपये का हिसाब दिखता है। हर कदम फसल के QR कोड के साथ सहेजा जाता है, और दूसरों को क्या दिखे, यह वही तय करता है।',
     } as L,
   },
 };
