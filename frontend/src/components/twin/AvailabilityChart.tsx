@@ -128,7 +128,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
                   }}
                 />
               )}
-              <Area
+              <Area isAnimationActive={false}
                 yAxisId="left"
                 type="monotone"
                 dataKey="supply_q"
@@ -138,7 +138,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
                 fillOpacity={0.65}
                 strokeWidth={2}
               />
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="right"
                 type="monotone"
                 dataKey="p50"
@@ -147,7 +147,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
                 strokeWidth={2.5}
                 dot={{ r: 3 }}
               />
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="right"
                 type="monotone"
                 dataKey="p90"
@@ -157,7 +157,7 @@ export const AvailabilityChart: React.FC<{ compact?: boolean }> = ({ compact = f
                 strokeWidth={1.8}
                 dot={false}
               />
-              <Line
+              <Line isAnimationActive={false}
                 yAxisId="right"
                 type="monotone"
                 dataKey="p10"

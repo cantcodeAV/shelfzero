@@ -1,13 +1,18 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AgriRadarMap } from '../components/map/AgriRadarMap';
-import { Breadcrumbs, Button, Drawer, ErrorState, Icon, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, Tabs } from '../components/ui';
+import { Button, Drawer, ErrorState, Icon, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, Tabs } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { CrisisType, DigitalTwinSnapshot } from '../types/shelfzero';
 import { friendlyCrop, friendlyDateTime } from '../utils/friendlyNames';
 
+import { historyLine } from '../lib/history';
+import { stageText } from '../lib/providerWords';
+import { useWords } from '../lib/words';
+
 export const DigitalTwinPage: React.FC = () => {
+  const words = useWords();
   const navigate = useNavigate();
   const { productRole, markets, injectCrisis, resetDemo, setSelectedLotId, tickCount } = useShelfZeroState();
 
@@ -32,7 +37,7 @@ export const DigitalTwinPage: React.FC = () => {
       setTwin(data);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load Digital Twin snapshot');
+      setError(e instanceof Error ? e.message : 'Could not load the map. Try again.');
     } finally {
       setLoading(false);
     }
@@ -47,16 +52,13 @@ export const DigitalTwinPage: React.FC = () => {
       await injectCrisis(scenario);
       await loadTwin();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Scenario trigger failed');
+      setError(e instanceof Error ? e.message : 'The test did not start. Try again.');
     }
   };
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Live Digital Twin' }]} />
       <PageHeader
-        title="Live Agricultural Digital Twin"
-        subtitle="Corridor map, real-time storage load, bottlenecks, and supply-demand balance."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -65,10 +67,10 @@ export const DigitalTwinPage: React.FC = () => {
               className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
             >
               <Icon name="info" className="h-3.5 w-3.5" />
-              <span>Data Sources</span>
+              <span>Where this comes from</span>
             </button>
             <Button variant="secondary" onClick={() => void loadTwin()}>
-              Refresh Twin
+              Refresh
             </Button>
           </div>
         }
@@ -80,46 +82,46 @@ export const DigitalTwinPage: React.FC = () => {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface px-4 py-3 shadow-xs ring-1 ring-inset ring-border/75">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <Select
-            aria-label="Filter by crop"
+            aria-label="Which crop"
             value={cropFilter}
             onChange={(e) => setCropFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'All Crops' },
+              { value: 'all', label: 'All crops' },
               { value: 'tomato', label: 'Tomato' },
               { value: 'onion', label: 'Onion' },
               { value: 'potato', label: 'Potato' },
             ]}
           />
           <Select
-            aria-label="Filter by risk"
+            aria-label="How fresh"
             value={riskFilter}
             onChange={(e) => setRiskFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'All Risk Tiers' },
+              { value: 'all', label: 'Fresh and not fresh' },
               { value: 'GREEN', label: 'Safe' },
-              { value: 'AMBER', label: 'Watch' },
-              { value: 'RED', label: 'Urgent' },
+              { value: 'AMBER', label: 'Sell soon' },
+              { value: 'RED', label: 'Sell first' },
             ]}
           />
           <Select
-            aria-label="Filter by status"
+            aria-label="Which stage"
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'All Statuses' },
+              { value: 'all', label: 'All stages' },
               { value: 'HARVESTED', label: 'Harvested' },
               { value: 'IN_STORAGE', label: 'In Storage' },
-              { value: 'READY_FOR_DISPATCH', label: 'Ready Dispatch' },
-              { value: 'IN_TRANSIT', label: 'In Transit' },
-              { value: 'RESCUED', label: 'Rescued' },
+              { value: 'READY_FOR_DISPATCH', label: 'Ready to go' },
+              { value: 'IN_TRANSIT', label: 'On the road' },
+              { value: 'RESCUED', label: 'Saved' },
             ]}
           />
           <Select
-            aria-label="Filter by location"
+            aria-label="Which place"
             value={locationFilter}
             onChange={(e) => setLocationFilter(e.target.value)}
             options={[
-              { value: 'all', label: 'All Locations' },
+              { value: 'all', label: 'All places' },
               { value: 'PMP', label: 'Pimpalgaon' },
               { value: 'LSG', label: 'Lasalgaon' },
               { value: 'SNR', label: 'Sinnar' },
@@ -130,15 +132,15 @@ export const DigitalTwinPage: React.FC = () => {
 
         {productRole === 'operator' && (
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-ink-muted">Scenario:</span>
+            <span className="font-semibold text-ink-muted">Try a problem:</span>
             <Button variant="secondary" size="sm" onClick={() => void handleSimScenario('compressor_fail')}>
-              Compressor Fault
+              Cold room stops
             </Button>
             <Button variant="secondary" size="sm" onClick={() => void handleSimScenario('highway_jam')}>
-              Highway Jam
+              Road blocked
             </Button>
             <Button variant="warn" size="sm" onClick={() => void resetDemo().then(loadTwin)}>
-              Reset Sim
+              Back to normal
             </Button>
           </div>
         )}
@@ -167,10 +169,10 @@ export const DigitalTwinPage: React.FC = () => {
             <aside className="flex flex-col divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:col-span-4 xl:h-[520px]">
               <div className="flex-1 overflow-y-auto p-5">
                 <h2 className="font-heading text-sm font-bold text-ink-muted">
-                  Bottlenecks &amp; Hotspots ({twin.bottlenecks.length})
+                  Trouble spots ({twin.bottlenecks.length})
                 </h2>
                 {twin.bottlenecks.length === 0 ? (
-                  <p className="mt-2 text-sm text-ink-muted">No congestion or spoilage hotspots under current filters.</p>
+                  <p className="mt-2 text-sm text-ink-muted">No trouble now.</p>
                 ) : (
                   <div className="mt-3 divide-y divide-border/60 text-xs">
                     {twin.bottlenecks.map((b, idx) => (
@@ -187,14 +189,14 @@ export const DigitalTwinPage: React.FC = () => {
 
               <div className="bg-bg/35 p-5">
                 <h3 className="font-heading text-xs font-bold text-ink-muted">
-                  Supply vs Buyer Demand
+                  Crops we have and what buyers want
                 </h3>
                 <div className="mt-2.5 divide-y divide-border/60 text-xs">
                   {twin.supply_vs_demand.map((row) => (
                     <div key={row.crop} className="flex items-center justify-between py-2 first:pt-0 last:pb-0">
                       <span className="font-bold capitalize text-ink">{friendlyCrop(row.crop)}</span>
                       <span className="sz-num text-ink-muted">
-                        Supply <strong className="text-moss-dark">{row.available_supply_q} q</strong> · Demand{' '}
+                        We have <strong className="text-moss-dark">{row.available_supply_q} q</strong> · Buyers want{' '}
                         <strong className="text-ink">{row.open_buyer_demand_q} q</strong>
                       </span>
                     </div>
@@ -209,13 +211,13 @@ export const DigitalTwinPage: React.FC = () => {
             <div className="border-b border-border/70 px-5 py-3.5">
               <Tabs
                 variant="segmented"
-                ariaLabel="Digital twin inventory views"
+                ariaLabel="Lists"
                 activeId={detailTab}
                 onChange={(id) => setDetailTab(id as typeof detailTab)}
                 items={[
-                  { id: 'lots', label: 'Tracked Lots', badge: twin.lots.length },
-                  { id: 'hubs', label: 'Storage Utilization', badge: twin.hubs.length },
-                  { id: 'timeline', label: 'Corridor Events', badge: twin.timeline.length },
+                  { id: 'lots', label: 'Crops', badge: twin.lots.length },
+                  { id: 'hubs', label: 'Storage space used', badge: twin.hubs.length },
+                  { id: 'timeline', label: 'Updates', badge: twin.timeline.length },
                 ]}
               />
             </div>
@@ -226,7 +228,7 @@ export const DigitalTwinPage: React.FC = () => {
                   <div key={l.lot_id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-xs">
                     <div>
                       <span className="font-mono font-bold text-ink">{l.lot_id}</span> · {l.farmer_name} ·{' '}
-                      <span className="capitalize">{l.crop}</span> (<span className="sz-num">{l.available_qty_q} q avail / {l.quantity_q} q</span>)
+                      <span className="capitalize">{l.crop}</span> (<span className="sz-num">{l.available_qty_q} quintal left of {l.quantity_q} q</span>)
                     </div>
                     <div className="flex items-center gap-3">
                       <StatusPill status={l.risk_status} />
@@ -235,7 +237,7 @@ export const DigitalTwinPage: React.FC = () => {
                         onClick={() => navigate(`/intelligence/${encodeURIComponent(l.lot_id)}`)}
                         className="font-bold text-moss hover:underline"
                       >
-                        Inspect →
+                        Look →
                       </button>
                     </div>
                   </div>
@@ -266,7 +268,7 @@ export const DigitalTwinPage: React.FC = () => {
                 {twin.timeline.slice(0, 15).map((ev) => (
                   <div key={ev.event_id} className="flex items-center justify-between gap-3 px-5 py-3 text-ink-muted">
                     <span>
-                      <strong className="text-ink">{ev.event_type}</strong>: {ev.details}
+                      <span data-no-translate="true"><strong className="text-ink">{stageText(words, ev.event_type)}</strong>: {historyLine(words, ev.details)}</span>
                     </span>
                     <span className="shrink-0 font-mono">{friendlyDateTime(ev.ts)}</span>
                   </div>
@@ -275,25 +277,25 @@ export const DigitalTwinPage: React.FC = () => {
             )}
           </section>
 
-          <Drawer open={provOpen} onClose={() => setProvOpen(false)} title="Digital Twin Data Sources" maxWidthClass="max-w-md">
+          <Drawer open={provOpen} onClose={() => setProvOpen(false)} title="Where this comes from" maxWidthClass="max-w-md">
             <div className="flex h-full flex-col overflow-y-auto bg-surface p-5 sm:p-6">
               <div className="flex items-center justify-between border-b border-border/70 pb-3">
-                <h2 className="font-heading text-lg font-bold text-ink">Data Provenance</h2>
+                <h2 className="font-heading text-lg font-bold text-ink">What is real and what is estimated</h2>
                 <ModalCloseButton onClick={() => setProvOpen(false)} />
               </div>
               <div className="mt-4 space-y-3 text-xs text-ink-muted">
                 <div className="rounded-md bg-wash p-3">
-                  <strong className="text-moss-dark">LIVE REAL:</strong> User Harvest Batches, Buyer Orders &amp; Contract Demands
+                  <strong className="text-moss-dark">Real, from you:</strong> Crops, orders and buyer requests
                 </div>
                 <div className="rounded-md bg-wash p-3">
-                  <strong className="text-ink">GEO &amp; TARIFFS:</strong> Historical APMC rates &amp; OSRM corridor distances
+                  <strong className="text-ink">Real, from records:</strong> Old mandi prices and road distances
                 </div>
                 <div className="rounded-md bg-wash p-3">
-                  <strong className="text-ochre">{twin.virtual_mode ? 'SIMULATED TELEMETRY:' : 'LIVE IOT:'}</strong>{' '}
-                  {twin.virtual_mode ? 'Virtual chamber/vehicle thermal telemetry mode active' : 'Live sensor webhooks active'}
+                  <strong className="text-ochre">{twin.virtual_mode ? 'Pretend readings:' : 'Real sensors:'}</strong>{' '}
+                  {twin.virtual_mode ? 'Heat in rooms and trucks is made up for this demo' : 'Heat comes from real sensors'}
                 </div>
                 <div className="rounded-md bg-wash p-3">
-                  <strong className="text-ink">MODELED PREDICTIONS:</strong> Q10 shelf-life &amp; CQR price ranges (estimates only)
+                  <strong className="text-ink">Estimates:</strong> How long a crop stays fresh, and the price range
                 </div>
               </div>
             </div>

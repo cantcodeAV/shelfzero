@@ -1,16 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Breadcrumbs, Button, EmptyState, PageHeader, StatusPill } from '../components/ui';
+import { Button, EmptyState, PageHeader, StatusPill } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 
 const QUICK_QUESTIONS = [
-  { type: 'attention_first', label: 'Which lot needs attention first?' },
-  { type: 'suitable_buyer', label: 'Best buyer right now?' },
-  { type: 'sell_or_store', label: 'Sell today or store?' },
-  { type: 'share_vehicle', label: 'Share a truck?' },
-  { type: 'compatible_storage', label: 'Safe cold storage nearby?' },
-  { type: 'surplus_recovery', label: 'Rescue options?' },
+  { type: 'attention_first', label: 'Which crop should I sell first?' },
+  { type: 'suitable_buyer', label: 'Who is the best buyer now?' },
+  { type: 'sell_or_store', label: 'Should I sell today or store it?' },
+  { type: 'share_vehicle', label: 'Can I share a truck?' },
+  { type: 'compatible_storage', label: 'Is there cold storage near me?' },
+  { type: 'surplus_recovery', label: 'How can I save a crop that is spoiling?' },
 ];
 
 export const AiAdvisorPage: React.FC = () => {
@@ -40,7 +40,7 @@ export const AiAdvisorPage: React.FC = () => {
         });
         setAnswer(res);
       } catch (e) {
-        setError(e instanceof Error ? e.message : 'Decision support query failed');
+        setError(e instanceof Error ? e.message : 'No answer came. Try again.');
       } finally {
         setBusy(false);
       }
@@ -57,10 +57,7 @@ export const AiAdvisorPage: React.FC = () => {
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Ask Advisor' }]} />
       <PageHeader
-        title="Ask ShelfZero"
-        subtitle="Clear answers grounded in freshness, market prices, storage safety, and shared trucks."
       />
 
       {error && (
@@ -79,12 +76,12 @@ export const AiAdvisorPage: React.FC = () => {
           className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
         >
           <select
-            aria-label="Select lot context"
+            aria-label="Which crop?"
             value={selectedLotId}
             onChange={(e) => setSelectedLotId(e.target.value)}
             className="min-h-[46px] rounded-md border border-border bg-bg px-3 text-sm font-semibold text-ink sm:w-64"
           >
-            <option value="">All open batches</option>
+            <option value="">All my crops</option>
             {lots.map((l) => (
               <option key={l.lot_id} value={l.lot_id}>
                 {l.lot_id} · {l.crop} ({l.quantity_q}q)
@@ -95,7 +92,7 @@ export const AiAdvisorPage: React.FC = () => {
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask in English, Marathi, or Hindi..."
+            placeholder="Ask in your own words"
             className="min-h-[46px] flex-1 rounded-md border border-border bg-bg px-4 text-sm text-ink"
           />
           <Button type="submit" variant="primary" disabled={busy} className="min-h-[46px] px-5">
@@ -121,17 +118,17 @@ export const AiAdvisorPage: React.FC = () => {
       {/* ONE FOCAL ANSWER STAGE */}
       {!answer ? (
         <EmptyState
-          title="Ask a question above"
-          description="ShelfZero recommends clear actions backed by freshness, market, and transport checks."
+          title="Ask anything"
+          description="Tap a question above, or write your own."
         />
       ) : (
         <section className="space-y-5 rounded-lg bg-surface p-6 shadow-sm ring-1 ring-inset ring-moss/25 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <StatusPill
               status={answer.question_type === 'unsupported_query' ? 'AMBER' : 'GREEN'}
-              label="Advisor Recommendation"
+              label="Our advice"
             />
-            <span className="text-xs text-ink-muted">You review &amp; confirm before any action runs</span>
+            <span className="text-xs text-ink-muted">Nothing happens until you say yes</span>
           </div>
 
           {(() => {
@@ -155,7 +152,7 @@ export const AiAdvisorPage: React.FC = () => {
               return (
                 <div className="space-y-4">
                   <p className="font-heading text-xl font-extrabold leading-snug text-ink sm:text-2xl">
-                    Check and sell these harvests in priority order
+                    Sell these crops in this order
                   </p>
                   <div className="grid gap-2.5 sm:grid-cols-3">
                     {items.slice(0, 3).map((it, idx) => (
@@ -170,13 +167,13 @@ export const AiAdvisorPage: React.FC = () => {
                         }`}
                       >
                         <div className="flex items-center justify-between text-xs font-bold text-ink-muted">
-                          <span>Priority #{idx + 1}</span>
+                          <span>Number{idx + 1}</span>
                           {it.lotId && <span className="font-mono">{it.lotId}</span>}
                         </div>
                         <div className="mt-1 font-heading text-lg font-extrabold text-ink">{it.crop}</div>
                         {it.rsl && (
                           <div className={`mt-0.5 text-xs font-bold ${it.risk === 'RED' ? 'text-brick' : it.risk === 'AMBER' ? 'text-ochre' : 'text-moss-dark'}`}>
-                            ~{it.rsl} fresh left · {it.risk === 'RED' ? 'Act First' : it.risk === 'AMBER' ? 'Watch' : 'Safe'}
+                            ~{it.rsl} fresh · {it.risk === 'RED' ? 'Sell first' : it.risk === 'AMBER' ? 'Sell soon' : 'Safe'}
                           </div>
                         )}
                       </div>
@@ -235,7 +232,7 @@ export const AiAdvisorPage: React.FC = () => {
 
           <details className="rounded-md bg-wash/75 p-4 text-xs">
             <summary className="cursor-pointer font-bold text-moss-dark">
-              Evidence, Uncertainty &amp; Sources
+              Why we say this
             </summary>
             <div className="mt-3 space-y-2.5 text-ink-muted">
               {(answer.evidence ?? []).length > 0 && (
@@ -246,11 +243,11 @@ export const AiAdvisorPage: React.FC = () => {
                 </ul>
               )}
               <div>
-                <strong className="text-ink">Sources:</strong> {(answer.data_sources ?? []).join(' • ')}
+                <strong className="text-ink">We looked at:</strong> {(answer.data_sources ?? []).join(' • ')}
               </div>
               {answer.uncertainty && (
                 <div>
-                  <strong className="text-ochre">Uncertainty:</strong> {answer.uncertainty}
+                  <strong className="text-ochre">What could change:</strong> {answer.uncertainty}
                 </div>
               )}
               {answer.model_disclosure && <div>{answer.model_disclosure}</div>}

@@ -54,7 +54,7 @@ const COPY: Record<
     unavailable: 'फोटो जांच अभी उपलब्ध नहीं है। बेचने से पहले हाथ से जांच करें।',
   },
   en: {
-    title: 'Check a Tomato Photo',
+    title: 'Check a tomato photo',
     subtitle: 'Take a close photo of one tomato',
     experimentalBadge: 'Experimental · Model-Assisted Only (Not a Verified Grade)',
     inspectionRequired: 'Manual inspection required (cannot authorize food or feed safety)',

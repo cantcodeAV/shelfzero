@@ -61,7 +61,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
   if (failed || (data && !data.available)) {
     return (
       <div className="rounded-sm border border-border bg-surface p-4 text-sm text-ink-muted">
-        Price range and risk check is not available right now.
+        The price guide is not ready now. Try again later.
       </div>
     );
   }
@@ -76,15 +76,15 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
-            <h3 className="font-heading text-base font-bold text-ink">Price &amp; Risk Guide (Next 7 Days)</h3>
+            <h3 className="font-heading text-base font-bold text-ink">Price in the next 7 days</h3>
             {data.is_stale !== false && (
               <span className="rounded-xs border border-ochre/40 bg-ochre-tint px-2 py-0.5 text-xs font-bold text-ochre">
-                Historical Archive ({friendlyDate(series.as_of)})
+                From old prices ({friendlyDate(series.as_of)})
               </span>
             )}
           </div>
           <p className="mt-0.5 text-xs text-ink-muted">
-            {data.is_stale !== false ? 'Archive baseline' : 'Observed'} {inr(series.price_today_inr_q)}/q on {friendlyDate(series.as_of)} · Expected week range:{' '}
+            {data.is_stale !== false ? 'From old prices' : 'Last price'} {inr(series.price_today_inr_q)}per quintal on {friendlyDate(series.as_of)} · This week it may be:{' '}
             <strong className="text-ink tabular-nums">{inr(last.p10)} – {inr(last.p90)}/q</strong>
           </p>
         </div>
@@ -92,7 +92,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
           value={seriesId}
           onChange={(e) => setSeriesId(e.target.value)}
           className="min-h-[40px] rounded-sm border border-border/80 bg-surface px-3.5 text-xs font-semibold text-ink shadow-xs"
-          aria-label="Choose market"
+          aria-label="Choose a mandi"
         >
           {(data.series ?? []).map((s) => (
             <option key={s.series} value={s.series}>
@@ -105,11 +105,11 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
       {/* Quiet Horizontal Risk Strip */}
       <div className="mt-3.5 flex flex-wrap items-center gap-3 text-xs">
         <span className="inline-flex items-center gap-2 rounded-sm bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
-          <span>Price Drop Risk (15%+):</span>
+          <span>Chance of a big price fall:</span>
           <strong className={`rounded-xs px-2 py-0.5 ${crash.cls}`}>{crash.label}</strong>
         </span>
         <span className="inline-flex items-center gap-2 rounded-sm bg-surface px-3 py-1.5 font-medium text-ink shadow-xs">
-          <span>Heavy Arrival Risk:</span>
+          <span>Chance of too much crop in the mandi:</span>
           <strong className={`rounded-xs px-2 py-0.5 ${glut.cls}`}>{glut.label}</strong>
         </span>
       </div>
@@ -117,7 +117,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
       {/* Progressive Disclosure: 7-Day Daily Breakdown */}
       <details className="mt-3 text-xs">
         <summary className="cursor-pointer font-semibold text-moss hover:text-moss-dark">
-          View 7-day expected price range breakdown ▼
+          See each day ▼
         </summary>
         <div className="mt-2.5 grid grid-cols-2 divide-y divide-border/60 overflow-hidden rounded-md border border-border/75 bg-surface sm:grid-cols-4 sm:divide-x lg:grid-cols-7 lg:divide-y-0">
           {series.days.map((d) => (
@@ -130,7 +130,7 @@ export const MarketRiskCard: React.FC<{ crop: CropType }> = ({ crop }) => {
           ))}
         </div>
         <p className="mt-2 text-xs text-ink-muted">
-          Based on historical market records up to {friendlyDate(series.as_of)} (modeled CQR estimate ~80% historical coverage — guide only, not a guarantee).
+          From mandi records up to {friendlyDate(series.as_of)} . In the past this was right about 8 times out of 10. It is a guide, not a promise.
         </p>
       </details>
     </div>
