@@ -12,12 +12,62 @@ export interface NavItem {
   about: L3;
 }
 
+export type ToolGroup = 'earn' | 'protect' | 'plan' | 'records';
+
+/** More tools, sorted by what the person wants, not by how the app is built. */
+export const TOOL_GROUPS: { id: ToolGroup; label: L3; hint: L3; icon: IconName }[] = [
+  {
+    id: 'earn',
+    label: l3('Earn more', 'जास्त कमवा', 'ज़्यादा कमाएँ'),
+    hint: l3('Better prices and lower truck cost', 'चांगला भाव आणि कमी भाडे', 'बेहतर भाव और कम भाड़ा'),
+    icon: 'rupee',
+  },
+  {
+    id: 'protect',
+    label: l3('Protect crops', 'पीक वाचवा', 'फसल बचाएँ'),
+    hint: l3('Act before heat, rain or delay spoils them', 'उष्णता, पाऊस किंवा उशिराने खराब होण्याआधी', 'गर्मी, बारिश या देरी से खराब होने से पहले'),
+    icon: 'shield',
+  },
+  {
+    id: 'plan',
+    label: l3('Plan ahead', 'पुढचे ठरवा', 'आगे की योजना'),
+    hint: l3('Ask, try and see before you decide', 'ठरवण्याआधी विचारा आणि तपासा', 'तय करने से पहले पूछें और जाँचें'),
+    icon: 'sliders',
+  },
+  {
+    id: 'records',
+    label: l3('Messages and records', 'संदेश आणि नोंदी', 'संदेश और रिकॉर्ड'),
+    hint: l3('What happened, with proof', 'काय घडले, पुराव्यासह', 'क्या हुआ, सबूत के साथ'),
+    icon: 'receipt',
+  },
+];
+
+const GROUP_OF: Record<string, ToolGroup> = {
+  '/together': 'earn',
+  '/collectives': 'earn',
+  '/matching': 'earn',
+  '/transport': 'earn',
+  '/rescue': 'protect',
+  '/intelligence': 'protect',
+  '/weather': 'protect',
+  '/simulator': 'plan',
+  '/advisor': 'plan',
+  '/twin': 'plan',
+  '/notifications': 'records',
+  '/analytics': 'records',
+  '/passport': 'records',
+  '/impact': 'records',
+};
+
+export const toolsByGroup = (more: NavItem[]) =>
+  TOOL_GROUPS.map((g) => ({ ...g, items: more.filter((i) => (GROUP_OF[i.to] ?? 'records') === g.id) })).filter((g) => g.items.length > 0);
+
 const HOME: NavItem = {
   to: '/farmer',
   icon: 'home',
-  label: l3('Dashboard', 'डॅशबोर्ड', 'डैशबोर्ड'),
+  label: l3('Home', 'मुख्य पान', 'होम'),
   short: l3('Home', 'मुख्य', 'होम'),
-  about: l3('Your harvests, alerts, payments, and next actions', 'तुमची पिके, सूचना, पेमेंट आणि पुढील पायऱ्या', 'आपकी फसलें, अलर्ट, भुगतान और अगले कदम'),
+  about: l3('Your crops, your money and what to do next', 'तुमची पिके, पैसे आणि पुढे काय करायचे', 'आपकी फसलें, पैसा और आगे क्या करना है'),
 };
 
 const FARMER_MAIN: NavItem[] = [
@@ -25,30 +75,30 @@ const FARMER_MAIN: NavItem[] = [
   {
     to: '/decisions',
     icon: 'store',
-    label: l3('Sell & Compare', 'विक्री आणि तुलना', 'बिक्री और तुलना'),
-    short: l3('Sell', 'विक्री', 'बिक्री'),
-    about: l3('Compare net prices across mandis, buyers, and FPOs', 'बाजार समिती, खरेदीदार आणि कंपनीचे भाव तपासा', 'मंडी, खरीदार और FPO के भाव की तुलना करें'),
+    label: l3('Sell my crop', 'पीक विका', 'फसल बेचें'),
+    short: l3('Sell', 'विका', 'बेचें'),
+    about: l3('See who pays most after the truck cost', 'ट्रक भाडे वजा करून जास्त पैसे कोण देतो ते पहा', 'ट्रक भाड़ा घटाकर सबसे ज़्यादा कौन देता है देखें'),
   },
   {
     to: '/storage',
     icon: 'warehouse',
-    label: l3('Cold Storage', 'शीतगृह', 'कोल्ड स्टोरेज'),
-    short: l3('Storage', 'शीतगृह', 'स्टोरेज'),
-    about: l3('Reserve compatible rooms and monitor stored lots', 'योग्य शीतगृहात जागा आरक्षित करा आणि पिके पहा', 'सही कोल्ड रूम बुक करें और रखी फसलें देखें'),
+    label: l3('Store my crop', 'पीक साठवा', 'फसल रखें'),
+    short: l3('Store', 'साठवा', 'रखें'),
+    about: l3('Book a cool room near you', 'जवळच्या थंड खोलीत जागा घ्या', 'पास के ठंडे कमरे में जगह लें'),
   },
   {
     to: '/dispatch',
     icon: 'truck',
-    label: l3('Shared Transport', 'सामायिक वाहतूक', 'साझा ट्रांसपोर्ट'),
-    short: l3('Transport', 'वाहतूक', 'ट्रक'),
-    about: l3('Book shared trucks and compare route costs', 'सामायिक ट्रक ठरवा आणि भाडे तपासा', 'साझा ट्रक बुक करें और भाड़े की तुलना करें'),
+    label: l3('Book a truck', 'ट्रक बुक करा', 'ट्रक बुक करें'),
+    short: l3('Truck', 'ट्रक', 'ट्रक'),
+    about: l3('Share a truck and pay less', 'ट्रक वाटून घ्या आणि कमी भाडे द्या', 'ट्रक साझा करें और कम भाड़ा दें'),
   },
   {
     to: '/passport',
     icon: 'wallet',
-    label: l3('Payments & QR', 'पेमेंट आणि QR नोंद', 'भुगतान और QR रिकॉर्ड'),
-    short: l3('Payments', 'पेमेंट', 'भुगतान'),
-    about: l3('Settlements, custody history, and shareable QR records', 'पेमेंट, मालकी नोंदी आणि QR प्रमाणपत्रे', 'भुगतान, रिकॉर्ड और शेयर करने योग्य QR'),
+    label: l3('My money and records', 'माझे पैसे आणि नोंदी', 'मेरा पैसा और रिकॉर्ड'),
+    short: l3('Money', 'पैसे', 'पैसा'),
+    about: l3('What you were paid, and a QR code to show buyers', 'किती पैसे मिळाले आणि खरेदीदाराला दाखवायचा QR', 'कितना पैसा मिला और खरीदार को दिखाने का QR'),
   },
 ];
 
@@ -56,54 +106,60 @@ const FARMER_MORE: NavItem[] = [
   {
     to: '/together',
     icon: 'scale',
-    label: l3('Sell Together', 'एकत्र विक्री', 'मिलकर बिक्री'),
-    about: l3('Corridor clearing rounds for fair group pricing', 'अनेक शेतकऱ्यांसाठी एकच योग्य भाव', 'कई किसानों के लिए एक सही भाव'),
+    label: l3('Sell together', 'एकत्र विक्री', 'मिलकर बिक्री'),
+    about: l3('Plan with nearby farmers so the price does not fall', 'भाव पडू नये म्हणून शेजाऱ्यांसोबत ठरवा', 'भाव न गिरे, इसलिए पास के किसानों के साथ योजना बनाएँ'),
   },
   {
     to: '/collectives',
     icon: 'users',
-    label: l3('Farmer Groups', 'शेतकरी गट', 'किसान समूह'),
-    about: l3('Pool truck loads with nearby farmers', 'शेजाऱ्यांसोबत एकच ट्रक भरा', 'पड़ोसियों के साथ एक ट्रक भरें'),
+    label: l3('Farmer groups', 'शेतकरी गट', 'किसान समूह'),
+    about: l3('Fill one truck with your neighbours', 'शेजाऱ्यांसोबत एकच ट्रक भरा', 'पड़ोसियों के साथ एक ट्रक भरें'),
+  },
+  {
+    to: '/matching',
+    icon: 'store',
+    label: l3('Find buyers', 'खरेदीदार शोधा', 'खरीदार खोजें'),
+    about: l3('Who wants your crop, and at what price', 'तुमचे पीक कोणाला हवे आणि कोणत्या भावाने', 'आपकी फसल किसे चाहिए और किस भाव पर'),
   },
   {
     to: '/rescue',
     icon: 'heart',
-    label: l3('Quick Sale & Rescue', 'तातडीची विक्री आणि बचाव', 'त्वरित बिक्री और बचाव'),
+    label: l3('Quick sale', 'लवकर विक्री', 'जल्दी बिक्री'),
     about: l3(
-      'Nearby buyers, processors, and food banks for urgent lots',
-      'तातडीच्या पिकांसाठी जवळचे खरेदीदार, कारखाने आणि अन्न बँका',
-      'जल्दी बिकने वाली फसलों के लिए पास के खरीदार, फैक्ट्री और फूड बैंक',
+      'A fast buyer, factory or food bank before a crop spoils',
+      'पीक खराब होण्याआधी जवळचा खरेदीदार, कारखाना किंवा अन्न बँक',
+      'फसल खराब होने से पहले पास का खरीदार, फ़ैक्ट्री या फ़ूड बैंक',
     ),
   },
   {
     to: '/intelligence',
     icon: 'sprout',
-    label: l3('Crop Health & ML', 'पिकाची स्थिती आणि ML', 'फसल सेहत और ML'),
-    about: l3('Shelf-life estimates, photo checks, and handling advice', 'ताजेपणाचा अंदाज, फोटो तपासणी आणि सूचना', 'ताज़गी का अनुमान, फ़ोटो जाँच और सलाह'),
+    label: l3('Crop health', 'पिकाची स्थिती', 'फसल की सेहत'),
+    about: l3('How long it stays fresh and what it needs', 'किती वेळ ताजे राहील आणि काय हवे', 'कितनी देर ताज़ी रहेगी और क्या चाहिए'),
   },
   {
     to: '/weather',
     icon: 'cloud',
-    label: l3('Weather & Roads', 'हवामान आणि रस्ते', 'मौसम और सड़कें'),
-    about: l3('Heat, rain, and corridor disruption alerts', 'उष्णता, पाऊस आणि मार्गातील अडचणींच्या सूचना', 'गर्मी, बारिश और रास्ते की दिक्कतों के अलर्ट'),
-  },
-  {
-    to: '/advisor',
-    icon: 'message',
-    label: l3('AI Advisor', 'सल्लागार', 'सलाहकार'),
-    about: l3('Structured answers backed by corridor data', 'माहितीवर आधारित मार्गदर्शन', 'डेटा पर आधारित स्पष्ट सलाह'),
+    label: l3('Weather', 'हवामान', 'मौसम'),
+    about: l3('Heat, rain and road trouble ahead', 'पुढील उष्णता, पाऊस आणि रस्त्यांच्या अडचणी', 'आगे की गर्मी, बारिश और सड़क की दिक्कतें'),
   },
   {
     to: '/simulator',
     icon: 'sliders',
-    label: l3('What-If Simulator', 'परिस्थिती चाचणी', 'परिस्थिति जाँच'),
-    about: l3('Test delays, heat, and holding costs before deciding', 'उशीर, उष्णता आणि साठवणुकीचा परिणाम तपासा', 'देरी, गर्मी और रखने के असर की जाँच करें'),
+    label: l3('What if I wait?', 'थांबलो तर काय?', 'रुकूँ तो क्या होगा?'),
+    about: l3('The likely money if you wait or the weather turns', 'थांबल्यास किंवा हवामान बदलल्यास किती पैसे मिळतील', 'रुकने या मौसम बदलने पर कितना पैसा मिलेगा'),
+  },
+  {
+    to: '/advisor',
+    icon: 'message',
+    label: l3('Ask for advice', 'सल्ला विचारा', 'सलाह पूछें'),
+    about: l3('Ask a question in your own words', 'तुमच्या शब्दांत प्रश्न विचारा', 'अपने शब्दों में सवाल पूछें'),
   },
   {
     to: '/notifications',
     icon: 'bell',
-    label: l3('Alerts & Complaints', 'सूचना आणि तक्रारी', 'सूचनाएँ और शिकायतें'),
-    about: l3('Notifications, disputes, and privacy controls', 'सूचना, तक्रारी आणि गोपनीयता सेटिंग्ज', 'सूचनाएँ, शिकायतें और निजता नियंत्रण'),
+    label: l3('Messages and complaints', 'संदेश आणि तक्रारी', 'संदेश और शिकायतें'),
+    about: l3('Alerts, complaints and who can see your details', 'सूचना, तक्रारी आणि तुमची माहिती कोण पाहू शकते', 'सूचनाएँ, शिकायतें और आपकी जानकारी कौन देख सकता है'),
   },
 ];
 
@@ -140,7 +196,7 @@ const HEALTH: NavItem = {
 const WHAT_IF: NavItem = {
   to: '/simulator',
   icon: 'sliders',
-  label: l3('What if', 'असे झाले तर', 'अगर ऐसा हो'),
+  label: l3('What if?', 'असे झाले तर?', 'अगर ऐसा हो तो?'),
   about: l3('Try a delay, heat or breakdown before it happens', 'उशीर, उष्णता किंवा बिघाड आधीच तपासा', 'देरी, गर्मी या खराबी को पहले ही जाँचें'),
 };
 const ADVICE: NavItem = {
@@ -303,7 +359,19 @@ export const ROLE_NAV: Record<ProductRole, RoleNav> = {
         about: l3('Add a trip and fill the empty space', 'फेरी जोडा आणि रिकामी जागा भरा', 'यात्रा जोड़ें और खाली जगह भरें'),
       },
     ],
-    more: [{ ...GROUPS, label: l3('Group pickups', 'गटाचा माल', 'समूह का माल') }, WEATHER, WHAT_IF, ALERTS, LIVE_MAP],
+    more: [
+      {
+        to: '/transport',
+        icon: 'box',
+        label: l3('Trucks and loads', 'ट्रक आणि भार', 'ट्रक और लोड'),
+        about: l3('Add trucks and drivers, and plan a full load', 'ट्रक आणि चालक जोडा आणि पूर्ण भार ठरवा', 'ट्रक और ड्राइवर जोड़ें और पूरा लोड बनाएँ'),
+      },
+      { ...GROUPS, label: l3('Group pickups', 'गटाचा माल', 'समूह का माल') },
+      WEATHER,
+      WHAT_IF,
+      ALERTS,
+      LIVE_MAP,
+    ],
   },
   operator: {
     home: '/command',
@@ -348,10 +416,20 @@ export const ROLE_NAV: Record<ProductRole, RoleNav> = {
 export const SERVICES_ITEM: NavItem = {
   to: '/services',
   icon: 'grid',
-  label: l3('All services', 'सर्व सेवा', 'सभी सेवाएँ'),
+  label: l3('More tools', 'इतर साधने', 'और टूल'),
   short: l3('More', 'अधिक', 'और'),
   about: l3('Everything ShelfZero can do for you', 'ShelfZero तुमच्यासाठी काय करू शकते', 'ShelfZero आपके लिए क्या कर सकता है'),
 };
+
+/** The menu entry for an address, so a page always carries the same name as its button. */
+export function navItemFor(pathname: string, role: ProductRole): NavItem | null {
+  const find = (r: ProductRole) => {
+    const all = [...ROLE_NAV[r].main, ...ROLE_NAV[r].more];
+    return all.find((i) => i.to === pathname) ?? all.find((i) => pathname.startsWith(`${i.to}/`)) ?? null;
+  };
+  // A page that is not in this person's menu keeps the name it has for the people who use it.
+  return find(role) ?? (Object.keys(ROLE_NAV) as ProductRole[]).map(find).find(Boolean) ?? null;
+}
 
 /** Plain name of any page, used for links that come from the server. */
 export function pageName(route: string, role: ProductRole): L3 | null {

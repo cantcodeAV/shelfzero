@@ -86,7 +86,7 @@ export function DataTable<T>({
   loadingLabel = 'Loading',
   error = null,
   onRetry,
-  emptyTitle = 'No records',
+  emptyTitle = 'Nothing here',
   emptyDescription,
   emptyAction,
   onRowClick,
@@ -179,7 +179,7 @@ export function DataTable<T>({
           {sortableCols.length > 0 && (
             <div className="flex items-center justify-between gap-2 border-b border-border bg-soil-tint/50 px-3.5 py-2.5 text-xs">
               <label className="font-semibold text-ink-muted" htmlFor="mobile-table-sort">
-                Sort:
+                Order:
               </label>
               <select
                 id="mobile-table-sort"
@@ -205,8 +205,8 @@ export function DataTable<T>({
                   const lbl = typeof col.header === 'string' ? col.header : col.key;
                   return (
                     <React.Fragment key={col.key}>
-                      <option value={`${col.key}:asc`}>{lbl} (A→Z / Low→High)</option>
-                      <option value={`${col.key}:desc`}>{lbl} (Z→A / High→Low)</option>
+                      <option value={`${col.key}:asc`}>{lbl} (low to high)</option>
+                      <option value={`${col.key}:desc`}>{lbl} (high to low)</option>
                     </React.Fragment>
                   );
                 })}
