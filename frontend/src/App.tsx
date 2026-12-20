@@ -11,6 +11,8 @@ import { ROLE_NAV } from './components/layout/nav';
 import { Icon } from './components/ui/Icon';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
+import { PathBar } from './components/guide/PathBar';
+import { PathProvider } from './lib/path';
 import { l3, useWords } from './lib/words';
 import { PublicHomePage } from './pages/PublicHomePage';
 import { FarmerLoginPage } from './pages/FarmerLoginPage';
@@ -132,6 +134,7 @@ const ShelfZeroShell: React.FC = () => {
   }
 
   return (
+    <PathProvider>
     <div
       data-theme={activeTheme}
       className="flex min-h-screen flex-col bg-bg text-ink transition-colors duration-200"
@@ -152,6 +155,7 @@ const ShelfZeroShell: React.FC = () => {
       <div className="flex flex-1">
         <SideNav />
         <main key={`${productRole}-${location.pathname}`} className="sz-animate-enter min-w-0 flex-1 overflow-x-clip pb-28 lg:pb-16">
+          <PathBar />
           <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<PublicHomePage />} />
@@ -196,12 +200,13 @@ const ShelfZeroShell: React.FC = () => {
         </main>
       </div>
 
-      <BottomNav onOpenHelp={() => setHelpOpen(true)} />
+      <BottomNav />
       <HelpDrawer open={helpOpen} onClose={closeHelp} />
       <LotDigitalTwinDrawer />
       <RescueCascadeModal />
       <AssumptionsModal />
     </div>
+    </PathProvider>
   );
 };
 
