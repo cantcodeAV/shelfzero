@@ -15,3 +15,5 @@ ml_research/artifacts/speech/**/model.safetensors
 *.pt
 *.ckpt
 *.part
+backend/data
+deploy
