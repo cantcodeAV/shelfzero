@@ -11,7 +11,6 @@ import {
   YAxis,
 } from 'recharts';
 import {
-  Breadcrumbs,
   Button,
   CropVisual,
   Drawer,
@@ -36,10 +35,19 @@ const BASE_RSL_BY_CROP: Record<string, number> = {
 };
 
 const ACTION_COPY: Record<string, { label: string; routeHint: string }> = {
-  SELL: { label: 'Sell Fresh Today', routeHint: 'Connect directly to open buyers or mandi' },
-  STORE: { label: 'Keep Cool in Storage', routeHint: 'Preserve freshness in compatible facility' },
-  PROCESS: { label: 'Send to Processing / Rescue', routeHint: 'Recover value through juice, pulp or food bank' },
-  TRANSPORT: { label: 'Arrange Transport', routeHint: 'Book vehicle space to destination market' },
+  SELL: { label: 'Sell it fresh today', routeHint: 'Connect directly to open buyers or mandi' },
+  STORE: { label: 'Keep it in cold storage', routeHint: 'Preserve freshness in compatible facility' },
+  PROCESS: { label: 'Quick sale or factory', routeHint: 'Recover value through juice, pulp or food bank' },
+  TRANSPORT: { label: 'Book a truck', routeHint: 'Book vehicle space to destination market' },
+  INSPECT: { label: 'Check the quality', routeHint: 'Look at the crop and note its quality' },
+};
+
+const ACTION: Record<string, string> = {
+  SELL: 'Sell it',
+  STORE: 'Store it',
+  TRANSPORT: 'Send it by truck',
+  PROCESS: 'Sell to a factory',
+  INSPECT: 'Check the quality',
 };
 
 export const LotIntelligencePage: React.FC = () => {
@@ -70,7 +78,7 @@ export const LotIntelligencePage: React.FC = () => {
       const list = await shelfZeroApi.listLotIntelligenceOverview();
       setOverview(list);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load lot overview');
+      setError(e instanceof Error ? e.message : 'Could not load your crops. Try again.');
     }
   }, []);
 
@@ -85,7 +93,7 @@ export const LotIntelligencePage: React.FC = () => {
       setInspGrade(detail.grade);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load lot intelligence profile');
+      setError(e instanceof Error ? e.message : 'Could not load this crop. Try again.');
     } finally {
       setLoading(false);
     }
@@ -118,12 +126,12 @@ export const LotIntelligencePage: React.FC = () => {
         feed_ok: inspFeed,
         notes: inspNotes,
       });
-      setNotice(`Recorded inspection ${rec.inspection_id} (Grade ${rec.grade}).`);
+      setNotice(`Check saved. Quality ${rec.grade}.`);
       setInspDefects('');
       setInspNotes('');
       await Promise.all([loadDetail(), loadOverview()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save inspection');
+      setError(err instanceof Error ? err.message : 'Could not save the check. Try again.');
     } finally {
       setSubmittingInsp(false);
     }
@@ -145,23 +153,20 @@ export const LotIntelligencePage: React.FC = () => {
 
   const plainVerdict = profile
     ? profile.freshness.risk_status === 'RED'
-      ? `Sell ${friendlyCrop(profile.crop)} soon — warm ${profile.environment.temp_c.toFixed(1)}°C conditions leave ~${Math.round(effHours)}h of prime freshness.`
+      ? `Sell the ${friendlyCrop(profile.crop).toLowerCase()} soon. It is warm (${profile.environment.temp_c.toFixed(1)}°C) and stays fresh for about ${Math.round(effHours)} hours.`
       : profile.freshness.risk_status === 'AMBER'
-        ? `Watch freshness — cool storage or near-term dispatch will protect your price (~${Math.round(effHours)}h estimated).`
-        : `${friendlyCrop(profile.crop)} is in healthy condition (~${Math.round(effHours)}h estimated fresh life at ${profile.environment.temp_c.toFixed(1)}°C).`
+        ? `Sell it or keep it cool soon. It stays fresh for about ${Math.round(effHours)} hours.`
+        : `The ${friendlyCrop(profile.crop).toLowerCase()} is in good condition. It stays fresh for about ${Math.round(effHours)} hours at ${profile.environment.temp_c.toFixed(1)}°C.`
     : '';
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Lot Health' }]} />
 
       <PageHeader
-        title={profile ? `${friendlyCrop(profile.crop)} Freshness Check` : 'Batch Health'}
-        subtitle="Clear harvest freshness score, recommended next step, and environmental status."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <select
-              aria-label="Select lot for intelligence"
+              aria-label="Choose a crop"
               value={selectedLotId}
               onChange={(e) => navigate(`/intelligence/${encodeURIComponent(e.target.value)}`)}
               className="min-h-[42px] rounded-md border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs"
@@ -180,13 +185,13 @@ export const LotIntelligencePage: React.FC = () => {
                   className="inline-flex min-h-[42px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
                 >
                   <Icon name="info" className="h-3.5 w-3.5" />
-                  <span>Technical Details</span>
+                  <span>More details</span>
                 </button>
                 <Link
                   to={`/passport/${encodeURIComponent(profile.lot_id)}`}
                   className="inline-flex min-h-[42px] items-center rounded-md border border-moss/30 bg-moss-tint/60 px-4 text-xs font-bold text-moss-dark hover:bg-moss hover:text-surface"
                 >
-                  Quality Passport →
+                  Crop record →
                 </Link>
               </>
             )}
@@ -207,8 +212,8 @@ export const LotIntelligencePage: React.FC = () => {
         <SkeletonCard rows={5} />
       ) : !profile ? (
         <EmptyState
-          title="No harvest lots available"
-          description="Register a harvest lot first to inspect biological freshness, inventory balances, and recommendations."
+          title="No crops yet"
+          description="Add a harvest first. Then you can see how long it stays fresh."
         />
       ) : (
         <>
@@ -224,7 +229,7 @@ export const LotIntelligencePage: React.FC = () => {
                   </div>
                   <div className="absolute bottom-2.5 left-3 right-3 flex items-center justify-between rounded-sm bg-black/55 px-3 py-1.5 text-white backdrop-blur-sm">
                     <span className="font-mono text-xs font-bold">{profile.lot_id}</span>
-                    <span className="text-xs font-semibold">Grade {profile.grade}</span>
+                    <span className="text-xs font-semibold">Quality {profile.grade}</span>
                   </div>
                 </div>
 
@@ -238,13 +243,13 @@ export const LotIntelligencePage: React.FC = () => {
                   />
                   <div>
                     <div className="text-xs font-bold text-ink-muted">
-                      Modeled Freshness
+                      Freshness left
                     </div>
                     <div className="sz-num text-2xl font-extrabold text-ink">
-                      ~{effHours.toFixed(1)} hrs
+                      ~{effHours.toFixed(1)} hours
                     </div>
                     <div className="text-xs text-ink-muted">
-                      {profile.safety_eligibility.human_edible_eligible ? 'Safe for fresh market' : 'Processing / salvage only'}
+                      {profile.safety_eligibility.human_edible_eligible ? 'Good to sell fresh' : 'Only for a factory or animal feed'}
                     </div>
                   </div>
                 </div>
@@ -254,7 +259,7 @@ export const LotIntelligencePage: React.FC = () => {
               <div className="flex flex-col justify-between p-5 sm:p-7 md:col-span-8">
                 <div>
                   <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-moss-dark">
-                    <span>Priority #{profile.fefo_priority.rank ?? 1}</span>
+                    <span>Number{profile.fefo_priority.rank ?? 1}</span>
                     <span>·</span>
                     <span>{friendlyStatus(profile.safety_eligibility.safety_tier)}</span>
                   </div>
@@ -262,7 +267,7 @@ export const LotIntelligencePage: React.FC = () => {
                     {plainVerdict}
                   </h2>
                   <p className="mt-2 text-sm text-ink-muted">
-                    Owner: <strong className="text-ink">{profile.farmer_name}</strong> · Currently at{' '}
+                    Farmer: <strong className="text-ink">{profile.farmer_name}</strong> · Now at{' '}
                     <strong className="text-ink">{friendlyPlace(profile.current_location)}</strong>
                   </p>
                 </div>
@@ -270,22 +275,22 @@ export const LotIntelligencePage: React.FC = () => {
                 {/* Clean 3-column hairline telemetry row (zero boxes) */}
                 <div className="my-6 grid grid-cols-3 divide-x divide-border/70 border-y border-border/70 py-4">
                   <div className="pr-3">
-                    <div className="text-xs font-semibold text-ink-muted">Available Now</div>
+                    <div className="text-xs font-semibold text-ink-muted">Left to sell</div>
                     <div className="mt-0.5 sz-num text-xl font-bold text-ink sm:text-2xl">
-                      {profile.inventory.available_qty_q} q
+                      {profile.inventory.available_qty_q} quintal
                     </div>
                   </div>
                   <div className="px-4">
-                    <div className="text-xs font-semibold text-ink-muted">Ambient Climate</div>
+                    <div className="text-xs font-semibold text-ink-muted">Heat around it</div>
                     <div className="mt-0.5 sz-num text-xl font-bold text-ink sm:text-2xl">
                       {profile.environment.temp_c.toFixed(1)}°C
                     </div>
-                    <div className="text-xs text-ink-muted">{profile.environment.rh_pct.toFixed(0)}% Humidity</div>
+                    <div className="text-xs text-ink-muted">{profile.environment.rh_pct.toFixed(0)}% damp air</div>
                   </div>
                   <div className="pl-4">
-                    <div className="text-xs font-semibold text-ink-muted">Suggested Next</div>
+                    <div className="text-xs font-semibold text-ink-muted">Do this next</div>
                     <div className="mt-0.5 font-heading text-xl font-extrabold text-moss-dark sm:text-2xl">
-                      {profile.suggested_next_action.action}
+                      {ACTION[profile.suggested_next_action.action] ?? profile.suggested_next_action.action}
                     </div>
                   </div>
                 </div>
@@ -294,26 +299,26 @@ export const LotIntelligencePage: React.FC = () => {
                   <div className="flex flex-wrap gap-2.5">
                     {profile.suggested_next_action.action === 'STORE' ? (
                       <Button variant="primary" onClick={() => navigate('/storage')}>
-                        Book Cool Storage →
+                        Book cold storage →
                       </Button>
                     ) : profile.suggested_next_action.action === 'PROCESS' ? (
                       <Button variant="warn" onClick={() => navigate('/rescue')}>
-                        Open Rescue Channels →
+                        See quick sale →
                       </Button>
                     ) : profile.suggested_next_action.action === 'INSPECT' ? (
                       <Button variant="primary" onClick={() => setTechDrawerOpen(true)}>
-                        Inspect Quality &amp; Ledger →
+                        Check the quality →
                       </Button>
                     ) : (
                       <Button
                         variant="primary"
                         onClick={() => navigate(`/matching?lotId=${encodeURIComponent(profile.lot_id)}`)}
                       >
-                        Match Verified Buyers →
+                        See buyers →
                       </Button>
                     )}
                     <Button variant="secondary" onClick={() => setTechDrawerOpen(true)}>
-                      Ledger &amp; Q10 Assumptions
+                      How we worked this out
                     </Button>
                   </div>
                 </div>
@@ -326,8 +331,8 @@ export const LotIntelligencePage: React.FC = () => {
             {/* Feasible Actions as Clean Hairline Rows */}
             <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 lg:col-span-7">
               <div className="flex items-center justify-between border-b border-border/70 px-5 py-4">
-                <h3 className="font-heading text-base font-bold text-ink">Available Pathways</h3>
-                <span className="text-xs text-ink-muted">Choose what fits best</span>
+                <h3 className="font-heading text-base font-bold text-ink">What you can do</h3>
+                <span className="text-xs text-ink-muted">Choose what suits you</span>
               </div>
               <div className="divide-y divide-border/70">
                 {profile.candidate_actions.map((act) => {
@@ -343,24 +348,24 @@ export const LotIntelligencePage: React.FC = () => {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-heading text-sm font-bold text-ink">{copy.label}</span>
-                          {isBest && <StatusPill status="GREEN" label="Suggested" />}
-                          {!act.feasible && <StatusPill status="AMBER" label="Unavailable" />}
+                          {isBest && <StatusPill status="GREEN" label="Best for you" />}
+                          {!act.feasible && <StatusPill status="AMBER" label="Not possible now" />}
                         </div>
                         <p className="mt-0.5 text-xs text-ink-muted">{act.summary}</p>
                       </div>
                       {act.action === 'SELL' && act.feasible && (
                         <Button variant={isBest ? 'primary' : 'secondary'} size="sm" onClick={() => navigate(`/matching?lotId=${encodeURIComponent(profile.lot_id)}`)}>
-                          Match Buyers
+                          See buyers
                         </Button>
                       )}
                       {act.action === 'STORE' && act.feasible && (
                         <Button variant={isBest ? 'primary' : 'secondary'} size="sm" onClick={() => navigate('/storage')}>
-                          Find Storage
+                          See storage
                         </Button>
                       )}
                       {act.action === 'PROCESS' && act.feasible && (
                         <Button variant="warn" size="sm" onClick={() => navigate('/rescue')}>
-                          Open Rescue
+                          See quick sale
                         </Button>
                       )}
                     </div>
@@ -372,7 +377,7 @@ export const LotIntelligencePage: React.FC = () => {
             {/* Environment Snapshot / Telemetry Chart */}
             <section className="rounded-lg bg-surface p-5 shadow-xs ring-1 ring-inset ring-border/75 lg:col-span-5">
               <div className="flex items-center justify-between gap-2 border-b border-border/70 pb-3">
-                <h3 className="font-heading text-base font-bold text-ink">Climate &amp; Exposure</h3>
+                <h3 className="font-heading text-base font-bold text-ink">Heat and damp air</h3>
                 <StatusPill
                   status={profile.environment.condition_origin === 'PHYSICAL_SENSOR' ? 'GREEN' : 'AMBER'}
                   label={(profile.environment.condition_origin ?? profile.epistemic_labels.telemetry).replace(/_/g, ' ')}
@@ -384,13 +389,13 @@ export const LotIntelligencePage: React.FC = () => {
                   <div className="sz-num text-3xl font-extrabold text-ink">
                     {profile.environment.temp_c.toFixed(1)}°C
                   </div>
-                  <div className="text-xs text-ink-muted">Temperature</div>
+                  <div className="text-xs text-ink-muted">Heat</div>
                 </div>
                 <div>
                   <div className="sz-num text-3xl font-extrabold text-moss-dark">
                     {profile.environment.rh_pct.toFixed(0)}%
                   </div>
-                  <div className="text-xs text-ink-muted">Relative Humidity</div>
+                  <div className="text-xs text-ink-muted">Damp air</div>
                 </div>
               </div>
 
@@ -422,14 +427,14 @@ export const LotIntelligencePage: React.FC = () => {
                         }}
                       />
                       <Legend wrapperStyle={{ fontSize: '11px', color: 'rgb(var(--sz-ink))' }} />
-                      <Line yAxisId="temp" type="monotone" dataKey="temp" stroke="rgb(var(--sz-brick))" name="Temp (°C)" strokeWidth={2} />
-                      <Line yAxisId="rsl" type="monotone" dataKey="rsl" stroke="rgb(var(--sz-moss))" name="Freshness (h)" strokeWidth={2} />
+                      <Line isAnimationActive={false} yAxisId="temp" type="monotone" dataKey="temp" stroke="rgb(var(--sz-brick))" name="Heat (°C)" strokeWidth={2} />
+                      <Line isAnimationActive={false} yAxisId="rsl" type="monotone" dataKey="rsl" stroke="rgb(var(--sz-moss))" name="Fresh for (hours)" strokeWidth={2} />
                     </LineChart>
                   </ResponsiveContainer>
                 </div>
               ) : (
                 <p className="mt-4 rounded-md bg-wash px-3.5 py-2.5 text-xs text-ink-muted">
-                  Current condition snapshot only ({telemetryHistory.length} reading recorded). Live time-series curve renders automatically once 2+ chamber sensor readings arrive.
+                  We have only ({telemetryHistory.length} reading). The chart comes after the second reading.
                 </p>
               )}
 
@@ -440,7 +445,7 @@ export const LotIntelligencePage: React.FC = () => {
                     onClick={() => setTechDrawerOpen(true)}
                     className="text-xs font-bold text-moss hover:underline"
                   >
-                    + Record Physical Quality Inspection →
+                    + Add a quality check →
                   </button>
                 </div>
               )}
@@ -451,14 +456,14 @@ export const LotIntelligencePage: React.FC = () => {
           <Drawer
             open={techDrawerOpen}
             onClose={() => setTechDrawerOpen(false)}
-            title="Technical Inventory, Q10 & Custody Details"
+            title="All details of this crop"
             maxWidthClass="max-w-2xl"
           >
             <div className="flex h-full flex-col overflow-y-auto bg-surface p-5 sm:p-6">
               <div className="flex items-center justify-between border-b border-border/70 pb-3">
                 <div>
                   <div className="text-xs font-bold text-moss-dark">
-                    Science, Ledger &amp; Audit Proof
+                    For those who want to check
                   </div>
                   <h2 className="font-heading text-lg font-bold text-ink">
                     {profile.lot_id} · {friendlyCrop(profile.crop)}
@@ -469,19 +474,19 @@ export const LotIntelligencePage: React.FC = () => {
 
               <div className="mt-4 space-y-5 text-xs">
                 <div>
-                  <div className="mb-1.5 font-bold text-ink-muted">Modeled Biological Explanation</div>
+                  <div className="mb-1.5 font-bold text-ink-muted">How the freshness was worked out</div>
                   <p className="rounded-md bg-wash p-3 text-ink">{profile.freshness.deterioration_explanation}</p>
                   <div className="mt-2 flex flex-wrap gap-2 text-xs text-ink-muted">
-                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">RSL: {profile.epistemic_labels.rsl_prediction}</span>
-                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Telemetry: {profile.epistemic_labels.telemetry}</span>
-                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Inspection: {profile.epistemic_labels.inspection}</span>
-                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Excursion: {String(profile.environment.sensor_excursion)}</span>
-                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Ethylene: {profile.environment.ethylene_exposure_ppm} ppm</span>
+                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Fresh for: {profile.epistemic_labels.rsl_prediction}</span>
+                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Reading from: {profile.epistemic_labels.telemetry}</span>
+                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Quality check: {profile.epistemic_labels.inspection}</span>
+                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Too much heat: {String(profile.environment.sensor_excursion)}</span>
+                    <span className="rounded-xs border border-border px-2 py-0.5 font-semibold">Ripening gas: {profile.environment.ethylene_exposure_ppm} ppm</span>
                   </div>
                 </div>
 
                 <div>
-                  <div className="mb-1.5 font-bold text-ink-muted">9-Bucket Inventory Conservation Ledger</div>
+                  <div className="mb-1.5 font-bold text-ink-muted">Where every quintal is</div>
                   <div className="grid grid-cols-3 divide-x divide-y divide-border/70 overflow-hidden rounded-md border border-border/75 bg-bg/40">
                     {[
                       ['Harvested', profile.inventory.harvested_qty_q],
@@ -489,7 +494,7 @@ export const LotIntelligencePage: React.FC = () => {
                       ['Reserved', profile.inventory.reserved_qty_q],
                       ['Allocated', profile.inventory.allocated_qty_q],
                       ['Dispatched', profile.inventory.dispatched_qty_q],
-                      ['Comm. Sold', profile.inventory.sold_qty_q],
+                      ['Sold', profile.inventory.sold_qty_q],
                       ['Rescued', profile.inventory.rescued_qty_q ?? 0],
                       ['Spoilage', profile.inventory.spoilage_loss_q],
                       ['Returned', profile.inventory.returned_qty_q],
@@ -504,10 +509,10 @@ export const LotIntelligencePage: React.FC = () => {
 
                 {productRole !== 'farmer' && (
                   <div className="rounded-md border border-border/80 bg-bg/40 p-4">
-                    <div className="mb-2.5 font-heading text-sm font-bold text-ink">Log Quality Inspection</div>
+                    <div className="mb-2.5 font-heading text-sm font-bold text-ink">Add a quality check</div>
                     <form onSubmit={(e) => void handleRecordInspection(e)} className="space-y-3">
                       <label className="block">
-                        <span className="text-xs font-semibold text-ink-muted">Verified Grade</span>
+                        <span className="text-xs font-semibold text-ink-muted">Quality you saw</span>
                         <select
                           value={inspGrade}
                           onChange={(e) => {
@@ -517,41 +522,41 @@ export const LotIntelligencePage: React.FC = () => {
                           }}
                           className="mt-1 h-10 w-full rounded-sm border border-border bg-surface px-3 text-sm"
                         >
-                          <option value="A">Grade A</option>
-                          <option value="B">Grade B</option>
-                          <option value="C">Grade C</option>
+                          <option value="A">A: very good</option>
+                          <option value="B">B: good</option>
+                          <option value="C">C: marks or soft</option>
                         </select>
                       </label>
                       <div className="space-y-1.5">
                         <label className="flex items-center gap-2 font-semibold text-ink">
                           <input type="checkbox" checked={inspEdible} onChange={(e) => setInspEdible(e.target.checked)} />
-                          <span>Suitable for Human Consumption</span>
+                          <span>Safe for people to eat</span>
                         </label>
                         <label className="flex items-center gap-2 font-semibold text-ink">
                           <input type="checkbox" checked={inspProcessing} onChange={(e) => setInspProcessing(e.target.checked)} />
-                          <span>Suitable for Commercial Processing</span>
+                          <span>Good for a factory</span>
                         </label>
                         <label className="flex items-center gap-2 font-semibold text-ink">
                           <input type="checkbox" checked={inspFeed} onChange={(e) => setInspFeed(e.target.checked)} />
-                          <span>Suitable for Animal Feed</span>
+                          <span>Good for animal feed</span>
                         </label>
                       </div>
                       <input
                         type="text"
-                        placeholder="Visible defects (comma separated)"
+                        placeholder="What is wrong (for example, soft, black spots)"
                         value={inspDefects}
                         onChange={(e) => setInspDefects(e.target.value)}
                         className="h-10 w-full rounded-sm border border-border bg-surface px-3 text-sm"
                       />
                       <input
                         type="text"
-                        placeholder="Inspection notes"
+                        placeholder="Notes"
                         value={inspNotes}
                         onChange={(e) => setInspNotes(e.target.value)}
                         className="h-10 w-full rounded-sm border border-border bg-surface px-3 text-sm"
                       />
                       <Button type="submit" variant="primary" size="sm" disabled={submittingInsp}>
-                        Save Inspection Record
+                        Save the check
                       </Button>
                     </form>
                   </div>
@@ -559,12 +564,12 @@ export const LotIntelligencePage: React.FC = () => {
 
                 <div>
                   <div className="mb-1.5 font-bold text-ink-muted">
-                    Custody &amp; Decision Log ({profile.decision_history.length + profile.inspections.length})
+                    Everything that happened ({profile.decision_history.length + profile.inspections.length})
                   </div>
                   <div className="divide-y divide-border/60 rounded-md border border-border/75 bg-bg/30">
                     {profile.inspections.map((i) => (
                       <div key={i.inspection_id} className="px-3 py-2">
-                        <strong className="text-moss-dark">INSP Grade {i.grade}</strong> · Edible:{String(i.edible_ok)} · Processing:{String(i.processing_ok)}
+                        <strong className="text-moss-dark">Checked, quality {i.grade}</strong> · Safe to eat:{String(i.edible_ok)} · For a factory:{String(i.processing_ok)}
                         {i.notes && ` — ${i.notes}`} · <span className="text-ink-muted">{friendlyDateTime(i.created_at)}</span>
                       </div>
                     ))}
