@@ -23,18 +23,9 @@ const CommandCenter = lazy(() => import('./pages/CommandCenter').then((m) => ({ 
 const DecisionsPage = lazy(() => import('./pages/DecisionsPage').then((m) => ({ default: m.DecisionsPage })));
 const DigitalTwinPage = lazy(() => import('./pages/DigitalTwinPage').then((m) => ({ default: m.DigitalTwinPage })));
 const DispatchPage = lazy(() => import('./pages/DispatchPage').then((m) => ({ default: m.DispatchPage })));
-const HomePage = lazy(() => import('./pages/farmer/HomePage').then((m) => ({ default: m.HomePage })));
+const FarmerHomePage = lazy(() => import('./pages/FarmerHomePage').then((m) => ({ default: m.FarmerHomePage })));
 const AddHarvestPage = lazy(() => import('./pages/farmer/AddHarvestPage').then((m) => ({ default: m.AddHarvestPage })));
 const CropPage = lazy(() => import('./pages/farmer/CropPage').then((m) => ({ default: m.CropPage })));
-const MoneyPage = lazy(() => import('./pages/farmer/MoneyPage').then((m) => ({ default: m.MoneyPage })));
-const RecordPage = lazy(() => import('./pages/farmer/RecordPage').then((m) => ({ default: m.RecordPage })));
-const SavePage = lazy(() => import('./pages/farmer/SavePage').then((m) => ({ default: m.SavePage })));
-const HealthPage = lazy(() => import('./pages/farmer/HealthPage').then((m) => ({ default: m.HealthPage })));
-const WeatherPage = lazy(() => import('./pages/farmer/WeatherPage').then((m) => ({ default: m.WeatherPage })));
-const MessagesPage = lazy(() => import('./pages/farmer/MessagesPage').then((m) => ({ default: m.MessagesPage })));
-const WaitPage = lazy(() => import('./pages/farmer/WaitPage').then((m) => ({ default: m.WaitPage })));
-const AskPage = lazy(() => import('./pages/farmer/AskPage').then((m) => ({ default: m.AskPage })));
-const GroupsPage = lazy(() => import('./pages/farmer/GroupsPage').then((m) => ({ default: m.GroupsPage })));
 const FarmerLitePage = lazy(() => import('./pages/FarmerLitePage').then((m) => ({ default: m.FarmerLitePage })));
 const LotIntelligencePage = lazy(() => import('./pages/LotIntelligencePage').then((m) => ({ default: m.LotIntelligencePage })));
 const MarketMatchingPage = lazy(() => import('./pages/MarketMatchingPage').then((m) => ({ default: m.MarketMatchingPage })));
@@ -71,8 +62,6 @@ const ShelfZeroShell: React.FC = () => {
   const { error, productRole, loginModalOpen, authChecking, authConfig, authSession } =
     useShelfZeroContext();
   const isFarmerMode = productRole === 'farmer';
-  /** Farmers get the simple page. Every full page stays one link away (?full=1). */
-  const simple = isFarmerMode && new URLSearchParams(location.search).get('full') !== '1';
   const { w } = useWords();
   const [helpOpen, setHelpOpen] = useState(false);
   const [darkScreen, setDarkScreen] = useState(() => window.localStorage.getItem('shelfzero_dark_screen') === '1');
@@ -166,7 +155,7 @@ const ShelfZeroShell: React.FC = () => {
           <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<PublicHomePage />} />
-            <Route path="/farmer" element={isFarmerMode ? <HomePage /> : <FarmerLitePage />} />
+            <Route path="/farmer" element={isFarmerMode ? <FarmerHomePage /> : <FarmerLitePage />} />
             <Route path="/add" element={isFarmerMode ? <AddHarvestPage /> : <Navigate to="/" replace />} />
             <Route path="/crop/:lotId" element={<CropPage />} />
             <Route path="/aggregator" element={<AggregatorPage />} />
@@ -184,21 +173,21 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/dispatch" element={<DispatchPage />} />
             <Route path="/impact" element={<VerifyPage />} />
             <Route path="/verify" element={<VerifyPage />} />
-            <Route path="/passport" element={simple ? <MoneyPage /> : <QrPassportPage />} />
-            <Route path="/passport/:lotId" element={simple ? <RecordPage /> : <QrPassportPage />} />
-            <Route path="/intelligence" element={simple ? <HealthPage /> : <LotIntelligencePage />} />
-            <Route path="/intelligence/:lotId" element={simple ? <HealthPage /> : <LotIntelligencePage />} />
+            <Route path="/passport" element={<QrPassportPage />} />
+            <Route path="/passport/:lotId" element={<QrPassportPage />} />
+            <Route path="/intelligence" element={<LotIntelligencePage />} />
+            <Route path="/intelligence/:lotId" element={<LotIntelligencePage />} />
             <Route path="/matching" element={<MarketMatchingPage />} />
-            <Route path="/collectives" element={simple ? <GroupsPage /> : <CollectivesPage />} />
+            <Route path="/collectives" element={<CollectivesPage />} />
             <Route path="/together" element={<SellTogetherPage />} />
             <Route path="/services" element={<ServicesPage />} />
-            <Route path="/rescue" element={simple ? <SavePage /> : <RescueNetworkPage />} />
+            <Route path="/rescue" element={<RescueNetworkPage />} />
             <Route path="/twin" element={<DigitalTwinPage />} />
-            <Route path="/weather" element={simple ? <WeatherPage /> : <WeatherIntelligencePage />} />
-            <Route path="/notifications" element={simple ? <MessagesPage /> : <NotificationsGovernancePage />} />
-            <Route path="/simulator" element={simple ? <WaitPage /> : <SimulatorSandboxPage />} />
+            <Route path="/weather" element={<WeatherIntelligencePage />} />
+            <Route path="/notifications" element={<NotificationsGovernancePage />} />
+            <Route path="/simulator" element={<SimulatorSandboxPage />} />
             <Route path="/analytics" element={<OperationalAnalyticsPage />} />
-            <Route path="/advisor" element={simple ? <AskPage /> : <AiAdvisorPage />} />
+            <Route path="/advisor" element={<AiAdvisorPage />} />
             <Route path="/public/verify" element={<PublicVerifyPage />} />
             <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
             <Route path="*" element={<Navigate to={authSession ? ROLE_NAV[productRole].home : '/'} replace />} />
@@ -210,7 +199,7 @@ const ShelfZeroShell: React.FC = () => {
       <BottomNav onOpenHelp={() => setHelpOpen(true)} />
       <HelpDrawer open={helpOpen} onClose={closeHelp} />
       <LotDigitalTwinDrawer />
-      {!isFarmerMode && <RescueCascadeModal />}
+      <RescueCascadeModal />
       <AssumptionsModal />
     </div>
   );

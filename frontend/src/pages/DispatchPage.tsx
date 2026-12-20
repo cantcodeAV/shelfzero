@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { TruckPage } from './farmer/TruckPage';
+import { FarmerTransportView } from '../components/farmer/FarmerTransportView';
 import { Icon } from '../components/ui/Icon';
 import { useDispatchPooling, useLotDecisions, useShelfZeroState } from '../hooks';
 import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
@@ -7,7 +7,7 @@ import { friendlyCrop, friendlyPlace } from '../utils/friendlyNames';
 export const DispatchPage: React.FC = () => {
   const { productRole } = useShelfZeroState();
   if (productRole === 'farmer') {
-    return <TruckPage />;
+    return <FarmerTransportView />;
   }
   return <DispatchOperationsView />;
 };

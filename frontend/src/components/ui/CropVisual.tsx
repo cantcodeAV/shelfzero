@@ -34,7 +34,7 @@ export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', class
   if (photoUrl && !imgFailed) {
     return (
       <div
-        className={`overflow-hidden rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
+        className={`shrink-0 overflow-hidden rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
       >
         <img
           src={photoUrl}
@@ -50,7 +50,7 @@ export const CropVisual: React.FC<CropVisualProps> = ({ crop, size = 'md', class
 
   return (
     <div
-      className={`flex items-center justify-center rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-md border border-border/70 bg-soil-tint ${SIZE_MAP[size]} ${className}`}
     >
       {c === 'tomato' ? (
         <svg viewBox="0 0 64 48" className="h-10 w-12" aria-hidden="true">

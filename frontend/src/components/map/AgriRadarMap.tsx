@@ -432,7 +432,7 @@ export const AgriRadarMap: React.FC<AgriRadarMapProps> = ({
       </div>
 
       {/* Compact Map Legend */}
-      <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-[400] flex flex-wrap items-center gap-x-3 gap-y-1 rounded-sm border border-border/80 bg-surface/92 px-3 py-1.5 text-xs font-medium text-ink shadow-sm backdrop-blur-sm">
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 z-[400] flex flex-wrap items-center gap-x-2.5 gap-y-1 rounded-sm border border-border/80 bg-surface/95 px-2.5 py-1.5 text-xs font-medium leading-tight text-ink shadow-sm">
         <span className="flex items-center gap-1.5">
           <span className="h-3 w-3 rounded-sm bg-moss" /> Safe
         </span>

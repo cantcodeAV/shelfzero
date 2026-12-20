@@ -3,8 +3,9 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -129,7 +130,11 @@ def _connect() -> sqlite3.Connection:
     for col_name, col_def in [
         ("email", "TEXT NOT NULL DEFAULT ''"),
         ("phone", "TEXT NOT NULL DEFAULT ''"),
+        ("phone_norm", "TEXT NOT NULL DEFAULT ''"),
         ("password_hash", "TEXT NOT NULL DEFAULT ''"),
+        ("pin_hash", "TEXT NOT NULL DEFAULT ''"),
+        ("pin_attempts", "INTEGER NOT NULL DEFAULT 0"),
+        ("pin_locked_until", "TEXT NOT NULL DEFAULT ''"),
         ("supabase_uid", "TEXT NOT NULL DEFAULT ''"),
         ("created_at", "TEXT NOT NULL DEFAULT ''"),
         ("role", "TEXT NOT NULL DEFAULT 'farmer'"),
@@ -140,6 +145,9 @@ def _connect() -> sqlite3.Connection:
             conn.execute(f"ALTER TABLE farmers ADD COLUMN {col_name} {col_def}")
     conn.execute(
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_farmers_email ON farmers(email) WHERE email != ''"
+    )
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_farmers_phone_norm ON farmers(phone_norm) WHERE phone_norm != ''"
     )
 
     conn.execute(
@@ -433,6 +441,210 @@ def upsert_demo_farmer_account(
                 (farmer_name, village, clean_email, phone, pw_hash, role, org_id, farmer_id),
             )
         conn.commit()
+
+
+class PinLockedError(PermissionError):
+    """Raised when too many wrong PINs temporarily lock mobile sign-in."""
+
+
+_PIN_MAX_ATTEMPTS = 5
+_PIN_LOCK_MINUTES = 15
+
+
+def normalize_phone(raw: str) -> str:
+    """Normalize an Indian mobile number to its 10 digits (starting with 6-9)."""
+    digits = re.sub(r"\D+", "", str(raw or ""))
+    if len(digits) == 12 and digits.startswith("91"):
+        digits = digits[2:]
+    elif len(digits) == 11 and digits.startswith("0"):
+        digits = digits[1:]
+    if not re.fullmatch(r"[6-9]\d{9}", digits):
+        raise ValueError("Please enter a valid 10-digit mobile number.")
+    return digits
+
+
+def _format_phone(digits: str) -> str:
+    return f"+91-{digits[:5]}-{digits[5:]}"
+
+
+def validate_pin(raw: str) -> str:
+    pin = str(raw or "").strip()
+    if not re.fullmatch(r"\d{6}", pin):
+        raise ValueError("PIN must be exactly 6 digits.")
+    return pin
+
+
+def _next_farmer_id(conn: sqlite3.Connection) -> str:
+    rows = conn.execute("SELECT farmer_id FROM farmers").fetchall()
+    max_num = 1000
+    for (fid,) in rows:
+        if fid.startswith("FRM-"):
+            try:
+                n = int(fid.split("-")[-1])
+                if n > max_num:
+                    max_num = n
+            except ValueError:
+                pass
+    return f"FRM-{max_num + 1}"
+
+
+def register_local_farmer_phone(
+    phone: str, pin: str, farmer_name: str, village: str = ""
+) -> Dict[str, Any]:
+    digits = normalize_phone(phone)
+    clean_pin = validate_pin(pin)
+    clean_name = farmer_name.strip()
+    if not clean_name:
+        raise ValueError("Please enter your name.")
+    clean_village = village.strip()
+    formatted = _format_phone(digits)
+    pin_h = hash_password(clean_pin)
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    with _connect() as conn:
+        dup = conn.execute(
+            "SELECT farmer_id FROM farmers WHERE phone_norm = ?", (digits,)
+        ).fetchone()
+        if dup is not None:
+            raise ValueError("An account with this mobile number already exists. Try signing in.")
+        new_id = _next_farmer_id(conn)
+        conn.execute(
+            """
+            INSERT INTO farmers (
+                farmer_id, farmer_name, village, email, phone, phone_norm,
+                password_hash, pin_hash, pin_attempts, pin_locked_until,
+                role, org_id, created_at
+            ) VALUES (?, ?, ?, '', ?, ?, '', ?, 0, '', 'farmer', ?, ?)
+            """,
+            (new_id, clean_name, clean_village, formatted, digits, pin_h, new_id, now_iso),
+        )
+        conn.commit()
+    return {
+        "farmer_id": new_id,
+        "farmer_name": clean_name,
+        "village": clean_village,
+        "email": "",
+        "phone_last4": digits[-4:],
+        "role": "farmer",
+        "org_id": new_id,
+        "is_demo": False,
+        "provider": "local_sqlite",
+    }
+
+
+def authenticate_local_farmer_phone(phone: str, pin: str) -> Dict[str, Any]:
+    digits = normalize_phone(phone)
+    clean_pin = validate_pin(pin)
+    now = datetime.now(timezone.utc)
+
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT farmer_id, farmer_name, village, email, pin_hash, pin_attempts,
+                   pin_locked_until, role, org_id, is_demo
+            FROM farmers
+            WHERE phone_norm = ?
+            """,
+            (digits,),
+        ).fetchone()
+        if not row or not row[4]:
+            raise PermissionError("Mobile number or PIN did not match.")
+
+        farmer_id, farmer_name, village, email, pin_hash, attempts, locked_until, role, org_id, is_demo = row
+        if locked_until:
+            try:
+                lock_dt = datetime.fromisoformat(locked_until)
+                if lock_dt.tzinfo is None:
+                    lock_dt = lock_dt.replace(tzinfo=timezone.utc)
+                if lock_dt > now:
+                    mins = max(1, int((lock_dt - now).total_seconds() // 60) + 1)
+                    raise PinLockedError(
+                        f"Too many wrong tries. Please wait {mins} min and try again, or call your farmer company."
+                    )
+            except ValueError:
+                pass
+
+        if not verify_password(clean_pin, pin_hash):
+            new_attempts = int(attempts or 0) + 1
+            if new_attempts >= _PIN_MAX_ATTEMPTS:
+                until_iso = (now + timedelta(minutes=_PIN_LOCK_MINUTES)).isoformat()
+                conn.execute(
+                    "UPDATE farmers SET pin_attempts = 0, pin_locked_until = ? WHERE farmer_id = ?",
+                    (until_iso, farmer_id),
+                )
+                conn.commit()
+                raise PinLockedError(
+                    f"Too many wrong tries. Please wait {_PIN_LOCK_MINUTES} min and try again, or call your farmer company."
+                )
+            conn.execute(
+                "UPDATE farmers SET pin_attempts = ?, pin_locked_until = '' WHERE farmer_id = ?",
+                (new_attempts, farmer_id),
+            )
+            conn.commit()
+            raise PermissionError("Mobile number or PIN did not match.")
+
+        if attempts or locked_until:
+            conn.execute(
+                "UPDATE farmers SET pin_attempts = 0, pin_locked_until = '' WHERE farmer_id = ?",
+                (farmer_id,),
+            )
+            conn.commit()
+
+    is_demo_flag = bool(is_demo) or is_demo_db_active()
+    return {
+        "farmer_id": farmer_id,
+        "farmer_name": farmer_name,
+        "village": village,
+        "email": email or "",
+        "phone_last4": digits[-4:],
+        "role": role or "farmer",
+        "org_id": org_id or farmer_id,
+        "is_demo": is_demo_flag,
+        "provider": "demo_session" if is_demo_flag else "local_sqlite",
+    }
+
+
+def set_farmer_pin(farmer_id: str, pin: str, phone: Optional[str] = None) -> Dict[str, Any]:
+    clean_pin = validate_pin(pin)
+    pin_h = hash_password(clean_pin)
+    with _connect() as conn:
+        row = conn.execute(
+            "SELECT farmer_id, phone, phone_norm FROM farmers WHERE farmer_id = ?",
+            (farmer_id,),
+        ).fetchone()
+        if not row:
+            raise ValueError("Account not found.")
+        if phone is not None and phone.strip():
+            digits = normalize_phone(phone)
+            dup = conn.execute(
+                "SELECT farmer_id FROM farmers WHERE phone_norm = ? AND farmer_id != ?",
+                (digits, farmer_id),
+            ).fetchone()
+            if dup is not None:
+                raise ValueError("This mobile number is already used by another account.")
+            conn.execute(
+                """
+                UPDATE farmers
+                SET phone = ?, phone_norm = ?, pin_hash = ?, pin_attempts = 0, pin_locked_until = ''
+                WHERE farmer_id = ?
+                """,
+                (_format_phone(digits), digits, pin_h, farmer_id),
+            )
+        else:
+            existing_norm = row[2] or ""
+            if not existing_norm:
+                raise ValueError("Please enter your 10-digit mobile number first.")
+            digits = existing_norm
+            conn.execute(
+                """
+                UPDATE farmers
+                SET pin_hash = ?, pin_attempts = 0, pin_locked_until = ''
+                WHERE farmer_id = ?
+                """,
+                (pin_h, farmer_id),
+            )
+        conn.commit()
+    return {"farmer_id": farmer_id, "phone_last4": digits[-4:], "pin_set": True}
 
 
 def register_local_farmer(

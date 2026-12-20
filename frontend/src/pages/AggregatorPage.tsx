@@ -327,6 +327,13 @@ export const AggregatorPage: React.FC = () => {
       )}
 
       {/* Hairline FPO Consignment Telemetry */}
+      <div className="flex items-center gap-2.5 rounded-md border border-moss/25 bg-moss-tint/45 px-4 py-2.5 text-xs text-ink">
+        <span className="font-bold text-moss-dark">Provenance &amp; consent:</span>
+        <span className="text-ink-muted">
+          Every pooled consignment preserves each farmer&apos;s lot record, share, and payout. No crop is redirected or donated without farmer approval.
+        </span>
+      </div>
+
       <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
         <div className="px-5 py-4">
           <div className="text-xs font-semibold text-ink-muted">Awaiting Collection</div>

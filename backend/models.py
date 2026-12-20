@@ -577,6 +577,23 @@ class FarmerLoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class FarmerPhoneRegisterRequest(BaseModel):
+    farmer_name: str = Field(..., min_length=1, max_length=120)
+    phone: str = Field(..., min_length=10, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+    village: str = Field(default="", max_length=120)
+
+
+class FarmerPhoneLoginRequest(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+
+
+class FarmerSetPinRequest(BaseModel):
+    phone: Optional[str] = Field(default=None, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+
+
 class DemoSessionRequest(BaseModel):
     role: Literal["farmer", "aggregator", "buyer", "storage", "transport", "operator"] = "farmer"
     org_id: str = Field(default="", max_length=64)
@@ -585,7 +602,8 @@ class DemoSessionRequest(BaseModel):
 class FarmerAuthResponse(BaseModel):
     farmer_id: str = ""
     farmer_name: str = ""
-    email: str
+    email: str = ""
+    phone_last4: str = ""
     village: str = ""
     role: str = "farmer"
     org_id: str = ""
@@ -607,6 +625,7 @@ class AuthConfigResponse(BaseModel):
     demo_accounts_enabled: bool
     demo_mode_enabled: bool = False
     demo_password_configured: bool = False
+    phone_pin_enabled: bool = True
     helpline_phone: Optional[str] = None
 
 

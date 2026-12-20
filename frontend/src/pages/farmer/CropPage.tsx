@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { PartCard } from '../../components/farm/PartCard';
-import { Button, CropFace, EmptyState, FreshnessGauge, Icon, PageHeader, PipSays, SkeletonCard, ToastBanner, buttonClass } from '../../components/ui';
+import { Button, CropVisual, EmptyState, FreshnessGauge, Icon, PageHeader, SkeletonCard, ToastBanner, buttonClass } from '../../components/ui';
 import { useCrop } from '../../lib/crops';
 import { GRADE, KEEP, headline, newsText } from '../../lib/cropWords';
 import { l3, useWords } from '../../lib/words';
@@ -47,14 +47,20 @@ export const CropPage: React.FC = () => {
       />
       {done && <ToastBanner tone="success" message={done} />}
 
-      <PipSays text={data.headline.code === 'answer' ? w(l3('Someone asked for this crop. Read below, then say yes or no.', 'कोणीतरी हे पीक मागितले आहे. खाली वाचा आणि हो किंवा नाही सांगा.', 'किसी ने यह फसल माँगी है। नीचे पढ़ें, फिर हाँ या ना कहें।')) : h.text} crop={data.crop} tone={h.urgent ? 'urgent' : 'calm'}>
+      <section className={`sz-card flex flex-wrap items-center justify-between gap-4 border-l-4 p-4 sm:p-5 ${h.urgent ? '!border-l-brick bg-brick-tint/30' : '!border-l-moss bg-surface'}`}>
+        <div className="flex min-w-0 flex-1 items-center gap-4">
+          <CropVisual crop={data.crop} size="sm" />
+          <p className="text-base font-semibold leading-snug text-ink">
+            {data.headline.code === 'answer' ? w(l3('A request is waiting for your decision below.', 'खालील विनंतीवर तुमचा निर्णय बाकी आहे.', 'नीचे दिए अनुरोध पर आपका निर्णय बाकी है।')) : h.text}
+          </p>
+        </div>
         {h.go && !here && (
-          <Link to={h.go.to} className={`mt-3 ${buttonClass({ variant: 'next', size: 'lg' })} w-full sm:w-auto`}>
+          <Link to={h.go.to} className={`${buttonClass({ variant: 'primary', size: 'md' })} w-full shrink-0 sm:w-auto`}>
             {h.go.label}
-            <Icon name="arrow-right" className="h-5 w-5" />
+            <Icon name="arrow-right" className="h-4 w-4" />
           </Link>
         )}
-      </PipSays>
+      </section>
 
       {data.news.map((n) => (
         <ToastBanner key={`${n.code}-${n.ts}`} tone="warn" message={newsText(t, n)} />
@@ -94,7 +100,7 @@ export const CropPage: React.FC = () => {
       )}
 
       <Link to={`/passport/${data.lot_id}`} className="sz-card flex items-center gap-4 p-4 hover:border-border-strong">
-        <CropFace crop={data.crop} className="h-12 w-12 shrink-0" />
+        <CropVisual crop={data.crop} size="sm" />
         <span className="min-w-0 flex-1">
           <span className="block text-lg font-bold">{w(l3('Full record and QR code', 'संपूर्ण नोंद आणि QR कोड', 'पूरा रिकॉर्ड और QR कोड'))}</span>
           <span className="block text-sm text-ink-muted">{w(l3('Proof of your {crop} to show a buyer', 'खरेदीदाराला दाखवण्यासाठी तुमच्या पिकाचा पुरावा', 'खरीदार को दिखाने के लिए {crop} का सबूत'), { crop: t.lang === 'en' ? crop(data.crop).toLowerCase() : crop(data.crop) })}</span>

@@ -133,6 +133,13 @@ export const AggregatorListingsPage: React.FC = () => {
 
       {error && <ErrorState variant="inline" message={error} onRetry={() => void load()} />}
 
+      <div className="flex items-center gap-2.5 rounded-md border border-moss/25 bg-moss-tint/45 px-4 py-2.5 text-xs text-ink">
+        <span className="font-bold text-moss-dark">Farmer consent rule:</span>
+        <span className="text-ink-muted">
+          Only accept pickup for requests the farmer submitted. Redirects, rescues, or food-bank donations never move produce without the farmer&apos;s approval.
+        </span>
+      </div>
+
       {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
       <nav
         aria-label="FPO workflow stages"

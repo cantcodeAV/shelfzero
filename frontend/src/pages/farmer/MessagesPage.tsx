@@ -6,6 +6,7 @@ import type { IconName } from '../../components/ui';
 import { useLive, useMyCrops, type CropPart, type CropView } from '../../lib/crops';
 import { partTitle } from '../../lib/cropWords';
 import { l3, useWords, type L3 } from '../../lib/words';
+import { useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
 
 const KIND: Record<string, { icon: IconName; label: L3 }> = {
@@ -192,6 +193,78 @@ const Problem: React.FC<{ startWith: string | null }> = ({ startWith }) => {
   );
 };
 
+const PinCard: React.FC = () => {
+  const { w } = useWords();
+  const { authSession } = useShelfZeroState();
+  const [phone, setPhone] = useState('');
+  const [pin, setPin] = useState('');
+  const [pinAgain, setPinAgain] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
+  if (authSession?.is_demo) return null;
+
+  const digits = (s: string, max: number) => s.replace(/\D+/g, '').slice(0, max);
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setMsg(null);
+    const mobile = digits(phone, 12).replace(/^91(?=\d{10}$)/, '').replace(/^0(?=\d{10}$)/, '');
+    if (!/^[6-9]\d{9}$/.test(mobile)) {
+      setMsg({ ok: false, text: w(l3('Please enter your 10-digit mobile number.', 'कृपया तुमचा १० अंकी मोबाईल नंबर टाका.', 'कृपया अपना 10 अंकों का मोबाइल नंबर लिखें।')) });
+      return;
+    }
+    if (!/^\d{6}$/.test(pin) || pin !== pinAgain) {
+      setMsg({ ok: false, text: w(l3('Type the same 6-digit PIN twice.', '६ अंकी पिन दोनदा सारखाच टाका.', '6 अंकों का पिन दो बार एक जैसा डालें।')) });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await shelfZeroApi.setFarmerPin(pin, mobile);
+      setPhone('');
+      setPin('');
+      setPinAgain('');
+      setMsg({
+        ok: true,
+        text: w(
+          l3('Saved. Next time sign in with your mobile ending in {last4} and this PIN.', 'जतन झाले. पुढच्या वेळी {last4} ने संपणारा नंबर आणि हा पिन वापरा.', 'सहेजा गया। अगली बार {last4} वाले मोबाइल नंबर और इस पिन से साइन इन करें।'),
+          { last4: res.phone_last4 },
+        ),
+      });
+    } catch (err: unknown) {
+      setMsg({ ok: false, text: err instanceof Error ? err.message : w(l3('Could not save your PIN. Please try again.', 'पिन जतन झाला नाही. पुन्हा प्रयत्न करा.', 'पिन सहेजा नहीं जा सका। फिर कोशिश करें।')) });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="sz-card p-4 sm:p-6">
+      <h2 className="text-xl font-bold">{w(l3('Mobile number and PIN', 'मोबाईल नंबर आणि पिन', 'मोबाइल नंबर और पिन'))}</h2>
+      <p className="mt-1 text-base text-ink-muted">
+        {w(l3('Set or change your 6-digit PIN so you can sign in without email.', 'ईमेलशिवाय आत येण्यासाठी ६ अंकी पिन ठरवा किंवा बदला.', 'बिना ईमेल साइन इन के लिए अपना 6 अंकों का पिन सेट करें या बदलें।'))}
+      </p>
+      {msg && <ToastBanner className="mt-3" tone={msg.ok ? 'success' : 'warn'} message={msg.text} onDismiss={() => setMsg(null)} />}
+      <form onSubmit={(e) => void save(e)} className="mt-4 space-y-3">
+        <label className="block text-base font-semibold">
+          {w(l3('Mobile number', 'मोबाईल नंबर', 'मोबाइल नंबर'))}
+          <input type="tel" inputMode="tel" value={phone} onChange={(e) => setPhone(digits(e.target.value, 12))} placeholder="9876543210" className="mt-1 min-h-[48px] w-full rounded-md border border-border-strong bg-surface px-3 text-base font-normal" />
+        </label>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block text-base font-semibold">
+            {w(l3('New 6-digit PIN', 'नवीन ६ अंकी पिन', 'नया 6 अंकों का पिन'))}
+            <input type="password" inputMode="numeric" maxLength={6} value={pin} onChange={(e) => setPin(digits(e.target.value, 6))} placeholder="••••••" className="mt-1 min-h-[48px] w-full rounded-md border border-border-strong bg-surface px-3 text-lg tracking-[0.25em]" />
+          </label>
+          <label className="block text-base font-semibold">
+            {w(l3('Type PIN again', 'पिन पुन्हा टाका', 'पिन फिर से डालें'))}
+            <input type="password" inputMode="numeric" maxLength={6} value={pinAgain} onChange={(e) => setPinAgain(digits(e.target.value, 6))} placeholder="••••••" className="mt-1 min-h-[48px] w-full rounded-md border border-border-strong bg-surface px-3 text-lg tracking-[0.25em]" />
+          </label>
+        </div>
+        <Button type="submit" variant="primary" size="lg" loading={busy}>{w(l3('Save mobile and PIN', 'नंबर आणि पिन जतन करा', 'नंबर और पिन सहेजें'))}</Button>
+      </form>
+    </section>
+  );
+};
+
 const Settings: React.FC = () => {
   const { w, lang, cropWeight } = useWords();
   const load = useCallback(() => shelfZeroApi.getNotificationPreferences(), []);
@@ -233,6 +306,7 @@ const Settings: React.FC = () => {
           </ul>
         </section>
       )}
+      <PinCard />
       <Link to="/notifications?full=1" className="inline-flex min-h-[44px] items-center text-base font-semibold text-ink-muted underline underline-offset-4 hover:text-ink">{w(l3('See the log of everything done in my name', 'माझ्या नावाने झालेल्या सर्व गोष्टींची नोंद पहा', 'मेरे नाम से हुए हर काम का रिकॉर्ड देखें'))}</Link>
     </div>
   );

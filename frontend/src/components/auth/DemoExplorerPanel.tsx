@@ -26,6 +26,7 @@ export const DemoExplorerPanel: React.FC<{ onSuccess?: () => void }> = ({ onSucc
   const enabled = Boolean(authConfig?.demo_mode_enabled);
 
   const [accounts, setAccounts] = useState<FarmerProfile[]>([]);
+  const [loading, setLoading] = useState(enabled);
   const [role, setRole] = useState<ProductRole>('farmer');
   const [busyId, setBusyId] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -33,10 +34,16 @@ export const DemoExplorerPanel: React.FC<{ onSuccess?: () => void }> = ({ onSucc
   useEffect(() => {
     if (!enabled) return;
     let live = true;
+    setLoading(true);
     shelfZeroApi
       .getDemoAccounts()
-      .then((rows) => live && setAccounts(rows))
-      .catch(() => undefined);
+      .then((rows) => {
+        if (live) setAccounts(rows);
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setLoading(false);
+      });
     return () => {
       live = false;
     };
@@ -105,26 +112,36 @@ export const DemoExplorerPanel: React.FC<{ onSuccess?: () => void }> = ({ onSucc
         <p className="text-sm font-semibold text-ink-muted">
           {w(l3('Open the app as', 'या नावाने ॲप उघडा', 'इस नाम से ऐप खोलें'))}
         </p>
-        {(people.length > 0 ? people : [null]).map((p) => (
-          <button
-            key={p?.farmer_id ?? 'guest'}
-            type="button"
-            disabled={busyId !== null}
-            onClick={() => void enter(p)}
-            className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 text-left transition-colors hover:border-moss hover:bg-moss-tint disabled:opacity-60"
-          >
-            <span>
-              <span className="block text-base font-bold">
-                {p?.farmer_name ?? w(l3('Demo farmer', 'डेमो शेतकरी', 'डेमो किसान'))}
+        {loading ? (
+          <div className="rounded-md border border-border bg-surface px-4 py-4 text-sm text-ink-muted">
+            {w(l3('Loading demo accounts...', 'डेमो खाती उघडत आहेत...', 'डेमो खाते खुल रहे हैं...'))}
+          </div>
+        ) : people.length === 0 && role !== 'farmer' ? (
+          <div className="rounded-md border border-border bg-surface px-4 py-4 text-sm text-ink-muted">
+            {w(l3('No demo account for this role yet.', 'या कामासाठी डेमो खाते नाही.', 'इस भूमिका के लिए अभी डेमो खाता नहीं है।'))}
+          </div>
+        ) : (
+          (people.length > 0 ? people : [null]).map((p) => (
+            <button
+              key={p?.farmer_id ?? 'guest'}
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => void enter(p)}
+              className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 text-left transition-colors hover:border-moss hover:bg-moss-tint disabled:opacity-60"
+            >
+              <span>
+                <span className="block text-base font-bold">
+                  {p?.farmer_name ?? w(l3('Demo farmer', 'डेमो शेतकरी', 'डेमो किसान'))}
+                </span>
+                {p?.village && <span className="block text-sm text-ink-muted">{p.village}</span>}
               </span>
-              {p?.village && <span className="block text-sm text-ink-muted">{p.village}</span>}
-            </span>
-            <Icon
-              name={busyId === (p?.farmer_id ?? 'guest') ? 'refresh' : 'arrow-right'}
-              className={`h-5 w-5 shrink-0 text-moss ${busyId === (p?.farmer_id ?? 'guest') ? 'animate-spin' : ''}`}
-            />
-          </button>
-        ))}
+              <Icon
+                name={busyId === (p?.farmer_id ?? 'guest') ? 'refresh' : 'arrow-right'}
+                className={`h-5 w-5 shrink-0 text-moss ${busyId === (p?.farmer_id ?? 'guest') ? 'animate-spin' : ''}`}
+              />
+            </button>
+          ))
+        )}
       </div>
     </div>
   );

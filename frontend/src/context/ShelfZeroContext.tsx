@@ -99,10 +99,17 @@ export interface ShelfZeroContextValue {
   continueAsDemo: () => Promise<FarmerAuthResponse>;
   loginWithDemoAccount: (role: ProductRole, orgId: string) => Promise<FarmerAuthResponse>;
   loginFarmer: (email: string, password: string) => Promise<FarmerAuthResponse>;
+  loginFarmerPhone: (phone: string, pin: string) => Promise<FarmerAuthResponse>;
   registerFarmerAccount: (
     farmerName: string,
     email: string,
     password: string,
+    village?: string,
+  ) => Promise<FarmerAuthResponse>;
+  registerFarmerPhone: (
+    farmerName: string,
+    phone: string,
+    pin: string,
     village?: string,
   ) => Promise<FarmerAuthResponse>;
   logoutFarmer: () => void;
@@ -335,6 +342,52 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
           farmer_name: res.farmer_name,
           village: res.village,
           email: res.email,
+        }, false);
+        setSelectedLotId(null);
+        setManualCrisis(null);
+        setDismissedCrisisKey(null);
+        setLoginModalOpen(false);
+      }
+      return res;
+    },
+    [persistSession],
+  );
+
+  const loginFarmerPhone = useCallback(
+    async (phone: string, pin: string) => {
+      const res = await shelfZeroApi.loginFarmerPhone(phone, pin);
+      if (res.access_token && res.farmer_id) {
+        persistSession(res.access_token, {
+          farmer_id: res.farmer_id,
+          farmer_name: res.farmer_name,
+          village: res.village,
+          email: res.email,
+          role: res.role ?? 'farmer',
+          org_id: res.org_id ?? res.farmer_id,
+          is_demo: res.is_demo,
+        }, Boolean(res.is_demo));
+        setSelectedLotId(null);
+        setManualCrisis(null);
+        setDismissedCrisisKey(null);
+        setLoginModalOpen(false);
+      }
+      return res;
+    },
+    [persistSession],
+  );
+
+  const registerFarmerPhone = useCallback(
+    async (farmerName: string, phone: string, pin: string, village = '') => {
+      const res = await shelfZeroApi.registerFarmerPhone(farmerName, phone, pin, village);
+      if (res.access_token && res.farmer_id) {
+        persistSession(res.access_token, {
+          farmer_id: res.farmer_id,
+          farmer_name: res.farmer_name,
+          village: res.village,
+          email: res.email,
+          role: res.role ?? 'farmer',
+          org_id: res.org_id ?? res.farmer_id,
+          is_demo: false,
         }, false);
         setSelectedLotId(null);
         setManualCrisis(null);
@@ -659,7 +712,9 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       continueAsDemo,
       loginWithDemoAccount,
       loginFarmer,
+      loginFarmerPhone,
       registerFarmerAccount,
+      registerFarmerPhone,
       logoutFarmer,
       selectedLotId,
       setSelectedLotId,
@@ -698,7 +753,9 @@ export const ShelfZeroProvider: React.FC<{ children: React.ReactNode }> = ({ chi
       continueAsDemo,
       loginWithDemoAccount,
       loginFarmer,
+      loginFarmerPhone,
       registerFarmerAccount,
+      registerFarmerPhone,
       logoutFarmer,
       selectedLotId,
       assumptionsOpen,

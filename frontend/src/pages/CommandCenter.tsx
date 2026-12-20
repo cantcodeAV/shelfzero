@@ -271,7 +271,7 @@ export const CommandCenter: React.FC = () => {
                 </strong>
                 <span className="ml-2 text-xs text-ink-muted">
                   Priority: {primaryRed.farmer_name} ({primaryRed.crop}, {primaryRed.effective_rsl_hours}h fresh left vs {primaryRed.eta_hours}h transit)
-                  {linkedInc ? ` · Linked Incident: ${linkedInc.incident_id} (${friendlyStatus(linkedInc.status)})` : ' · No operational incident opened'}
+                  {linkedInc ? ` · Linked Incident: ${linkedInc.incident_id} (${friendlyStatus(linkedInc.status)})` : ' · No operational incident opened'} · Farmer approves before rescue dispatch
                 </span>
               </div>
             </div>
