@@ -34,10 +34,10 @@ From PowerShell on your PC:
 ssh -i KEY.pem azureuser@NAME.centralindia.cloudapp.azure.com
 ```
 
-Then on the server (use `main` instead of the branch once it is merged):
+Then on the server:
 
 ```bash
-git clone --depth 1 -b deploy/azure-backend https://github.com/cantcodeAV/shelfzero.git
+git clone --depth 1 -b main https://github.com/cantcodeAV/shelfzero.git
 ```
 
 ## 3. Copy the two private files
