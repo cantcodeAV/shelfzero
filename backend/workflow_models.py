@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 ProductRole = Literal["farmer", "aggregator", "buyer", "storage", "transport", "operator"]
 
 CollectionStatus = Literal[
+    "OFFERED",  # a farmer group asked for the crop; nothing moves until the farmer says yes
     "REQUESTED",
     "ACCEPTED",
     "PARTIALLY_ACCEPTED",
@@ -131,6 +132,12 @@ class CollectionRequestRecord(BaseModel):
     destination_id: str
     status: CollectionStatus
     reason: str = ""
+    initiated_by: str = "farmer"
+    from_name: str = ""
+    offer_rate_inr_q: Optional[float] = None
+    buyer_demand_id: str = ""
+    buyer_name: str = ""
+    responded_at: Optional[str] = None
     created_at: str
     updated_at: str
 
@@ -178,7 +185,7 @@ class ConsignmentRecord(BaseModel):
 
 
 class BuyerDemandCreateRequest(BaseModel):
-    crop: str
+    crop: Literal["tomato", "onion", "potato"]
     grade: str = "A"
     qty_q: float = Field(..., gt=0.0)
     max_price_inr_q: float = Field(..., gt=0.0)
@@ -210,7 +217,7 @@ class BuyerDemandRecord(BaseModel):
 
 class BuyerOrderCreateRequest(BaseModel):
     buyer_id: str
-    agreed_rate_inr_q: float
+    agreed_rate_inr_q: float = Field(..., gt=0.0)
     agreed_qty_q: Optional[float] = None
     delivery_deadline: str = "Within 24h"
     terms: str = "Standard mandi quality check on arrival"
@@ -280,11 +287,11 @@ class StorageBookingRecord(BaseModel):
 
 
 class TransportVehicleCreateRequest(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1)
     vehicle_type: str = "Insulated Mini-Truck"
-    capacity_q: float = 20.0
+    capacity_q: float = Field(default=20.0, gt=0.0)
     cooling_type: str = "ambient"
-    driver_name: str
+    driver_name: str = Field(..., min_length=1)
     driver_phone: str = ""
     condition_note: str = "Good condition"
 
@@ -350,11 +357,11 @@ class TransportTripRecord(BaseModel):
 class SettlementCreateRequest(BaseModel):
     consignment_id: str
     order_id: str
-    transport_fee_inr: float = 0.0
-    storage_fee_inr: float = 0.0
-    handling_fee_inr: float = 0.0
-    aggregator_commission_pct: float = 4.0
-    other_deductions_inr: float = 0.0
+    transport_fee_inr: float = Field(default=0.0, ge=0.0)
+    storage_fee_inr: float = Field(default=0.0, ge=0.0)
+    handling_fee_inr: float = Field(default=0.0, ge=0.0)
+    aggregator_commission_pct: float = Field(default=4.0, ge=0.0, le=100.0)
+    other_deductions_inr: float = Field(default=0.0, ge=0.0)
 
 
 class SettlementPaymentCreateRequest(BaseModel):
@@ -614,6 +621,12 @@ class RescueOperationRecord(BaseModel):
     receipt_idempotency_key: str = ""
     actor_id: str
     notes: str = ""
+    suggested_by_role: str = ""
+    suggested_by_id: str = ""
+    suggested_by_name: str = ""
+    responded_at: Optional[str] = None
+    prev_destination_id: str = ""
+    prev_lot_status: str = ""
     created_at: str
     updated_at: str
 

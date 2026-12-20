@@ -1,19 +1,37 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AgriRadarMap } from '../../components/map/AgriRadarMap';
-import { Breadcrumbs, Button, Card, CropVisual, EmptyState, ErrorState, Input, Modal, ModalCloseButton, PageHeader, Select, SkeletonCard, StatusPill, ToastBanner } from '../../components/ui';
+import {
+  Button,
+  Card,
+  CropVisual,
+  EmptyState,
+  ErrorState,
+  Icon,
+  Input,
+  Modal,
+  ModalCloseButton,
+  PageHeader,
+  Select,
+  SkeletonCard,
+  StatusPill,
+  ToastBanner,
+} from '../../components/ui';
+import { useShelfZeroState } from '../../hooks';
+import { placeName } from '../../lib/places';
+import { l3, useWords } from '../../lib/words';
+import { shelfZeroApi } from '../../services/api';
+import type { CropType, SharedTripView, TransporterInfo } from '../../types/shelfzero';
 
 function formatLocalDatetimeOffset(hoursAhead: number): string {
   const dt = new Date(Date.now() + hoursAhead * 3600_000);
   const pad = (n: number) => String(n).padStart(2, '0');
   return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}T${pad(dt.getHours())}:${pad(dt.getMinutes())}`;
 }
-import { useShelfZeroState } from '../../hooks';
-import { shelfZeroApi } from '../../services/api';
-import type { CropType, SharedTripView, TransporterInfo } from '../../types/shelfzero';
-import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
 
 export const TransporterTripsPage: React.FC = () => {
+  const t = useWords();
+  const { w, crop, weight, money, num, lang, dayTime } = t;
   const { authSession, lots, hubs, markets, trucks, secondaryBuyers, setSelectedLotId, providerIds, setProviderId, tickCount } = useShelfZeroState();
   const isLockedOrg = Boolean(authSession?.role === 'transport' && authSession?.org_id);
   const activeOwnerId = isLockedOrg && authSession?.org_id ? authSession.org_id : providerIds.transporterId;
@@ -39,8 +57,8 @@ export const TransporterTripsPage: React.FC = () => {
   const [priceQ, setPriceQ] = useState('200');
   const [priceCrate, setPriceCrate] = useState('50');
   const [tripMode, setTripMode] = useState<'Solo' | 'Shared'>('Shared');
-  const [driverName, setDriverName] = useState('Raju Shinde');
-  const [driverPhone, setDriverPhone] = useState('+91-90000-00001');
+  const [driverName, setDriverName] = useState('');
+  const [driverPhone, setDriverPhone] = useState('');
   const [cargoCrop, setCargoCrop] = useState<CropType>('tomato');
   const [cargoQty, setCargoQty] = useState('0');
 
@@ -54,11 +72,15 @@ export const TransporterTripsPage: React.FC = () => {
       setTrips(list);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load trips');
+      setError(
+        e instanceof Error
+          ? e.message
+          : w(l3('Could not load trips.', 'फेऱ्या उघडल्या नाहीत.', 'यात्राएँ नहीं खुल सकीं।')),
+      );
     } finally {
       setLoading(false);
     }
-  }, [activeOwnerId]);
+  }, [activeOwnerId, w]);
 
   useEffect(() => {
     void load();
@@ -91,11 +113,24 @@ export const TransporterTripsPage: React.FC = () => {
         driver_phone: driverPhone.trim(),
         loaded_cargo: loadedQty > 0 ? [{ crop: cargoCrop, quantity_q: loadedQty }] : [],
       });
-      setNotice(`Trip ${created.trip_id} added (${created.free_q}q available).`);
+      setNotice(
+        w(
+          l3(
+            'Trip {id} added ({q} free).',
+            'फेरी {id} जोडली ({q} मोकळे).',
+            'यात्रा {id} जुड़ गई ({q} खाली)।',
+          ),
+          { id: created.trip_id, q: weight(created.free_q) },
+        ),
+      );
       setAddModalOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add trip');
+      setError(
+        err instanceof Error
+          ? err.message
+          : w(l3('Could not add trip.', 'फेरी जोडता आली नाही.', 'यात्रा नहीं जुड़ सकी।')),
+      );
     } finally {
       setCreatingTrip(false);
     }
@@ -111,26 +146,30 @@ export const TransporterTripsPage: React.FC = () => {
       setEditingId(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not update trip');
+      setError(
+        err instanceof Error
+          ? err.message
+          : w(l3('Could not update trip.', 'फेरी बदलता आली नाही.', 'यात्रा अपडेट नहीं हुई।')),
+      );
     }
   };
 
+  const totalFreeQ = trips.reduce((s, t) => s + t.free_q, 0);
+  const totalCapQ = trips.reduce((s, t) => s + t.capacity_q, 0);
+  const totalUsedQ = trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0);
+
   return (
-    <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Transport & Fleet', to: '/transport/trips' }, { label: 'My Trips' }]} />
+    <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        eyebrow="Fleet & Route Operations"
-        title="My Trips"
-        subtitle="Manage scheduled corridor trips, track live free capacity, and pool partial farmer loads."
         action={
           <div className="flex flex-wrap items-center gap-2.5">
             {isLockedOrg ? (
-              <span className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
+              <span className="inline-flex min-h-[44px] items-center rounded-sm border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
                 {activeTrObj ? `${activeTrObj.name} (${activeTrObj.village})` : activeOwnerId}
               </span>
             ) : (
               <Select
-                aria-label="Viewing as transporter"
+                aria-label={w(l3('Viewing as transporter', 'वाहतूकदार निवडा', 'ट्रांसपोर्टर चुनें'))}
                 value={activeOwnerId}
                 onChange={(e) => setProviderId('transporterId', e.target.value)}
                 options={transporters.map((tr) => ({
@@ -140,8 +179,9 @@ export const TransporterTripsPage: React.FC = () => {
                 wrapperClassName="min-w-[240px]"
               />
             )}
-            <Button variant="primary" onClick={() => setAddModalOpen(true)}>
-              + Schedule New Trip
+            <Button variant="primary" size="lg" onClick={() => setAddModalOpen(true)}>
+              <Icon name="plus" className="h-4 w-4" />
+              <span>{w(l3('Add a trip', 'नवीन फेरी जोडा', 'नई यात्रा जोड़ें'))}</span>
             </Button>
           </div>
         }
@@ -152,62 +192,63 @@ export const TransporterTripsPage: React.FC = () => {
         <ToastBanner tone="success" message={notice} onDismiss={() => setNotice(null)} />
       )}
 
-      {/* Sahyadri Corridor Visual Strip + Hairline Fleet Telemetry Bar */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-sm ring-1 ring-inset ring-border/75">
-        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-[#0E3621] px-6 py-5 text-white">
+      {/* Editorial Corridor Banner + Fleet Summary Strip */}
+      <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
+        <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-moss-dark px-6 py-5 text-white">
           <img
             src="/images/reefer-freight-corridor.jpg"
-            alt="Refrigerated agricultural freight corridor along Sahyadri hills"
-            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-65 sm:w-2/3"
+            alt="Refrigerated agricultural freight corridor"
+            className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-2/3"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0B2B1A] via-[#0E3621]/92 to-[#0E3621]/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-moss-dark via-moss-dark/90 to-moss-dark/25" />
           <div className="relative z-10">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
-              Sahyadri Cold Freight Corridor
+            <div className="text-xs font-bold text-marigold">
+              {w(l3('Nashik — Pune / Mumbai Corridor', 'नाशिक — पुणे / मुंबई मार्ग', 'नासिक — पुणे / मुंबई कॉरिडोर'))}
             </div>
-            <div className="mt-0.5 sz-editorial-title text-xl font-bold tracking-tight sm:text-2xl">
-              {activeTrObj ? activeTrObj.name : 'Active Corridor Fleet'}
+            <div className="mt-0.5 text-xl font-bold sm:text-2xl">
+              {activeTrObj ? activeTrObj.name : w(l3('Active Fleet', 'सक्रिय वाहतूक', 'सक्रिय बेड़ा'))}
             </div>
-            <p className="mt-0.5 text-xs text-emerald-100/90">
-              Pooled pickup routes linking Nashik harvest hubs directly to Pune &amp; Mumbai markets.
+            <p className="mt-0.5 text-xs text-white/85">
+              {w(l3('Shared pickup routes linking harvest hubs directly to APMC markets.', 'शेतकरी संकलन केंद्रांपासून थेट बाजार समितीपर्यंत सामायिक वाहतूक.', 'संग्रह केंद्रों से सीधे APMC मंडियों तक साझा परिवहन।'))}
             </p>
           </div>
           <Link
             to="/transport/bookings"
-            className="relative z-10 inline-flex min-h-[38px] items-center rounded-full border border-white/25 bg-black/25 px-4 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#0E3621]"
+            className="relative z-10 inline-flex min-h-[40px] items-center gap-1.5 rounded-sm bg-marigold px-4 text-sm font-bold text-on-marigold shadow-xs transition-colors hover:bg-marigold-light"
           >
-            Open Dispatch Queue →
+            <span>{w(l3('Open pickups queue', 'कामे पहा', 'काम देखें'))}</span>
+            <Icon name="arrow-right" className="h-4 w-4" />
           </Link>
         </div>
-
-        <div className="grid grid-cols-2 divide-x divide-y divide-border/70 sm:grid-cols-4 sm:divide-y-0">
+        <div className="grid grid-cols-2 divide-x divide-y divide-border sm:grid-cols-4 sm:divide-y-0">
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Trips</div>
-            <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{trips.length}</div>
-            <div className="text-[11px] text-ink-muted">Published corridor runs</div>
-          </div>
-          <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Free Capacity</div>
-            <div className="mt-1 sz-num text-2xl font-extrabold text-moss">
-              {trips.reduce((s, t) => s + t.free_q, 0).toFixed(1)} q
+            <div className="text-xs font-semibold text-ink-muted">
+              {w(l3('Trips listed', 'दिलेल्या फेऱ्या', 'दी गई यात्राएँ'))}
             </div>
-            <div className="text-[11px] text-ink-muted">Open space for pooling</div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{num(trips.length)}</div>
           </div>
           <div className="px-5 py-4">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Fleet Utilized</div>
+            <div className="text-xs font-semibold text-ink-muted">
+              {w(l3('Space left', 'मोकळी जागा', 'खाली जगह'))}
+            </div>
+            <div className="mt-1 sz-num text-2xl font-extrabold text-moss">{weight(totalFreeQ)}</div>
+          </div>
+          <div className="px-5 py-4">
+            <div className="text-xs font-semibold text-ink-muted">
+              {w(l3('Loaded so far', 'भरलेला माल', 'लदा हुआ माल'))}
+            </div>
             <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
-              {trips.reduce((s, t) => s + Math.max(0, t.capacity_q - t.free_q), 0).toFixed(1)} /{' '}
-              {trips.reduce((s, t) => s + t.capacity_q, 0).toFixed(1)} q
+              {w(l3('{used} / {cap}', '{used} / {cap}', '{used} / {cap}'), { used: num(totalUsedQ.toFixed(1)), cap: weight(totalCapQ) })}
             </div>
-            <div className="text-[11px] text-ink-muted">Assigned cargo weight</div>
           </div>
-          <div className="flex items-center justify-between px-5 py-4">
-            <div>
-              <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Dispatch Queue</div>
-              <Link to="/transport/bookings" className="mt-1 inline-block text-sm font-bold text-moss hover:underline">
-                Open Booking Requests →
-              </Link>
-            </div>
+          <div className="flex items-center px-5 py-4">
+            <Link
+              to="/transport/bookings"
+              className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-bold text-moss hover:underline"
+            >
+              <span>{w(l3('Pickups and deliveries', 'माल उचलणे आणि पोहोचवणे', 'माल उठाना और पहुँचाना'))}</span>
+              <Icon name="arrow-right" className="h-4 w-4" />
+            </Link>
           </div>
         </div>
       </section>
@@ -216,155 +257,169 @@ export const TransporterTripsPage: React.FC = () => {
       <Modal
         open={addModalOpen}
         onClose={() => setAddModalOpen(false)}
-        title="Schedule New Corridor Trip"
+        title={w(l3('Add a trip', 'नवीन फेरी जोडा', 'नई यात्रा जोड़ें'))}
         maxWidthClass="max-w-3xl"
       >
-        <div className="overflow-y-auto p-5">
-          <div className="flex items-center justify-between border-b border-border/60 pb-3">
+        <div className="overflow-y-auto p-5 sm:p-6">
+          <div className="mb-4 flex items-start justify-between gap-3 border-b border-border/60 pb-3">
             <div>
-              <h2 className="font-heading text-lg font-bold text-ink">Schedule New Corridor Trip</h2>
-              <p className="text-xs text-ink-muted">Publish available truck space, timings, and freight rate.</p>
+              <h2 className="font-heading text-lg font-bold text-ink">
+                {w(l3('Add a trip', 'नवीन फेरी जोडा', 'नई यात्रा जोड़ें'))}
+              </h2>
+              <p className="mt-0.5 text-sm text-ink-muted">
+                {w(
+                  l3(
+                    'Share where you are going, when you leave, your free space, and your rate.',
+                    'तुम्ही कुठे जाता, कधी निघता, किती जागा आहे आणि भाडे किती ते लिहा.',
+                    'बताएँ कहाँ जा रहे हैं, कब निकलेंगे, कितनी जगह है और भाड़ा कितना है।',
+                  ),
+                )}
+              </p>
             </div>
             <ModalCloseButton onClick={() => setAddModalOpen(false)} />
           </div>
-          <form onSubmit={(e) => void handleCreateTrip(e)} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <Input
-            label="Starting village"
-            type="text"
-            value={originVillage}
-            onChange={(e) => setOriginVillage(e.target.value)}
-            required
-          />
-          <Select
-            label="Destination mandi"
-            value={destId}
-            onChange={(e) => setDestId(e.target.value)}
-            options={
-              markets.length > 0
-                ? markets.map((m) => ({ value: m.market_id, label: m.name }))
-                : [
-                    { value: 'APMC-PUNE', label: 'Pune Gultekdi Mandi' },
-                    { value: 'APMC-MUM', label: 'Mumbai Vashi Mandi' },
-                    { value: 'APMC-NSK', label: 'Nashik Mandi' },
-                    { value: 'APMC-LSG', label: 'Lasalgaon Mandi' },
-                  ]
-            }
-          />
-          <Input
-            label="Departure time"
-            type="datetime-local"
-            value={departureTs}
-            onChange={(e) => setDepartureTs(e.target.value)}
-            required
-          />
-          <Input
-            label="Expected arrival"
-            type="datetime-local"
-            value={arrivalTs}
-            onChange={(e) => setArrivalTs(e.target.value)}
-            required
-          />
-          <Input
-            label="Capacity (q)"
-            type="number"
-            min="1"
-            value={capacityQ}
-            onChange={(e) => setCapacityQ(e.target.value)}
-            required
-          />
-          <Input
-            label="Price ₹/quintal"
-            type="number"
-            min="0"
-            value={priceQ}
-            onChange={(e) => {
-              setPriceQ(e.target.value);
-              setPriceCrate(String(Math.round((Number(e.target.value) || 0) * 0.25)));
-            }}
-            required
-          />
-          <Input
-            label="Price ₹/crate (25kg)"
-            type="number"
-            min="0"
-            value={priceCrate}
-            onChange={(e) => setPriceCrate(e.target.value)}
-            required
-          />
-          <Select
-            label="Mode"
-            value={tripMode}
-            onChange={(e) => setTripMode(e.target.value as 'Solo' | 'Shared')}
-            options={[
-              { value: 'Shared', label: 'Shared' },
-              { value: 'Solo', label: 'Solo' },
-            ]}
-          />
-          <Input
-            label="Driver name"
-            type="text"
-            value={driverName}
-            onChange={(e) => setDriverName(e.target.value)}
-            required
-          />
-          <Input
-            label="Driver phone"
-            type="text"
-            value={driverPhone}
-            onChange={(e) => setDriverPhone(e.target.value)}
-            required
-          />
-          <div>
-            <span className="mb-1.5 block text-xs font-semibold text-ink-muted">
-              Loaded cargo (crop &amp; q)
-            </span>
-            <div className="flex gap-1.5">
-              <Select
-                aria-label="Loaded cargo crop"
-                value={cargoCrop}
-                onChange={(e) => setCargoCrop(e.target.value as CropType)}
-                options={[
-                  { value: 'tomato', label: 'Tomato' },
-                  { value: 'onion', label: 'Onion' },
-                  { value: 'potato', label: 'Potato' },
-                ]}
-                wrapperClassName="flex-1"
-              />
-              <Input
-                aria-label="Loaded cargo quantity"
-                type="number"
-                min="0"
-                step="0.5"
-                value={cargoQty}
-                onChange={(e) => setCargoQty(e.target.value)}
-                wrapperClassName="w-24"
-              />
+          <form onSubmit={(e) => void handleCreateTrip(e)} className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <Input
+              label={w(l3('Starting village', 'सुरुवातीचे गाव', 'शुरुआत का गाँव'))}
+              type="text"
+              value={originVillage}
+              onChange={(e) => setOriginVillage(e.target.value)}
+              required
+            />
+            <Select
+              label={w(l3('Going to', 'कुठे जाणार', 'कहाँ जाएँगे'))}
+              value={destId}
+              onChange={(e) => setDestId(e.target.value)}
+              options={
+                markets.length > 0
+                  ? markets.map((m) => ({ value: m.market_id, label: placeName(lang, m.market_id, m.name) }))
+                  : [
+                      { value: 'APMC-PUNE', label: placeName(lang, 'APMC-PUNE') },
+                      { value: 'APMC-MUM', label: placeName(lang, 'APMC-MUM') },
+                      { value: 'APMC-NSK', label: placeName(lang, 'APMC-NSK') },
+                      { value: 'APMC-LSG', label: placeName(lang, 'APMC-LSG') },
+                    ]
+              }
+            />
+            <Input
+              label={w(l3('Leaving at', 'निघण्याची वेळ', 'निकलने का समय'))}
+              type="datetime-local"
+              value={departureTs}
+              onChange={(e) => setDepartureTs(e.target.value)}
+              required
+            />
+            <Input
+              label={w(l3('Arriving around', 'पोहोचण्याची वेळ', 'पहुँचने का समय'))}
+              type="datetime-local"
+              value={arrivalTs}
+              onChange={(e) => setArrivalTs(e.target.value)}
+              required
+            />
+            <Input
+              label={w(l3('Truck space (q)', 'ट्रकची क्षमता (क्विं.)', 'ट्रक की क्षमता (क्विं.)'))}
+              type="number"
+              min="1"
+              value={capacityQ}
+              onChange={(e) => setCapacityQ(e.target.value)}
+              required
+            />
+            <Input
+              label={w(l3('Rate per quintal (₹)', 'दर प्रति क्विंटल (₹)', 'भाड़ा प्रति क्विंटल (₹)'))}
+              type="number"
+              min="0"
+              value={priceQ}
+              onChange={(e) => {
+                setPriceQ(e.target.value);
+                setPriceCrate(String(Math.round((Number(e.target.value) || 0) * 0.25)));
+              }}
+              required
+            />
+            <Input
+              label={w(l3('Rate per crate (25 kg)', 'दर प्रति क्रेट (२५ किलो)', 'भाड़ा प्रति क्रेट (25 किलो)'))}
+              type="number"
+              min="0"
+              value={priceCrate}
+              onChange={(e) => setPriceCrate(e.target.value)}
+              required
+            />
+            <Select
+              label={w(l3('Trip type', 'फेरीचा प्रकार', 'यात्रा का प्रकार'))}
+              value={tripMode}
+              onChange={(e) => setTripMode(e.target.value as 'Solo' | 'Shared')}
+              options={[
+                { value: 'Shared', label: w(l3('Shared truck', 'सामायिक ट्रक', 'साझा ट्रक')) },
+                { value: 'Solo', label: w(l3('Full truck (solo)', 'पूर्ण ट्रक', 'पूरा ट्रक')) },
+              ]}
+            />
+            <Input
+              label={w(l3('Driver name', 'ड्रायव्हरचे नाव', 'ड्राइवर का नाम'))}
+              type="text"
+              placeholder={w(l3('Full name', 'पूर्ण नाव', 'पूरा नाम'))}
+              value={driverName}
+              onChange={(e) => setDriverName(e.target.value)}
+              required
+            />
+            <Input
+              label={w(l3('Driver phone', 'ड्रायव्हरचा फोन', 'ड्राइवर का फ़ोन'))}
+              type="tel"
+              placeholder="9876543210"
+              value={driverPhone}
+              onChange={(e) => setDriverPhone(e.target.value)}
+              required
+            />
+            <div>
+              <span className="mb-1.5 block text-xs font-semibold text-ink-muted">
+                {w(l3('Already loaded (optional)', 'आधी भरलेला माल (ऐच्छिक)', 'पहले से लदा माल (ऐच्छिक)'))}
+              </span>
+              <div className="flex gap-1.5">
+                <Select
+                  aria-label={w(l3('Loaded crop', 'भरलेले पीक', 'लदी फसल'))}
+                  value={cargoCrop}
+                  onChange={(e) => setCargoCrop(e.target.value as CropType)}
+                  options={[
+                    { value: 'tomato', label: crop('tomato') },
+                    { value: 'onion', label: crop('onion') },
+                    { value: 'potato', label: crop('potato') },
+                  ]}
+                  wrapperClassName="flex-1"
+                />
+                <Input
+                  aria-label={w(l3('Loaded quantity', 'भरलेले वजन', 'लदा वज़न'))}
+                  type="number"
+                  min="0"
+                  step="0.5"
+                  value={cargoQty}
+                  onChange={(e) => setCargoQty(e.target.value)}
+                  wrapperClassName="w-24"
+                />
+              </div>
             </div>
-          </div>
-          <div className="flex items-end gap-2">
-            <Button variant="secondary" type="button" onClick={() => setAddModalOpen(false)}>
-              Cancel
-            </Button>
-            <Button variant="primary" type="submit" loading={creatingTrip} className="flex-1">
-              Publish Trip
-            </Button>
-          </div>
-        </form>
+            <div className="flex flex-wrap justify-end gap-2 border-t border-border/60 pt-3 sm:col-span-2">
+              <Button variant="secondary" type="button" onClick={() => setAddModalOpen(false)}>
+                {w(l3('Cancel', 'रद्द करा', 'रद्द करें'))}
+              </Button>
+              <Button variant="primary" type="submit" loading={creatingTrip}>
+                {w(l3('Save trip', 'फेरी जोडा', 'यात्रा जोड़ें'))}
+              </Button>
+            </div>
+          </form>
         </div>
       </Modal>
 
-      {/* Map-Anchored Corridor Fleet Workbench (5/7 Split) */}
+      {/* Route Map + Trip List */}
       <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-12">
-        {/* Left 5 Cols: Corridor Route Map */}
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:sticky xl:top-20 xl:col-span-5">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 xl:sticky xl:top-20 xl:col-span-5">
           <div className="flex items-center justify-between border-b border-border/60 px-4 py-3">
             <div>
-              <h2 className="font-heading text-sm font-bold text-ink">Nashik — Pune/Mumbai Route Map</h2>
-              <p className="text-[11px] text-ink-muted">Pickup hubs, APMC markets &amp; scheduled route links</p>
+              <h2 className="font-heading text-sm font-bold text-ink">
+                {w(l3('Route map', 'मार्गाचा नकाशा', 'रास्ते का नक्शा'))}
+              </h2>
+              <p className="text-xs text-ink-muted">
+                {w(l3('Pickup villages, storage and markets', 'गावे, गोदामे आणि बाजार', 'गाँव, गोदाम और मंडियाँ'))}
+              </p>
             </div>
-            <StatusPill status="GREEN" label="Corridor View" />
           </div>
-          <div className="h-[460px] w-full">
+          <div className="h-[520px] w-full">
             <AgriRadarMap
               lots={lots}
               hubs={hubs}
@@ -376,7 +431,6 @@ export const TransporterTripsPage: React.FC = () => {
           </div>
         </section>
 
-        {/* Right 7 Cols: Scheduled Trip Manifests */}
         <section className="space-y-4 xl:col-span-7">
           {loading ? (
             <div className="space-y-3">
@@ -384,138 +438,156 @@ export const TransporterTripsPage: React.FC = () => {
               <SkeletonCard />
             </div>
           ) : trips.length === 0 ? (
-            <EmptyState title="No trips yet" description="Click Schedule New Trip above to add your first trip." />
+            <EmptyState
+              title={w(l3('No trips yet', 'अजून फेऱ्या नाहीत', 'अभी कोई यात्रा नहीं है'))}
+              description={w(
+                l3('Tap Add a trip above to list your truck space.', 'तुमची जागा दाखवण्यासाठी वर नवीन फेरी जोडा दाबा.', 'अपनी जगह दिखाने के लिए ऊपर नई यात्रा जोड़ें दबाएँ।'),
+              )}
+            />
           ) : (
             <div className="space-y-4">
-          {trips.map((tr) => {
-            const usedQ = Math.max(0, tr.capacity_q - tr.free_q);
-            const loadPct = Math.min(100, Math.round((usedQ / Math.max(1, tr.capacity_q)) * 100));
-            const estFreightEarnings = Math.round(usedQ * tr.price_inr_per_q);
-            return (
-            <Card key={tr.trip_id}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-heading text-lg font-bold text-ink">
-                      {tr.origin_village} → {friendlyPlace(tr.destination_id)}
-                    </h3>
-                    <StatusPill status="GREEN" label={tr.trip_mode} />
-                  </div>
-                  <p className="mt-1 text-xs text-ink-muted">
-                    <span className="font-mono">{tr.trip_id}</span> · Driver: <strong className="text-ink">{tr.driver_name}</strong> ({tr.driver_phone})
-                  </p>
-                </div>
-                <div className="flex items-center gap-5 text-right">
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked Freight</div>
-                    <div className="tabular-nums text-lg font-bold text-ink">
-                      ₹{estFreightEarnings.toLocaleString('en-IN')}
+              {trips.map((tr) => {
+                const usedQ = Math.max(0, tr.capacity_q - tr.free_q);
+                const loadPct = Math.min(100, Math.round((usedQ / Math.max(1, tr.capacity_q)) * 100));
+                const estFreightEarnings = Math.round(usedQ * tr.price_inr_per_q);
+                return (
+                  <Card key={tr.trip_id}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <h3 className="font-heading text-lg font-bold text-ink">
+                            {tr.origin_village} → {placeName(lang, tr.destination_id, tr.destination_id)}
+                          </h3>
+                          <StatusPill
+                            status="GREEN"
+                            label={
+                              tr.trip_mode === 'Shared'
+                                ? w(l3('Shared', 'सामायिक', 'साझा'))
+                                : w(l3('Full truck', 'पूर्ण ट्रक', 'पूरा ट्रक'))
+                            }
+                          />
+                        </div>
+                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-muted">
+                          <span className="font-mono">{tr.trip_id}</span>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            {w(l3('Driver:', 'ड्रायव्हर:', 'ड्राइवर:'))}{' '}
+                            <strong className="text-ink">{tr.driver_name}</strong>
+                          </span>
+                          {tr.driver_phone && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <a
+                                href={`tel:${tr.driver_phone.replace(/[^+\d]/g, '')}`}
+                                className="font-semibold text-moss hover:underline"
+                              >
+                                {tr.driver_phone}
+                              </a>
+                            </>
+                          )}
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-6 text-right">
+                        <div>
+                          <div className="text-xs font-semibold text-ink-muted">
+                            {w(l3('Booked freight', 'अंदाजित भाडे', 'अनुमानित भाड़ा'))}
+                          </div>
+                          <div className="sz-num text-lg font-bold text-ink">
+                            {money(estFreightEarnings)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs font-semibold text-ink-muted">
+                            {w(l3('Space left', 'मोकळी जागा', 'खाली जगह'))}
+                          </div>
+                          <div className="sz-num text-xl font-bold text-moss">
+                            {num(tr.free_q)} / {weight(tr.capacity_q)}
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Space Left</div>
-                    <div className="tabular-nums text-xl font-bold text-moss">
-                      {tr.free_q} / {tr.capacity_q} q
+
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-xs font-semibold text-ink-muted">
+                        <span>{w(l3('{pct}% full', '{pct}% भरले', '{pct}% भरा'), { pct: num(loadPct) })}</span>
+                        <span>{weight(usedQ)} {w(l3('loaded', 'भरले', 'लदा'))}</span>
+                      </div>
+                      <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-border/60">
+                        <div
+                          className={`h-full rounded-full ${loadPct > 85 ? 'bg-brick' : loadPct > 55 ? 'bg-ochre' : 'bg-moss'}`}
+                          style={{ width: `${Math.max(4, loadPct)}%` }}
+                        />
+                      </div>
                     </div>
-                  </div>
-                </div>
-              </div>
 
-              {/* Route Progress Corridor Ribbon */}
-              <div className="mt-3.5 flex items-center gap-2 rounded-[12px] bg-moss-tint/40 px-3.5 py-2.5 text-xs">
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full bg-moss" />
-                <span className="font-semibold text-ink">{tr.origin_village}</span>
-                <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
-                <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold text-moss-dark">
-                  Pooled Pickup Window
-                </span>
-                <div className="h-[2px] flex-1 border-t border-dashed border-moss/40" />
-                <span className="font-semibold text-moss-dark">{friendlyPlace(tr.destination_id)}</span>
-                <span className="h-2.5 w-2.5 shrink-0 rounded-full border-2 border-moss bg-surface" />
-              </div>
+                    <div className="mt-3.5 grid grid-cols-1 gap-3 rounded-md border border-border/75 bg-bg/60 p-3.5 text-xs text-ink sm:grid-cols-3">
+                      <div>
+                        <span className="text-ink-muted">{w(l3('Time:', 'वेळ:', 'समय:'))}</span>{' '}
+                        <strong>{dayTime(tr.departure_ts)}</strong> → <strong>{dayTime(tr.arrival_ts)}</strong>
+                      </div>
+                      <div>
+                        <span className="text-ink-muted">{w(l3('Rate:', 'भाडे:', 'भाड़ा:'))}</span>{' '}
+                        <strong>{w(l3('{a} per quintal', '{a} प्रति क्विंटल', '{a} प्रति क्विंटल'), { a: money(tr.price_inr_per_q) })}</strong>{' '}
+                        <span className="text-ink-muted">({w(l3('{b} per crate', '{b} प्रति क्रेट', '{b} प्रति क्रेट'), { b: money(tr.price_inr_per_crate) })})</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="text-ink-muted">{w(l3('On truck:', 'ट्रकवर:', 'ट्रक पर:'))}</span>
+                        {tr.loaded_cargo.length === 0 ? (
+                          <span className="text-ink-muted">{w(l3('Empty right now', 'सध्या रिकामा', 'अभी खाली'))}</span>
+                        ) : (
+                          tr.loaded_cargo.map((c, idx) => (
+                            <span
+                              key={`${c.crop}-${idx}`}
+                              className="inline-flex items-center gap-1 rounded-xs border border-border bg-surface px-2 py-0.5 font-semibold"
+                            >
+                              <CropVisual crop={c.crop} size="sm" />
+                              <span>{crop(c.crop)} {weight(c.quantity_q)}</span>
+                            </span>
+                          ))
+                        )}
+                      </div>
+                    </div>
 
-              <div className="mt-3">
-                <div className="flex items-center justify-between text-[11px] font-semibold text-ink-muted">
-                  <span>Load utilization ({loadPct}%)</span>
-                  <span>{usedQ.toFixed(1)} q loaded</span>
-                </div>
-                <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-border/60">
-                  <div
-                    className={`h-full rounded-full ${loadPct > 85 ? 'bg-brick' : loadPct > 55 ? 'bg-ochre' : 'bg-moss'}`}
-                    style={{ width: `${Math.max(4, loadPct)}%` }}
-                  />
-                </div>
-              </div>
-
-              <div className="mt-3.5 grid grid-cols-1 gap-3 rounded-[12px] border border-border/75 bg-bg/60 p-3.5 text-xs text-ink sm:grid-cols-3">
-                <div>
-                  <span className="text-ink-muted">Schedule:</span>{' '}
-                  <strong>{friendlyDateTime(tr.departure_ts)}</strong> → <strong>{friendlyDateTime(tr.arrival_ts)}</strong>
-                </div>
-                <div>
-                  <span className="text-ink-muted">Tariff:</span>{' '}
-                  <strong>₹{tr.price_inr_per_q}/q</strong> (₹{tr.price_inr_per_crate}/crate)
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-ink-muted">Manifest:</span>
-                  {tr.loaded_cargo.length === 0 ? (
-                    <span className="text-ink-muted">No cargo loaded yet</span>
-                  ) : (
-                    tr.loaded_cargo.map((c, idx) => (
-                      <span
-                        key={`${c.crop}-${idx}`}
-                        className="inline-flex items-center gap-1 rounded-[6px] border border-border bg-surface px-2 py-0.5 font-semibold"
-                      >
-                        <CropVisual crop={c.crop} size="sm" />
-                        <span className="capitalize">{c.crop}</span> {c.quantity_q}q
-                      </span>
-                    ))
-                  )}
-                </div>
-              </div>
-
-              {editingId === tr.trip_id ? (
-                <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
-                  <Input
-                    label="Capacity (q)"
-                    type="number"
-                    placeholder="Capacity (q)"
-                    value={editCap}
-                    onChange={(e) => setEditCap(e.target.value)}
-                    wrapperClassName="w-28"
-                  />
-                  <Input
-                    label="Price ₹/q"
-                    type="number"
-                    placeholder="Price ₹/q"
-                    value={editPriceQ}
-                    onChange={(e) => setEditPriceQ(e.target.value)}
-                    wrapperClassName="w-28"
-                  />
-                  <Button variant="primary" onClick={() => void handleSaveEdit(tr.trip_id)}>
-                    Save
-                  </Button>
-                  <Button variant="secondary" onClick={() => setEditingId(null)}>
-                    Cancel
-                  </Button>
-                </div>
-              ) : (
-                <div className="mt-3 border-t border-border pt-3">
-                  <Button
-                    variant="secondary"
-                    onClick={() => {
-                      setEditingId(tr.trip_id);
-                      setEditCap(String(tr.capacity_q));
-                      setEditPriceQ(String(tr.price_inr_per_q));
-                    }}
-                  >
-                    Edit trip
-                  </Button>
-                </div>
-              )}
-            </Card>
-            );
-          })}
+                    {editingId === tr.trip_id ? (
+                      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-border pt-3">
+                        <Input
+                          label={w(l3('Truck space (q)', 'क्षमता (क्विं.)', 'क्षमता (क्विं.)'))}
+                          type="number"
+                          value={editCap}
+                          onChange={(e) => setEditCap(e.target.value)}
+                          wrapperClassName="w-32"
+                        />
+                        <Input
+                          label={w(l3('Rate per quintal (₹)', 'दर प्रति क्विंटल', 'भाड़ा प्रति क्विंटल'))}
+                          type="number"
+                          value={editPriceQ}
+                          onChange={(e) => setEditPriceQ(e.target.value)}
+                          wrapperClassName="w-36"
+                        />
+                        <Button variant="primary" onClick={() => void handleSaveEdit(tr.trip_id)}>
+                          {w(l3('Save', 'जतन करा', 'सहेजें'))}
+                        </Button>
+                        <Button variant="secondary" onClick={() => setEditingId(null)}>
+                          {w(l3('Cancel', 'रद्द करा', 'रद्द करें'))}
+                        </Button>
+                      </div>
+                    ) : (
+                      <div className="mt-3 border-t border-border pt-3">
+                        <Button
+                          variant="secondary"
+                          onClick={() => {
+                            setEditingId(tr.trip_id);
+                            setEditCap(String(tr.capacity_q));
+                            setEditPriceQ(String(tr.price_inr_per_q));
+                          }}
+                        >
+                          {w(l3('Edit space or rate', 'जागा किंवा दर बदला', 'जगह या भाड़ा बदलें'))}
+                        </Button>
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
             </div>
           )}
         </section>

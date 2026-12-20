@@ -1,12 +1,15 @@
 """Shared 5-role connected supply-chain orchestration service for ShelfZero."""
 from __future__ import annotations
 
+import re
 import os
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 
+import farmer_consent as consent
+import sell_options
 import inventory_service as inv
 import workflow_store as ws
 from db_store import save_farmer_batch
@@ -208,7 +211,12 @@ def confirm_farmer_plan(
     )
     ws.save_farmer_plan(plan)
 
-    if req.target_market:
+    known_targets = (
+        {m.market_id for m in state_mgr.markets}
+        | {b.buyer_id for b in state_mgr.secondary_buyers}
+        | {h.hub_id for h in state_mgr.hubs}
+    )
+    if req.target_market in known_targets:
         lot.destination_id = req.target_market
     lot.shelfzero_net_inr = round(req.expected_net_inr or lot.shelfzero_net_inr, 2)
     _persist_lot(lot)
@@ -245,6 +253,7 @@ def confirm_farmer_plan(
             requested_qty_q=lot.quantity_q,
             proposed_pickup_ts=now,
             destination_id=lot.destination_id,
+            aggregator_id=_collection_aggregator_id(state_mgr, actor_role, None),
         )
         try:
             inv.reserve_inventory_resource(
@@ -301,7 +310,7 @@ def get_lot_journey(state_mgr: ShelfZeroStateManager, lot_id: str, actor_role: P
     has_col = len(collections) > 0
     col_accepted = any(c.status in ("ACCEPTED", "PARTIALLY_ACCEPTED", "COLLECTED") for c in collections)
     col_collected = any(c.status == "COLLECTED" for c in collections) or any(
-        i.collection_status == "COLLECTED" for c in consignments for i in c.items
+        i.pickup_status == "COLLECTED" for c in consignments for i in c.items
     )
     bkg_approved = any(b.status in ("APPROVED", "RECEIVED_IN_STORAGE", "RELEASE_REQUESTED", "RELEASED") for b in bookings)
     bkg_in = any(b.status in ("RECEIVED_IN_STORAGE", "RELEASE_REQUESTED", "RELEASED") for b in bookings)
@@ -382,12 +391,21 @@ def get_lot_journey(state_mgr: ShelfZeroStateManager, lot_id: str, actor_role: P
 # Aggregator Workflows
 # ---------------------------------------------------------------------------
 
+def _collection_aggregator_id(state_mgr: ShelfZeroStateManager, actor_role: ProductRole, actor_org_id: Optional[str]) -> str:
+    """Pick an aggregator that exists in this network (demo and live networks have different ones)."""
+    known = [a.aggregator_id for a in state_mgr.aggregators]
+    if actor_role == "aggregator" and actor_org_id:
+        return actor_org_id
+    return "AGG-PMP-01" if "AGG-PMP-01" in known or not known else known[0]
+
+
 def create_collection_req(
     state_mgr: ShelfZeroStateManager,
     req: CollectionRequestCreate,
     actor_id: str,
     actor_role: ProductRole,
     farmer_ctx_id: Optional[str] = None,
+    actor_org_id: Optional[str] = None,
 ) -> CollectionRequestRecord:
     if req.lot_id not in state_mgr.lots:
         raise HTTPException(status_code=404, detail=f"Lot '{req.lot_id}' not found")
@@ -397,6 +415,22 @@ def create_collection_req(
     qty = req.requested_qty_q if req.requested_qty_q is not None else lot.quantity_q
     if qty <= 0 or qty > lot.quantity_q + 1e-6:
         raise HTTPException(status_code=400, detail=f"Requested quantity must be between 0.1q and {lot.quantity_q}q.")
+    if consent.needs_farmer_yes(lot, actor_role):
+        return consent.ask_for_pickup(
+            state_mgr,
+            lot,
+            qty=round(float(qty), 2),
+            actor_id=actor_org_id or actor_id,
+            actor_role=actor_role,
+            aggregator_id=(
+                _collection_aggregator_id(state_mgr, actor_role, actor_org_id)
+                if actor_role == "aggregator"
+                else consent.nearest_group(state_mgr)
+            ),
+            destination_id=req.destination_id or lot.destination_id,
+            pickup_ts=req.proposed_pickup_ts or datetime.now(timezone.utc).isoformat(),
+            note=req.notes,
+        )
 
     inv.ensure_inventory_lot(
         lot_id=lot.lot_id,
@@ -417,6 +451,7 @@ def create_collection_req(
         requested_qty_q=qty,
         proposed_pickup_ts=req.proposed_pickup_ts or datetime.now(timezone.utc).isoformat(),
         destination_id=req.destination_id or lot.destination_id,
+        aggregator_id=_collection_aggregator_id(state_mgr, actor_role, actor_org_id),
     )
     try:
         inv.reserve_inventory_resource(
@@ -454,7 +489,28 @@ def act_on_collection_req(
     action: CollectionRequestAction,
     actor_id: str,
     actor_role: ProductRole,
+    actor_org_aliases: Optional[set[str]] = None,
 ) -> CollectionRequestRecord:
+    cur = next((c for c in ws.list_collection_requests() if c.request_id == request_id), None)
+    if cur is None:
+        raise HTTPException(status_code=404, detail=f"Collection request {request_id} not found")
+    if actor_role == "aggregator" and actor_org_aliases is not None and cur.aggregator_id not in actor_org_aliases:
+        raise HTTPException(status_code=403, detail="This collection request belongs to another aggregator.")
+    if cur.status == "OFFERED":
+        # Still a question to the farmer: whoever asked can take it back, nobody can answer for the farmer.
+        if action.status != "CANCELLED":
+            raise HTTPException(status_code=409, detail="Waiting for the farmer. Only the farmer can say yes.")
+        rec = ws.update_collection_request(request_id, "CANCELLED", reason=action.reason or "The question was taken back.")
+        _record_lot_and_workflow_event(
+            state_mgr, "collection_request", request_id, "QUESTION_TAKEN_BACK", actor_id, actor_role,
+            "The question to the farmer was taken back.", lot_id=cur.lot_id,
+        )
+        return rec
+    hold = next(iter(inv.list_reservations(external_ref_id=request_id, resource_type="collection")), None)
+    # Stock already moved into a consignment: the hold is used up and cannot be released again.
+    hold_consumed = hold is not None and hold.status == "COMPLETED"
+    if hold_consumed and action.status in ("REJECTED", "CANCELLED"):
+        raise HTTPException(status_code=409, detail="This crop is already in a consignment and can no longer be rejected.")
     try:
         rec = ws.update_collection_request(
             request_id=request_id,
@@ -466,9 +522,10 @@ def act_on_collection_req(
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        code = 409 if "Cannot change collection" in str(exc) else 400
+        raise HTTPException(status_code=code, detail=str(exc)) from exc
 
-    if rec.lot_id in state_mgr.lots:
+    if rec.lot_id in state_mgr.lots and not hold_consumed and cur.status != rec.status:
         lot = state_mgr.lots[rec.lot_id]
         if rec.status in ("ACCEPTED", "PARTIALLY_ACCEPTED"):
             lot.status = "COLLECTION_ACCEPTED"
@@ -495,7 +552,7 @@ def act_on_collection_req(
             inv.transition_reservation(
                 external_ref_id=rec.request_id,
                 resource_type="collection",
-                new_status=rec.status,
+                new_status="CANCELLED" if hold is not None and hold.status != "REQUESTED" else rec.status,
                 actor_id=actor_id,
                 actor_role=actor_role,
                 reason=rec.reason,
@@ -520,7 +577,9 @@ def create_consignment_from_lots(
     req: ConsignmentCreateRequest,
     actor_id: str,
     actor_role: ProductRole,
+    farmer_agreed: bool = False,
 ) -> ConsignmentRecord:
+    """farmer_agreed: the caller has already checked every farmer's yes (Sell Together groups, accepted offers)."""
     if not req.allocations:
         raise HTTPException(status_code=400, detail="Select at least one crop lot to create a consignment.")
 
@@ -563,6 +622,20 @@ def create_consignment_from_lots(
     grade = next(iter(grades)) if len(grades) == 1 else "Mixed"
 
     with inv._TX_LOCK:
+        if not farmer_agreed:
+            not_asked = []
+            for item in prepared_items:
+                lot = state_mgr.lots[item["lot_id"]]
+                if not consent.needs_farmer_yes(lot, actor_role):
+                    continue
+                promised = consent.promised_qty(lot.lot_id, None if actor_role == "operator" else {actor_id})
+                if float(item["allocated_qty_q"]) > promised + 1e-6:
+                    not_asked.append(f"{lot.farmer_name} ({promised:g} of {float(item['allocated_qty_q']):g} quintal agreed)")
+            if not_asked:
+                raise HTTPException(
+                    status_code=409,
+                    detail="The farmer has to say yes first: " + ", ".join(not_asked) + ". Ask the farmer, then make the load.",
+                )
         for item in prepared_items:
             lot = state_mgr.lots[item["lot_id"]]
             inv.ensure_inventory_lot(
@@ -597,6 +670,8 @@ def create_consignment_from_lots(
                     external_ref_id=con.consignment_id,
                     reason=f"Allocated {item.allocated_qty_q}q to consignment {con.consignment_id}",
                     convert_from_collections=True,
+                    promised_only=(promise := not farmer_agreed and consent.needs_farmer_yes(state_mgr.lots[item.lot_id], actor_role)),
+                    promised_to=actor_id if promise and actor_role == "aggregator" else None,
                 )
                 created_res_ids.append(res.reservation_id)
         except ValueError as exc:
@@ -782,7 +857,13 @@ def act_on_buyer_order(
     if con:
         total_alloc = sum(i.allocated_qty_q for i in con.items) or 1.0
         if order.status in ("COMPLETED", "PARTIALLY_FULFILLED") and order.received_qty_q is not None:
+            # An order may cover only part of the consignment: deliver that share, keep the rest in stock.
+            order_share = min(1.0, float(order.agreed_qty_q) / total_alloc)
             ratio = float(order.received_qty_q) / total_alloc
+            fully_ordered = con.remaining_qty_q <= 0.05 and not any(
+                o.order_id != order.order_id and o.status in ("OFFER_PENDING", "ACCEPTED", "DISPUTED")
+                for o in ws.list_buyer_orders(consignment_id=con.consignment_id)
+            )
             for item in con.items:
                 item_inv = inv.get_inventory_lot(item.lot_id)
                 active_con_res = inv.list_reservations(
@@ -792,7 +873,7 @@ def act_on_buyer_order(
                     active_only=True,
                 )
                 if item_inv and active_con_res and (item_inv.allocated_qty_q > 0 or item_inv.dispatched_qty_q > 0):
-                    for cr in active_con_res:
+                    for cr in active_con_res if fully_ordered else []:
                         inv.transition_reservation(
                             reservation_id=cr.reservation_id,
                             new_status="COMPLETED",
@@ -803,11 +884,11 @@ def act_on_buyer_order(
                     updated_inv = inv.record_dispatch_and_delivery(
                         lot_id=item.lot_id,
                         phase="DELIVERED",
-                        qty_q=item.allocated_qty_q,
+                        qty_q=round(item.allocated_qty_q * order_share, 4),
                         actor_id=actor_id,
                         actor_role=actor_role,
                         location=order.buyer_name,
-                        received_qty_q=round(item.allocated_qty_q * ratio, 2),
+                        received_qty_q=round(item.allocated_qty_q * ratio, 4),
                         reason=f"Buyer {order.buyer_name} confirmed {order.received_qty_q}q received",
                     )
                     lot_obj = state_mgr.lots.get(item.lot_id)
@@ -1250,6 +1331,8 @@ def assign_transport_trip(
                 status_code=403,
                 detail=f"Transporter '{actor_org_id}' is not authorized to dispatch vehicle '{veh.vehicle_id}'.",
             )
+        if not veh.available:
+            raise HTTPException(status_code=409, detail=f"{veh.name} is already on another trip.")
         if not req.lot_ids:
             raise HTTPException(status_code=400, detail="Select at least one crop lot for the trip.")
 
@@ -1310,6 +1393,14 @@ def assign_transport_trip(
                     reason=f"Assigned {lot_trip_qty}q to dispatch trip {trip.trip_id}",
                 )
             except ValueError as exc:
+                for held in inv.list_reservations(resource_type="transport_trip", resource_id=trip.trip_id, active_only=True):
+                    inv.transition_reservation(
+                        reservation_id=held.reservation_id,
+                        new_status="CANCELLED",
+                        actor_id=actor_id,
+                        actor_role=actor_role,
+                        reason=str(exc),
+                    )
                 ws.update_trip(trip.trip_id, status="CANCELLED", proof_note=str(exc))
                 raise HTTPException(status_code=409, detail=str(exc)) from exc
             if inv_lot.available_qty_q <= 1e-6:
@@ -1351,6 +1442,8 @@ def update_transport_trip_status(
             status_code=409,
             detail=f"Cannot move trip from {cur.status} directly to {req.status}.",
         )
+    if req.received_qty_q is not None and not 0 <= req.received_qty_q <= cur.total_qty_q + 1e-6:
+        raise HTTPException(status_code=400, detail=f"Received quantity must be between 0q and {cur.total_qty_q}q.")
 
     try:
         trip = ws.update_trip(
@@ -1415,7 +1508,10 @@ def update_transport_trip_status(
         lot_trip_qty = lot_qty_map.get(lid, lot.quantity_q if lot else trip.total_qty_q)
         if lot:
             updated_inv = None
-            if trip.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED") and cur.status not in ("PICKED_UP", "IN_TRANSIT", "ARRIVED"):
+            # The lot's own hold says whether it was really picked up (a DELAYED trip may be before or after pickup).
+            hold = next(iter(inv.list_reservations(external_ref_id=f"{trip.trip_id}:{lid}", resource_type="transport_trip")), None)
+            on_board = hold.status == "ACTIVE" if hold else cur.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED")
+            if trip.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED") and not on_board and cur.status != trip.status:
                 inv.transition_reservation(
                     external_ref_id=f"{trip.trip_id}:{lid}",
                     resource_type="transport_trip",
@@ -1458,7 +1554,7 @@ def update_transport_trip_status(
                     actor_id=actor_id,
                     actor_role=actor_role,
                 )
-                if cur.status in ("PICKED_UP", "IN_TRANSIT", "ARRIVED"):
+                if on_board:
                     updated_inv = inv.record_dispatch_and_delivery(
                         lot_id=lid,
                         phase="RETURNED",
@@ -1984,6 +2080,23 @@ def confirm_market_match_offer(
         )
         return {"action": "COLLECTION_REQUESTED", "demand_id": dem.demand_id, "collection_request": col.model_dump()}
 
+    # A group or the control room may go ahead only with crop the farmer has already promised; otherwise they ask.
+    if consent.needs_farmer_yes(lot, actor_role):
+        promised = consent.promised_qty(lot_id, None if actor_role == "operator" else {actor_id})
+        if eff_qty > promised + 1e-6:
+            ask = consent.ask_for_pickup(
+                state_mgr,
+                lot,
+                qty=round(float(eff_qty), 2),
+                actor_id=actor_id,
+                actor_role=actor_role,
+                aggregator_id=actor_id if actor_role == "aggregator" else consent.nearest_group(state_mgr),
+                destination_id=dem.destination_id,
+                pickup_ts=datetime.now(timezone.utc).isoformat(),
+                demand=dem,
+            )
+            return {"action": "FARMER_ASKED", "demand_id": dem.demand_id, "collection_request": ask.model_dump()}
+
     # Aggregator/Operator allocates lot into buyer-committed consignment + creates pending offer
     con = create_consignment_from_lots(
         state_mgr,
@@ -2410,6 +2523,7 @@ def convert_collective_to_consignment(
             ),
             actor_id=actor_id,
             actor_role=actor_role,
+            farmer_agreed=True,
         )
 
         if veh_id:
@@ -2454,7 +2568,7 @@ def convert_collective_to_consignment(
         # Compensating rollback: release all reservations & mark partial artifacts CANCELLED cleanly
         if order is not None:
             try:
-                ws.update_buyer_order(order.order_id, status="CANCELLED", notes="Rollback failed collective conversion")
+                ws.update_buyer_order(order.order_id, status="CANCELLED", discrepancy_notes="Rollback failed collective conversion")
             except Exception:
                 pass
         if trip is not None:
@@ -2505,6 +2619,23 @@ def convert_collective_to_consignment(
         "trip": trip.model_dump() if trip else None,
         "buyer_order": order.model_dump() if order else None,
     }
+
+
+_PRIVATE_MONEY = re.compile(r"(?:₹|\bRs\.?|\bINR)\s*-?\d[\d,]*(?:\.\d+)?")
+_PRIVATE_PHONE = re.compile(r"(?<![\w.])(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?![\w.])")
+
+
+def _strip_private(value: Any, farmer_id: str) -> Any:
+    """Last pass over the public record: no farmer ID, money or phone number anywhere, whatever an event note says."""
+    if isinstance(value, dict):
+        return {k: _strip_private(v, farmer_id) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_strip_private(v, farmer_id) for v in value]
+    if isinstance(value, str):
+        if farmer_id:
+            value = value.replace(farmer_id, "FRM-PRIVATE")
+        return _PRIVATE_PHONE.sub("(phone private)", _PRIVATE_MONEY.sub("(amount private)", value))
+    return value
 
 
 def build_enriched_passport_view(
@@ -2667,7 +2798,7 @@ def build_enriched_passport_view(
         "integrity_disclaimer": integrity_notice,
         "public_redacted": public_mode,
     }
-    return payload
+    return _strip_private(payload, lot.farmer_id) if public_mode else payload
 
 
 def list_rescue_surplus_overview(
@@ -2720,19 +2851,19 @@ def list_rescue_surplus_overview(
             safety_note = None
             if o.tier in (1, 2) and not safety["human_edible_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for commercial human sale (failed edibility safety check)."
+                safety_note = "It is not safe to sell this for people to eat."
             elif o.tier == 3 and not safety["processing_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for food processing (past processing spoilage threshold)."
+                safety_note = "It is too spoiled for a food factory."
             elif o.tier == 4 and buyer and buyer.category == "food_bank" and not safety["human_edible_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for human food bank redistribution; use non-food feed or disposal."
+                safety_note = "It is not safe for a food bank. Use it as animal feed or compost."
             elif o.tier == 4 and buyer and buyer.category == "animal_feed" and not safety["feed_eligible"]:
                 eligible_safe = False
-                safety_note = "Blocked for animal feed; use Tier-5 bio-compost disposal."
+                safety_note = "It is not safe for animals. Turn it into compost."
             has_cap = buyer is None or d.get("remaining_capacity_q", 999.0) >= avail_q - 1e-6
             if not has_cap and eligible_safe:
-                safety_note = f"Insufficient remaining capacity ({d.get('remaining_capacity_q', 0):.1f}q < {avail_q:.1f}q required)."
+                safety_note = f"They have space for {d.get('remaining_capacity_q', 0):.1f} quintal. This crop is {avail_q:.1f} quintal."
             d["eligible_for_safety"] = bool(eligible_safe and has_cap)
             d["safety_note"] = safety_note
             if d["feasible"] and d["eligible_for_safety"]:
@@ -2824,12 +2955,16 @@ def execute_rescue_operation(
     actor_id: str,
     actor_role: ProductRole,
     farmer_ctx_id: Optional[str] = None,
+    accepting: Optional[RescueOperationRecord] = None,
 ) -> RescueOperationRecord:
+    """Send surplus somewhere useful. For a real farmer's crop only the farmer can do this (tiers 1 to 4);
+    a group or the control room creates an OFFERED question instead. `accepting` is the question the farmer said yes to."""
     if lot_id not in state_mgr.lots:
         raise HTTPException(status_code=404, detail=f"Lot '{lot_id}' not found")
     lot = state_mgr.lots[lot_id]
     if actor_role == "farmer" and farmer_ctx_id and lot.farmer_id != farmer_ctx_id:
         raise HTTPException(status_code=403, detail="You may only approve rescue actions for your own crop lot.")
+    asking = consent.needs_farmer_yes(lot, actor_role)
 
     with inv._TX_LOCK:
         # Idempotent retry support with strict payload parity validation
@@ -3079,12 +3214,19 @@ def execute_rescue_operation(
                 raise HTTPException(status_code=409, detail="Lot flagged unsafe for animal feed; use Tier-5 disposal.")
             if chosen and chosen.target_id == buyer.buyer_id and not chosen.feasible:
                 raise HTTPException(status_code=409, detail=f"Rescue destination unreachable: {chosen.reason}")
-            try:
-                cap_after = ws.adjust_buyer_capacity(buyer.buyer_id, qty)
-                buyer.intake_capacity_q = cap_after.remaining_capacity_q
-                capacity_deducted = True
-            except ValueError as exc:
-                raise HTTPException(status_code=409, detail=str(exc)) from exc
+            if asking:
+                if float(buyer.intake_capacity_q) < qty - 1e-6:
+                    raise HTTPException(
+                        status_code=409,
+                        detail=f"{buyer.name} can take only {float(buyer.intake_capacity_q):g} quintal now.",
+                    )
+            else:
+                try:
+                    cap_after = ws.adjust_buyer_capacity(buyer.buyer_id, qty)
+                    buyer.intake_capacity_q = cap_after.remaining_capacity_q
+                    capacity_deducted = True
+                except ValueError as exc:
+                    raise HTTPException(status_code=409, detail=str(exc)) from exc
             target_name = buyer.name
             target_cat = buyer.category
             unit_p = float(buyer.offer_inr_per_q.get(lot.crop, chosen.unit_price_inr_per_q if chosen else 0.0))
@@ -3092,8 +3234,9 @@ def execute_rescue_operation(
                 salvage_val = round(chosen.salvage_value_inr, 2)
                 loss_avoid = round(chosen.loss_avoided_inr, 2)
             else:
-                transport_est = 0.0 if req.tier == 4 else round(max(250.0, 12.0 * 20.0), 2)
-                salvage_val = round(max(0.0, unit_p * qty - transport_est), 2)
+                own = sell_options.direct_option(state_mgr, eval_lot, buyer, qty)
+                truck = sell_options.plan_truck_rate(state_mgr, lot, buyer.buyer_id) * qty if req.tier != 4 else 0.0
+                salvage_val = round(own.salvage_value_inr if own is not None and own.feasible else max(0.0, unit_p * qty - truck), 2)
                 loss_avoid = salvage_val
         elif mkt is not None and chosen is not None and req.tier == 1:
             if not chosen.feasible:
@@ -3115,6 +3258,33 @@ def execute_rescue_operation(
             raise HTTPException(status_code=404, detail=f"No valid rescue destination found for tier {req.tier}")
 
         food_kg = round(qty * 100.0, 1) if (safety["human_edible_eligible"] or safety["processing_eligible"]) else 0.0
+
+        if asking:
+            return consent.save_rescue_offer(
+                state_mgr,
+                lot,
+                tier=int(req.tier),
+                target_id=eff_target_id,
+                target_name=target_name,
+                target_category=target_cat,
+                qty=qty,
+                unit_price=unit_p,
+                net_value=salvage_val,
+                loss_avoided=loss_avoid,
+                food_kg=food_kg,
+                edibility_class=safety["safety_tier"],
+                actor_id=actor_id,
+                actor_role=actor_role,
+                notes=req.notes or (chosen.reason if chosen else "Surplus recovery"),
+                idempotency_key=req.idempotency_key or "",
+            )
+        if accepting is not None:
+            # The farmer gets exactly the price and place shown in the question.
+            target_name = accepting.target_name
+            target_cat = accepting.target_category
+            unit_p = float(accepting.unit_price_inr_q)
+            salvage_val = round(float(accepting.salvage_value_inr), 2)
+            loss_avoid = round(float(accepting.loss_avoided_inr), 2)
 
         created_rid: Optional[str] = None
         latest_inv_ts: Optional[str] = None
@@ -3144,27 +3314,37 @@ def execute_rescue_operation(
                 )
                 latest_inv_ts = deliv_row.updated_at
 
-            rec = ws.create_rescue_operation(
-                lot_id=lot_id,
-                tier=req.tier,
-                target_id=eff_target_id,
-                target_name=target_name,
-                target_category=target_cat,
-                quantity_q=qty,
-                unit_price_inr_q=unit_p,
-                salvage_value_inr=salvage_val,
-                loss_avoided_inr=loss_avoid,
-                food_saved_kg=food_kg,
-                edibility_class=safety["safety_tier"],
-                status=final_status,
-                spoilage_loss_q=0.0,
-                received_qty_q=qty if final_status == "COMPLETED" else None,
-                recovered_value_inr=salvage_val if final_status == "COMPLETED" else None,
-                actor_id=actor_id,
-                notes=req.notes or (chosen.reason if chosen else "Surplus recovery"),
-                idempotency_key=req.idempotency_key or "",
-            )
-            created_rid = rec.rescue_id
+            if accepting is not None:
+                rec = ws.accept_rescue_offer(
+                    accepting.rescue_id,
+                    actor_id=actor_id,
+                    prev_destination_id=lot.destination_id,
+                    prev_lot_status=lot.status,
+                )
+            else:
+                rec = ws.create_rescue_operation(
+                    lot_id=lot_id,
+                    tier=req.tier,
+                    target_id=eff_target_id,
+                    target_name=target_name,
+                    target_category=target_cat,
+                    quantity_q=qty,
+                    unit_price_inr_q=unit_p,
+                    salvage_value_inr=salvage_val,
+                    loss_avoided_inr=loss_avoid,
+                    food_saved_kg=food_kg,
+                    edibility_class=safety["safety_tier"],
+                    status=final_status,
+                    spoilage_loss_q=0.0,
+                    received_qty_q=qty if final_status == "COMPLETED" else None,
+                    recovered_value_inr=salvage_val if final_status == "COMPLETED" else None,
+                    actor_id=actor_id,
+                    notes=req.notes or (chosen.reason if chosen else "Surplus recovery"),
+                    idempotency_key=req.idempotency_key or "",
+                    prev_destination_id=lot.destination_id,
+                    prev_lot_status=lot.status,
+                )
+                created_rid = rec.rescue_id
             lot.status = "RESCUED"
             lot.rescue_tier_applied = req.tier
             lot.destination_id = eff_target_id or lot.destination_id
@@ -3176,6 +3356,11 @@ def execute_rescue_operation(
             )
             return rec
         except Exception:
+            if accepting is not None:
+                try:
+                    ws.restore_rescue_operation(accepting)
+                except Exception:
+                    pass
             if created_rid:
                 try:
                     ws.delete_rescue_operation(created_rid)
@@ -3230,6 +3415,16 @@ def update_rescue_operation_svc(
             raise HTTPException(status_code=409, detail=f"Rescue operation '{rescue_id}' is already finalized ({cur.status}).")
         if cur.status == status:
             return cur
+        if cur.status == "OFFERED":
+            # Nothing is held for a question, so there is nothing to release. Only the farmer can say yes.
+            if status != "CANCELLED":
+                raise HTTPException(status_code=409, detail="Waiting for the farmer. Only the farmer can say yes.")
+            closed = ws.close_rescue_offer(rescue_id, notes or "The question was taken back.", farmer_answered=False)
+            _record_lot_and_workflow_event(
+                state_mgr, "rescue_operation", rescue_id, "QUESTION_TAKEN_BACK", actor_id, actor_role,
+                f"The question about {cur.target_name} was taken back.", lot_id=cur.lot_id,
+            )
+            return closed
         allowed = _RESCUE_ALLOWED_TRANSITIONS.get(cur.status, set())
         if status not in allowed:
             raise HTTPException(
@@ -3306,8 +3501,10 @@ def update_rescue_operation_svc(
                     capacity_restored = True
                 if cur.lot_id in state_mgr.lots:
                     lot = state_mgr.lots[cur.lot_id]
-                    lot.status = "HARVESTED"
+                    lot.status = cur.prev_lot_status or "HARVESTED"
                     lot.rescue_tier_applied = None
+                    if cur.prev_destination_id:
+                        lot.destination_id = cur.prev_destination_id
                     _persist_lot(lot)
 
             upd = ws.update_rescue_operation_status(

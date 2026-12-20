@@ -4,6 +4,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 
 import pytest
+from farmer_yes import from_now
 from fastapi.testclient import TestClient
 
 import demo_seed
@@ -228,8 +229,8 @@ def test_stage3d2_cross_role_workflows_and_db_persistence(monkeypatch: pytest.Mo
             "owner_id": "TRN-DEMO-01",
             "origin_village": "Pimpalgaon Baswant",
             "destination_id": "APMC-PUNE",
-            "departure_ts": "2026-12-19T08:00",
-            "arrival_ts": "2026-12-19T14:00",
+            "departure_ts": from_now(),
+            "arrival_ts": from_now(hours=6),
             "capacity_q": 10.0,
             "price_inr_per_q": 200.0,
             "price_inr_per_crate": 50.0,
@@ -419,8 +420,8 @@ def test_stage3d6_concurrency_ledger_conservation_and_provenance(monkeypatch: py
             "owner_id": "TRN-DEMO-01",
             "origin_village": "Niphad",
             "destination_id": "APMC-PUNE",
-            "departure_ts": "2026-12-20T07:00",
-            "arrival_ts": "2026-12-20T13:00",
+            "departure_ts": from_now(),
+            "arrival_ts": from_now(hours=6),
             "capacity_q": 10.0,
             "price_inr_per_q": 195.0,
             "price_inr_per_crate": 48.0,

@@ -18,7 +18,7 @@ export const Field: React.FC<FieldProps> = ({
   children,
 }) => (
   <div className="space-y-1.5">
-    <label htmlFor={htmlFor} className="block text-sm font-semibold text-ink sm:text-[15px]">
+    <label htmlFor={htmlFor} className="block text-sm font-bold text-ink">
       {label}
       {required && (
         <span aria-hidden="true" className="ml-1 text-brick">

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Breadcrumbs, Button, Drawer, EmptyState, ErrorState, Icon, ModalCloseButton, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
+import { Button, Drawer, EmptyState, ErrorState, Icon, ModalCloseButton, PageHeader, SkeletonCard, StatusPill } from '../components/ui';
 import { useSiteLanguage } from '../components/common/GlobalLanguageTranslator';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
@@ -22,7 +22,7 @@ export const WeatherIntelligencePage: React.FC = () => {
       setData(res);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load weather intelligence');
+      setError(e instanceof Error ? e.message : 'Could not load the weather. Try again.');
     } finally {
       setLoading(false);
       setRetrying(false);
@@ -36,7 +36,7 @@ export const WeatherIntelligencePage: React.FC = () => {
   if (loading && !data) {
     return (
       <div className="sz-shell">
-        <PageHeader title="Corridor Weather" subtitle="Checking Nashik, Niphad & Pune forecasts..." />
+        <PageHeader />
         <SkeletonCard rows={3} />
       </div>
     );
@@ -46,20 +46,18 @@ export const WeatherIntelligencePage: React.FC = () => {
     return (
       <div className="sz-shell">
         <PageHeader
-          title="Corridor Weather"
-          subtitle="Crop heat & transport disruption outlook along your harvest corridor."
           action={
             <Button variant="primary" disabled={retrying} onClick={() => void load(true)}>
-              {retrying ? 'Retrying...' : 'Retry Weather Check'}
+              {retrying ? 'Trying again...' : 'Try again'}
             </Button>
           }
         />
         <ErrorState
           variant="card"
-          title="Weather check unavailable"
-          message={`${error}. No weather observations are currently loaded; check conditions again before dispatch.`}
+          title="No weather now"
+          message={`${error} Check the weather again before you send a crop.`}
           onRetry={() => void load(true)}
-          retryLabel={retrying ? 'Retrying...' : 'Retry'}
+          retryLabel={retrying ? 'Trying again...' : 'Try again'}
         />
       </div>
     );
@@ -74,48 +72,44 @@ export const WeatherIntelligencePage: React.FC = () => {
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Intelligence', to: '/' }, { label: 'Corridor Weather' }]} />
       <PageHeader
-        eyebrow={data?.has_live_api_data ? 'Live Weather Feed' : 'Cached Weather Snapshot'}
-        title="Corridor Weather & Early Warnings"
-        subtitle="See heat exposure on your crops, evaporative cooling limits, and rain risks before dispatch."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <StatusPill
               status={data?.has_live_api_data ? 'GREEN' : 'AMBER'}
-              label={data?.has_live_api_data ? 'Live Open-Meteo' : 'Offline Snapshot'}
+              label={data?.has_live_api_data ? 'Live weather' : 'Saved weather'}
             />
             <button
               type="button"
               onClick={() => setTechOpen(true)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-[12px] border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-md border border-border bg-surface px-3.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-ink"
             >
               <Icon name="info" className="h-3.5 w-3.5" />
-              <span>Sources &amp; Timestamps</span>
+              <span>Where this comes from</span>
             </button>
             <Button variant="secondary" disabled={retrying} onClick={() => void load(true)}>
-              {retrying ? 'Refreshing...' : 'Refresh'}
+              {retrying ? 'Loading...' : 'Refresh'}
             </Button>
           </div>
         }
       />
 
       {error && data && (
-        <div role="alert" className="flex items-center justify-between gap-3 rounded-[14px] bg-brick-tint px-4 py-3 text-xs font-semibold text-brick">
-          <span>Live refresh failed ({error}) — showing cached observations below.</span>
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-md bg-brick-tint px-4 py-3 text-xs font-semibold text-brick">
+          <span>Could not get new weather ({error}). You see the last saved weather.</span>
           <Button variant="secondary" size="sm" disabled={retrying} onClick={() => void load(true)}>
-            Retry
+            Try again
           </Button>
         </div>
       )}
 
       {/* ONE FOCAL WEATHER HAZARD STAGE */}
       {leadWarning ? (
-        <section className="overflow-hidden rounded-[22px] bg-ochre-tint/45 ring-1 ring-inset ring-ochre/45">
+        <section className="overflow-hidden rounded-lg bg-ochre-tint/45 ring-1 ring-inset ring-ochre/45">
           <div className="flex flex-col gap-3 px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <StatusPill status={leadWarning.severity === 'HIGH' ? 'RED' : 'AMBER'} label={`${leadWarning.severity} RISK · ${leadWarning.location_name}`} />
+                <StatusPill status={leadWarning.severity === 'HIGH' ? 'RED' : 'AMBER'} label={`Careful: ${leadWarning.location_name}`} />
                 <span className="font-mono text-xs text-ink-muted">{leadWarning.entity_id}</span>
               </div>
               <h2 className="font-heading text-lg font-extrabold text-ink sm:text-xl">
@@ -127,7 +121,7 @@ export const WeatherIntelligencePage: React.FC = () => {
               </h2>
             </div>
             <span className="shrink-0 font-mono text-xs font-bold text-ink-muted">
-              {warnings.length} active alert{warnings.length === 1 ? '' : 's'}
+              {warnings.length} warning{warnings.length === 1 ? '' : 's'}
             </span>
           </div>
           {warnings.length > 1 && (
@@ -147,22 +141,22 @@ export const WeatherIntelligencePage: React.FC = () => {
           )}
         </section>
       ) : (
-        <section className="flex items-center justify-between rounded-[20px] bg-moss-tint/50 px-6 py-4 ring-1 ring-inset ring-moss/25">
+        <section className="flex items-center justify-between rounded-lg bg-moss-tint/50 px-6 py-4 ring-1 ring-inset ring-moss/25">
           <div>
-            <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">Corridor Outlook Clear</div>
+            <div className="text-xs font-bold text-moss-dark">Good weather for your crop</div>
             <div className="mt-0.5 font-heading text-lg font-bold text-ink">
-              No severe heat, rain, or wind disruptions active along farm routes.
+              No big heat, rain or wind on the roads now.
             </div>
           </div>
-          <StatusPill status="GREEN" label="Clear" />
+          <StatusPill status="GREEN" label="All good" />
         </section>
       )}
 
       {/* CARDLESS HAIRLINE CORRIDOR STATIONS STRIP */}
-      <section className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+      <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
         <div className="flex items-center justify-between border-b border-border/70 px-6 py-4">
-          <h3 className="font-heading text-base font-bold text-ink">Corridor Hubs ({hubs.length})</h3>
-          <span className="text-xs text-ink-muted">Temperature, humidity &amp; 48-hour rainfall</span>
+          <h3 className="font-heading text-base font-bold text-ink">Places near you ({hubs.length})</h3>
+          <span className="text-xs text-ink-muted">Heat, damp air and rain in the next 2 days</span>
         </div>
         <div className="grid grid-cols-1 divide-y divide-border/70 md:grid-cols-3 md:divide-x md:divide-y-0">
           {hubs.map((h) => {
@@ -175,18 +169,18 @@ export const WeatherIntelligencePage: React.FC = () => {
                     <div className="font-heading text-base font-bold text-ink">{h.name}</div>
                     <div className="text-xs text-ink-muted">{h.district}</div>
                   </div>
-                  <StatusPill status={h.is_live_api ? 'GREEN' : 'AMBER'} label={h.is_live_api ? 'Live' : 'Snapshot'} />
+                  <StatusPill status={h.is_live_api ? 'GREEN' : 'AMBER'} label={h.is_live_api ? 'Now' : 'Saved'} />
                 </div>
 
                 <div className="flex items-baseline gap-3">
                   <span className="sz-num text-4xl font-extrabold text-ink">{c.temp_c}°C</span>
-                  <span className="sz-num text-lg font-bold text-moss-dark">{c.rh_pct}% RH</span>
+                  <span className="sz-num text-lg font-bold text-moss-dark">{c.rh_pct}% damp air</span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-border/60 pt-3 text-xs text-ink-muted tabular-nums">
-                  <span>Wind <strong className="text-ink">{c.wind_kmh} km/h</strong></span>
-                  <span>Rain 48h <strong className="text-ink">{s.next_48h_precip_mm} mm</strong></span>
-                  <span>ZECC <strong className="text-ink">{c.zecc_temp_c}°C</strong></span>
+                  <span>Wind <strong className="text-ink">{c.wind_kmh} km an hour</strong></span>
+                  <span>Rain in 2 days <strong className="text-ink">{s.next_48h_precip_mm} mm</strong></span>
+                  <span>Brick cool room <strong className="text-ink">{c.zecc_temp_c}°C</strong></span>
                 </div>
               </div>
             );
@@ -196,13 +190,13 @@ export const WeatherIntelligencePage: React.FC = () => {
 
       {/* QUIET 2-COLUMN CROP & ROUTE IMPACTS */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="border-b border-border/70 px-5 py-4">
-            <h3 className="font-heading text-base font-bold text-ink">Impact on Harvest Batches ({lotImpacts.length})</h3>
+            <h3 className="font-heading text-base font-bold text-ink">What it does to your crops ({lotImpacts.length})</h3>
           </div>
           {lotImpacts.length === 0 ? (
             <div className="p-5">
-              <EmptyState title="No active batches in scope" description="Log a crop batch to see temperature impact." />
+              <EmptyState title="No crops yet" description="Add a harvest to see what the heat does to it." />
             </div>
           ) : (
             <div className="divide-y divide-border/70">
@@ -224,10 +218,10 @@ export const WeatherIntelligencePage: React.FC = () => {
           )}
         </section>
 
-        <section className="overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
           <div className="border-b border-border/70 px-5 py-4">
             <h3 className="font-heading text-base font-bold text-ink">
-              Cooling Hubs ({storageImpacts.length}) &amp; Dispatch Routes ({tripImpacts.length})
+              Cold rooms ({storageImpacts.length}) and roads ({tripImpacts.length})
             </h3>
           </div>
           <div className="divide-y divide-border/70 text-xs">
@@ -235,7 +229,7 @@ export const WeatherIntelligencePage: React.FC = () => {
               <div key={s.hub_id} className="flex items-center justify-between px-5 py-3.5">
                 <span className="font-bold text-ink">{s.hub_name}</span>
                 <span className="sz-num text-ink-muted">
-                  {s.ambient_temp_c}°C / {s.ambient_rh_pct}% · ZECC limit {s.zecc_limit_temp_c}°C
+                  {s.ambient_temp_c}°C / {s.ambient_rh_pct}% · a brick cool room can reach {s.zecc_limit_temp_c}°C
                 </span>
               </div>
             ))}
@@ -243,7 +237,7 @@ export const WeatherIntelligencePage: React.FC = () => {
               <div key={t.truck_id} className="flex items-center justify-between px-5 py-3.5">
                 <span className="font-mono font-bold text-ink">{t.truck_id} → {t.destination_id}</span>
                 <span className="sz-num text-ink-muted">
-                  Rain {t.precip_48h_mm}mm · Wind {t.wind_kmh} km/h
+                  Rain {t.precip_48h_mm}mm · Wind {t.wind_kmh} km an hour
                 </span>
               </div>
             ))}
@@ -252,23 +246,23 @@ export const WeatherIntelligencePage: React.FC = () => {
       </div>
 
       {/* PROVENANCE & TECHNICAL METADATA DRAWER */}
-      <Drawer open={techOpen} onClose={() => setTechOpen(false)} title="Weather Sources & Station Details" maxWidthClass="max-w-lg">
+      <Drawer open={techOpen} onClose={() => setTechOpen(false)} title="Where this comes from" maxWidthClass="max-w-lg">
         <div className="flex h-full flex-col overflow-y-auto bg-surface p-5 sm:p-6">
           <div className="flex items-center justify-between border-b border-border/70 pb-3">
-            <h2 className="font-heading text-lg font-bold text-ink">Weather Provenance &amp; Logs</h2>
+            <h2 className="font-heading text-lg font-bold text-ink">Weather records</h2>
             <ModalCloseButton onClick={() => setTechOpen(false)} />
           </div>
           <div className="mt-4 space-y-4 text-xs text-ink-muted">
-            <div className="rounded-[12px] bg-wash p-3.5 text-ink">
-              <div className="font-bold">Feed Status: {data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT'}</div>
-              <div className="mt-1">Generated: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}</div>
+            <div className="rounded-md bg-wash p-3.5 text-ink">
+              <div className="font-bold">Status: {data?.has_live_api_data ? 'LIVE_OPEN_METEO_API' : 'OFFLINE_PACK_SNAPSHOT'}</div>
+              <div className="mt-1">Made at: {data?.generated_at_utc ? new Date(String(data.generated_at_utc)).toLocaleString() : '-'}</div>
               {data?.provenance_note && <div className="mt-1 text-ink-muted">{data.provenance_note}</div>}
             </div>
             {hubs.map((h) => (
-              <div key={h.hub_key} className="rounded-[12px] border border-border/75 p-3">
+              <div key={h.hub_key} className="rounded-md border border-border/75 p-3">
                 <div className="font-bold text-ink">{h.name} ({h.lat}, {h.lon})</div>
-                <div className="mt-1">Observed: {h.observed_at} · Source: {h.source}</div>
-                <div>Dew Pt: {h.current?.dew_point_c}°C · Solar 30d: {h.solar_intelligence?.recent_30d_kwh_m2_day ?? '-'} kWh/m2</div>
+                <div className="mt-1">Measured: {h.observed_at} · From: {h.source}</div>
+                <div>Dew point: {h.current?.dew_point_c}°C · Sunshine, 30 days: {h.solar_intelligence?.recent_30d_kwh_m2_day ?? '-'} kWh/m2</div>
                 {h.stale_disclosure && <div className="mt-1 text-ochre">{h.stale_disclosure}</div>}
               </div>
             ))}

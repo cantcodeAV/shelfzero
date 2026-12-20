@@ -32,7 +32,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   onChange,
   placeholder = 'Select...',
   searchPlaceholder = 'Search...',
-  noResultsText = 'No matches',
+  noResultsText = 'Nothing found',
   clearLabel = 'Clear',
   clearable = false,
   disabled = false,
@@ -122,7 +122,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
   return (
     <div ref={rootRef} className={`relative space-y-1.5 ${className}`} onKeyDown={handleKeyDown}>
       {label && (
-        <label htmlFor={triggerId} className="block text-sm font-semibold text-ink">
+        <label htmlFor={triggerId} className="block text-sm font-bold text-ink">
           {label}
           {required && (
             <span aria-hidden="true" className="ml-1 text-brick">
@@ -143,12 +143,12 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? msgId : undefined}
           onClick={() => !disabled && setOpen((v) => !v)}
-          className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left text-[15px] transition-colors disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink ${
+          className={`flex min-h-[50px] w-full items-center justify-between gap-2 rounded-sm border px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink ${
             error
               ? 'border-brick bg-surface'
               : open
                 ? 'border-moss bg-surface ring-2 ring-focus/20'
-                : 'border-border bg-bg hover:border-border-strong'
+                : 'border-border-strong bg-surface hover:border-border-strong'
           }`}
         >
           <span className={`min-w-0 truncate ${selected ? 'font-medium text-ink' : 'text-ink-muted'}`}>
@@ -183,7 +183,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
             }}
             placeholder={searchPlaceholder}
             aria-label={searchPlaceholder}
-            className="mb-1.5 min-h-[40px] w-full rounded-sm border border-border bg-bg px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted/70 focus:border-moss focus:outline-none"
+            className="mb-1.5 min-h-[40px] w-full rounded-sm border border-border-strong bg-surface px-3 py-1.5 text-sm text-ink placeholder:text-ink-muted/70 focus:border-moss focus:outline-none"
           />
           <ul id={listboxId} role="listbox" className="max-h-60 space-y-0.5 overflow-y-auto">
             {filtered.length === 0 ? (
@@ -199,7 +199,7 @@ export const SearchableSelect: React.FC<SearchableSelectProps> = ({
                       disabled={opt.disabled}
                       onMouseEnter={() => setActiveIndex(idx)}
                       onClick={() => selectOption(opt)}
-                      className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className={`flex min-h-[50px] w-full items-center justify-between gap-2 rounded-sm px-3 py-2 text-left text-sm transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
                         isSelected
                           ? 'bg-moss-tint font-semibold text-moss-dark'
                           : isActive

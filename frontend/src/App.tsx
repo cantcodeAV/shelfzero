@@ -1,15 +1,19 @@
-import React, { Suspense, lazy, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { SiteLanguageProvider } from './components/common/GlobalLanguageTranslator';
 import { RescueCascadeModal } from './components/dispatch/RescueCascadeModal';
 import { AssumptionsModal } from './components/judge/AssumptionsModal';
-import { CrisisSimulatorBar } from './components/judge/CrisisSimulatorBar';
-import { DemoFooterBar } from './components/judge/DemoFooterBar';
-import { FarmerSidebar } from './components/layout/FarmerSidebar';
-import { ProviderSidebar } from './components/layout/ProviderSidebar';
+import { HelpDrawer } from './components/help/HelpDrawer';
+import { LeafMark } from './components/layout/Brand';
+import { BottomNav, SideNav } from './components/layout/SideNav';
+import { TopBar } from './components/layout/TopBar';
+import { ROLE_NAV } from './components/layout/nav';
+import { Icon } from './components/ui/Icon';
 import { LotDigitalTwinDrawer } from './components/twin/LotDigitalTwinDrawer';
 import { ShelfZeroProvider, useShelfZeroContext } from './context/ShelfZeroContext';
-import { getRoleHomeRoute } from './components/auth/DemoExplorerPanel';
+import { PathBar } from './components/guide/PathBar';
+import { PathProvider } from './lib/path';
+import { l3, useWords } from './lib/words';
 import { PublicHomePage } from './pages/PublicHomePage';
 import { FarmerLoginPage } from './pages/FarmerLoginPage';
 
@@ -22,6 +26,8 @@ const DecisionsPage = lazy(() => import('./pages/DecisionsPage').then((m) => ({ 
 const DigitalTwinPage = lazy(() => import('./pages/DigitalTwinPage').then((m) => ({ default: m.DigitalTwinPage })));
 const DispatchPage = lazy(() => import('./pages/DispatchPage').then((m) => ({ default: m.DispatchPage })));
 const FarmerHomePage = lazy(() => import('./pages/FarmerHomePage').then((m) => ({ default: m.FarmerHomePage })));
+const AddHarvestPage = lazy(() => import('./pages/farmer/AddHarvestPage').then((m) => ({ default: m.AddHarvestPage })));
+const CropPage = lazy(() => import('./pages/farmer/CropPage').then((m) => ({ default: m.CropPage })));
 const FarmerLitePage = lazy(() => import('./pages/FarmerLitePage').then((m) => ({ default: m.FarmerLitePage })));
 const LotIntelligencePage = lazy(() => import('./pages/LotIntelligencePage').then((m) => ({ default: m.LotIntelligencePage })));
 const MarketMatchingPage = lazy(() => import('./pages/MarketMatchingPage').then((m) => ({ default: m.MarketMatchingPage })));
@@ -37,6 +43,7 @@ const TransporterTripsPage = lazy(() => import('./pages/provider/TransporterTrip
 const PublicVerifyPage = lazy(() => import('./pages/PublicVerifyPage').then((m) => ({ default: m.PublicVerifyPage })));
 const QrPassportPage = lazy(() => import('./pages/QrPassportPage').then((m) => ({ default: m.QrPassportPage })));
 const RescueNetworkPage = lazy(() => import('./pages/RescueNetworkPage').then((m) => ({ default: m.RescueNetworkPage })));
+const ServicesPage = lazy(() => import('./pages/ServicesPage').then((m) => ({ default: m.ServicesPage })));
 const SellTogetherPage = lazy(() => import('./pages/SellTogetherPage').then((m) => ({ default: m.SellTogetherPage })));
 const SimulatorSandboxPage = lazy(() => import('./pages/SimulatorSandboxPage').then((m) => ({ default: m.SimulatorSandboxPage })));
 const StoragePage = lazy(() => import('./pages/StoragePage').then((m) => ({ default: m.StoragePage })));
@@ -57,12 +64,14 @@ const ShelfZeroShell: React.FC = () => {
   const { error, productRole, loginModalOpen, authChecking, authConfig, authSession } =
     useShelfZeroContext();
   const isFarmerMode = productRole === 'farmer';
-  const isProviderMode =
-    productRole === 'aggregator' ||
-    productRole === 'buyer' ||
-    productRole === 'storage' ||
-    productRole === 'transport';
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const { w } = useWords();
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [darkScreen, setDarkScreen] = useState(() => window.localStorage.getItem('shelfzero_dark_screen') === '1');
+  const closeHelp = useCallback(() => setHelpOpen(false), []);
+  const toggleDarkScreen = () => {
+    window.localStorage.setItem('shelfzero_dark_screen', darkScreen ? '0' : '1');
+    setDarkScreen(!darkScreen);
+  };
 
   const isPublicVerifyRoute = location.pathname.startsWith('/public/verify');
   const isAuthShellActive =
@@ -73,7 +82,7 @@ const ShelfZeroShell: React.FC = () => {
     !loginModalOpen &&
     Boolean(authConfig?.demo_mode_enabled || authSession);
   const activeTheme: 'light' | 'dark' =
-    isAuthShellActive && productRole === 'operator' ? 'dark' : 'light';
+    isAuthShellActive && productRole === 'operator' && darkScreen ? 'dark' : 'light';
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', activeTheme);
@@ -111,9 +120,7 @@ const ShelfZeroShell: React.FC = () => {
   if (authChecking) {
     return (
       <div data-theme="light" className="flex min-h-screen items-center justify-center bg-bg text-ink">
-        <div className="rounded-lg border border-border bg-surface px-6 py-4 text-sm font-semibold text-moss shadow-sm">
-          ShelfZero...
-        </div>
+        <LeafMark className="h-12 w-12 animate-pulse" />
       </div>
     );
   }
@@ -127,45 +134,34 @@ const ShelfZeroShell: React.FC = () => {
   }
 
   return (
+    <PathProvider>
     <div
       data-theme={activeTheme}
       className="flex min-h-screen flex-col bg-bg text-ink transition-colors duration-200"
     >
-      {/* Persistent Top Bar */}
-      <CrisisSimulatorBar
-        onToggleMobileMenu={
-          isFarmerMode || isProviderMode ? () => setMobileMenuOpen((v) => !v) : undefined
-        }
+      <TopBar
+        onOpenHelp={() => setHelpOpen(true)}
+        darkScreen={darkScreen}
+        onToggleDarkScreen={productRole === 'operator' ? toggleDarkScreen : undefined}
       />
 
       {error && (
-        <div
-          role="status"
-          className="border-b border-ochre bg-ochre-tint px-4 py-2.5 text-center text-base font-medium text-ink"
-        >
-          Connection notice: retrying automatically...
+        <div role="status" className="flex items-center justify-center gap-2 bg-ochre-tint px-4 py-2.5 text-sm font-semibold text-ink">
+          <Icon name="refresh" className="h-5 w-5 shrink-0 text-ochre" />
+          {w(l3('No connection. Trying again...', 'इंटरनेट नाही. पुन्हा प्रयत्न करत आहोत...', 'इंटरनेट नहीं है। फिर कोशिश कर रहे हैं...'))}
         </div>
       )}
 
-      {/* Main Viewport */}
       <div className="flex flex-1">
-        {isFarmerMode && (
-          <FarmerSidebar
-            mobileOpen={mobileMenuOpen}
-            onCloseMobile={() => setMobileMenuOpen(false)}
-          />
-        )}
-        {isProviderMode && (
-          <ProviderSidebar
-            mobileOpen={mobileMenuOpen}
-            onCloseMobile={() => setMobileMenuOpen(false)}
-          />
-        )}
-        <main key={`${productRole}-${location.pathname}`} className={`sz-animate-enter min-w-0 flex-1 overflow-x-hidden ${isFarmerMode ? 'pb-24 lg:pb-12' : 'pb-12'}`}>
+        <SideNav />
+        <main key={`${productRole}-${location.pathname}`} className="sz-animate-enter min-w-0 flex-1 overflow-x-clip pb-28 lg:pb-16">
+          <PathBar />
           <Suspense fallback={<RouteFallback />}>
           <Routes>
             <Route path="/" element={<PublicHomePage />} />
             <Route path="/farmer" element={isFarmerMode ? <FarmerHomePage /> : <FarmerLitePage />} />
+            <Route path="/add" element={isFarmerMode ? <AddHarvestPage /> : <Navigate to="/" replace />} />
+            <Route path="/crop/:lotId" element={<CropPage />} />
             <Route path="/aggregator" element={<AggregatorPage />} />
             <Route path="/agg/listings" element={<AggregatorListingsPage />} />
             <Route path="/agg/stock" element={<AggregatorStockPage />} />
@@ -188,6 +184,7 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/matching" element={<MarketMatchingPage />} />
             <Route path="/collectives" element={<CollectivesPage />} />
             <Route path="/together" element={<SellTogetherPage />} />
+            <Route path="/services" element={<ServicesPage />} />
             <Route path="/rescue" element={<RescueNetworkPage />} />
             <Route path="/twin" element={<DigitalTwinPage />} />
             <Route path="/weather" element={<WeatherIntelligencePage />} />
@@ -197,20 +194,19 @@ const ShelfZeroShell: React.FC = () => {
             <Route path="/advisor" element={<AiAdvisorPage />} />
             <Route path="/public/verify" element={<PublicVerifyPage />} />
             <Route path="/public/verify/:lotId" element={<PublicVerifyPage />} />
-            <Route path="*" element={<Navigate to={authSession ? getRoleHomeRoute(productRole) : '/'} replace />} />
+            <Route path="*" element={<Navigate to={authSession ? ROLE_NAV[productRole].home : '/'} replace />} />
           </Routes>
           </Suspense>
         </main>
       </div>
 
-      {/* Subtle Footer with Demo Simulator */}
-      <DemoFooterBar />
-
-      {/* Global Interactive Overlays (No Page Reload) */}
+      <BottomNav />
+      <HelpDrawer open={helpOpen} onClose={closeHelp} />
       <LotDigitalTwinDrawer />
       <RescueCascadeModal />
       <AssumptionsModal />
     </div>
+    </PathProvider>
   );
 };
 

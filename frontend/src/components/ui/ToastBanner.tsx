@@ -13,10 +13,10 @@ export interface ToastBannerProps {
 }
 
 const TONE_MAP: Record<ToastTone, { border: string; bg: string; text: string; icon: 'check' | 'alert' | 'info' }> = {
-  success: { border: 'border-moss/40 border-l-4 border-l-moss', bg: 'bg-moss-tint/85', text: 'text-moss', icon: 'check' },
-  warn: { border: 'border-ochre/40 border-l-4 border-l-ochre', bg: 'bg-ochre-tint/85', text: 'text-ochre', icon: 'alert' },
-  danger: { border: 'border-brick/40 border-l-4 border-l-brick', bg: 'bg-brick-tint/85', text: 'text-brick', icon: 'alert' },
-  info: { border: 'border-info/40 border-l-4 border-l-info', bg: 'bg-info-tint/85', text: 'text-info', icon: 'info' },
+  success: { border: 'border-moss/25', bg: 'bg-moss-tint', text: 'text-moss', icon: 'check' },
+  warn: { border: 'border-ochre/25', bg: 'bg-ochre-tint', text: 'text-ochre', icon: 'alert' },
+  danger: { border: 'border-brick/25', bg: 'bg-brick-tint', text: 'text-brick', icon: 'alert' },
+  info: { border: 'border-info/25', bg: 'bg-info-tint', text: 'text-info', icon: 'info' },
 };
 
 export const ToastBanner: React.FC<ToastBannerProps> = ({
@@ -36,10 +36,10 @@ export const ToastBanner: React.FC<ToastBannerProps> = ({
       className={`sz-animate-enter flex flex-wrap items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm ${cfg.border} ${cfg.bg} ${className}`}
     >
       <div className="flex min-w-0 flex-1 items-start gap-2.5">
-        <Icon name={cfg.icon} className={`mt-0.5 h-4 w-4 shrink-0 ${cfg.text}`} />
+        <Icon name={cfg.icon} className={`mt-0.5 h-5 w-5 shrink-0 ${cfg.text}`} />
         <div className="min-w-0 leading-snug">
-          {title && <div className={`font-semibold ${cfg.text}`}>{title}</div>}
-          <div className={`font-medium ${title ? 'text-ink text-xs mt-0.5' : cfg.text}`}>{message}</div>
+          {title && <div className={`font-bold ${cfg.text}`}>{title}</div>}
+          <div className={`font-medium ${title ? 'mt-0.5 text-ink' : 'text-ink'}`}>{message}</div>
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-2">

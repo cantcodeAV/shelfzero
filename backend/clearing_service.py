@@ -239,10 +239,10 @@ def _notify_participants(rnd: Dict[str, Any], only_changed: bool = False) -> Non
                 category="collective_consent_request",
                 recipient_role="farmer",
                 recipient_org_id=p["farmer_id"],
-                title="Sell Together offer" + (" (updated)" if p.get("terms_changed") else ""),
-                message=f"Plan your {p['quantity_q']}q {p['crop']} with nearby farmers: estimated +₹{gain:,.0f} vs selling alone. Review and accept or say no.",
-                message_mr=f"तुमचे {p['quantity_q']} क्विंटल पीक इतर शेतकऱ्यांसोबत विका: एकट्यापेक्षा अंदाजे +₹{gain:,.0f}. स्वीकारा किंवा नाही म्हणा.",
-                message_hi=f"अपनी {p['quantity_q']} क्विंटल फसल अन्य किसानों के साथ बेचें: अकेले से अनुमानित +₹{gain:,.0f}. स्वीकार करें या मना करें।",
+                title="Sell together and earn more" + (" (changed)" if p.get("terms_changed") else ""),
+                message=f"Sell your {p['quantity_q']:g} quintal {p['crop']} together with nearby farmers and get about ₹{gain:,.0f} more than alone. Say yes or no.",
+                message_mr=f"तुमचे {p['quantity_q']:g} क्विंटल पीक इतर शेतकऱ्यांसोबत विका आणि एकट्यापेक्षा सुमारे ₹{gain:,.0f} जास्त मिळवा. हो किंवा नाही सांगा.",
+                message_hi=f"अपनी {p['quantity_q']:g} क्विंटल फसल दूसरे किसानों के साथ बेचें और अकेले से लगभग ₹{gain:,.0f} ज़्यादा पाएँ। हाँ या ना कहें।",
                 priority="HIGH",
                 entity_type="clearing_round",
                 entity_id=rnd["round_id"],
@@ -573,6 +573,7 @@ def commit_round(state_mgr: Any, round_id: str, actor: Dict[str, Any]) -> Dict[s
         _event(rnd, "COMMITTED", f"Confirmed {len(rnd['participants'])} agreed plans. Cooperation transfers recorded for settlement (net ₹0).", actor)
         _save(rnd)
         try:
+            import farmer_messages
             import notification_service as ntf
 
             for p in rnd["participants"]:
@@ -580,14 +581,10 @@ def commit_round(state_mgr: Any, round_id: str, actor: Dict[str, Any]) -> Dict[s
                     category="settlement_update",
                     recipient_role="farmer",
                     recipient_org_id=p["farmer_id"],
-                    title="Sell Together plan confirmed",
-                    message=f"Your plan for {p['lot_id']} is confirmed: {p['together']['label']}.",
-                    message_mr=f"{p['lot_id']} साठी तुमची योजना निश्चित झाली आहे.",
-                    message_hi=f"{p['lot_id']} के लिए आपकी योजना पक्की हो गई है।",
+                    **farmer_messages.together_confirmed(p["crop"], p["quantity_q"]),
                     priority="MEDIUM",
                     entity_type="clearing_round",
                     entity_id=rnd["round_id"],
-                    action_url="/together",
                     dedupe_key=f"clearing_commit:{rnd['round_id']}:{p['lot_id']}",
                 )
         except Exception:  # pragma: no cover

@@ -1,10 +1,32 @@
 import React from 'react';
-import { Modal, ModalCloseButton } from '../ui';
+import { Button, Icon, Modal, ModalCloseButton } from '../ui';
 import { useCrisisRescue, useShelfZeroState } from '../../hooks';
 
 export const RescueCascadeModal: React.FC = () => {
-  const { lots } = useShelfZeroState();
-  const { activeCrisis, busy, error, approveTier, dismissActiveCrisis } = useCrisisRescue();
+  const { lots, productRole } = useShelfZeroState();
+  const { activeCrisis, busy, error, approveTier, dismissActiveCrisis, lastApproval, clearApproval } = useCrisisRescue();
+
+  if (lastApproval?.waiting_for_farmer) {
+    const done = () => {
+      clearApproval();
+      dismissActiveCrisis();
+    };
+    return (
+      <Modal open onClose={done} title="We asked the farmer" maxWidthClass="max-w-md">
+        <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-moss-tint text-moss-dark">
+            <Icon name="clock" className="h-7 w-7" />
+          </span>
+          <h2 className="text-xl font-extrabold text-ink">We asked the farmer</h2>
+          <p className="text-base text-ink">Waiting for {lastApproval.farmer_name ?? 'the farmer'} to say yes or no.</p>
+          <p className="text-sm text-ink-muted">Nothing moves before that. You will get a message when they answer.</p>
+          <Button variant="primary" size="lg" className="mt-2 w-full" onClick={done}>
+            OK
+          </Button>
+        </div>
+      </Modal>
+    );
+  }
 
   if (!activeCrisis) return null;
 
@@ -14,7 +36,7 @@ export const RescueCascadeModal: React.FC = () => {
     <Modal
       open={Boolean(activeCrisis)}
       onClose={dismissActiveCrisis}
-      title={`Save my crop: ${activeCrisis.primary_lot_id}`}
+      title={'Save my crop'}
       maxWidthClass="max-w-4xl"
     >
         {/* Crisis Banner Header */}
@@ -22,7 +44,7 @@ export const RescueCascadeModal: React.FC = () => {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-sm bg-brick px-2.5 py-0.5 text-sm font-semibold text-surface">
-                Save My Crop
+                Save my crop
               </span>
               <span className="tabular-nums text-base font-bold text-ink">
                 {activeCrisis.primary_lot_id} ({activeCrisis.crisis_type.replace('_', ' ')})
@@ -35,17 +57,17 @@ export const RescueCascadeModal: React.FC = () => {
                   Crop: <strong className="capitalize text-ink">{primaryLot.crop}</strong> ({primaryLot.quantity_q}q)
                 </span>
                 <span>
-                  Temp: <strong className="text-brick">{primaryLot.temp_c}°C</strong>
+                  Heat: <strong className="text-brick">{primaryLot.temp_c}°C</strong>
                 </span>
                 <span>
-                  Freshness left: <strong className="text-brick">{primaryLot.effective_rsl_hours}h</strong> vs travel{' '}
+                  Stays fresh: <strong className="text-brick">{primaryLot.effective_rsl_hours}h</strong> travel time{' '}
                   <strong className="text-ink">{primaryLot.eta_hours}h</strong>
                 </span>
               </div>
             )}
           </div>
 
-          <ModalCloseButton onClick={dismissActiveCrisis} label="Close save crop dialog" />
+          <ModalCloseButton onClick={dismissActiveCrisis} label="Close" />
         </div>
 
         {error && (
@@ -112,7 +134,7 @@ export const RescueCascadeModal: React.FC = () => {
 
                   <div className="mt-3">
                     <div className="flex justify-between text-sm text-ink-muted">
-                      <span>Value recovered</span>
+                      <span>Money saved</span>
                       <span className="tabular-nums font-semibold text-ink">
                         {opt.value_recovery_pct}% · {opt.food_saved_kg} kg saved
                       </span>
@@ -139,9 +161,9 @@ export const RescueCascadeModal: React.FC = () => {
                   }`}
                 >
                   {opt.feasible ? (
-                    <span>Confirm Option {opt.tier}</span>
+                    <span>{productRole === 'farmer' ? 'Yes, do this' : 'Ask the farmer'}</span>
                   ) : (
-                    <span>Not enough freshness left</span>
+                    <span>It would spoil on the way</span>
                   )}
                 </button>
               </div>
@@ -151,14 +173,14 @@ export const RescueCascadeModal: React.FC = () => {
 
         <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-surface px-6 py-3 text-sm text-ink-muted">
           <span>
-            Confirming updates the safe crop record, route map, and sends a Marathi/Hindi message.
+            Nothing moves until the farmer says yes. We will update the crop&apos;s record and send a message.
           </span>
             <button
             type="button"
             onClick={dismissActiveCrisis}
             className="min-h-[44px] font-semibold text-soil hover:underline"
           >
-            View map first
+            See the map first
           </button>
         </div>
     </Modal>

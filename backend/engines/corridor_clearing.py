@@ -294,6 +294,7 @@ def _solve_cpsat(
     proc_caps: Dict[str, float],
     tier_caps: Dict[str, float],
     hint: List[int],
+    workers: int = 8,
 ) -> Tuple[Optional[List[int]], Dict[str, Any]]:
     from ortools.sat.python import cp_model
 
@@ -360,7 +361,7 @@ def _solve_cpsat(
     model.Maximize(sum(objective_terms))
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = SOLVER_TIME_LIMIT_S
-    solver.parameters.num_search_workers = 8
+    solver.parameters.num_search_workers = workers
     solver.parameters.random_seed = 7
     t0 = time.perf_counter()
     status = solver.Solve(model)
@@ -480,8 +481,12 @@ def compute_clearing(
     externals: Optional[List[ExternalFlow]] = None,
     crowding: Optional[str] = None,
     room_scale: Optional[float] = None,
+    workers: int = 8,
 ) -> Dict[str, Any]:
-    """Jointly plan the given participants and compute the cooperation dividend (read-only)."""
+    """Jointly plan the given participants and compute the cooperation dividend (read-only).
+
+    One worker always returns the same plan when several plans are equally good.
+    """
     scenario = normalize_scenario(crowding, room_scale)
     sensitivity = float(scenario["price_dip_per_100pct_over_room"])
     externals = list(externals or [])
@@ -540,7 +545,7 @@ def compute_clearing(
     ]
 
     try:
-        plan, solver_stats = _solve_cpsat(participants, externals, prices, rooms, sensitivity, proc_caps, tier_caps, baseline)
+        plan, solver_stats = _solve_cpsat(participants, externals, prices, rooms, sensitivity, proc_caps, tier_caps, baseline, workers)
     except ImportError:
         plan, solver_stats = _solve_local_search(participants, externals, prices, rooms, sensitivity, proc_caps, tier_caps, baseline)
     if plan is None:

@@ -7,7 +7,7 @@ import type { SharedTripView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import { friendlyDateTime, friendlyPlace } from '../../utils/friendlyNames';
 import {
-  Breadcrumbs,
+  PageBanner,
   Button,
   ConfirmationDialog,
   CropVisual,
@@ -17,23 +17,24 @@ import {
   SkeletonCard,
   Tabs,
   ToastBanner,
+  buttonClass,
 } from '../ui';
 import { Icon } from '../ui/Icon';
+import { usePath } from '../../lib/path';
+import { useWords } from '../../lib/words';
 import { MyActivity } from './MyActivity';
 
 export const FarmerTransportView: React.FC = () => {
   const { lots, activeFarmerId, refreshState, tickCount } = useShelfZeroState();
   const { speakText } = useFarmerActions();
+  const { cropWeight, day } = useWords();
+  const { crops } = usePath();
   const { language } = useSiteLanguage();
   const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
 
   const lotParam = searchParams.get('lot');
-  const buyerParam = searchParams.get('buyer');
   const intentParam = searchParams.get('intent');
-  const validDestinations = ['APMC-PUNE', 'APMC-MUM', 'APMC-LSG', 'APMC-NSK'];
-  const destinationFilter =
-    buyerParam && validDestinations.includes(buyerParam) ? buyerParam : undefined;
 
   const myBatches = useMemo(
     () => lots.filter((l) => l.is_real_batch && (!activeFarmerId || l.farmer_id === activeFarmerId)),
@@ -61,6 +62,15 @@ export const FarmerTransportView: React.FC = () => {
   }, [myBatches, selectedLotId, lotParam]);
 
   const selectedBatch = myBatches.find((b) => b.lot_id === selectedLotId) ?? null;
+
+  // Where this crop is going: from the link, or the market the farmer already chose for it.
+  const plan = crops?.find((c) => c.lot_id === selectedLotId)?.plan;
+  const buyerParam = searchParams.get('buyer') ?? (plan?.intent === 'sell' ? plan.place_id : null);
+  // The shared trucks' stop nearest to the chosen market or buyer.
+  const toParam = searchParams.get('to') ?? buyerParam;
+  const validDestinations = ['APMC-PUNE', 'APMC-MUM', 'APMC-LSG', 'APMC-NSK'];
+  const destinationFilter =
+    toParam && validDestinations.includes(toParam) ? toParam : undefined;
 
   const loadTrips = useCallback(async () => {
     if (!selectedBatch) {
@@ -93,13 +103,13 @@ export const FarmerTransportView: React.FC = () => {
     setMessage(null);
     setBookingBusy(tripId);
     try {
-      const booked = await shelfZeroApi.createFarmerTransportBooking({
+      await shelfZeroApi.createFarmerTransportBooking({
         lot_id: selectedBatch.lot_id,
         provider_id: tripId,
       });
       setConfirmTrip(null);
       setMessage(
-        `${t.truckBookedMsg} (${booked.booking_id} · ${booked.status})`,
+        t.truckBookedMsg,
       );
       setActivityKey((k) => k + 1);
       await Promise.all([loadTrips(), refreshState()]);
@@ -130,12 +140,12 @@ export const FarmerTransportView: React.FC = () => {
   const localizeTripReason = (raw: string): string => {
     if (language === 'en') return raw;
     const low = raw.toLowerCase();
-    if (low.includes('same-crop') || low.includes('no mixing')) {
+    if (low.includes('same crop')) {
       return language === 'mr'
-        ? 'एकाच पिकाचा भार: वास किंवा मिसळण्याचा धोका नाही.'
-        : 'एक ही फसल का लोड: कोई मिश्रण या गंध जोखिम नहीं।';
+        ? 'ट्रकमध्ये हेच पीक आहे, त्यामुळे ते खराब होणार नाही.'
+        : 'ट्रक में यही फसल है, इसलिए यह खराब नहीं होगी।';
     }
-    if (low.includes('onion') && low.includes('partition')) {
+    if (low.includes('onion') && (low.includes('partition') || low.includes('separate'))) {
       return language === 'mr'
         ? 'कांद्याचा तीव्र वास असल्यामुळे ट्रकमध्ये वेगळा कप्पा आवश्यक.'
         : 'प्याज की तेज गंध के कारण अलग पार्टीशन आवश्यक है।';
@@ -156,7 +166,7 @@ export const FarmerTransportView: React.FC = () => {
         ? `${fmtDigits(selectedBatch.quantity_q, 'mr')} क्विंटल ${cLabel} साठी ${fmtDigits(compat.length, 'mr')} सामायिक ट्रक उपलब्ध आहेत. सर्वोत्तम दर ${fmtDigits(best.price_inr_per_q, 'mr')} रुपये प्रति क्विंटल आहे.`
         : language === 'hi'
           ? `${fmtDigits(selectedBatch.quantity_q, 'hi')} क्विंटल ${cLabel} के लिए ${fmtDigits(compat.length, 'hi')} साझा ट्रक उपलब्ध हैं। सबसे कम भाड़ा ${fmtDigits(best.price_inr_per_q, 'hi')} रुपये प्रति क्विंटल है।`
-          : `${compat.length} compatible shared trucks found for ${selectedBatch.quantity_q} quintals ${cLabel}, starting at ${best.price_inr_per_q} rupees per quintal.`
+          : `${compat.length} shared trucks can take your ${selectedBatch.quantity_q} quintals of ${cLabel}, from ${best.price_inr_per_q} rupees a quintal.`
       : language === 'mr'
         ? `सध्या सामायिक ट्रक उपलब्ध नाही. एकट्या गाडीचा अंदाजे खर्च ${fmtDigits(soloCostInr, 'mr')} रुपये आहे.`
         : language === 'hi'
@@ -167,41 +177,29 @@ export const FarmerTransportView: React.FC = () => {
 
   return (
     <div data-no-translate="true" className="sz-shell">
-      <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.transportViewTitle }]} />
-
-      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
-        <img
-          src="/images/reefer-freight-corridor.jpg"
-          alt="Shared refrigerated truck along Sahyadri corridor"
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-60 sm:w-3/5"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/92 to-[#103922]/25" />
-        <div className="relative z-10 max-w-xl">
-          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
-            {language === 'mr' ? 'वाहतूक आणि शेअरिंग' : language === 'hi' ? 'परिवहन और साझा ट्रक' : 'Transport & Pooling'}
-          </div>
-          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {t.transportViewTitle}
-          </h1>
-          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.transportViewSub}</p>
-        </div>
-        <button
+      <PageBanner
+        image="/images/reefer-freight-corridor.jpg"
+        imageAlt="Shared refrigerated truck along Sahyadri corridor"
+        title={t.transportViewTitle}
+        subtitle={t.transportViewSub}
+        action={
+          <button
           type="button"
           onClick={handleSpeakTransportSummary}
           disabled={!selectedBatch}
-          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922] disabled:opacity-50"
+          className="relative z-10 inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-moss-dark disabled:opacity-50"
         >
           <Icon name="speaker" className="h-4 w-4" />
           <span>{t.readAloud}</span>
         </button>
-      </div>
+        }
+      />
 
-      {intentParam && selectedBatch && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
+      {(intentParam || buyerParam) && selectedBatch && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
           <span className="font-semibold text-ink">
-            {t.planningForBanner}: {fmtDigits(selectedBatch.quantity_q, language)}q{' '}
-            {cropName(selectedBatch.crop, language)}
-            {buyerParam ? ` -> ${friendlyPlace(buyerParam)}` : ''}
+            {t.planningForBanner}: {cropWeight(selectedBatch.crop, selectedBatch.quantity_q)}
+            {buyerParam ? ` → ${friendlyPlace(buyerParam)}` : ''}
           </span>
           <Link
             to="/decisions"
@@ -215,7 +213,13 @@ export const FarmerTransportView: React.FC = () => {
       {myBatches.length === 0 ? (
         <EmptyState
           title={t.noFarmerBatchesMsg}
-          description={language === 'mr' ? 'प्रथम मुख्य पानावर पीक नोंदवा.' : language === 'hi' ? 'पहले होम पेज पर अपनी फसल दर्ज करें।' : 'Log a harvest on Home first to join a pooled truck or estimate transport.'}
+          description={language === 'mr' ? 'मग तुमच्या वाटेने जाणारे ट्रक आणि तुमच्या वजनाचे भाडे दाखवू.' : language === 'hi' ? 'फिर हम आपके रास्ते जाने वाले ट्रक और आपके वज़न का भाड़ा दिखाएँगे।' : 'Then we show trucks going your way, with the price for your weight.'}
+          action={
+            <Link to="/add" className={buttonClass({ variant: 'next', size: 'lg' })}>
+              {language === 'mr' ? 'पीक जोडा' : language === 'hi' ? 'फसल जोड़ें' : 'Add harvest'}
+              <Icon name="arrow-right" className="h-5 w-5" />
+            </Link>
+          }
         />
       ) : (
         <>
@@ -230,7 +234,7 @@ export const FarmerTransportView: React.FC = () => {
                 wrapperClassName="min-w-[200px] flex-1"
                 options={myBatches.map((b) => ({
                   value: b.lot_id,
-                  label: `${cropName(b.crop, language)} · ${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit} (${b.lot_id})`,
+                  label: `${cropName(b.crop, language)} · ${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit}${b.harvest_ts ? ` · ${day(b.harvest_ts)}` : ''}`,
                 }))}
               />
             </div>
@@ -253,20 +257,20 @@ export const FarmerTransportView: React.FC = () => {
             const estSharedTotal = lowestPerQ !== null ? Math.round(lowestPerQ * selectedBatch.quantity_q) : null;
             const savings = estSharedTotal !== null ? Math.max(0, soloCostInr - estSharedTotal) : null;
             return (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-wash/75 px-4 py-2.5 text-xs text-ink-muted tabular-nums">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-wash/75 px-4 py-2.5 text-xs text-ink-muted tabular-nums">
                 <span>
                   <strong className="text-ink">{fmtDigits(compatTrips.length, language)}</strong>{' '}
                   {language === 'mr'
                     ? 'योग्य सामायिक ट्रक'
                     : language === 'hi'
                       ? 'उपयुक्त साझा ट्रक'
-                      : `compatible shared truck${compatTrips.length === 1 ? '' : 's'}`}
+                      : `${compatTrips.length === 1 ? 'shared truck' : 'shared trucks'} can take your crop`}
                   {lowestPerQ !== null
                     ? language === 'mr'
                       ? ` · सर्वोत्तम दर ₹${fmtDigits(lowestPerQ, language)}/${t.quintalsUnit}`
                       : language === 'hi'
                         ? ` · सबसे कम दर ₹${fmtDigits(lowestPerQ, language)}/${t.quintalsUnit}`
-                        : ` · Best rate ₹${fmtDigits(lowestPerQ, language)}/q`
+                        : ` · from ₹${fmtDigits(lowestPerQ, language)} a quintal`
                     : ''}
                 </span>
                 <span>
@@ -276,7 +280,7 @@ export const FarmerTransportView: React.FC = () => {
                           ? `एकट्या ट्रकपेक्षा ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} वाचवा (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`
                           : language === 'hi'
                             ? `अकेले ट्रक से ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} बचाएं (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`
-                            : `Save up to ₹${fmtDigits(savings.toLocaleString('en-IN'), language)} vs Solo (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`}
+                            : `₹${fmtDigits(savings.toLocaleString('en-IN'), language)} less than a truck of your own (₹${fmtDigits(soloCostInr.toLocaleString('en-IN'), language)})`}
                       </strong>
                     : <span>{t.estimatedSoloCostLabel}: ₹{fmtDigits(soloCostInr.toLocaleString('en-IN'), language)}</span>}
                 </span>
@@ -306,8 +310,8 @@ export const FarmerTransportView: React.FC = () => {
           )}
 
           {mode === 'solo' && selectedBatch ? (
-            <section className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            <section className="rounded-lg border border-border/75 bg-surface p-5 shadow-xs sm:p-6">
+              <div className="text-xs font-semibold text-ink-muted">
                 {t.estimatedSoloCostLabel}
               </div>
               <div className="mt-1 tabular-nums text-3xl font-extrabold text-soil">
@@ -335,10 +339,10 @@ export const FarmerTransportView: React.FC = () => {
                     }
                     description={
                       language === 'mr'
-                        ? 'वेगळा बॅच निवडा किंवा स्वतंत्र वाहतूक खर्च पहा.'
+                        ? 'दुसरे पीक निवडा किंवा पूर्ण ट्रकचे भाडे पहा.'
                         : language === 'hi'
-                          ? 'दूसरा बैच चुनें या सिंगल ट्रक का खर्च देखें।'
-                          : 'Switch to Single Truck estimate or select a different harvest batch.'
+                          ? 'दूसरी फसल चुनें या पूरे ट्रक का भाड़ा देखें।'
+                          : 'Pick another crop, or see the cost of a whole truck.'
                     }
                   />
                 )}
@@ -355,7 +359,7 @@ export const FarmerTransportView: React.FC = () => {
                   return (
                     <div
                       key={trip.trip_id}
-                      className="rounded-[16px] border border-border/75 bg-surface p-5 shadow-xs transition-shadow hover:shadow-sm"
+                      className="rounded-lg border border-border/75 bg-surface p-5 shadow-xs transition-shadow hover:shadow-sm"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="space-y-1">
@@ -364,7 +368,7 @@ export const FarmerTransportView: React.FC = () => {
                               {trip.origin_village} → {friendlyPlace(trip.destination_id)}
                             </span>
                             <span
-                              className={`rounded-[8px] px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
+                              className={`rounded-sm px-2.5 py-0.5 text-xs font-semibold ${badge.cls}`}
                             >
                               {badge.label}
                             </span>
@@ -382,7 +386,7 @@ export const FarmerTransportView: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="mt-4 grid grid-cols-2 divide-y divide-border/60 rounded-[12px] border border-border/70 bg-bg/50 text-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+                      <div className="mt-4 grid grid-cols-2 divide-y divide-border/60 rounded-md border border-border/70 bg-bg/50 text-sm sm:grid-cols-4 sm:divide-x sm:divide-y-0">
                         <div className="p-3">
                           <div className="text-xs text-ink-muted">{t.departureLabel}</div>
                           <div className="mt-0.5 font-semibold text-ink">

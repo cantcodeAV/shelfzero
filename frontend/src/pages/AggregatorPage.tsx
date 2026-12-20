@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Breadcrumbs,
   Button,
   Card,
   CropVisual,
@@ -80,7 +79,7 @@ export const AggregatorPage: React.FC = () => {
       if (!orderBuyerId && secondaryBuyers[0]) setOrderBuyerId(secondaryBuyers[0].buyer_id);
       if (!settleOrderId && ord[0]) setSettleOrderId(ord[0].order_id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load aggregator workspace');
+      setError(e instanceof Error ? e.message : 'Could not load this page. Try again.');
     } finally {
       setLoading(false);
     }
@@ -137,11 +136,11 @@ export const AggregatorPage: React.FC = () => {
     const partialVal = Number(partialQtys[req.request_id] || req.requested_qty_q);
     const reason = (rejectReasons[req.request_id] || '').trim();
     if (status === 'REJECTED' && !reason) {
-      setError('Please enter a short reason before rejecting a collection request.');
+      setError('Write a short reason first, so the farmer knows why.');
       return;
     }
     if (status === 'PARTIALLY_ACCEPTED' && (Number.isNaN(partialVal) || partialVal <= 0 || partialVal > req.requested_qty_q)) {
-      setError(`Partial accepted quantity must be between 0.5 and ${req.requested_qty_q} q.`);
+      setError(`Write a weight between 0.5 and ${req.requested_qty_q} quintal.`);
       return;
     }
     try {
@@ -151,10 +150,10 @@ export const AggregatorPage: React.FC = () => {
         reason,
       });
       setExpandedReqId(null);
-      setNotice(`Collection ${req.request_id} updated to ${friendlyStatus(status)}.`);
+      setNotice(`Saved. Now: ${friendlyStatus(status)}.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update collection request');
+      setError(e instanceof Error ? e.message : 'That did not work. Try again.');
     }
   };
 
@@ -174,14 +173,14 @@ export const AggregatorPage: React.FC = () => {
     setError(null);
     setNotice(null);
     if (mixedCropWarning) {
-      setError(`Consignments require a single crop type. Unselect mismatched crops (${selectedCrops.map(friendlyCrop).join(', ')}).`);
+      setError(`One load can hold only one kind of crop. You picked: ${selectedCrops.map(friendlyCrop).join(', ')}.`);
       return;
     }
     const allocations = Object.entries(selectedAllocations)
       .filter(([, q]) => q > 0)
       .map(([lot_id, allocated_qty_q]) => ({ lot_id, allocated_qty_q }));
     if (allocations.length === 0) {
-      setError('Select at least one compatible farmer lot to create a consignment.');
+      setError('Choose at least one crop for the load.');
       return;
     }
     try {
@@ -192,16 +191,16 @@ export const AggregatorPage: React.FC = () => {
       });
       setSelectedAllocations({});
       setOrderConId(created.consignment_id);
-      setNotice(`Consignment ${created.consignment_id} created (${created.total_qty_q} q) preserving individual farmer lot provenance.`);
+      setNotice(`Load ready: ${created.total_qty_q} quintal. Each farmer's share is kept separate.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create consignment');
+      setError(e instanceof Error ? e.message : 'Could not make the load. Try again.');
     }
   };
 
   const handleCreateBuyerOrder = async () => {
     if (!orderConId || !orderBuyerId) {
-      setError('Choose a consignment and commercial buyer first.');
+      setError('Choose a load and a buyer first.');
       return;
     }
     setError(null);
@@ -212,10 +211,10 @@ export const AggregatorPage: React.FC = () => {
         agreed_rate_inr_q: Number(orderRate) || 2200,
       });
       setSettleOrderId(ord.order_id);
-      setNotice(`Buyer offer ${ord.order_id} sent to ${ord.buyer_name} at ₹${ord.agreed_rate_inr_q.toLocaleString('en-IN')}/q.`);
+      setNotice(`Offer sent to ${ord.buyer_name} at ₹${ord.agreed_rate_inr_q.toLocaleString('en-IN')} per quintal.`);
       await loadAll();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to create buyer order');
+      setError(e instanceof Error ? e.message : 'Could not send the offer. Try again.');
     }
   };
 
@@ -227,17 +226,17 @@ export const AggregatorPage: React.FC = () => {
         status,
         received_qty_q: status === 'COMPLETED' ? order.agreed_qty_q : undefined,
       });
-      setNotice(`Order ${order.order_id} updated to ${friendlyStatus(status)}.`);
+      setNotice(`Saved. The order is now: ${friendlyStatus(status)}.`);
       await loadAll();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to update order');
+      setError(e instanceof Error ? e.message : 'Could not change the order. Try again.');
     }
   };
 
   const handleCreateSettlement = async () => {
     const ord = orders.find((o) => o.order_id === settleOrderId);
     if (!ord) {
-      setError('Select a buyer order first.');
+      setError('Choose an order first.');
       return;
     }
     setError(null);
@@ -251,10 +250,10 @@ export const AggregatorPage: React.FC = () => {
         handling_fee_inr: Number(handlingFee) || 0,
         aggregator_commission_pct: Number(commPct) || 0,
       });
-      setNotice(`Settlement ${stl.settlement_id} calculated (Net distributable ₹${stl.net_distributable_inr.toLocaleString('en-IN')}).`);
+      setNotice(`Worked out. ₹${stl.net_distributable_inr.toLocaleString('en-IN')} goes to the farmers.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not create settlement');
+      setError(e instanceof Error ? e.message : 'Could not work out the payment. Try again.');
     }
   };
 
@@ -262,7 +261,7 @@ export const AggregatorPage: React.FC = () => {
     const entry = payInputs[settlementId] ?? { amount: '', ref: '' };
     const amt = Number(entry.amount);
     if (!amt || amt <= 0) {
-      setError('Enter a positive payout amount in ₹.');
+      setError('Write the amount you paid.');
       return;
     }
     setError(null);
@@ -273,10 +272,10 @@ export const AggregatorPage: React.FC = () => {
         method: 'Manual / Bank Transfer',
         reference: entry.ref || 'MANUAL-LEDGER',
       });
-      setNotice(`Recorded ₹${amt.toLocaleString('en-IN')} payout on ${updated.settlement_id} (${friendlyStatus(updated.status)}).`);
+      setNotice(`₹${amt.toLocaleString('en-IN')} noted as paid. Now: ${friendlyStatus(updated.status)}.`);
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Payment recording failed');
+      setError(e instanceof Error ? e.message : 'Could not save the payment. Try again.');
     }
   };
 
@@ -287,32 +286,23 @@ export const AggregatorPage: React.FC = () => {
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs
-        items={[
-          { label: 'FPO / Aggregator', to: '/agg/listings' },
-          { label: 'Consignments & Payouts' },
-        ]}
-      />
       <PageHeader
-        eyebrow="FPO & AGGREGATOR WORKBENCH"
-        title="Consignments & Farmer Payouts"
-        subtitle="Review incoming farm requests, pool graded single-crop lots into buyer consignments, and distribute transparent per-farmer payouts."
         action={
           <div className="flex flex-wrap gap-2">
             <Link
               to="/agg/listings"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+              className="inline-flex min-h-[42px] items-center rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
             >
-              Farmer Listings
+              Crops offered to you
             </Link>
             <Link
               to="/agg/stock"
-              className="inline-flex min-h-[42px] items-center rounded-[10px] border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
+              className="inline-flex min-h-[42px] items-center rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-ink hover:bg-bg"
             >
-              Stock &amp; Rates
+              My stock
             </Link>
             <Button variant="secondary" onClick={() => void loadAll()}>
-              {loading ? 'Refreshing...' : 'Refresh'}
+              {loading ? 'Loading...' : 'Refresh'}
             </Button>
           </div>
         }
@@ -328,21 +318,28 @@ export const AggregatorPage: React.FC = () => {
       )}
 
       {/* Hairline FPO Consignment Telemetry */}
-      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
+      <div className="flex items-center gap-2.5 rounded-md border border-moss/25 bg-moss-tint/45 px-4 py-2.5 text-xs text-ink">
+        <span className="font-bold text-moss-dark">The farmer decides.</span>
+        <span className="text-ink-muted">
+          Each farmer&apos;s crop, share and money is kept separate. No crop is moved or donated until the farmer says yes.
+        </span>
+      </div>
+
+      <div className="grid grid-cols-2 divide-x divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-4 sm:divide-y-0">
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Awaiting Collection</div>
+          <div className="text-xs font-semibold text-ink-muted">To pick up</div>
           <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Collected Qty</div>
+          <div className="text-xs font-semibold text-ink-muted">Picked up</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{acceptedQty} q</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pooled Consignments</div>
+          <div className="text-xs font-semibold text-ink-muted">Loads made</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{consignments.length}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Settlements Tracked</div>
+          <div className="text-xs font-semibold text-ink-muted">Payments</div>
           <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{settlements.length}</div>
         </div>
       </div>
@@ -352,25 +349,25 @@ export const AggregatorPage: React.FC = () => {
         variant="segmented"
         activeId={activeTab}
         onChange={(id) => setActiveTab(id as AggTab)}
-        ariaLabel="Aggregator workflow stages"
+        ariaLabel="Your four steps"
         items={[
-          { id: 'all', label: 'All Workflow Stages' },
-          { id: 'collections', label: '1. Collection', badge: collections.length },
-          { id: 'consolidate', label: '2. Pool Lots', badge: consolidatableLots.length },
-          { id: 'orders', label: '3. Buyer Offers', badge: orders.length },
-          { id: 'settlements', label: '4. Payouts', badge: settlements.length },
+          { id: 'all', label: 'All steps' },
+          { id: 'collections', label: '1. Pick up', badge: collections.length },
+          { id: 'consolidate', label: '2. Make a load', badge: consolidatableLots.length },
+          { id: 'orders', label: '3. Sell to a buyer', badge: orders.length },
+          { id: 'settlements', label: '4. Pay farmers', badge: settlements.length },
         ]}
       />
 
       {/* 1. Farmer Collection Requests */}
       {(activeTab === 'all' || activeTab === 'collections') && (
         <Card
-          title={`1. Farmer Collection Requests (${filteredCollections.length})`}
-          subtitle="Approve full harvest pickup, negotiate partial intake weight, or record decline reasons cleanly."
+          title={`1. Pick up from farmers (${filteredCollections.length})`}
+          subtitle="Take the full weight, take a part of it, or say no with a reason."
           action={
             <div className="flex flex-wrap gap-2">
               <Select
-                aria-label="Filter collections by crop"
+                aria-label="Show one crop"
                 value={cropFilter}
                 onChange={(e) => setCropFilter(e.target.value)}
                 wrapperClassName="w-36"
@@ -382,16 +379,16 @@ export const AggregatorPage: React.FC = () => {
                 ]}
               />
               <Select
-                aria-label="Filter collections by status"
+                aria-label="Show one stage"
                 value={statusFilter}
                 onChange={(e) => setStatusFilter(e.target.value)}
                 wrapperClassName="w-40"
                 options={[
-                  { value: 'all', label: 'All statuses' },
+                  { value: 'all', label: 'All stages' },
                   { value: 'REQUESTED', label: 'Requested' },
                   { value: 'ACCEPTED', label: 'Accepted' },
                   { value: 'COLLECTED', label: 'Collected' },
-                  { value: 'REJECTED', label: 'Declined' },
+                  { value: 'REJECTED', label: 'Said no' },
                 ]}
               />
             </div>
@@ -399,8 +396,8 @@ export const AggregatorPage: React.FC = () => {
         >
           {filteredCollections.length === 0 ? (
             <EmptyState
-              title="No matching collection requests"
-              description="When farmers submit crop listings to your FPO, they appear here for intake scheduling."
+              title="No requests here"
+              description="When a farmer asks you to sell a crop, it comes here."
             />
           ) : (
             <div className="space-y-3">
@@ -409,7 +406,7 @@ export const AggregatorPage: React.FC = () => {
                 return (
                   <div
                     key={req.request_id}
-                    className="rounded-[14px] border border-border/80 bg-bg/50 p-4"
+                    className="rounded-md border border-border/80 bg-bg/50 p-4"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
@@ -431,8 +428,8 @@ export const AggregatorPage: React.FC = () => {
                             />
                           </div>
                           <p className="mt-0.5 text-xs text-ink-muted">
-                            <span className="font-mono">{req.lot_id}</span> · Grade {req.grade} ·{' '}
-                            {req.village || 'Nashik Corridor'} → {friendlyPlace(req.destination_id)} ·{' '}
+                            <span className="font-mono">{req.lot_id}</span> · Quality {req.grade} ·{' '}
+                            {req.village || 'Nashik'} → {friendlyPlace(req.destination_id)} ·{' '}
                             {friendlyDateTime(req.created_at)}
                           </p>
                         </div>
@@ -444,7 +441,7 @@ export const AggregatorPage: React.FC = () => {
                             variant="primary"
                             onClick={() => void handleCollectionAction(req, 'ACCEPTED')}
                           >
-                            Accept Full ({req.requested_qty_q}q)
+                            Take all ({req.requested_qty_q}q)
                           </Button>
                           <Button
                             variant="secondary"
@@ -454,7 +451,7 @@ export const AggregatorPage: React.FC = () => {
                               )
                             }
                           >
-                            {isExpanded ? 'Hide Options' : 'Partial / Decline'}
+                            {isExpanded ? 'Close' : 'Take less, or say no'}
                           </Button>
                         </div>
                       )}
@@ -464,7 +461,7 @@ export const AggregatorPage: React.FC = () => {
                           variant="primary"
                           onClick={() => void handleCollectionAction(req, 'COLLECTED')}
                         >
-                          Mark Collected ({req.accepted_qty_q}q)
+                          I picked it up ({req.accepted_qty_q}q)
                         </Button>
                       )}
                     </div>
@@ -472,7 +469,7 @@ export const AggregatorPage: React.FC = () => {
                     {isExpanded && req.status === 'REQUESTED' && (
                       <div className="mt-3.5 grid grid-cols-1 gap-3 border-t border-border/70 pt-3 sm:grid-cols-12 sm:items-end">
                         <label className="block sm:col-span-3">
-                          <span className="text-xs font-semibold text-ink-muted">Accepted Qty (q)</span>
+                          <span className="text-xs font-semibold text-ink-muted">Weight you will take (quintal)</span>
                           <input
                             type="number"
                             min="0.5"
@@ -482,19 +479,19 @@ export const AggregatorPage: React.FC = () => {
                             onChange={(e) =>
                               setPartialQtys((p) => ({ ...p, [req.request_id]: e.target.value }))
                             }
-                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                            className="mt-1 min-h-[40px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                           />
                         </label>
                         <label className="block sm:col-span-5">
-                          <span className="text-xs font-semibold text-ink-muted">Decision / Rejection Reason</span>
+                          <span className="text-xs font-semibold text-ink-muted">Reason</span>
                           <input
                             type="text"
-                            placeholder="e.g., Vehicle capacity full, partial weight accepted"
+                            placeholder="For example, the truck is full"
                             value={rejectReasons[req.request_id] ?? ''}
                             onChange={(e) =>
                               setRejectReasons((p) => ({ ...p, [req.request_id]: e.target.value }))
                             }
-                            className="mt-1 min-h-[40px] w-full rounded-[10px] border border-border bg-surface px-3 text-sm text-ink"
+                            className="mt-1 min-h-[40px] w-full rounded-sm border border-border bg-surface px-3 text-sm text-ink"
                           />
                         </label>
                         <div className="flex flex-wrap gap-2 sm:col-span-4 sm:justify-end">
@@ -502,13 +499,13 @@ export const AggregatorPage: React.FC = () => {
                             variant="secondary"
                             onClick={() => void handleCollectionAction(req, 'PARTIALLY_ACCEPTED')}
                           >
-                            Accept Partial
+                            Take this much
                           </Button>
                           <Button
                             variant="danger"
                             onClick={() => void handleCollectionAction(req, 'REJECTED')}
                           >
-                            Reject
+                            Say no
                           </Button>
                         </div>
                       </div>
@@ -524,8 +521,8 @@ export const AggregatorPage: React.FC = () => {
       {/* 2. Lot Consolidation into Commercial Consignments */}
       {(activeTab === 'all' || activeTab === 'consolidate') && (
         <Card
-          title="2. Consolidate Compatible Lots into a Consignment"
-          subtitle="Select farmer batches of the same crop, customize allocated weights, and create a buyer-ready manifest while preserving lot IDs."
+          title="2. Put crops together in one load"
+          subtitle="Choose crops of one kind and the weight from each. Every farmer's share stays separate."
         >
           <div className="space-y-4">
             <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -534,7 +531,7 @@ export const AggregatorPage: React.FC = () => {
                 return (
                   <div
                     key={lot.lot_id}
-                    className={`rounded-[14px] border p-4 transition-all ${
+                    className={`rounded-md border p-4 transition-all ${
                       checked
                         ? 'border-moss bg-moss-tint/60 shadow-xs'
                         : 'border-border/80 bg-bg/50 hover:border-moss/50'
@@ -551,7 +548,7 @@ export const AggregatorPage: React.FC = () => {
                         <div>
                           <div className="text-sm font-bold text-ink">{lot.farmer_name}</div>
                           <div className="text-xs text-ink-muted">
-                            <span className="font-mono">{lot.lot_id}</span> · Grade {lot.grade}
+                            <span className="font-mono">{lot.lot_id}</span> · Quality {lot.grade}
                           </div>
                         </div>
                       </div>
@@ -561,13 +558,13 @@ export const AggregatorPage: React.FC = () => {
                     </button>
 
                     <div className="mt-2.5 flex items-center justify-between text-xs text-ink-muted">
-                      <span>{friendlyCrop(lot.crop)} • {Math.round(lot.rsl_hours)}h fresh</span>
+                      <span>{friendlyCrop(lot.crop)} • {Math.round(lot.rsl_hours)} hours fresh</span>
                       {checked && (
                         <label
                           className="flex items-center gap-1.5 font-semibold text-moss-dark"
                           onClick={(e) => e.stopPropagation()}
                         >
-                          <span>Pool (q):</span>
+                          <span>Take (quintal):</span>
                           <input
                             type="number"
                             min="0.5"
@@ -580,7 +577,7 @@ export const AggregatorPage: React.FC = () => {
                                 [lot.lot_id]: Number(e.target.value) || 0,
                               }))
                             }
-                            className="h-7 w-16 rounded-[6px] border border-moss/40 bg-surface px-2 text-right text-xs font-bold text-ink"
+                            className="h-7 w-16 rounded-xs border border-moss/40 bg-surface px-2 text-right text-xs font-bold text-ink"
                           />
                         </label>
                       )}
@@ -591,15 +588,15 @@ export const AggregatorPage: React.FC = () => {
             </div>
 
             {mixedCropWarning && (
-              <div className="rounded-[12px] border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-semibold text-soil">
-                Mixed crops selected ({selectedCrops.map(friendlyCrop).join(' + ')}). Bundle one crop type per consignment to maintain biological compatibility and clean buyer grading.
+              <div className="rounded-md border border-ochre bg-ochre-tint/50 px-4 py-2.5 text-xs font-semibold text-soil">
+                You picked different crops ({selectedCrops.map(friendlyCrop).join(' + ')}). Use one kind in a load. Some crops spoil others.
               </div>
             )}
 
             <div className="flex flex-wrap items-end justify-between gap-3 rounded-md border border-border/75 bg-bg/60 p-4">
               <div className="flex flex-wrap gap-3">
                 <Select
-                  label="Destination Market / Hub"
+                  label="Where it goes"
                   value={conDest}
                   onChange={(e) => setConDest(e.target.value)}
                   wrapperClassName="w-56"
@@ -611,7 +608,7 @@ export const AggregatorPage: React.FC = () => {
                   ]}
                 />
                 <Input
-                  label="Dispatch Window"
+                  label="When it leaves"
                   type="text"
                   value={conWindow}
                   onChange={(e) => setConWindow(e.target.value)}
@@ -620,14 +617,14 @@ export const AggregatorPage: React.FC = () => {
               </div>
               <div className="flex items-center gap-3">
                 <span className="text-sm font-bold text-ink tabular-nums">
-                  Total Pooled: {totalSelectedQty.toFixed(1)} q
+                  Total: {totalSelectedQty.toFixed(1)} q
                 </span>
                 <Button
                   variant="primary"
                   disabled={selectedLotObjects.length === 0 || mixedCropWarning}
                   onClick={() => void handleCreateConsignment()}
                 >
-                  Create Consignment ({selectedLotObjects.length} selected)
+                  Make this load ({selectedLotObjects.length} chosen)
                 </Button>
               </div>
             </div>
@@ -635,10 +632,10 @@ export const AggregatorPage: React.FC = () => {
             {consignments.length > 0 && (
               <div className="space-y-2.5 pt-2">
                 <h3 className="font-heading text-base font-bold text-ink">
-                  Active Consignments &amp; Provenance Manifests
+                  Loads you made
                 </h3>
                 {consignments.map((con) => (
-                  <div key={con.consignment_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4">
+                  <div key={con.consignment_id} className="rounded-md border border-border/80 bg-bg/50 p-4">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="font-bold text-ink">
                         <span className="font-mono">{con.consignment_id}</span> · {friendlyCrop(con.crop)} ({con.total_qty_q} q) →{' '}
@@ -653,7 +650,7 @@ export const AggregatorPage: React.FC = () => {
                       {con.items.map((it) => (
                         <span
                           key={it.item_id}
-                          className="rounded-[8px] border border-border bg-surface px-2.5 py-1 text-ink"
+                          className="rounded-sm border border-border bg-surface px-2.5 py-1 text-ink"
                         >
                           {it.farmer_name} (<span className="font-mono">{it.lot_id}</span>): <strong>{it.allocated_qty_q} q</strong>
                         </span>
@@ -671,16 +668,16 @@ export const AggregatorPage: React.FC = () => {
       {(activeTab === 'all' || activeTab === 'orders' || activeTab === 'settlements') && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {(activeTab === 'all' || activeTab === 'orders') && (
-            <Card title="3. Commercial Buyer Offers & Orders">
-              <div className="space-y-3 rounded-[14px] border border-border/75 bg-bg/50 p-4">
+            <Card title="3. Offer the load to a buyer">
+              <div className="space-y-3 rounded-md border border-border/75 bg-bg/50 p-4">
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <Select
-                    label="Consignment Lot"
-                    aria-label="Select consignment for buyer offer"
+                    label="Load"
+                    aria-label="Choose a load"
                     value={orderConId}
                     onChange={(e) => setOrderConId(e.target.value)}
                     options={[
-                      { value: '', label: 'Select consignment' },
+                      { value: '', label: 'Choose a load' },
                       ...consignments.map((c) => ({
                         value: c.consignment_id,
                         label: `${c.consignment_id} (${friendlyCrop(c.crop)} ${c.total_qty_q}q)`,
@@ -688,12 +685,12 @@ export const AggregatorPage: React.FC = () => {
                     ]}
                   />
                   <Select
-                    label="Commercial Buyer"
-                    aria-label="Select commercial buyer"
+                    label="Buyer"
+                    aria-label="Choose a buyer"
                     value={orderBuyerId}
                     onChange={(e) => setOrderBuyerId(e.target.value)}
                     options={[
-                      { value: '', label: 'Select buyer' },
+                      { value: '', label: 'Choose a buyer' },
                       ...secondaryBuyers.map((b) => ({
                         value: b.buyer_id,
                         label: b.name,
@@ -703,8 +700,8 @@ export const AggregatorPage: React.FC = () => {
                   <Input
                     type="number"
                     min="1"
-                    label="Offer Rate (₹ / q)"
-                    aria-label="Offer rate in rupees per quintal"
+                    label="Price per quintal (₹)"
+                    aria-label="Price per quintal in rupees"
                     value={orderRate}
                     onChange={(e) => setOrderRate(e.target.value)}
                     placeholder="e.g. 2400"
@@ -716,16 +713,16 @@ export const AggregatorPage: React.FC = () => {
                       const selCon = consignments.find((c) => c.consignment_id === orderConId);
                       const rateNum = Number(orderRate);
                       if (!selCon) {
-                        return 'Select consignment and enter offer rate (₹/q) to preview gross value.';
+                        return 'Choose a load and write a price to see the total.';
                       }
                       const remQ = selCon.remaining_qty_q ?? selCon.total_qty_q;
                       if (remQ <= 0) {
-                        return `${selCon.consignment_id} is fully allocated (0 q open for new offers).`;
+                        return 'This load is already fully sold.';
                       }
                       if (!rateNum || rateNum <= 0) {
-                        return `${remQ} q available — enter offer rate (₹/q) to preview gross value.`;
+                        return `${remQ} quintal left. Write a price to see the total.`;
                       }
-                      return `Est. Gross Value (${remQ} q × ₹${rateNum.toLocaleString('en-IN')}/q): ₹${Math.round(remQ * rateNum).toLocaleString('en-IN')}`;
+                      return `${remQ} quintal at ₹${rateNum.toLocaleString('en-IN')} each is about ₹${Math.round(remQ * rateNum).toLocaleString('en-IN')}`;
                     })()}
                   </div>
                   <Button
@@ -741,14 +738,14 @@ export const AggregatorPage: React.FC = () => {
                     }
                     onClick={() => void handleCreateBuyerOrder()}
                   >
-                    Send Offer
+                    Send the offer
                   </Button>
                 </div>
               </div>
 
               <div className="mt-4 space-y-2.5">
                 {orders.map((ord) => (
-                  <div key={ord.order_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-3.5 text-sm">
+                  <div key={ord.order_id} className="rounded-md border border-border/80 bg-bg/50 p-3.5 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                       <span>{ord.buyer_name}</span>
                       <span className="text-moss tabular-nums">
@@ -766,12 +763,12 @@ export const AggregatorPage: React.FC = () => {
                       <div className="flex gap-2">
                         {ord.status === 'OFFER_PENDING' && (
                           <Button variant="primary" onClick={() => void handleOrderStatus(ord, 'ACCEPTED')}>
-                            Confirm Buyer Accepted
+                            Buyer said yes
                           </Button>
                         )}
                         {ord.status === 'ACCEPTED' && (
                           <Button variant="secondary" onClick={() => void handleOrderStatus(ord, 'COMPLETED')}>
-                            Mark Delivered
+                            It was delivered
                           </Button>
                         )}
                       </div>
@@ -783,15 +780,15 @@ export const AggregatorPage: React.FC = () => {
           )}
 
           {(activeTab === 'all' || activeTab === 'settlements') && (
-            <Card title="4. Transparent Farmer-Wise Settlements">
+            <Card title="4. Pay each farmer">
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 <select
-                  aria-label="Select order to settle"
+                  aria-label="Choose an order"
                   value={settleOrderId}
                   onChange={(e) => setSettleOrderId(e.target.value)}
-                  className="col-span-2 min-h-[42px] rounded-[10px] border border-border bg-bg px-3 text-sm sm:col-span-3"
+                  className="col-span-2 min-h-[42px] rounded-sm border border-border bg-bg px-3 text-sm sm:col-span-3"
                 >
-                  <option value="">Select buyer order to settle</option>
+                  <option value="">Choose an order</option>
                   {orders.map((o) => (
                     <option key={o.order_id} value={o.order_id}>
                       {o.order_id} — {o.buyer_name} ({o.agreed_qty_q}q @ ₹{o.agreed_rate_inr_q}/q)
@@ -799,48 +796,48 @@ export const AggregatorPage: React.FC = () => {
                   ))}
                 </select>
                 <label className="text-xs font-semibold text-ink-muted">
-                  Transport (₹)
+                  Truck cost (₹)
                   <input
                     type="number"
                     value={transportFee}
                     onChange={(e) => setTransportFee(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                    className="mt-1 min-h-[38px] w-full rounded-sm border border-border bg-bg px-2.5 text-sm text-ink"
                   />
                 </label>
                 <label className="text-xs font-semibold text-ink-muted">
-                  Storage (₹)
+                  Storage cost (₹)
                   <input
                     type="number"
                     value={storageFee}
                     onChange={(e) => setStorageFee(e.target.value)}
-                    className="mt-1 min-h-[38px] w-full rounded-[10px] border border-border bg-bg px-2.5 text-sm text-ink"
+                    className="mt-1 min-h-[38px] w-full rounded-sm border border-border bg-bg px-2.5 text-sm text-ink"
                   />
                 </label>
                 <label className="text-xs font-semibold text-ink-muted">
-                  Handling ₹ / Fee %
+                  Labour ₹ and fee %
                   <div className="mt-1 flex gap-1.5">
                     <input
                       type="number"
                       value={handlingFee}
                       onChange={(e) => setHandlingFee(e.target.value)}
-                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
+                      className="min-h-[38px] w-1/2 rounded-sm border border-border bg-bg px-2 text-sm text-ink"
                     />
                     <input
                       type="number"
                       value={commPct}
                       onChange={(e) => setCommPct(e.target.value)}
-                      className="min-h-[38px] w-1/2 rounded-[10px] border border-border bg-bg px-2 text-sm text-ink"
+                      className="min-h-[38px] w-1/2 rounded-sm border border-border bg-bg px-2 text-sm text-ink"
                     />
                   </div>
                 </label>
               </div>
               <Button variant="primary" fullWidth className="mt-3" onClick={() => void handleCreateSettlement()}>
-                Calculate Proportional Farmer Payouts
+                Work out each farmer&apos;s share
               </Button>
 
               <div className="mt-4 space-y-3">
                 {settlements.map((s) => (
-                  <div key={s.settlement_id} className="rounded-[12px] border border-border/80 bg-bg/50 p-4 text-sm">
+                  <div key={s.settlement_id} className="rounded-md border border-border/80 bg-bg/50 p-4 text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 font-bold text-ink">
                       <span>{s.buyer_name}</span>
                       <StatusPill
@@ -849,11 +846,11 @@ export const AggregatorPage: React.FC = () => {
                       />
                     </div>
                     <div className="mt-1 tabular-nums text-xs text-ink-muted">
-                      Gross ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Transport ₹{s.transport_fee_inr} · Storage ₹
-                      {s.storage_fee_inr} · Handling ₹{s.handling_fee_inr} · FPO Fee ₹{s.aggregator_commission_inr}
+                      Total sale ₹{s.gross_amount_inr.toLocaleString('en-IN')} · Truck ₹{s.transport_fee_inr} · Storage ₹
+                      {s.storage_fee_inr} · Labour ₹{s.handling_fee_inr} · Company fee ₹{s.aggregator_commission_inr}
                     </div>
                     <div className="mt-2 flex justify-between font-bold text-ink">
-                      <span>Net Distributable: ₹{s.net_distributable_inr.toLocaleString('en-IN')}</span>
+                      <span>For farmers: ₹{s.net_distributable_inr.toLocaleString('en-IN')}</span>
                       <span className="text-moss">Paid: ₹{s.paid_amount_inr.toLocaleString('en-IN')}</span>
                     </div>
                     <div className="mt-2.5 space-y-1 border-t border-border/70 pt-2">
@@ -863,7 +860,7 @@ export const AggregatorPage: React.FC = () => {
                             {sh.farmer_name} (<span className="font-mono">{sh.lot_id}</span>, {sh.qty_q}q)
                           </span>
                           <span className="tabular-nums font-semibold">
-                            Due ₹{sh.net_due_inr.toLocaleString('en-IN')} · Paid ₹{sh.paid_inr.toLocaleString('en-IN')} (
+                            Still to pay ₹{sh.net_due_inr.toLocaleString('en-IN')} · Paid ₹{sh.paid_inr.toLocaleString('en-IN')} (
                             {friendlyStatus(sh.status)})
                           </span>
                         </div>
@@ -873,7 +870,7 @@ export const AggregatorPage: React.FC = () => {
                       <div className="mt-3 flex flex-wrap gap-2">
                         <input
                           type="number"
-                          placeholder="Amount ₹"
+                          placeholder="Amount paid ₹"
                           value={payInputs[s.settlement_id]?.amount ?? ''}
                           onChange={(e) =>
                             setPayInputs((p) => ({
@@ -881,11 +878,11 @@ export const AggregatorPage: React.FC = () => {
                               [s.settlement_id]: { amount: e.target.value, ref: p[s.settlement_id]?.ref ?? '' },
                             }))
                           }
-                          className="min-h-[38px] w-28 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                          className="min-h-[38px] w-28 rounded-sm border border-border bg-surface px-2.5 text-sm"
                         />
                         <input
                           type="text"
-                          placeholder="UTR / Reference note"
+                          placeholder="Bank or UPI number (if any)"
                           value={payInputs[s.settlement_id]?.ref ?? ''}
                           onChange={(e) =>
                             setPayInputs((p) => ({
@@ -893,10 +890,10 @@ export const AggregatorPage: React.FC = () => {
                               [s.settlement_id]: { amount: p[s.settlement_id]?.amount ?? '', ref: e.target.value },
                             }))
                           }
-                          className="min-h-[38px] flex-1 rounded-[10px] border border-border bg-surface px-2.5 text-sm"
+                          className="min-h-[38px] flex-1 rounded-sm border border-border bg-surface px-2.5 text-sm"
                         />
                         <Button variant="primary" onClick={() => void handleRecordPayment(s.settlement_id)}>
-                          Record Payout
+                          Save this payment
                         </Button>
                       </div>
                     )}

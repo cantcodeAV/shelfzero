@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CropJourneyBar } from '../components/farmer/CropJourneyBar';
 import { MyActivity } from '../components/farmer/MyActivity';
 import { SellTogetherHomeCard } from '../components/clearing/SellTogetherHomeCard';
 import { TomatoPhotoCheck } from '../components/ml/TomatoPhotoCheck';
@@ -9,6 +10,10 @@ import { Icon } from '../components/ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { CropType, GradeType, InventoryLotRecord, SettlementRecord, StorageTierType, VoiceParseResponse } from '../types/shelfzero';
+import { GRADE } from '../lib/cropWords';
+import { usePath } from '../lib/path';
+import { useWords } from '../lib/words';
+import { friendlyPlace } from '../utils/friendlyNames';
 import { startWavRecording, type WavRecordingSession } from '../utils/audioWavRecorder';
 import {
   cropName,
@@ -63,6 +68,8 @@ export const FarmerHomePage: React.FC = () => {
   }, [siteLang, language, setLanguage]);
 
   const t = FARMER_T[language];
+  const { day } = useWords();
+  const { crops: tracked } = usePath();
 
   const todayIsoDate = new Date().toISOString().slice(0, 10);
 
@@ -138,6 +145,16 @@ export const FarmerHomePage: React.FC = () => {
   const autoStopTimerRef = useRef<number | null>(null);
   const wizardRef = useRef<HTMLDivElement | null>(null);
   const saveInFlightRef = useRef<boolean>(false);
+
+  const openHarvestForm = () => {
+    // The first harvest gets one question on each screen. After that, the quick form.
+    if (realBatches.length === 0) {
+      navigate('/add');
+      return;
+    }
+    resetHarvestWizard();
+    setHarvestModalOpen(true);
+  };
 
   const resetHarvestWizard = () => {
     setStep(1);
@@ -218,10 +235,10 @@ export const FarmerHomePage: React.FC = () => {
     persistDrafts(next);
     setDraftSyncNotice(
       language === 'mr'
-        ? 'ऑफलाइन मसुदा जतन केला. इंटरनेट आल्यावर सिंक करा.'
+        ? 'या फोनवर जतन केले. इंटरनेट आल्यावर पाठवा.'
         : language === 'hi'
-          ? 'ऑफ़लाइन ड्राफ्ट सहेजा गया। ऑनलाइन होने पर सिंक करें।'
-          : 'Saved offline harvest draft locally.',
+          ? 'इस फ़ोन पर सहेजा गया। इंटरनेट आने पर भेजें।'
+          : 'Saved on this phone. Send it when you have internet.',
     );
   };
 
@@ -250,8 +267,16 @@ export const FarmerHomePage: React.FC = () => {
     setActivityRefreshKey((k) => k + 1);
     setDraftSyncNotice(
       synced > 0
-        ? `Synced ${synced} offline draft(s) to live ledger.`
-        : 'Could not sync offline drafts — check backend connectivity.',
+        ? language === 'mr'
+          ? `${fmtDigits(synced, 'mr')} पीक जतन झाले.`
+          : language === 'hi'
+            ? `${fmtDigits(synced, 'hi')} फसल सहेजी गई।`
+            : `${synced} ${synced === 1 ? 'harvest' : 'harvests'} saved.`
+        : language === 'mr'
+          ? 'अजून इंटरनेट नाही. नंतर पुन्हा प्रयत्न करा.'
+          : language === 'hi'
+            ? 'अभी इंटरनेट नहीं है। बाद में फिर कोशिश करें।'
+            : 'No internet yet. Please try again later.',
     );
   };
 
@@ -350,22 +375,22 @@ export const FarmerHomePage: React.FC = () => {
       return;
     }
     if (!Number.isFinite(quantityQ) || quantityQ < 1 || quantityQ > 400) {
-      setWizardValidationError('Quantity must be between 1 and 400 quintals.');
+      setWizardValidationError('The weight must be between 1 and 400 quintals.');
       setStep(2);
       return;
     }
     if (!validGrades.includes(grade)) {
-      setWizardValidationError('Please select crop grade A, B, or C.');
+      setWizardValidationError('Please choose how the crop looks.');
       setStep(3);
       return;
     }
     if (!harvestDate || harvestDate > new Date().toISOString().slice(0, 10)) {
-      setWizardValidationError('Harvest date cannot be empty or in the future.');
+      setWizardValidationError('Please choose the day you picked it. It cannot be after today.');
       setStep(3);
       return;
     }
     if (!destinationId) {
-      setWizardValidationError('Please choose a destination market.');
+      setWizardValidationError('Please choose a market.');
       return;
     }
 
@@ -581,10 +606,16 @@ export const FarmerHomePage: React.FC = () => {
   const batchesForDisplay = activeBatches.length > 0 ? activeBatches : [];
   const visibleBatches = showAllBatches ? batchesForDisplay : batchesForDisplay.slice(0, 6);
   const totalQtyQ = sortedBatches.reduce((sum, b) => sum + Number(b.quantity_q || 0), 0);
-  const openAvailQ = sortedBatches.reduce((sum, b) => sum + openQtyOf(b), 0);
+  // The tracked crops know what is already promised to a truck or a buyer. Use them once they are read.
+  const openAvailQ = tracked
+    ? tracked.reduce((sum, c) => sum + c.undecided_q, 0)
+    : sortedBatches.reduce((sum, b) => sum + openQtyOf(b), 0);
+  const openCount = tracked ? tracked.filter((c) => c.undecided_q > 0.05).length : activeBatches.length;
   const committedQtyQ = Math.max(0, totalQtyQ - openAvailQ);
   const totalEstInr = activeBatches.reduce((sum, b) => sum + openEstNetInr(b), 0);
-  const urgentCount = activeBatches.filter((b) => b.risk_status === 'RED').length;
+  const urgentCount = tracked
+    ? tracked.filter((c) => c.headline.yours && (c.headline.urgent || c.headline.code === 'answer' || c.headline.code === 'store_ending')).length
+    : activeBatches.filter((b) => b.risk_status === 'RED').length;
 
   const { pendingPayoutInr, paidPayoutInr } = settlements.reduce(
     (acc, s) => {
@@ -613,28 +644,34 @@ export const FarmerHomePage: React.FC = () => {
   return (
     <div data-no-translate="true" className="sz-shell">
       {/* A. FLAGSHIP EDITORIAL HARVEST HERO */}
-      <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-[#0B341D] via-[#124B2B] to-[#1A6339] text-white shadow-lg ring-1 ring-white/10">
-        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-emerald-400/15 blur-3xl" />
-        <div className="pointer-events-none absolute bottom-0 right-1/3 h-44 w-72 rounded-full bg-amber-300/10 blur-3xl" />
+      <section className="relative overflow-hidden rounded-[24px] bg-gradient-to-br from-moss-dark via-moss-dark to-moss text-white shadow-lg ring-1 ring-white/10">
+        <div className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-marigold/10 blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 right-1/3 h-44 w-72 rounded-full bg-marigold/10 blur-3xl" />
         <div className="grid grid-cols-1 items-stretch md:grid-cols-12">
-          <div className="relative z-10 flex flex-col justify-between space-y-3.5 p-5 sm:space-y-5 sm:p-8 md:col-span-7 lg:col-span-8">
+          <div className="relative z-10 flex flex-col justify-between space-y-3 p-4 sm:space-y-5 sm:p-8 md:col-span-7 lg:col-span-8">
             <div className="space-y-2 sm:space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-[11px] font-semibold tracking-wider text-white/95 backdrop-blur-sm">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 font-mono text-xs font-semibold text-white/95 backdrop-blur-sm">
                   {t.farmerIdLabel}: {activeFarmerId}
                 </span>
                 <span
                   className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ${
-                    urgentCount > 0 ? 'bg-brick text-white' : 'bg-white/15 text-emerald-100'
+                    urgentCount > 0 ? 'bg-brick text-white' : 'bg-white/15 text-white/85'
                   }`}
                 >
-                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${urgentCount > 0 ? 'bg-white' : 'bg-emerald-300'}`} />
-                  {urgentCount > 0
+                  <span aria-hidden="true" className={`h-2 w-2 rounded-full ${urgentCount > 0 ? 'bg-white' : 'bg-marigold'}`} />
+                  {realBatches.length === 0
                     ? language === 'mr'
-                      ? `${fmtDigits(urgentCount, language)} बॅच तातडीने तपासा`
+                      ? 'ShelfZero मध्ये स्वागत आहे'
                       : language === 'hi'
-                        ? `${fmtDigits(urgentCount, language)} बैच पर तुरंत ध्यान दें`
-                        : `${urgentCount} crop needs attention`
+                        ? 'ShelfZero में आपका स्वागत है'
+                        : 'Welcome to ShelfZero'
+                    : urgentCount > 0
+                    ? language === 'mr'
+                      ? `${fmtDigits(urgentCount, language)} पिकाकडे लगेच लक्ष द्या`
+                      : language === 'hi'
+                        ? `${fmtDigits(urgentCount, language)} फसल पर तुरंत ध्यान दें`
+                        : urgentCount === 1 ? '1 crop needs you now' : `${urgentCount} crops need you now`
                     : language === 'mr'
                       ? 'सर्व पिके सुरक्षित आहेत'
                       : language === 'hi'
@@ -643,43 +680,45 @@ export const FarmerHomePage: React.FC = () => {
                 </span>
               </div>
 
-              <h1 className="sz-editorial-title text-2xl font-bold text-white sm:text-4xl">
+              <h1 className="sz-display text-2xl font-bold text-white sm:text-4xl">
                 {t.greetingPrefix}, {activeFarmer?.farmer_name ?? t.farmerProfileName}
               </h1>
-              <p className="max-w-xl text-sm text-emerald-100/90 sm:text-base">{t.greetingSub}</p>
+              <p className="hidden max-w-xl text-sm text-white/85 sm:block sm:text-base">{t.greetingSub}</p>
             </div>
 
             {/* Borderless Hero Telemetry Bar */}
             <div className="flex flex-wrap items-end justify-between gap-4 border-t border-white/15 pt-4">
-              <div className="flex flex-wrap items-center gap-x-8 gap-y-2">
+              <div className="grid w-full grid-cols-2 gap-x-4 gap-y-2.5 sm:flex sm:w-auto sm:flex-wrap sm:items-start sm:gap-x-8">
                 <div>
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
-                    {language === 'mr' ? 'आजचा उपलब्ध साठा' : language === 'hi' ? 'आज का उपलब्ध स्टॉक' : 'Today’s Open Stock'}
+                  <div className="text-xs font-semibold text-white/85">
+                    {language === 'mr' ? 'विकायचे बाकी' : language === 'hi' ? 'बेचना बाकी' : 'Left to sell'}
                   </div>
                   <div className="mt-0.5 sz-num text-xl font-extrabold text-white sm:text-2xl">
-                    {fmtDigits(activeBatches.length, language)}{' '}
+                    {realBatches.length === 0 ? (language === 'mr' ? 'अजून काही नाही' : language === 'hi' ? 'अभी कुछ नहीं' : 'Nothing yet') : (<>
+                    {fmtDigits(openCount, language)}{' '}
                     {language === 'mr'
-                      ? 'बॅच'
+                      ? 'पिके'
                       : language === 'hi'
-                        ? 'बैच'
-                        : activeBatches.length === 1
-                          ? 'batch'
-                          : 'batches'}{' '}
+                        ? 'फसलें'
+                        : openCount === 1
+                          ? 'crop'
+                          : 'crops'}{' '}
                     · {fmtDigits(openAvailQ.toFixed(1), language)} {t.quintalsUnit}
+                    </>)}
                   </div>
                   {committedQtyQ > 0.05 && (
-                    <div className="mt-0.5 sz-num text-xs text-emerald-200/85">
-                      {fmtDigits(totalQtyQ.toFixed(1), language)} q {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'harvested'} ·{' '}
-                      {fmtDigits(committedQtyQ.toFixed(1), language)} q {language === 'mr' ? 'विकलेले/पाठवलेले' : language === 'hi' ? 'बिका/भेजा गया' : 'sold/in-progress'}
+                    <div className="mt-0.5 hidden sz-num text-xs text-white/85 sm:block">
+                      {fmtDigits(totalQtyQ.toFixed(1), language)} {t.quintalsUnit} {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'harvested'} ·{' '}
+                      {fmtDigits(committedQtyQ.toFixed(1), language)} {t.quintalsUnit} {language === 'mr' ? 'विकलेले किंवा पाठवलेले' : language === 'hi' ? 'बिका या भेजा गया' : 'sold or sent'}
                     </div>
                   )}
                 </div>
                 {totalEstInr > 0 && (
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
-                      {language === 'mr' ? 'अंदाजे उत्पन्न' : language === 'hi' ? 'अनुमानित कमाई' : 'Est. Net Return'}
+                    <div className="text-xs font-semibold text-white/85">
+                      {language === 'mr' ? 'यातून सुमारे मिळतील' : language === 'hi' ? 'इससे लगभग मिलेंगे' : 'It can earn you about'}
                     </div>
-                    <div className="mt-0.5 sz-num text-xl font-extrabold text-amber-300 sm:text-2xl">
+                    <div className="mt-0.5 sz-num text-xl font-extrabold text-marigold sm:text-2xl">
                       ₹{fmtDigits(Math.round(totalEstInr).toLocaleString('en-IN'), language)}
                     </div>
                   </div>
@@ -688,19 +727,19 @@ export const FarmerHomePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => navigate('/passport')}
-                    className="group text-left transition-opacity hover:opacity-90"
+                    className="group col-span-2 flex flex-wrap items-baseline gap-x-2 text-left transition-opacity hover:opacity-90 sm:block"
                   >
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-emerald-200/80">
-                      {language === 'mr' ? 'पेमेंट्स' : language === 'hi' ? 'भुगतान स्थिति' : 'Settlements'}
+                    <div className="text-xs font-semibold text-white/85">
+                      {language === 'mr' ? 'माझे पैसे' : language === 'hi' ? 'मेरा पैसा' : 'My money'}
                     </div>
                     <div className="mt-0.5 sz-num text-lg font-bold text-white sm:text-xl">
                       {language === 'mr' ? 'जमा' : language === 'hi' ? 'प्राप्त' : 'Paid'} ₹{fmtDigits(Math.round(paidPayoutInr).toLocaleString('en-IN'), language)}
                       {pendingPayoutInr > 0 && (
-                        <span className="ml-2 text-amber-300">
+                        <span className="ml-2 text-marigold">
                           · {language === 'mr' ? 'बाकी' : language === 'hi' ? 'बाकी' : 'Due'} ₹{fmtDigits(Math.round(pendingPayoutInr).toLocaleString('en-IN'), language)}
                         </span>
                       )}
-                      <span className="ml-1.5 text-xs text-emerald-200 group-hover:translate-x-0.5">→</span>
+                      <span className="ml-1.5 text-xs text-white/85 group-hover:translate-x-0.5">→</span>
                     </div>
                   </button>
                 )}
@@ -709,11 +748,8 @@ export const FarmerHomePage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    resetHarvestWizard();
-                    setHarvestModalOpen(true);
-                  }}
-                  className="inline-flex min-h-[46px] items-center gap-2 rounded-[12px] bg-white px-5 text-sm font-bold text-[#0F3D24] shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-emerald-50 sm:text-base"
+                  onClick={openHarvestForm}
+                  className="inline-flex min-h-[46px] items-center gap-2 rounded-[12px] bg-white px-5 text-sm font-bold text-moss-dark shadow-sm transition-transform hover:-translate-y-0.5 hover:bg-marigold-light sm:text-base"
                 >
                   <Icon name="plus" className="h-5 w-5" />
                   <span>{t.cardLogHarvest}</span>
@@ -723,9 +759,9 @@ export const FarmerHomePage: React.FC = () => {
                   onClick={() => setAssistantDrawerOpen(true)}
                   className="inline-flex min-h-[46px] items-center gap-2 rounded-[12px] border border-white/25 bg-white/10 px-4 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
                 >
-                  <Icon name="mic" className="h-4 w-4 text-amber-300" />
+                  <Icon name="mic" className="h-4 w-4 text-marigold" />
                   <span>
-                    {language === 'mr' ? 'मदत / बोलून सांगा' : language === 'hi' ? 'मदद / बोलकर पूछें' : 'Ask / Speak'}
+                    {language === 'mr' ? 'बोलून विचारा' : language === 'hi' ? 'बोलकर पूछें' : 'Ask by voice'}
                   </span>
                 </button>
                 {savedNotice && (
@@ -746,7 +782,7 @@ export const FarmerHomePage: React.FC = () => {
               loading="eager"
               decoding="async"
             />
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#134E2E] via-[#134E2E]/25 to-transparent" />
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-moss-dark via-moss-dark/25 to-transparent" />
           </div>
         </div>
       </section>
@@ -767,6 +803,11 @@ export const FarmerHomePage: React.FC = () => {
           }
         />
       )}
+
+      {/* Step-by-step journey, pending farmer approvals, live custody & trust strip */}
+      <CropJourneyBar
+        onAddHarvest={openHarvestForm}
+      />
 
       {/* Sell Together (Corridor Clearing) offer banner */}
       <SellTogetherHomeCard language={language} />
@@ -803,20 +844,20 @@ export const FarmerHomePage: React.FC = () => {
                   >
                     {idx < 3 && (
                       <div
-                        className={`absolute left-1/2 top-4 hidden h-0.5 w-full sm:block ${isDone ? 'bg-[#2D6A3E]' : 'bg-border'
+                        className={`absolute left-1/2 top-4 hidden h-0.5 w-full sm:block ${isDone ? 'bg-moss' : 'bg-border'
                           }`}
                       />
                     )}
                     <span
                       className={`relative z-10 flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold ${isCurrent || isDone
-                        ? 'bg-[#2D6A3E] text-surface'
+                        ? 'bg-moss text-surface'
                         : 'bg-border/70 text-ink-muted'
                         }`}
                     >
                       {isDone ? <Icon name="check" className="h-4 w-4" /> : fmtDigits(s.num, language)}
                     </span>
                     <span
-                      className={`mt-1.5 text-xs font-semibold ${isCurrent ? 'text-[#1E4D2B]' : 'text-ink-muted'
+                      className={`mt-1.5 text-xs font-semibold ${isCurrent ? 'text-moss-dark' : 'text-ink-muted'
                         }`}
                     >
                       {s.label}
@@ -840,12 +881,12 @@ export const FarmerHomePage: React.FC = () => {
                           type="button"
                           onClick={() => setCrop(c)}
                           className={`relative flex min-h-[116px] flex-col items-center justify-center gap-2 rounded-[14px] border-2 p-3 transition-all ${active
-                            ? 'border-[#2D6A3E] bg-surface shadow-sm'
+                            ? 'border-moss bg-surface shadow-sm'
                             : 'border-border bg-surface/70 hover:border-soil'
                             }`}
                         >
                           {active && (
-                            <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-[#2D6A3E] text-surface">
+                            <span className="absolute -right-2 -top-2 flex h-6 w-6 items-center justify-center rounded-full bg-moss text-surface">
                               <Icon name="check" className="h-3.5 w-3.5" />
                             </span>
                           )}
@@ -861,7 +902,7 @@ export const FarmerHomePage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setStep(2)}
-                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-[#2D6A3E] px-6 text-base font-bold text-surface hover:bg-[#1E4D2B]"
+                    className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-full bg-moss px-6 text-base font-bold text-surface hover:bg-moss-dark"
                   >
                     <span>{t.nextBtn}</span>
                     <Icon name="arrow-right" className="h-4 w-4" />
@@ -887,7 +928,7 @@ export const FarmerHomePage: React.FC = () => {
                         type="button"
                         onClick={() => setUnitMode(uKey)}
                         className={`min-h-[42px] rounded-full border text-sm font-bold ${unitMode === uKey
-                          ? 'border-[#2D6A3E] bg-[#2D6A3E] text-surface'
+                          ? 'border-moss bg-moss text-surface'
                           : 'border-border bg-surface text-ink hover:border-soil'
                           }`}
                       >
@@ -911,7 +952,7 @@ export const FarmerHomePage: React.FC = () => {
                         <div className="tabular-nums text-2xl font-bold text-ink">
                           {fmtDigits(unitCount, language)}
                         </div>
-                        <div className="text-xs font-semibold text-[#2D6A3E]">
+                        <div className="text-xs font-semibold text-moss">
                           = {fmtDigits(quantityQ, language)} {t.quintalsUnit}
                         </div>
                       </div>
@@ -919,7 +960,7 @@ export const FarmerHomePage: React.FC = () => {
                         type="button"
                         onClick={() => adjustUnits(1)}
                         aria-label="Increase"
-                        className="flex h-12 w-12 items-center justify-center rounded-full bg-[#2D6A3E] text-surface hover:bg-[#1E4D2B]"
+                        className="flex h-12 w-12 items-center justify-center rounded-full bg-moss text-surface hover:bg-moss-dark"
                       >
                         <Icon name="plus" className="h-5 w-5" />
                       </button>
@@ -932,7 +973,7 @@ export const FarmerHomePage: React.FC = () => {
                           type="button"
                           onClick={() => setUnitCount(v)}
                           className={`min-h-[40px] rounded-full border px-3.5 text-sm font-bold ${unitCount === v
-                            ? 'border-[#2D6A3E] bg-[#2D6A3E] text-surface'
+                            ? 'border-moss bg-moss text-surface'
                             : 'border-border bg-bg text-ink'
                             }`}
                         >
@@ -953,7 +994,7 @@ export const FarmerHomePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setStep(3)}
-                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-[#2D6A3E] px-6 text-base font-bold text-surface hover:bg-[#1E4D2B]"
+                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-moss px-6 text-base font-bold text-surface hover:bg-moss-dark"
                     >
                       <span>{t.nextBtn}</span>
                       <Icon name="arrow-right" className="h-4 w-4" />
@@ -981,7 +1022,7 @@ export const FarmerHomePage: React.FC = () => {
                           type="button"
                           onClick={() => setGrade(gId)}
                           className={`flex min-h-[60px] flex-col items-center justify-center rounded-[12px] border-2 p-2 ${grade === gId
-                            ? 'border-[#2D6A3E] bg-surface text-[#1E4D2B]'
+                            ? 'border-moss bg-surface text-moss-dark'
                             : 'border-border bg-surface/70 text-ink'
                             }`}
                         >
@@ -1001,7 +1042,7 @@ export const FarmerHomePage: React.FC = () => {
                           type="button"
                           onClick={() => setStorageTier(tier)}
                           className={`min-h-[48px] rounded-[10px] border-2 px-3 py-2 text-left text-sm font-bold ${storageTier === tier
-                            ? 'border-[#2D6A3E] bg-surface text-[#1E4D2B]'
+                            ? 'border-moss bg-surface text-moss-dark'
                             : 'border-border bg-surface/70 text-ink'
                             }`}
                         >
@@ -1062,7 +1103,7 @@ export const FarmerHomePage: React.FC = () => {
                       />
                     </label>
                     <label className="block text-sm font-semibold text-ink-muted">
-                      <span>{language === 'mr' ? 'कापणी तारीख' : language === 'hi' ? 'कटाई की तारीख' : 'Harvest Date'}</span>
+                      <span>{language === 'mr' ? 'कापणी तारीख' : language === 'hi' ? 'कब तोड़ी' : 'When did you pick it?'}</span>
                       <input
                         type="date"
                         max={todayIsoDate}
@@ -1084,7 +1125,7 @@ export const FarmerHomePage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setStep(4)}
-                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-[#2D6A3E] px-6 text-base font-bold text-surface hover:bg-[#1E4D2B]"
+                      className="flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full bg-moss px-6 text-base font-bold text-surface hover:bg-moss-dark"
                     >
                       <span>{t.nextBtn}</span>
                       <Icon name="arrow-right" className="h-4 w-4" />
@@ -1106,7 +1147,7 @@ export const FarmerHomePage: React.FC = () => {
                           type="button"
                           onClick={() => setDestinationId(mId)}
                           className={`min-h-[46px] rounded-[10px] border-2 px-2.5 py-2 text-sm font-bold ${destinationId === mId
-                            ? 'border-[#2D6A3E] bg-[#2D6A3E] text-surface'
+                            ? 'border-moss bg-moss text-surface'
                             : 'border-border bg-surface text-ink'
                             }`}
                         >
@@ -1122,20 +1163,20 @@ export const FarmerHomePage: React.FC = () => {
                       <span className="text-base font-bold text-ink">
                         {activeFarmer?.farmer_name ?? t.farmerProfileName}
                       </span>
-                      <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-mono text-xs font-bold text-[#1E4D2B]">
+                      <span className="rounded-full bg-moss-tint px-2.5 py-0.5 font-mono text-xs font-bold text-moss-dark">
                         {t.farmerIdLabel}: {activeFarmerId}
                       </span>
                     </div>
                   </div>
 
                   {/* Clean Summary */}
-                  <div className="rounded-[10px] border border-[#2D6A3E]/30 bg-moss-tint/50 px-4 py-3 text-sm font-semibold text-[#1E4D2B]">
+                  <div className="rounded-[10px] border border-moss/30 bg-moss-tint/50 px-4 py-3 text-sm font-semibold text-moss-dark">
                     <div>
-                      {cropName(crop, language)} • {fmtDigits(quantityQ, language)} {t.quintalsUnit} • Grade {grade} •{' '}
+                      {cropName(crop, language)} • {fmtDigits(quantityQ, language)} {t.quintalsUnit} • {language === 'mr' ? GRADE[grade].mr : language === 'hi' ? GRADE[grade].hi : GRADE[grade].en} •{' '}
                       {storageTierName(storageTier, language)} • {marketName(destinationId, language)}
                     </div>
                     <div className="mt-1 text-xs font-medium text-ink-muted">
-                      {language === 'mr' ? 'कापणी' : language === 'hi' ? 'कटाई' : 'Harvest'}: {harvestDate}
+                      {language === 'mr' ? 'काढणी' : language === 'hi' ? 'तुड़ाई' : 'Picked'}: {day(harvestDate)}
                       {village.trim() ? ` · ${village.trim()}` : ''}
                     </div>
                   </div>
@@ -1163,10 +1204,10 @@ export const FarmerHomePage: React.FC = () => {
                       className="min-h-[48px] rounded-sm border border-moss bg-moss-tint px-4 text-sm font-bold text-moss-dark hover:bg-moss/15"
                     >
                       {language === 'mr'
-                        ? 'ऑफलाइन जतन करा'
+                        ? 'या फोनवर जतन करा'
                         : language === 'hi'
-                          ? 'ऑफ़लाइन सहेजें'
-                          : 'Save Offline Draft'}
+                          ? 'इस फ़ोन पर सहेजें'
+                          : 'Save on this phone'}
                     </button>
                     <button
                       type="button"
@@ -1183,10 +1224,10 @@ export const FarmerHomePage: React.FC = () => {
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="font-bold">
                           {language === 'mr'
-                            ? `स्थानिक ऑफलाइन मसुदे: ${fmtDigits(offlineDrafts.length, language)}`
+                            ? `या फोनवर थांबलेली: ${fmtDigits(offlineDrafts.length, language)}`
                             : language === 'hi'
-                              ? `स्थानीय ऑफ़लाइन ड्राफ़्ट: ${fmtDigits(offlineDrafts.length, language)}`
-                              : `Offline Drafts Saved Locally: ${offlineDrafts.length}`}
+                              ? `इस फ़ोन पर रुकी: ${fmtDigits(offlineDrafts.length, language)}`
+                              : `Waiting on this phone: ${offlineDrafts.length}`}
                         </span>
                         {offlineDrafts.length > 0 && (
                           <button
@@ -1195,10 +1236,10 @@ export const FarmerHomePage: React.FC = () => {
                             className="min-h-[36px] rounded-sm bg-moss px-3 py-1 font-bold text-on-moss hover:bg-moss-dark"
                           >
                             {language === 'mr'
-                              ? `जतन मसुदे सिंक करा (${fmtDigits(offlineDrafts.length, language)})`
+                              ? `आता पाठवा (${fmtDigits(offlineDrafts.length, language)})`
                               : language === 'hi'
-                                ? `ड्राफ़्ट सिंक करें (${fmtDigits(offlineDrafts.length, language)})`
-                                : `Sync Saved Drafts (${offlineDrafts.length})`}
+                                ? `अभी भेजें (${fmtDigits(offlineDrafts.length, language)})`
+                                : `Send now (${offlineDrafts.length})`}
                           </button>
                         )}
                       </div>
@@ -1222,17 +1263,17 @@ export const FarmerHomePage: React.FC = () => {
                 </h2>
                 <p className="text-xs text-ink-muted">
                   {language === 'mr'
-                    ? 'तुमच्या उपलब्ध पिकांची ताजेपणा स्थिती आणि पुढची कृती'
+                    ? 'अजून न विकलेली पिके'
                     : language === 'hi'
-                      ? 'आपकी उपलब्ध फसलों की ताज़गी स्थिति और अगला कदम'
-                      : 'Open harvest stock waiting for sale, storage, or shared transport'}
+                      ? 'जो फसलें अभी नहीं बिकीं'
+                      : 'Crops you have not sold yet'}
                 </p>
               </div>
               {activeBatches.length > 6 && (
                 <button
                   type="button"
                   onClick={() => setShowAllBatches((v) => !v)}
-                  className="inline-flex min-h-[40px] items-center gap-1 text-sm font-bold text-moss hover:underline"
+                  className="inline-flex min-h-[44px] items-center gap-1 text-sm font-bold text-moss hover:underline"
                 >
                   <span>{showAllBatches ? t.showLessBatches : t.viewAllBatches}</span>
                   <Icon name="arrow-right" className="h-4 w-4" />
@@ -1249,10 +1290,7 @@ export const FarmerHomePage: React.FC = () => {
                 <p className="mx-auto mt-1 max-w-md text-sm text-ink-muted">{t.noBatchesSub}</p>
                 <button
                   type="button"
-                  onClick={() => {
-                    setStep(1);
-                    setHarvestModalOpen(true);
-                  }}
+                  onClick={openHarvestForm}
                   className="mt-4 inline-flex min-h-[46px] items-center gap-2 rounded-[10px] bg-moss px-5 text-sm font-bold text-surface hover:bg-moss-dark"
                 >
                   <Icon name="plus" className="h-4 w-4" />
@@ -1262,8 +1300,8 @@ export const FarmerHomePage: React.FC = () => {
             ) : activeBatches.length === 0 ? (
               <ToastBanner
                 tone="success"
-                title={language === 'mr' ? 'सर्व सक्रिय पिकांची नोंद पुढे गेली आहे' : language === 'hi' ? 'सभी सक्रिय फसलें आगे बढ़ चुकी हैं' : 'All logged harvests sold, pooled, or rescued'}
-                message={language === 'mr' ? 'तुमच्या सर्व पिकांची स्थिती खाली पूर्ण नोंदींमध्ये पहा किंवा नवीन पीक नोंदवा.' : language === 'hi' ? 'अपनी सभी फसलों का विवरण नीचे पूर्ण बैच सूची में देखें या नई फसल दर्ज करें।' : 'View payments & QR traceability in Completed Batches below, or log a new harvest.'}
+                title={language === 'mr' ? 'तुमच्या सर्व पिकांची सोय झाली' : language === 'hi' ? 'सभी फसलों का इंतज़ाम हो गया' : 'All your crops are taken care of'}
+                message={language === 'mr' ? 'तुमच्या सर्व पिकांची स्थिती खाली पूर्ण नोंदींमध्ये पहा किंवा नवीन पीक नोंदवा.' : language === 'hi' ? 'अपनी सभी फसलों का विवरण नीचे पूर्ण बैच सूची में देखें या नई फसल दर्ज करें।' : 'See your money and records below, or add a new harvest.'}
                 action={
                   <button
                     type="button"
@@ -1271,7 +1309,7 @@ export const FarmerHomePage: React.FC = () => {
                       resetHarvestWizard();
                       setHarvestModalOpen(true);
                     }}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-sm bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
+                    className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
                   >
                     <Icon name="plus" className="h-3.5 w-3.5" />
                     <span>{t.cardLogHarvest}</span>
@@ -1294,21 +1332,21 @@ export const FarmerHomePage: React.FC = () => {
                       : `${fmtDigits(spotlightLot.quantity_q, language)} ${t.quintalsUnit}`;
                   const spotlightHeadline = isRed
                     ? language === 'mr'
-                      ? 'तातडीचे प्राधान्य — सर्वात आधी विका किंवा थंड गोदामात हलवा'
+                      ? 'हे सर्वात आधी विका'
                       : language === 'hi'
-                        ? 'तुरंत प्राथमिकता — सबसे पहले बेचें या कोल्ड स्टोरेज भेजें'
-                        : 'Priority #1 — Act first to avoid heat loss'
+                        ? 'इसे सबसे पहले बेचें'
+                        : 'Sell this one first'
                     : isAmber
                       ? language === 'mr'
-                        ? 'ताजेपणा कमी होत आहे — लवकर विक्री किंवा साठवणूक करा'
+                        ? 'लवकर विका किंवा साठवा'
                         : language === 'hi'
-                          ? 'ताज़गी घट रही है — जल्द बिक्री या भंडारण चुनें'
-                          : 'Priority #1 — Plan sale or cool storage soon'
+                          ? 'जल्दी बेचें या रखें'
+                          : 'Sell it or store it soon'
                       : language === 'mr'
-                        ? 'ताजे आणि सुरक्षित — आजचे भाव तपासा'
+                        ? 'ताजे आहे. चांगल्या भावाची वाट पाहू शकता'
                         : language === 'hi'
-                          ? 'ताज़ा और सुरक्षित — आज के मंडी भाव देखें'
-                          : 'Fresh & Safe — Compare buyers or hold cool';
+                          ? 'ताज़ी है। अच्छे भाव का इंतज़ार कर सकते हैं'
+                          : 'Fresh. You can wait for a good price';
 
                   return (
                     <article
@@ -1321,14 +1359,14 @@ export const FarmerHomePage: React.FC = () => {
                           <CropVisual crop={spotlightLot.crop} size="lg" className="h-full min-h-[170px] w-full rounded-none ring-0" />
                           <div className="pointer-events-none absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-black/70 to-transparent" />
                           <span
-                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-bold shadow-xs ${
+                            className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold shadow-xs ${
                               isRed ? 'bg-brick text-white' : isAmber ? 'bg-ochre text-white' : 'bg-moss text-white'
                             }`}
                           >
                             <Icon name={isRed ? 'alert' : isAmber ? 'info' : 'check'} className="h-3 w-3" />
                             <span>
                               {isRed
-                                ? language === 'mr' ? 'लवकर विका' : language === 'hi' ? 'जल्द बेचें' : 'Urgent FEFO'
+                                ? language === 'mr' ? 'लवकर विका' : language === 'hi' ? 'जल्द बेचें' : 'Sell first'
                                 : isAmber
                                   ? language === 'mr' ? 'लक्ष द्या' : language === 'hi' ? 'ध्यान दें' : 'Watch'
                                   : language === 'mr' ? 'ताजे' : language === 'hi' ? 'ताज़ा' : 'Fresh'}
@@ -1345,14 +1383,14 @@ export const FarmerHomePage: React.FC = () => {
                         <div className="flex flex-col justify-between p-4 sm:col-span-8 sm:p-5">
                           <div className="flex flex-wrap items-start justify-between gap-3">
                             <div>
-                              <div className={`text-[11px] font-bold uppercase tracking-wider ${isRed ? 'text-brick' : 'text-moss-dark'}`}>
+                              <div className={`text-xs font-bold ${isRed ? 'text-brick' : 'text-moss-dark'}`}>
                                 {spotlightHeadline}
                               </div>
                               <h3 className="mt-1 font-heading text-xl font-extrabold text-ink sm:text-2xl">
                                 {cropName(spotlightLot.crop, language)} · {qtyLabel}
                               </h3>
                               <p className="mt-0.5 text-xs text-ink-muted">
-                                {spotlightLot.village || spotlightLot.location?.node_id || 'Corridor'} ·{' '}
+                                {spotlightLot.village || friendlyPlace(spotlightLot.location?.node_id)} ·{' '}
                                 {fmtDigits(spotlightLot.temp_c.toFixed(1), language)}°C
                               </p>
                             </div>
@@ -1366,7 +1404,7 @@ export const FarmerHomePage: React.FC = () => {
                                 label={`${Math.round(spotlightLot.effective_rsl_hours)} ${t.hrsLeft}`}
                               />
                               <div className="text-right tabular-nums">
-                                <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                                <div className="text-xs font-semibold text-ink-muted">
                                   {t.colEstValue}
                                 </div>
                                 <div className="sz-num text-2xl font-extrabold text-moss">
@@ -1400,10 +1438,17 @@ export const FarmerHomePage: React.FC = () => {
                             </button>
                             <button
                               type="button"
+                              onClick={() => navigate(`/crop/${encodeURIComponent(spotlightLot.lot_id)}`)}
+                              className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-moss/35 bg-moss-tint px-3 text-xs font-bold text-moss-dark hover:bg-moss hover:text-on-moss"
+                            >
+                              {language === 'mr' ? 'कुठे आहे?' : language === 'hi' ? 'कहाँ है?' : 'Where is it?'}
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => navigate(`/passport/${encodeURIComponent(spotlightLot.lot_id)}`)}
                               className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] px-2.5 text-xs font-semibold text-ink-muted hover:bg-wash hover:text-moss"
                             >
-                              {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
+                              {language === 'mr' ? 'QR नोंद' : language === 'hi' ? 'QR रिकॉर्ड' : 'QR record'}
                             </button>
                           </div>
                         </div>
@@ -1451,14 +1496,14 @@ export const FarmerHomePage: React.FC = () => {
                                   <h3 className="font-heading text-base font-bold text-ink">
                                     {cropName(lot.crop, language)} · {qtyStr}
                                   </h3>
-                                  <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${badgeCls}`}>
+                                  <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${badgeCls}`}>
                                     {statusText}
                                   </span>
                                 </div>
                                 <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
                                   <span className="font-mono">{lot.lot_id}</span>
                                   <span>·</span>
-                                  <span>{lot.village || lot.location?.node_id || 'Corridor'}</span>
+                                  <span>{lot.village || friendlyPlace(lot.location?.node_id)}</span>
                                   <span>·</span>
                                   <span>{fmtDigits(lot.temp_c.toFixed(1), language)}°C</span>
                                 </div>
@@ -1484,21 +1529,28 @@ export const FarmerHomePage: React.FC = () => {
                                 </div>
                               </div>
 
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => navigate(`/decisions?lot=${encodeURIComponent(lot.lot_id)}`)}
-                                  className="inline-flex min-h-[40px] items-center gap-1 rounded-[10px] bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
+                                  className="inline-flex min-h-[44px] items-center gap-1 rounded-[10px] bg-moss px-3.5 text-xs font-bold text-on-moss hover:bg-moss-dark"
                                 >
                                   <span>{lot.risk_status === 'RED' ? t.sellNowBtn : t.cardFindBuyers}</span>
                                   <span>→</span>
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
-                                  className="inline-flex min-h-[40px] items-center rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-moss"
+                                  onClick={() => navigate(`/crop/${encodeURIComponent(lot.lot_id)}`)}
+                                  className="inline-flex min-h-[44px] items-center rounded-[10px] border border-moss/35 bg-moss-tint px-2.5 text-xs font-bold text-moss-dark hover:bg-moss hover:text-on-moss"
                                 >
-                                  {language === 'mr' ? 'नोंद' : language === 'hi' ? 'रिकॉर्ड' : 'Record'}
+                                  {language === 'mr' ? 'कुठे आहे?' : language === 'hi' ? 'कहाँ है?' : 'Where is it?'}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
+                                  className="inline-flex min-h-[44px] items-center rounded-[10px] border border-border bg-bg px-2.5 text-xs font-semibold text-ink-muted hover:border-moss hover:text-moss"
+                                >
+                                  {language === 'mr' ? 'QR नोंद' : language === 'hi' ? 'QR रिकॉर्ड' : 'QR record'}
                                 </button>
                                 <button
                                   type="button"
@@ -1507,9 +1559,9 @@ export const FarmerHomePage: React.FC = () => {
                                     setSelectedLotId(lot.lot_id);
                                     setAssistantDrawerOpen(true);
                                   }}
-                                  className="inline-flex min-h-[40px] items-center rounded-[10px] px-2 text-xs font-semibold text-ink-muted hover:bg-wash hover:text-moss"
+                                  className="inline-flex min-h-[44px] items-center rounded-[10px] px-2 text-xs font-semibold text-ink-muted hover:bg-wash hover:text-moss"
                                 >
-                                  {t.viewBtn}
+                                  {language === 'mr' ? 'सल्ला' : language === 'hi' ? 'सलाह' : 'Advice'}
                                 </button>
                               </div>
                             </div>
@@ -1532,17 +1584,17 @@ export const FarmerHomePage: React.FC = () => {
                   <div>
                     <div className="font-heading text-sm font-bold text-ink">
                       {language === 'mr'
-                        ? `पूर्ण, एकत्रित व वाचवलेली पिके (${fmtDigits(completedBatches.length, language)})`
+                        ? `पूर्ण झालेली पिके (${fmtDigits(completedBatches.length, language)})`
                         : language === 'hi'
-                          ? `पूर्ण, समूहित और बचाई गई फसलें (${fmtDigits(completedBatches.length, language)})`
-                          : `Completed, Pooled & Rescued Harvests (${completedBatches.length})`}
+                          ? `पूरी हुई फसलें (${fmtDigits(completedBatches.length, language)})`
+                          : `Finished crops (${completedBatches.length})`}
                     </div>
                     <div className="text-xs text-ink-muted">
                       {language === 'mr'
                         ? 'या बॅचेस पुढे विक्री, संकलन किंवा बचावासाठी पाठवल्या आहेत — QR नोंद व पेमेंट पहा.'
                         : language === 'hi'
                           ? 'ये बैच बिक्री, समूहन या बचाव के लिए आगे जा चुके हैं — QR रिकॉर्ड व भुगतान देखें।'
-                          : 'Lots already committed to sales, storage, or rescue — inspect payments & QR record.'}
+                          : 'Already sold, stored or given. See the money and the QR record.'}
                     </div>
                   </div>
                   <Icon
@@ -1576,7 +1628,7 @@ export const FarmerHomePage: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => navigate(`/passport/${encodeURIComponent(lot.lot_id)}`)}
-                            className="inline-flex min-h-[40px] items-center gap-1 rounded-sm border border-border bg-bg px-3 text-xs font-semibold text-ink hover:border-moss hover:text-moss"
+                            className="inline-flex min-h-[44px] items-center gap-1 rounded-sm border border-border bg-bg px-3 text-xs font-semibold text-ink hover:border-moss hover:text-moss"
                           >
                             <span>{language === 'mr' ? 'पैसे व QR नोंद →' : language === 'hi' ? 'भुगतान व QR रिकॉर्ड →' : 'Payments & Record →'}</span>
                           </button>
@@ -1594,10 +1646,10 @@ export const FarmerHomePage: React.FC = () => {
               <div>
                 <span className="font-bold">
                   {language === 'mr'
-                    ? `स्थानिक ऑफलाइन मसुदे: ${fmtDigits(offlineDrafts.length, language)}`
+                    ? `या फोनवर थांबलेली: ${fmtDigits(offlineDrafts.length, language)}`
                     : language === 'hi'
-                      ? `स्थानीय ऑफ़लाइन ड्राफ़्ट: ${fmtDigits(offlineDrafts.length, language)}`
-                      : `Offline Drafts Saved Locally: ${offlineDrafts.length}`}
+                      ? `इस फ़ोन पर रुकी: ${fmtDigits(offlineDrafts.length, language)}`
+                      : `Waiting on this phone: ${offlineDrafts.length}`}
                 </span>
                 {draftSyncNotice && <span className="ml-2 font-semibold text-moss-dark">· {draftSyncNotice}</span>}
               </div>
@@ -1605,13 +1657,13 @@ export const FarmerHomePage: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => void handleSyncOfflineDrafts()}
-                  className="min-h-[38px] rounded-sm bg-moss px-3 py-1.5 font-bold text-on-moss hover:bg-moss-dark"
+                  className="min-h-[44px] rounded-sm bg-moss px-3 py-1.5 font-bold text-on-moss hover:bg-moss-dark"
                 >
                   {language === 'mr'
-                    ? `जतन मसुदे सिंक करा (${fmtDigits(offlineDrafts.length, language)})`
+                    ? `आता पाठवा (${fmtDigits(offlineDrafts.length, language)})`
                     : language === 'hi'
-                      ? `ड्राफ़्ट सिंक करें (${fmtDigits(offlineDrafts.length, language)})`
-                      : `Sync Saved Drafts (${offlineDrafts.length})`}
+                      ? `अभी भेजें (${fmtDigits(offlineDrafts.length, language)})`
+                      : `Send now (${offlineDrafts.length})`}
                 </button>
               )}
             </div>
@@ -1619,11 +1671,11 @@ export const FarmerHomePage: React.FC = () => {
         </div>
 
         {/* Right Sticky Helper & Quick Activity Rail (4 cols) */}
-        <aside className="space-y-4 lg:sticky lg:top-20 lg:col-span-4">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
           <div className="rounded-[20px] bg-wash/80 p-4 ring-1 ring-inset ring-moss/15 sm:p-5">
             <div className="flex items-center justify-between gap-2">
-              <div className="text-xs font-bold uppercase tracking-wider text-moss-dark">
-                {language === 'mr' ? 'शेतकरी सहाय्यक' : language === 'hi' ? 'किसान सहायक' : 'Farm Helper'}
+              <div className="text-xs font-bold text-moss-dark">
+                {language === 'mr' ? 'बोलून विचारा' : language === 'hi' ? 'बोलकर पूछें' : 'Ask for help'}
               </div>
               <button
                 type="button"
@@ -1638,21 +1690,21 @@ export const FarmerHomePage: React.FC = () => {
                 ? 'मराठी/हिंदीत बोलून पीक व भाव विचारा किंवा वाहतूक जोडा.'
                 : language === 'hi'
                   ? 'बोलकर भाव पूछें, या स्टोरेज व ट्रक बुकिंग देखें।'
-                  : 'Ask market questions in English/Marathi/Hindi or launch transport & storage directly.'}
+                  : 'Ask about prices, storage or a truck in your own language.'}
             </p>
             <div className="mt-3 grid grid-cols-2 gap-2">
               <button
                 type="button"
                 onClick={() => setAssistantDrawerOpen(true)}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[10px] bg-moss px-3 text-xs font-bold text-on-moss hover:bg-moss-dark"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] bg-moss px-3 text-xs font-bold text-on-moss hover:bg-moss-dark"
               >
                 <Icon name="mic" className="h-3.5 w-3.5" />
-                <span>{language === 'mr' ? 'बोलून विचारा' : language === 'hi' ? 'बोलकर पूछें' : 'Ask Voice'}</span>
+                <span>{language === 'mr' ? 'बोलून विचारा' : language === 'hi' ? 'बोलकर पूछें' : 'Ask by voice'}</span>
               </button>
               <button
                 type="button"
                 onClick={() => navigate('/dispatch')}
-                className="inline-flex min-h-[42px] items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-moss"
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-[10px] border border-border bg-surface px-3 text-xs font-semibold text-ink hover:border-moss"
               >
                 <Icon name="truck" className="h-3.5 w-3.5 text-moss" />
                 <span>{t.navTransport}</span>
@@ -1664,7 +1716,7 @@ export const FarmerHomePage: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowActivitySection((v) => !v)}
-              className="flex min-h-[36px] w-full items-center justify-between gap-2 text-left"
+              className="flex min-h-[44px] w-full items-center justify-between gap-2 text-left"
             >
               <div>
                 <div className="font-heading text-sm font-bold text-ink">
@@ -1672,14 +1724,14 @@ export const FarmerHomePage: React.FC = () => {
                     ? 'मागील व्यवहार आणि नोंदी'
                     : language === 'hi'
                       ? 'हाल के लेन-देन व रिकॉर्ड'
-                      : 'Recent Activity & Requests'}
+                      : 'What I did before'}
                 </div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="text-xs text-ink-muted">
                   {language === 'mr'
                     ? 'विक्री, साठवणूक व वाहतूक स्थिती पहा'
                     : language === 'hi'
                       ? 'बिक्री, भंडारण और वाहन स्थिति देखें'
-                      : 'Tap to inspect listings, storage & payout status'}
+                      : 'Past sales, storage and truck requests'}
                 </div>
               </div>
               <Icon
@@ -1759,7 +1811,7 @@ export const FarmerHomePage: React.FC = () => {
                 return (
                   <div className={`rounded-[14px] p-4 ${isRed ? 'bg-brick-tint/65' : 'bg-moss-tint/55'}`}>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wide text-ink-muted">
+                      <span className="text-xs font-bold text-ink-muted">
                         {cropName(adviceLot.crop, language)} · {fmtDigits(openQtyOf(adviceLot), language)} {t.quintalsUnit}
                       </span>
                       <span
@@ -1917,7 +1969,7 @@ export const FarmerHomePage: React.FC = () => {
                 </div>
 
                 {voiceStatusInfo && language !== 'en' && !voiceStatusInfo.marathi_hindi_asr_ready && (
-                  <div className="mt-2.5 rounded-[8px] bg-black/25 px-3 py-1.5 text-[11px] text-white/90">
+                  <div className="mt-2.5 rounded-[8px] bg-black/25 px-3 py-1.5 text-xs text-white/90">
                     {language === 'mr'
                       ? 'मराठी/हिंदी थेट आवाज ASR मॉडेल कॉन्फिगर नाही — अचूकतेसाठी खाली टाइप करा किंवा उदाहरण वापरा.'
                       : language === 'hi'
@@ -1928,7 +1980,7 @@ export const FarmerHomePage: React.FC = () => {
 
                 {pendingVoiceConfirm && (
                   <div className="mt-3 rounded-[10px] bg-surface p-3 text-ink shadow-sm">
-                    <div className="text-xs font-bold uppercase tracking-wide text-moss">
+                    <div className="text-xs font-bold text-moss">
                       {language === 'mr' ? 'पुष्टी आवश्यक आहे' : language === 'hi' ? 'पुष्टि आवश्यक है' : 'Confirmation Required'}
                     </div>
                     <div className="mt-1 text-sm font-bold">{pendingVoiceConfirm.confirmationPrompt}</div>
@@ -1974,7 +2026,7 @@ export const FarmerHomePage: React.FC = () => {
                         key={r.route}
                         type="button"
                         onClick={() => navigate(r.route)}
-                        className="rounded-[8px] bg-white px-2.5 py-1 text-[11px] font-bold text-moss-dark"
+                        className="rounded-[8px] bg-white px-2.5 py-1 text-xs font-bold text-moss-dark"
                       >
                         {r.label} →
                       </button>

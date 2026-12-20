@@ -33,7 +33,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className={`space-y-1.5 ${wrapperClassName}`}>
         {label && (
-          <label htmlFor={inputId} className="block text-sm font-semibold text-ink">
+          <label htmlFor={inputId} className="block text-sm font-bold text-ink">
             {label}
             {required && (
               <span aria-hidden="true" className="ml-1 text-brick">
@@ -43,12 +43,12 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           </label>
         )}
         <div
-          className={`flex min-h-[44px] items-center gap-2 rounded-sm border px-3 transition-colors ${
+          className={`flex min-h-[50px] items-center gap-2 rounded-sm border px-3 transition-colors ${
             error
               ? 'border-brick bg-surface focus-within:ring-2 focus-within:ring-brick/30'
               : disabled
                 ? 'border-border bg-disabled text-disabled-ink'
-                : 'border-border bg-bg focus-within:border-moss focus-within:ring-2 focus-within:ring-focus/20'
+                : 'border-border-strong bg-surface focus-within:border-moss focus-within:ring-2 focus-within:ring-focus/20'
           }`}
         >
           {leftAdornment && <span className="shrink-0 text-ink-muted">{leftAdornment}</span>}
@@ -59,7 +59,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             disabled={disabled}
             aria-invalid={error ? true : undefined}
             aria-describedby={error || hint ? messageId : undefined}
-            className={`w-full min-w-0 bg-transparent py-2 text-[15px] text-ink placeholder:text-ink-muted/70 focus:outline-none disabled:cursor-not-allowed disabled:text-disabled-ink ${className}`}
+            className={`w-full min-w-0 bg-transparent py-2 text-sm text-ink placeholder:text-ink-muted/70 focus:outline-none disabled:cursor-not-allowed disabled:text-disabled-ink ${className}`}
             {...rest}
           />
           {rightAdornment && <span className="shrink-0 text-ink-muted">{rightAdornment}</span>}
@@ -98,7 +98,7 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <div className={`space-y-1.5 ${wrapperClassName}`}>
         {label && (
-          <label htmlFor={areaId} className="block text-sm font-semibold text-ink">
+          <label htmlFor={areaId} className="block text-sm font-bold text-ink">
             {label}
             {required && (
               <span aria-hidden="true" className="ml-1 text-brick">
@@ -115,10 +115,10 @@ export const Textarea = forwardRef<HTMLTextAreaElement, TextareaProps>(
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={error || hint ? messageId : undefined}
-          className={`w-full rounded-sm border px-3 py-2.5 text-[15px] text-ink placeholder:text-ink-muted/70 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink ${
+          className={`w-full rounded-sm border px-3 py-2.5 text-sm text-ink placeholder:text-ink-muted/70 transition-colors focus:outline-none disabled:cursor-not-allowed disabled:bg-disabled disabled:text-disabled-ink ${
             error
               ? 'border-brick bg-surface focus:ring-2 focus:ring-brick/30'
-              : 'border-border bg-bg focus:border-moss focus:ring-2 focus:ring-focus/20'
+              : 'border-border-strong bg-surface focus:border-moss focus:ring-2 focus:ring-focus/20'
           } ${className}`}
           {...rest}
         />

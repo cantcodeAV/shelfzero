@@ -17,7 +17,7 @@ export type ProvenanceKind =
 const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   LIVE_API: {
     bg: 'border-moss/35 bg-moss-tint text-moss',
-    label: 'Live API Observed',
+    label: 'Live',
   },
   LIVE_OBSERVED: {
     bg: 'border-moss/35 bg-moss-tint text-moss',
@@ -25,11 +25,11 @@ const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   },
   ACTUAL_LEDGER: {
     bg: 'border-moss/35 bg-moss-tint text-moss',
-    label: 'Actual ledger record',
+    label: 'From our records',
   },
   OFFLINE_SNAPSHOT: {
     bg: 'border-ochre/40 bg-ochre-tint text-ochre',
-    label: 'Offline snapshot',
+    label: 'Last saved',
   },
   HISTORICAL: {
     bg: 'border-border bg-soil-tint text-soil',
@@ -37,15 +37,15 @@ const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   },
   FORECAST: {
     bg: 'border-moss/30 bg-moss-tint text-moss',
-    label: 'Modeled forecast',
+    label: 'Estimate',
   },
   MODELED_Q10: {
     bg: 'border-ochre/35 bg-ochre-tint text-ochre',
-    label: 'Modeled estimate',
+    label: 'Estimate',
   },
   HYPOTHETICAL: {
     bg: 'border-ochre/40 bg-ochre-tint text-ochre',
-    label: 'Hypothetical non-mutating',
+    label: 'Only a trial',
   },
   REAL_WAVEFORM_REPLAY: {
     bg: 'border-ochre/30 bg-ochre-tint text-ochre',
@@ -53,15 +53,15 @@ const STYLES: Record<ProvenanceKind, { bg: string; label: string }> = {
   },
   OSRM_ROUTING: {
     bg: 'border-border bg-soil-tint text-soil',
-    label: 'Road route estimate',
+    label: 'Road estimate',
   },
   VERIFIED_CONFIG: {
     bg: 'border-moss/30 bg-moss-tint text-moss',
-    label: 'Verified config',
+    label: 'Checked settings',
   },
   AUTHORIZED_DEMO_INPUT: {
     bg: 'border-border bg-bg text-ink-muted',
-    label: 'Seeded demo data',
+    label: 'Demo data',
   },
 };
 
