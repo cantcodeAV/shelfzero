@@ -3,6 +3,7 @@ import { Button, ConfirmationDialog, CropVisual, StatusBadge } from '../ui';
 import { Icon } from '../ui/Icon';
 import type { FarmerLanguage } from '../../types/shelfzero';
 import type { FarmerClearingLot, FarmerClearingOffer } from '../../types/clearing';
+import { speakText } from '../../lib/speech';
 import { fmtDigits } from '../../utils/farmerTranslations';
 import { cropLabel, formatInr, planSentence, qtyLabel, timeLabel, tt } from './clearingText';
 
@@ -12,14 +13,6 @@ interface FarmerOfferCardProps {
   language: FarmerLanguage;
   busy: boolean;
   onRespond: (decision: 'ACCEPT' | 'DECLINE') => Promise<void> | void;
-}
-
-function speak(text: string, lang: FarmerLanguage) {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-  window.speechSynthesis.cancel();
-  const u = new SpeechSynthesisUtterance(text);
-  u.lang = lang === 'mr' ? 'mr-IN' : lang === 'hi' ? 'hi-IN' : 'en-IN';
-  window.speechSynthesis.speak(u);
 }
 
 /** One simple, farmer-facing offer: alone vs together, where to go, accept or keep own plan. */
@@ -40,7 +33,7 @@ export const FarmerOfferCard: React.FC<FarmerOfferCardProps> = ({ offer, lot, la
         : lang === 'hi'
           ? `${qtyLabel(lot.quantity_q, lang)} ${cropLabel(lot.crop, lang)}. अकेले ${formatInr(alone, 'en')}. साथ में ${formatInr(together, 'en')}. ${togetherPlan}.`
           : `${lot.quantity_q} quintal ${lot.crop}. Alone about ${formatInr(alone)}. Together about ${formatInr(together)}. ${togetherPlan}.`;
-    speak(text, lang);
+    void speakText(text, lang);
   };
 
   return (

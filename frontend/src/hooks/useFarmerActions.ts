@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useShelfZeroContext } from '../context/ShelfZeroContext';
+import { speakText as readAloud } from '../lib/speech';
 import type { FarmerLanguage, LotCreateRequest } from '../types/shelfzero';
 
 export function useFarmerActions() {
@@ -43,11 +44,7 @@ export function useFarmerActions() {
 
   const speakText = useCallback(
     (text: string) => {
-      if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = language === 'mr' ? 'mr-IN' : language === 'hi' ? 'hi-IN' : 'en-IN';
-      window.speechSynthesis.speak(utterance);
+      void readAloud(text, language);
     },
     [language],
   );
