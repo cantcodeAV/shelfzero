@@ -5,7 +5,7 @@ import type { FarmerLanguage } from '../../types/shelfzero';
 import { formatInr, tt } from './clearingText';
 import { useMyClearingOffers } from './useMyClearingOffers';
 
-/** Farmer Home entry point: a bold offer banner when an offer waits, otherwise a quiet explainer strip. */
+/** Farmer Home entry point: a bold offer banner when an offer waits, nothing when there is none (Sell together stays in All services and on the Sell page). */
 export const SellTogetherHomeCard: React.FC<{ language: FarmerLanguage }> = ({ language: lang }) => {
   const navigate = useNavigate();
   const { active, pendingForMe, loading } = useMyClearingOffers(true);
@@ -19,7 +19,7 @@ export const SellTogetherHomeCard: React.FC<{ language: FarmerLanguage }> = ({ l
     return (
       <section
         aria-label={tt('offerTitle', lang)}
-        className="relative overflow-hidden rounded-[20px] border border-moss/30 bg-gradient-to-r from-moss-tint via-surface to-surface p-4 shadow-sm sm:p-5"
+        className="relative overflow-hidden rounded-lg border border-moss/30 bg-gradient-to-r from-moss-tint via-surface to-surface p-4 shadow-sm sm:p-5"
       >
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-3">
@@ -28,9 +28,9 @@ export const SellTogetherHomeCard: React.FC<{ language: FarmerLanguage }> = ({ l
             </span>
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold uppercase tracking-wider text-moss">{tt('navLabel', lang)}</span>
+                <span className="text-xs font-bold text-moss">{tt('navLabel', lang)}</span>
                 {pendingForMe > 0 && (
-                  <span className="rounded-full bg-brick px-2 py-0.5 text-[11px] font-bold text-white">{pendingForMe}</span>
+                  <span className="rounded-full bg-brick px-2 py-0.5 text-xs font-bold text-white">{pendingForMe}</span>
                 )}
               </div>
               <p className="font-heading text-lg font-bold leading-snug text-ink sm:text-xl">
@@ -53,24 +53,5 @@ export const SellTogetherHomeCard: React.FC<{ language: FarmerLanguage }> = ({ l
     );
   }
 
-  return (
-    <section
-      aria-label={tt('navLabel', lang)}
-      className="flex flex-col gap-2 rounded-[16px] border border-border bg-surface px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
-    >
-      <div className="flex items-center gap-3">
-        <Icon name="sprout" className="h-5 w-5 shrink-0 text-moss" />
-        <p className="text-sm text-ink">
-          <span className="font-bold">{tt('navLabel', lang)}:</span> {tt('noOffer', lang)}
-        </p>
-      </div>
-      <button
-        type="button"
-        onClick={() => navigate('/together')}
-        className="inline-flex min-h-[40px] items-center gap-1 self-start text-sm font-bold text-moss underline-offset-2 hover:underline sm:self-auto"
-      >
-        {tt('learnMore', lang)} →
-      </button>
-    </section>
-  );
+  return null;
 };

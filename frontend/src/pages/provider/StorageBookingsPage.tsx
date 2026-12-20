@@ -1,25 +1,31 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Breadcrumbs,
   Button,
   Card,
   ConfirmationDialog,
   CropVisual,
   EmptyState,
   ErrorState,
+  Icon,
   PageHeader,
   SegmentedControl,
   Select,
   SkeletonCard,
   StatusPill,
 } from '../../components/ui';
+import { NextStep, type NextStepProps } from '../../components/guide/NextStep';
+import { WelcomeRoad } from '../../components/guide/WelcomeRoad';
 import { useShelfZeroState } from '../../hooks';
+import { statusText } from '../../lib/providerWords';
+import { l3, useWords } from '../../lib/words';
+import { showList } from '../../lib/showList';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerBookingRecord, StorageBookingRecord } from '../../types/shelfzero';
-import { friendlyStatus } from '../../utils/friendlyNames';
 
 export const StorageBookingsPage: React.FC = () => {
+  const t = useWords();
+  const { w, crop, weight, num } = t;
   const { authSession, hubs, providerIds, setProviderId, refreshState, tickCount } = useShelfZeroState();
   const isLockedOrg = Boolean(authSession?.role === 'storage' && authSession?.org_id);
   const activeHubId = isLockedOrg && authSession?.org_id ? authSession.org_id : providerIds.hubId;
@@ -46,11 +52,15 @@ export const StorageBookingsPage: React.FC = () => {
       setBookings(list.filter((b) => !wfKeys.has(`${b.lot_id}:${Number(b.quantity_q).toFixed(1)}`)));
       setWfBookings(activeWfList);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load bookings');
+      setError(
+        e instanceof Error
+          ? e.message
+          : w(l3('Could not load bookings.', 'बुकिंग उघडल्या नाहीत.', 'बुकिंग नहीं खुल सकीं।')),
+      );
     } finally {
       setInitialLoading(false);
     }
-  }, [hub]);
+  }, [hub, w]);
 
   const handleWfStatus = async (bookingId: string, status: string, chamberId?: string) => {
     setBusyId(bookingId);
@@ -59,7 +69,11 @@ export const StorageBookingsPage: React.FC = () => {
       await shelfZeroApi.updateStorageBooking(bookingId, { status, ...(chamberId ? { chamber_id: chamberId } : {}) });
       await Promise.all([loadBookings(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update consignment booking');
+      setError(
+        e instanceof Error
+          ? e.message
+          : w(l3('Could not update booking.', 'बुकिंग बदलता आली नाही.', 'बुकिंग अपडेट नहीं हुई।')),
+      );
     } finally {
       setBusyId(null);
     }
@@ -81,7 +95,11 @@ export const StorageBookingsPage: React.FC = () => {
       await shelfZeroApi.updateBookingStatus(bookingId, status);
       await Promise.all([loadBookings(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not update booking');
+      setError(
+        e instanceof Error
+          ? e.message
+          : w(l3('Could not update booking.', 'बुकिंग बदलता आली नाही.', 'बुकिंग अपडेट नहीं हुई।')),
+      );
     } finally {
       setBusyId(null);
     }
@@ -107,19 +125,69 @@ export const StorageBookingsPage: React.FC = () => {
   const visibleFarmerBookings = bookings.filter((b) => matchesFilter(b.status));
   const visibleWfBookings = wfBookings.filter((wb) => matchesFilter(wb.status));
 
+  const nextHint = (st: string) => {
+    if (st === 'REQUESTED')
+      return w(
+        l3(
+          'Say yes to hold space, or decline to keep it free.',
+          'जागा ठेवायला हो म्हणा, नाहीतर नाकारा.',
+          'जगह रखने के लिए हाँ कहें, या मना करें।',
+        ),
+      );
+    if (st === 'APPROVED')
+      return w(
+        l3(
+          'When the crop reaches you, tap Mark arrived.',
+          'पीक आल्यावर माल आला दाबा.',
+          'फसल आने पर माल आया दबाएँ।',
+        ),
+      );
+    if (st === 'STORED' || st === 'RECEIVED_IN_STORAGE' || st === 'RELEASE_REQUESTED')
+      return w(
+        l3(
+          'When they collect the crop, tap Mark taken out.',
+          'ते पीक घेऊन गेल्यावर बाहेर नेले दाबा.',
+          'वे फसल ले जाएँ तो ले गए दबाएँ।',
+        ),
+      );
+    return '';
+  };
+
+  const next: NextStepProps = pendingReqCount > 0
+    ? {
+        icon: 'warehouse',
+        urgent: true,
+        title: pendingReqCount === 1
+          ? w(l3('1 farmer is waiting for your answer', '१ शेतकरी तुमच्या उत्तराची वाट पाहत आहे', '1 किसान आपके जवाब का इंतज़ार कर रहा है'))
+          : w(l3('{n} farmers are waiting for your answer', '{n} शेतकरी तुमच्या उत्तराची वाट पाहत आहेत', '{n} किसान आपके जवाब का इंतज़ार कर रहे हैं'), { n: num(pendingReqCount) }),
+        text: w(l3('Say yes or no, so they know where to bring the crop.', 'हो किंवा नाही सांगा, म्हणजे पीक कुठे आणायचे ते त्यांना कळेल.', 'हाँ या ना बताएँ, ताकि उन्हें पता चले कि फसल कहाँ लानी है।')),
+        action: { label: w(l3('Answer now', 'आता उत्तर द्या', 'अभी जवाब दें')), onClick: () => { setStatusFilter('REQUESTED'); showList(); } },
+      }
+    : activeStoredCount > 0
+      ? {
+          icon: 'check',
+          title: w(l3('No one is waiting', 'कोणीही वाट पाहत नाही', 'कोई इंतज़ार में नहीं है')),
+          text: w(l3('See the crops you are keeping now.', 'आत्ता ठेवलेली पिके पहा.', 'अभी रखी हुई फसलें देखें।')),
+          action: { label: w(l3('See stored crops', 'ठेवलेली पिके पहा', 'रखी फसलें देखें')), onClick: () => { setStatusFilter('ACTIVE'); showList(); } },
+        }
+      : {
+          icon: 'warehouse',
+          title: w(l3('Show farmers your free space', 'शेतकऱ्यांना मोकळी जागा दाखवा', 'किसानों को खाली जगह दिखाएँ')),
+          text: w(l3('Check your rooms and price. Requests will come here.', 'खोल्या आणि दर तपासा. विनंत्या इथे येतील.', 'कमरे और दाम जाँचें। अनुरोध यहाँ आएँगे।')),
+          action: { label: w(l3('My rooms', 'माझ्या खोल्या', 'मेरे कमरे')), to: '/store/details' },
+        };
+
   return (
-    <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'Storage Facility', to: '/store/details' }, { label: 'Storage Bookings' }]} />
+    <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title="Storage Bookings"
-        subtitle="Review incoming storage requests from farmers and aggregators, confirm intake, and mark taken out."
         action={
           <div className="flex flex-wrap items-center gap-2">
             <Link
               to="/store/details"
-              className="inline-flex min-h-[44px] items-center rounded-sm border border-moss/40 bg-moss-tint px-4 text-xs font-semibold text-moss transition-colors hover:bg-moss hover:text-on-moss"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-sm border border-border-strong bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:border-moss hover:text-moss"
             >
-              Chambers &amp; Tariffs →
+              <Icon name="warehouse" className="h-4 w-4" />
+              <span>{w(l3('My rooms', 'माझ्या खोल्या', 'मेरे कमरे'))}</span>
             </Link>
             {isLockedOrg ? (
               <span className="inline-flex min-h-[44px] max-w-full items-center truncate rounded-sm border border-border bg-surface px-4 text-sm font-semibold text-soil">
@@ -127,7 +195,7 @@ export const StorageBookingsPage: React.FC = () => {
               </span>
             ) : (
               <Select
-                aria-label="Viewing as storage hub"
+                aria-label={w(l3('Viewing as storage hub', 'शीतगृह निवडा', 'गोदाम चुनें'))}
                 value={hub.hub_id}
                 onChange={(e) => setProviderId('hubId', e.target.value)}
                 wrapperClassName="min-w-[230px]"
@@ -138,30 +206,44 @@ export const StorageBookingsPage: React.FC = () => {
         }
       />
 
-      <div className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Pending Requests</div>
-          <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>{pendingReqCount}</div>
+      <NextStep {...next} />
+      <WelcomeRoad />
+
+      <div className="grid grid-cols-3 divide-x divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+        <div className="px-4 py-4 sm:px-5">
+          <div className="text-xs font-semibold text-ink-muted">
+            {w(l3('Waiting for you', 'तुमच्या उत्तराची वाट', 'आपके जवाब का इंतज़ार'))}
+          </div>
+          <div className={`mt-1 sz-num text-2xl font-extrabold ${pendingReqCount > 0 ? 'text-ochre' : 'text-ink'}`}>
+            {num(pendingReqCount)}
+          </div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Booked / Stored</div>
-          <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{activeStoredCount}</div>
+          <div className="text-xs font-semibold text-ink-muted">
+            {w(l3('Stored or approved', 'ठेवलेला माल', 'रखा हुआ माल'))}
+          </div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-moss-dark">{num(activeStoredCount)}</div>
         </div>
         <div className="px-5 py-4">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">Active Space Load</div>
-          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">{usedLoadQ.toFixed(1)} / {totalCapQ.toFixed(1)} q</div>
+          <div className="text-xs font-semibold text-ink-muted">
+            {w(l3('Space used', 'वापरलेली जागा', 'भरी जगह'))}
+          </div>
+          <div className="mt-1 sz-num text-2xl font-extrabold text-ink">
+            {num(usedLoadQ.toFixed(1))} / {weight(totalCapQ)}
+          </div>
         </div>
       </div>
 
+      <div id="work-list" className="scroll-mt-24" />
       <SegmentedControl
-        ariaLabel="Filter storage bookings by status"
+        ariaLabel={w(l3('Filter bookings', 'बुकिंग गाळा', 'बुकिंग छाँटें'))}
         value={statusFilter}
         onChange={setStatusFilter}
         options={[
-          { id: 'ALL', label: 'All Bookings', badge: bookings.length + wfBookings.length },
-          { id: 'REQUESTED', label: 'Pending', badge: pendingReqCount },
-          { id: 'ACTIVE', label: 'Stored / Approved', badge: activeStoredCount },
-          { id: 'CLOSED', label: 'Released / Closed' },
+          { id: 'ALL', label: w(l3('All', 'सर्व', 'सब')), badge: bookings.length + wfBookings.length },
+          { id: 'REQUESTED', label: w(l3('Waiting', 'प्रतीक्षेत', 'इंतज़ार')), badge: pendingReqCount },
+          { id: 'ACTIVE', label: w(l3('Stored', 'साठवलेले', 'रखा हुआ')), badge: activeStoredCount },
+          { id: 'CLOSED', label: w(l3('Done', 'पूर्ण', 'पूर्ण')) },
         ]}
       />
 
@@ -171,8 +253,14 @@ export const StorageBookingsPage: React.FC = () => {
         <SkeletonCard rows={4} />
       ) : visibleFarmerBookings.length === 0 && visibleWfBookings.length === 0 ? (
         <EmptyState
-          title="No matching storage bookings"
-          description="Incoming storage requests from farmers or aggregators appear here."
+          title={w(l3('No bookings here yet', 'इथे अजून बुकिंग नाहीत', 'यहाँ अभी कोई बुकिंग नहीं है'))}
+          description={w(
+            l3(
+              'When a farmer or farmer company asks to store a crop, it shows up here.',
+              'शेतकरी किंवा कंपनी पीक ठेवायची विनंती करेल तेव्हा ते इथे दिसेल.',
+              'जब कोई किसान या कंपनी फसल रखने का अनुरोध करेगी, वह यहाँ दिखेगी।',
+            ),
+          )}
         />
       ) : visibleFarmerBookings.length > 0 ? (
         <div className="space-y-3">
@@ -186,15 +274,16 @@ export const StorageBookingsPage: React.FC = () => {
               ? Math.max(0, Number((ch.capacity_q - ch.occupied_q - (ch.reserved_q ?? 0)).toFixed(1)))
               : Number(hubFree.toFixed(1));
             const hasSpace = freeQ >= b.quantity_q;
+            const hint = nextHint(b.status);
             return (
               <Card key={b.booking_id}>
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center justify-between gap-4">
                   <div className="flex items-start gap-3">
                     <CropVisual crop={b.crop} size="sm" />
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-heading text-base font-bold text-ink">
-                          <span className="capitalize">{b.crop}</span> · <span className="sz-num">{b.quantity_q} q</span>
+                        <span className="font-heading text-lg font-bold text-ink">
+                          {crop(b.crop)} · <span className="sz-num">{weight(b.quantity_q)}</span>
                         </span>
                         <StatusPill
                           status={
@@ -204,18 +293,29 @@ export const StorageBookingsPage: React.FC = () => {
                                 ? 'AMBER'
                                 : 'GREEN'
                           }
-                          label={b.status}
+                          label={statusText(t, b.status)}
                         />
                       </div>
-                      <p className="mt-1 text-xs text-ink-muted">
-                        Requester: <strong className="text-ink">{b.requester_name || b.farmer_id}</strong> ({b.requester_type}) ·{' '}
-                        Chamber: {b.provider_name} ({freeQ}q free) · {b.duration_days ?? 7} days
+                      <p className="mt-1 text-sm text-ink-muted">
+                        <strong className="text-ink">{b.requester_name || b.farmer_id}</strong> · {b.provider_name} ({freeQ} q {w(l3('free', 'मोकळे', 'खाली'))}) · {b.duration_days ?? 7}{' '}
+                        {w(l3('days', 'दिवस', 'दिन'))}
                       </p>
-                      {b.status === 'REQUESTED' && !hasSpace && (
-                        <p className="mt-1 text-xs font-semibold text-brick">
-                          Cannot confirm stored: free space ({freeQ}q) is less than {b.quantity_q}q.
+                      {b.status === 'REQUESTED' && !hasSpace ? (
+                        <p className="mt-1.5 text-sm font-semibold text-brick">
+                          {w(
+                            l3(
+                              'Not enough free space ({free} q left for {need} q).',
+                              'पुरेशी जागा नाही ({need} साठी फक्त {free} मोकळे).',
+                              'पर्याप्त जगह नहीं है ({need} के लिए केवल {free} खाली)।',
+                            ),
+                            { free: String(freeQ), need: String(b.quantity_q) },
+                          )}
                         </p>
-                      )}
+                      ) : hint ? (
+                        <p className={`mt-1.5 text-sm font-semibold ${b.status === 'REQUESTED' ? 'text-ochre' : 'text-moss-dark'}`}>
+                          {hint}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -224,23 +324,25 @@ export const StorageBookingsPage: React.FC = () => {
                       <>
                         <Button
                           variant="primary"
+                          size="lg"
                           disabled={!hasSpace || busyId === b.booking_id}
                           onClick={() => void handleStatus(b.booking_id, 'STORED')}
                         >
-                          Confirm stored
+                          {w(l3('Accept and store', 'स्वीकारा आणि ठेवा', 'स्वीकार करें और रखें'))}
                         </Button>
                         <Button
                           variant="warn"
+                          size="lg"
                           disabled={busyId === b.booking_id}
                           onClick={() =>
                             setRejectTarget({
                               kind: 'farmer',
                               id: b.booking_id,
-                              label: `${b.quantity_q}q ${b.crop} (${b.requester_name || b.farmer_id})`,
+                              label: `${weight(b.quantity_q)} ${crop(b.crop)} (${b.requester_name || b.farmer_id})`,
                             })
                           }
                         >
-                          Reject
+                          {w(l3('Decline', 'नाही', 'मना करें'))}
                         </Button>
                       </>
                     )}
@@ -248,10 +350,11 @@ export const StorageBookingsPage: React.FC = () => {
                     {b.status === 'STORED' && (
                       <Button
                         variant="secondary"
+                        size="lg"
                         disabled={busyId === b.booking_id}
                         onClick={() => void handleStatus(b.booking_id, 'TAKEN_OUT')}
                       >
-                        Mark taken out
+                        {w(l3('Mark taken out', 'बाहेर नेले', 'ले गए'))}
                       </Button>
                     )}
                   </div>
@@ -264,98 +367,110 @@ export const StorageBookingsPage: React.FC = () => {
 
       {visibleWfBookings.length > 0 && (
         <div className="space-y-3 pt-2">
-          <h2 className="font-heading text-base font-semibold text-soil">
-            Consignment &amp; Direct Storage Requests ({visibleWfBookings.length})
+          <h2 className="font-heading text-base font-bold text-soil">
+            {w(l3('Group and direct requests', 'गट आणि थेट विनंत्या', 'समूह और सीधी बुकिंग'))} ({visibleWfBookings.length})
           </h2>
-          {visibleWfBookings.map((wb) => (
-            <Card key={wb.booking_id}>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-heading text-base font-bold text-ink">
-                      <span className="font-mono">{wb.booking_id}</span> · <span className="capitalize">{wb.crop}</span> · <span className="sz-num">{wb.requested_qty_q} q</span>
-                    </span>
-                    <StatusPill
-                      status={
-                        wb.status === 'REJECTED' || wb.status === 'CANCELLED'
-                          ? 'RED'
-                          : wb.status === 'REQUESTED'
-                            ? 'AMBER'
-                            : 'GREEN'
-                      }
-                      label={friendlyStatus(wb.status)}
-                    />
-                  </div>
-                  <p className="mt-1 text-sm text-ink-muted">
-                    Farmer: <strong>{wb.farmer_name}</strong> · Chamber: {wb.chamber_id} · {wb.duration_days} days
-                    {wb.consignment_id ? ` · Consignment ${wb.consignment_id}` : ''}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {wb.status === 'REQUESTED' && (
-                    <>
-                      <Select
-                        aria-label={`Assign chamber for ${wb.booking_id}`}
-                        value={chamberChoices[wb.booking_id] ?? wb.chamber_id}
-                        onChange={(e) =>
-                          setChamberChoices((prev) => ({ ...prev, [wb.booking_id]: e.target.value }))
+          {visibleWfBookings.map((wb) => {
+            const hint = nextHint(wb.status);
+            return (
+              <Card key={wb.booking_id}>
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-heading text-lg font-bold text-ink">
+                        {crop(wb.crop)} · <span className="sz-num">{weight(wb.requested_qty_q)}</span>
+                      </span>
+                      <StatusPill
+                        status={
+                          wb.status === 'REJECTED' || wb.status === 'CANCELLED'
+                            ? 'RED'
+                            : wb.status === 'REQUESTED'
+                              ? 'AMBER'
+                              : 'GREEN'
                         }
-                        wrapperClassName="min-w-[210px]"
-                        options={hub.chambers.map((c) => {
-                          const free = Math.max(0, c.capacity_q - c.occupied_q - (c.reserved_q ?? 0));
-                          return {
-                            value: c.chamber_id,
-                            label: `${c.name} (${c.temp_c}°C • ${free.toFixed(0)}q free)`,
-                          };
-                        })}
+                        label={statusText(t, wb.status)}
                       />
+                    </div>
+                      <p className="mt-1 text-sm text-ink-muted">
+                        <strong className="text-ink">{wb.farmer_name}</strong> · {hub.chambers.find((c) => c.chamber_id === wb.chamber_id)?.name ?? wb.chamber_id} · {num(wb.duration_days)}{' '}
+                        {w(l3('days', 'दिवस', 'दिन'))}
+                      </p>
+                    {hint && (
+                      <p className={`mt-1.5 text-sm font-semibold ${wb.status === 'REQUESTED' ? 'text-ochre' : 'text-moss-dark'}`}>
+                        {hint}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {wb.status === 'REQUESTED' && (
+                      <>
+                        <Select
+                          aria-label={w(l3('Choose room', 'खोली निवडा', 'कमरा चुनें'))}
+                          value={chamberChoices[wb.booking_id] ?? wb.chamber_id}
+                          onChange={(e) =>
+                            setChamberChoices((prev) => ({ ...prev, [wb.booking_id]: e.target.value }))
+                          }
+                          wrapperClassName="min-w-[210px]"
+                          options={hub.chambers.map((c) => {
+                            const free = Math.max(0, c.capacity_q - c.occupied_q - (c.reserved_q ?? 0));
+                            return {
+                              value: c.chamber_id,
+                              label: `${c.name} (${c.temp_c}°C · ${w(l3('{q} free', '{q} मोकळे', '{q} खाली'), { q: weight(free) })})`,
+                            };
+                          })}
+                        />
+                        <Button
+                          variant="primary"
+                          size="lg"
+                          loading={busyId === wb.booking_id}
+                          disabled={busyId === wb.booking_id}
+                          onClick={() => void handleWfStatus(wb.booking_id, 'APPROVED', chamberChoices[wb.booking_id] ?? wb.chamber_id)}
+                        >
+                          {w(l3('Approve', 'मंजूर करा', 'मंज़ूर करें'))}
+                        </Button>
+                        <Button
+                          variant="warn"
+                          size="lg"
+                          disabled={busyId === wb.booking_id}
+                          onClick={() =>
+                            setRejectTarget({
+                              kind: 'wf',
+                              id: wb.booking_id,
+                              label: `${weight(wb.requested_qty_q)} ${crop(wb.crop)} (${wb.farmer_name})`,
+                            })
+                          }
+                        >
+                          {w(l3('Decline', 'नाही', 'मना करें'))}
+                        </Button>
+                      </>
+                    )}
+                    {wb.status === 'APPROVED' && (
                       <Button
                         variant="primary"
+                        size="lg"
                         loading={busyId === wb.booking_id}
                         disabled={busyId === wb.booking_id}
-                        onClick={() => void handleWfStatus(wb.booking_id, 'APPROVED', chamberChoices[wb.booking_id] ?? wb.chamber_id)}
+                        onClick={() => void handleWfStatus(wb.booking_id, 'RECEIVED_IN_STORAGE')}
                       >
-                        Approve
+                        {w(l3('Mark arrived', 'माल आला', 'माल आया'))}
                       </Button>
+                    )}
+                    {(wb.status === 'RECEIVED_IN_STORAGE' || wb.status === 'RELEASE_REQUESTED') && (
                       <Button
-                        variant="warn"
+                        variant="secondary"
+                        size="lg"
+                        loading={busyId === wb.booking_id}
                         disabled={busyId === wb.booking_id}
-                        onClick={() =>
-                          setRejectTarget({
-                            kind: 'wf',
-                            id: wb.booking_id,
-                            label: `${wb.requested_qty_q}q ${wb.crop} (${wb.farmer_name})`,
-                          })
-                        }
+                        onClick={() => void handleWfStatus(wb.booking_id, 'RELEASED')}
                       >
-                        Reject
+                        {w(l3('Mark taken out', 'बाहेर नेले', 'ले गए'))}
                       </Button>
-                    </>
-                  )}
-                  {wb.status === 'APPROVED' && (
-                    <Button
-                      variant="primary"
-                      loading={busyId === wb.booking_id}
-                      disabled={busyId === wb.booking_id}
-                      onClick={() => void handleWfStatus(wb.booking_id, 'RECEIVED_IN_STORAGE')}
-                    >
-                      Mark Received
-                    </Button>
-                  )}
-                  {(wb.status === 'RECEIVED_IN_STORAGE' || wb.status === 'RELEASE_REQUESTED') && (
-                    <Button
-                      variant="secondary"
-                      loading={busyId === wb.booking_id}
-                      disabled={busyId === wb.booking_id}
-                      onClick={() => void handleWfStatus(wb.booking_id, 'RELEASED')}
-                    >
-                      Release Stock
-                    </Button>
-                  )}
+                    )}
+                  </div>
                 </div>
-              </div>
-            </Card>
-          ))}
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -374,10 +489,16 @@ export const StorageBookingsPage: React.FC = () => {
             }
             setRejectTarget(null);
           }}
-          title="Reject Storage Request"
-          message={`Reject storage booking request for ${rejectTarget.label}? Reserved chamber space will be released.`}
-          confirmLabel="Reject Booking"
-          cancelLabel="Keep Pending"
+          title={w(l3('Decline this booking?', 'ही बुकिंग नाकारायची?', 'यह बुकिंग मना करें?'))}
+          message={`${rejectTarget.label}. ${w(
+            l3(
+              'The held room space will be free again.',
+              'राखून ठेवलेली जागा पुन्हा मोकळी होईल.',
+              'रोकी गई जगह फिर से खाली हो जाएगी।',
+            ),
+          )}`}
+          confirmLabel={w(l3('Yes, decline', 'हो, नाकारा', 'हाँ, मना करें'))}
+          cancelLabel={w(l3('Keep waiting', 'ठेवा', 'रहने दें'))}
           variant="warn"
           loading={busyId === rejectTarget.id}
           error={error}

@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Breadcrumbs,
   Button,
   Card,
   CropVisual,
@@ -61,7 +60,7 @@ export const AggregatorStockPage: React.FC = () => {
       setAggregators(aggs);
       setListings(lsts);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load stock');
+      setError(e instanceof Error ? e.message : 'Could not load your stock. Try again.');
     } finally {
       setInitialLoading(false);
     }
@@ -105,7 +104,7 @@ export const AggregatorStockPage: React.FC = () => {
     const form = saleForms[rec.listing_id] ?? { price: '', buyer: '' };
     const price = Number(form.price);
     if (!price || price <= 0 || !form.buyer.trim()) {
-      setError('Enter selling price and buyer name.');
+      setError('Write the price and the buyer\'s name.');
       return;
     }
     setBusyId(rec.listing_id);
@@ -113,10 +112,10 @@ export const AggregatorStockPage: React.FC = () => {
     setNotice(null);
     try {
       await shelfZeroApi.recordListingSale(rec.listing_id, price, form.buyer.trim());
-      setNotice(`Recorded sale for ${rec.listing_id} at ₹${price}/q.`);
+      setNotice(`Sale saved at ₹${price} per quintal.`);
       await load();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not record sale');
+      setError(e instanceof Error ? e.message : 'Could not save the sale. Try again.');
     } finally {
       setBusyId(null);
     }
@@ -134,7 +133,7 @@ export const AggregatorStockPage: React.FC = () => {
         setModal({ mode, listing: rec, storageOpts: [], trips });
       }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not load options');
+      setError(e instanceof Error ? e.message : 'Could not load the choices. Try again.');
     }
   };
 
@@ -151,7 +150,7 @@ export const AggregatorStockPage: React.FC = () => {
           requester_type: 'aggregator',
           requester_id: activeAggId,
         });
-        setNotice(`Storage requested for ${modal.listing.listing_id}.`);
+        setNotice('Storage asked for. Wait for their answer.');
       } else {
         await shelfZeroApi.createFarmerTransportBooking({
           listing_id: modal.listing.listing_id,
@@ -159,11 +158,11 @@ export const AggregatorStockPage: React.FC = () => {
           requester_type: 'aggregator',
           requester_id: activeAggId,
         });
-        setNotice(`Transport requested for ${modal.listing.listing_id}.`);
+        setNotice('Truck asked for. Wait for their answer.');
       }
       setModal(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Booking failed');
+      setError(e instanceof Error ? e.message : 'The booking did not work. Try again.');
     }
   };
 
@@ -179,11 +178,7 @@ export const AggregatorStockPage: React.FC = () => {
 
   return (
     <div className="sz-shell">
-      <Breadcrumbs items={[{ label: 'FPO / Aggregator', to: '/agg/listings' }, { label: 'My Stock & Sales' }]} />
       <PageHeader
-        eyebrow="FPO & Aggregator Network"
-        title="My Stock & Sales"
-        subtitle="Manage collected stock, compare mandi and buyer rates, book storage or transport, and close sales."
         action={
           isLockedOrg ? (
             <span className="inline-flex min-h-[44px] items-center rounded-sm border border-border bg-surface px-3.5 text-sm font-semibold text-ink shadow-xs">
@@ -191,7 +186,7 @@ export const AggregatorStockPage: React.FC = () => {
             </span>
           ) : (
             <Select
-              aria-label="Viewing as aggregator"
+              aria-label="Viewing as farmer company"
               value={activeAggId}
               onChange={(e) => setProviderId('aggregatorId', e.target.value)}
               wrapperClassName="min-w-[240px]"
@@ -211,35 +206,35 @@ export const AggregatorStockPage: React.FC = () => {
 
       {/* UNIFIED 3-STEP FPO PIPELINE STEPPER */}
       <nav
-        aria-label="FPO workflow stages"
-        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-[20px] bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
+        aria-label="Your three steps"
+        className="grid grid-cols-1 divide-y divide-border/70 overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75 sm:grid-cols-3 sm:divide-x sm:divide-y-0"
       >
         <Link
           to="/agg/listings"
           className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">1. Incoming Listings</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">Accept farmer offers</div>
+            <div className="text-xs font-bold text-ink-muted">1. Farmer requests</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Say yes or no</div>
           </div>
           <span className="shrink-0 text-xs font-bold text-moss">← Back</span>
         </Link>
         <div className="flex items-center justify-between gap-3 bg-moss-tint/55 px-5 py-4">
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">2. Collected Stock</div>
+            <div className="text-xs font-bold text-moss-dark">2. My stock</div>
             <div className="mt-0.5 sz-num text-sm font-bold text-ink">
               Ready {activeStockQ.toFixed(1)} q ({activeStock.length}) · Sold {soldStockQ.toFixed(1)} q ({soldStock.length})
             </div>
           </div>
-          <StatusBadge tone="success" label="Active" dot={false} className="shrink-0" />
+          <StatusBadge tone="success" label="Open" dot={false} className="shrink-0" />
         </div>
         <Link
           to="/aggregator"
           className="flex items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-bg/70"
         >
           <div className="min-w-0">
-            <div className="text-[11px] font-bold uppercase tracking-wider text-ink-muted">3. Consignments &amp; Payouts</div>
-            <div className="mt-0.5 text-sm font-semibold text-ink">Pool loads &amp; settle buyers</div>
+            <div className="text-xs font-bold text-ink-muted">3. Sell and pay farmers</div>
+            <div className="mt-0.5 text-sm font-semibold text-ink">Make loads, pay shares</div>
           </div>
           <span className="shrink-0 text-xs font-bold text-moss">Open →</span>
         </Link>
@@ -248,12 +243,12 @@ export const AggregatorStockPage: React.FC = () => {
       {stockItems.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <SegmentedControl
-            ariaLabel="Filter FPO stock by status"
+            ariaLabel="Show part of the stock"
             value={stockFilter}
             onChange={setStockFilter}
             options={[
-              { id: 'all', label: 'All Stock', badge: stockItems.length },
-              { id: 'active', label: 'Ready to Sell', badge: activeStock.length },
+              { id: 'all', label: 'All', badge: stockItems.length },
+              { id: 'active', label: 'Ready to sell', badge: activeStock.length },
               { id: 'sold', label: 'Sold', badge: soldStock.length },
             ]}
           />
@@ -264,8 +259,8 @@ export const AggregatorStockPage: React.FC = () => {
         <SkeletonCard rows={5} />
       ) : displayedStock.length === 0 ? (
         <EmptyState
-          title={stockItems.length === 0 ? 'No collected stock yet' : 'No stock matching this filter'}
-          description="Confirm collected quantities on Farmer Listings to move batches into My Stock."
+          title={stockItems.length === 0 ? 'No stock yet' : 'Nothing here now'}
+          description="When you pick up a crop from a farmer, it comes here."
         />
       ) : (
         <div className="space-y-4">
@@ -285,7 +280,7 @@ export const AggregatorStockPage: React.FC = () => {
                           <div className="flex items-center gap-2">
                             <h2 className="font-heading text-base font-bold text-ink">
                               {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)} ·{' '}
-                              <span className="sz-num">{qty} q</span> (Grade {rec.grade || 'A'})
+                              <span className="sz-num">{qty} q</span> (Quality {rec.grade || 'A'})
                             </h2>
                             <StatusPill
                               status={rec.status === 'SOLD' ? 'GREEN' : 'AMBER'}
@@ -294,7 +289,7 @@ export const AggregatorStockPage: React.FC = () => {
                                   ? 'Sold'
                                   : rec.status === 'IN_STOCK'
                                     ? 'In stock'
-                                    : 'Collected · Ready'
+                                    : 'Ready to sell'
                               }
                             />
                           </div>
@@ -306,24 +301,24 @@ export const AggregatorStockPage: React.FC = () => {
                       {(rec.status === 'IN_STOCK' || rec.status === 'COLLECTED') && (
                         <div className="flex flex-wrap gap-2">
                           <Button variant="secondary" onClick={() => void openModal('storage', rec)}>
-                            Request storage
+                            Ask for storage
                           </Button>
                           <Button variant="secondary" onClick={() => void openModal('transport', rec)}>
-                            Book transport
+                            Book a truck
                           </Button>
                         </div>
                       )}
                     </div>
 
                     {rec.status === 'SOLD' ? (
-                      <div className="rounded-[12px] border border-moss/35 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
+                      <div className="rounded-md border border-moss/35 bg-moss-tint px-4 py-2.5 text-sm font-semibold text-moss-dark">
                         Sold to {rec.buyer_name} at <span className="sz-num font-bold">₹{Number(rec.sale_price_inr_q ?? 0).toLocaleString('en-IN')} / q</span>
                       </div>
                     ) : (
                       <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
                         <Input
                           type="number"
-                          placeholder="Selling ₹/q"
+                          placeholder="₹ per quintal"
                           aria-label="Selling price per quintal"
                           value={saleForms[rec.listing_id]?.price ?? ''}
                           onChange={(e) =>
@@ -339,8 +334,8 @@ export const AggregatorStockPage: React.FC = () => {
                         />
                         <Input
                           type="text"
-                          placeholder="Buyer name / details"
-                          aria-label="Buyer name or details"
+                          placeholder="Buyer's name"
+                          aria-label="Buyer's name"
                           value={saleForms[rec.listing_id]?.buyer ?? ''}
                           onChange={(e) =>
                             setSaleForms((p) => ({
@@ -359,16 +354,16 @@ export const AggregatorStockPage: React.FC = () => {
                           disabled={busyId === rec.listing_id}
                           onClick={() => void handleRecordSale(rec)}
                         >
-                          Record sale
+                          Save this sale
                         </Button>
                       </div>
                     )}
                   </div>
 
                   {/* Right: Mandi & Buyer Prices for this Crop */}
-                  <div className="space-y-2.5 rounded-[16px] border border-border/75 bg-wash/55 p-4 text-sm lg:col-span-5">
-                    <div className="font-heading text-xs font-bold uppercase tracking-wider text-ink-muted">
-                      Market &amp; Buyer Prices · {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)}
+                  <div className="space-y-2.5 rounded-lg border border-border/75 bg-wash/55 p-4 text-sm lg:col-span-5">
+                    <div className="font-heading text-xs font-bold text-ink-muted">
+                      Prices today · {rec.crop.charAt(0).toUpperCase() + rec.crop.slice(1)}
                     </div>
                     {mandi && (
                       <div className="flex items-center justify-between border-b border-border/50 pb-2 text-xs">
@@ -396,9 +391,9 @@ export const AggregatorStockPage: React.FC = () => {
                                     [rec.listing_id]: { price: String(offer), buyer: b.name },
                                   }))
                                 }
-                                className="rounded-full border border-moss bg-moss-tint px-2 py-0.5 text-[11px] font-bold text-moss-dark hover:bg-moss hover:text-surface"
+                                className="rounded-full border border-moss bg-moss-tint px-2 py-0.5 text-xs font-bold text-moss-dark hover:bg-moss hover:text-surface"
                               >
-                                Use offer
+                                Use this price
                               </button>
                             )}
                           </div>
@@ -417,34 +412,34 @@ export const AggregatorStockPage: React.FC = () => {
       <Modal
         open={Boolean(modal)}
         onClose={() => setModal(null)}
-        title={modal ? `${modal.mode === 'storage' ? 'Request Storage' : 'Book Transport'} (${modal.listing.crop})` : 'Book Service'}
+        title={modal ? `${modal.mode === 'storage' ? 'Ask for storage' : 'Book a truck'} (${modal.listing.crop})` : 'Book'}
         maxWidthClass="max-w-lg"
       >
         {modal && (
           <div className="overflow-y-auto p-5">
             <div className="mb-3 flex items-center justify-between border-b border-border pb-2">
               <h3 className="font-heading text-lg font-bold text-soil">
-                {modal.mode === 'storage' ? 'Request Storage' : 'Book Transport'} ({modal.listing.crop})
+                {modal.mode === 'storage' ? 'Ask for storage' : 'Book a truck'} ({modal.listing.crop})
               </h3>
               <ModalCloseButton onClick={() => setModal(null)} />
             </div>
 
             {modal.mode === 'storage' ? (
               modal.storageOpts.length === 0 ? (
-                <EmptyState title="No compatible chambers found" description="No storage chambers currently match this crop." />
+                <EmptyState title="No free cold room" description="No cold room can keep this crop now." />
               ) : (
                 <div className="space-y-2.5">
                   {modal.storageOpts.map((opt) => (
                     <div
                       key={opt.chamber_id}
-                      className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-bg p-3 text-sm"
+                      className="flex items-center justify-between gap-3 rounded-md border border-border bg-bg p-3 text-sm"
                     >
                       <div>
                         <div className="font-bold text-ink">
                           {opt.hub_name} — {opt.chamber_name}
                         </div>
                         <div className="text-xs text-ink-muted">
-                          {opt.free_q}q free · ₹{opt.price}/{opt.price_unit}
+                          {opt.free_q}quintal free · ₹{opt.price}/{opt.price_unit}
                         </div>
                       </div>
                       <Button
@@ -460,20 +455,20 @@ export const AggregatorStockPage: React.FC = () => {
                 </div>
               )
             ) : modal.trips.length === 0 ? (
-              <EmptyState title="No scheduled trips available" description="No compatible shared transport trips found right now." />
+              <EmptyState title="No trucks going now" description="No shared truck fits this crop now. Try again later." />
             ) : (
               <div className="space-y-2.5">
                 {modal.trips.map((tr) => (
                   <div
                     key={tr.trip_id}
-                    className="flex items-center justify-between gap-3 rounded-[12px] border border-border bg-bg p-3 text-sm"
+                    className="flex items-center justify-between gap-3 rounded-md border border-border bg-bg p-3 text-sm"
                   >
                     <div>
                       <div className="font-bold text-ink">
                         {tr.origin_village} → {tr.destination_id}
                       </div>
                       <div className="text-xs text-ink-muted">
-                        {tr.free_q}q free · ₹{tr.price_inr_per_q}/q · {tr.compatibility}
+                        {tr.free_q}quintal free · ₹{tr.price_inr_per_q}/q · {tr.compatibility}
                       </div>
                     </div>
                     <Button

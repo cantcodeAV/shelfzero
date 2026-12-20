@@ -61,8 +61,11 @@ export function useCrisisRescue() {
     }
   }, [resetDemo]);
 
+  const clearApproval = useCallback(() => setLastApproval(null), []);
+
   return {
     activeCrisis,
+    clearApproval,
     lastApproval,
     busy,
     error,

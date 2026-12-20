@@ -50,19 +50,19 @@ export const VerifyPage: React.FC = () => {
   return (
     <div className="w-full space-y-4 p-4 sm:p-5">
       {/* TOP: TIME SCRUBBER & EARNINGS IMPACT */}
-      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
+      <section className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-ochre-tint px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-ochre">
-              Modeled Counterfactual Estimate (Ambient Baseline vs ShelfZero)
+            <div className="mb-1 inline-flex items-center gap-1.5 rounded-full bg-ochre-tint px-2.5 py-0.5 font-mono text-xs font-bold text-ochre">
+              An estimate: without and with ShelfZero
             </div>
-            <h1 className="sz-editorial-title text-2xl font-bold tracking-tight text-soil sm:text-3xl">
-              Earnings Saved &amp; Corridor Impact
+            <h1 className="sz-display text-2xl font-bold text-soil sm:text-3xl">
+              Food and money saved
             </h1>
           </div>
 
           <select
-            aria-label="Select forecast horizon"
+            aria-label="How far ahead"
             value={horizonH}
             onChange={(e) => setHorizonH(Number(e.target.value))}
             className="min-h-[44px] rounded-full border border-border bg-bg px-4 py-1.5 text-sm font-semibold text-soil"
@@ -80,13 +80,13 @@ export const VerifyPage: React.FC = () => {
         </div>
 
         {horizonData && (
-          <div className="mt-4 space-y-2 rounded-[14px] border border-border/80 bg-bg p-4">
+          <div className="mt-4 space-y-2 rounded-md border border-border/80 bg-bg p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
               <span className="font-semibold text-ink">
-                Projected Net Recovery Over Storage Horizon
+                Money left if you wait
               </span>
               <span>
-                Note: ₹0 Usual Baseline bars at +12h/+24h/+48h indicate 100% modeled ambient spoilage without cooling.
+                ₹0 means the whole crop would spoil by then without cooling.
               </span>
             </div>
             <div className="h-72 w-full">
@@ -108,13 +108,13 @@ export const VerifyPage: React.FC = () => {
                   }}
                 />
                 <Legend wrapperStyle={{ fontSize: '13px', color: 'rgb(var(--sz-ink))' }} />
-                <Bar
+                <Bar isAnimationActive={false}
                   dataKey="naive_net_inr"
-                  name="Usual Baseline (₹)"
+                  name="Without ShelfZero (₹)"
                   fill="rgb(var(--sz-ink-muted))"
                   radius={[4, 4, 0, 0]}
                 />
-                <Bar
+                <Bar isAnimationActive={false}
                   dataKey="shelfzero_net_inr"
                   name="With ShelfZero (₹)"
                   fill="rgb(var(--sz-moss))"
@@ -128,10 +128,10 @@ export const VerifyPage: React.FC = () => {
       </section>
 
       {/* MIDDLE: BATCH-BY-BATCH SAVINGS TABLE */}
-      <section className="rounded-[18px] border border-border/80 bg-surface p-5 shadow-xs">
+      <section className="rounded-lg border border-border/80 bg-surface p-5 shadow-xs">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-heading text-lg font-semibold text-soil">
-            Batch-by-Batch Savings ({rows.length} Batches)
+            Each crop ({rows.length} crops)
           </h2>
           <span className="text-sm text-ink-muted">Tap Verify to open the safe crop record</span>
         </div>
@@ -140,7 +140,7 @@ export const VerifyPage: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
               <tr>
-                <th className="px-3 py-2.5">Farmer &amp; Crop</th>
+                <th className="px-3 py-2.5">Farmer and crop</th>
                 <th className="px-3 py-2.5">Status</th>
                 <th className="px-3 py-2.5">Usual Loss</th>
                 <th className="px-3 py-2.5">ShelfZero Loss</th>

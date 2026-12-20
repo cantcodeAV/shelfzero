@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Breadcrumbs, Button, EmptyState, ErrorState, Input, PageHeader, Select, SkeletonCard, StatusPill, Tabs, ToastBanner } from '../components/ui';
+import { Button, EmptyState, ErrorState, Input, PageHeader, Select, SkeletonCard, StatusPill, Tabs, ToastBanner } from '../components/ui';
 import { useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { BuyerDemandRecord, CollectiveRecord, TransportVehicleRecord } from '../types/shelfzero';
@@ -68,7 +68,7 @@ export const CollectivesPage: React.FC = () => {
       }
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to load collective engine');
+      setError(e instanceof Error ? e.message : 'Could not load the groups. Try again.');
     } finally {
       setLoading(false);
     }
@@ -84,7 +84,7 @@ export const CollectivesPage: React.FC = () => {
       .filter(([, ok]) => ok)
       .map(([lot_id]) => ({ lot_id }));
     if (chosen.length === 0) {
-      setError('Select at least one compatible farmer lot to form a collective.');
+      setError('Choose at least one crop to start a group.');
       return;
     }
     const chosenDem = discovery?.open_buyer_demands.find((d) => d.demand_id === demandId);
@@ -92,7 +92,7 @@ export const CollectivesPage: React.FC = () => {
     setError(null);
     setNotice(null);
     try {
-      const created = await shelfZeroApi.createCollective({
+      await shelfZeroApi.createCollective({
         title,
         destination_id: chosenDem?.destination_id || destId,
         buyer_demand_id: chosenDem?.demand_id,
@@ -101,10 +101,10 @@ export const CollectivesPage: React.FC = () => {
         members: chosen,
       });
       setSelectedLots({});
-      setNotice(`Created voluntary collective ${created.collective_id}. Waiting for individual farmer consents before reservation.`);
+      setNotice('Group made. Now each farmer must say yes.');
       await loadAll();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create collective');
+      setError(err instanceof Error ? err.message : 'Could not start the group. Try again.');
     } finally {
       setBusyKey(null);
     }
@@ -115,10 +115,10 @@ export const CollectivesPage: React.FC = () => {
     setError(null);
     try {
       await shelfZeroApi.consentCollective(collectiveId, { lot_id: lotId, consent_status });
-      setNotice(`Updated consent for ${lotId}: ${consent_status}.`);
+      setNotice('Answer saved.');
       await loadAll();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Consent update rejected');
+      setError(e instanceof Error ? e.message : 'Could not save the answer. Try again.');
     } finally {
       setBusyKey(null);
     }
@@ -132,11 +132,11 @@ export const CollectivesPage: React.FC = () => {
         vehicle_id: vehicleId || undefined,
       });
       setNotice(
-        `Planned OR-Tools route on ${upd.route_plan.vehicle_name ?? 'assigned vehicle'} (₹${upd.route_plan.pooled_cost_per_q ?? 200}/q, ${upd.route_plan.freight_savings_pct ?? 0}% freight savings vs solo).`,
+        `Truck planned: ${upd.route_plan.vehicle_name ?? 'a truck'}. ₹${upd.route_plan.pooled_cost_per_q ?? 200} per quintal, ${upd.route_plan.freight_savings_pct ?? 0}% cheaper than going alone.`,
       );
       await loadAll();
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Could not plan collective route');
+      setError(e instanceof Error ? e.message : 'Could not plan the truck. Try again.');
     } finally {
       setBusyKey(null);
     }
@@ -147,10 +147,10 @@ export const CollectivesPage: React.FC = () => {
     setError(null);
     try {
       await shelfZeroApi.convertCollectiveToConsignment(collectiveId);
-      setNotice(`Converted ${collectiveId} into a unified consignment & dispatched transport trip.`);
+      setNotice('The group\'s load is ready and the truck is booked.');
       await Promise.all([loadAll(), refreshState()]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Conversion failed');
+      setError(e instanceof Error ? e.message : 'Could not book the truck. Try again.');
     } finally {
       setBusyKey(null);
     }
@@ -158,21 +158,17 @@ export const CollectivesPage: React.FC = () => {
 
   return (
       <div className="sz-shell">
-        <Breadcrumbs items={[{ label: 'Coordination', to: '/' }, { label: 'Group Selling' }]} />
         <PageHeader
-          eyebrow="Farmer Collectives"
-          title="Group Selling & Pooled Transport"
-          subtitle="Pool same-crop harvests with nearby farmers to lower freight cost per quintal — each farmer explicitly consents before commitment."
           action={
             <Tabs
               variant="segmented"
-              ariaLabel="Collective workspace views"
+              ariaLabel="Groups"
               activeId={viewTab}
               onChange={(id) => setViewTab(id as 'active' | 'compose')}
               items={[
-                { id: 'active', label: 'Active Collectives', badge: collectives.length },
+                { id: 'active', label: 'Groups now', badge: collectives.length },
                 ...(productRole === 'farmer' || productRole === 'aggregator' || productRole === 'operator'
-                  ? [{ id: 'compose', label: 'Propose New Pool', badge: discovery?.compatible_groups.length ?? 0 }]
+                  ? [{ id: 'compose', label: 'Start a group', badge: discovery?.compatible_groups.length ?? 0 }]
                   : []),
               ]}
             />
@@ -190,8 +186,8 @@ export const CollectivesPage: React.FC = () => {
       {viewTab === 'active' && (
         collectives.length === 0 ? (
           <EmptyState
-            title="No collectives formed yet"
-            description="Switch to Propose New Pool above to combine compatible harvests and save on shared truck freight."
+            title="No groups yet"
+            description={"Press \"Start a group\" above. Fill one truck together and each pays less."}
           />
         ) : (
           <div className="space-y-5">
@@ -203,11 +199,11 @@ export const CollectivesPage: React.FC = () => {
                 colv.status === 'COMMITTED' ? 3 :
                 hasPlan && !colv.route_plan?.requires_reconsent ? 2 :
                 allConsented ? 2 : 1;
-              const stages = ['Proposed', 'Consent Pending', 'Route Planned', 'Committed', 'Dispatched', 'Delivered', 'Settled'];
+              const stages = ['Proposed', 'Waiting for farmers to say yes', 'Truck planned', 'Committed', 'Dispatched', 'Delivered', 'Settled'];
               const progressPct = Math.round(((activeStepIdx + 1) / stages.length) * 100);
 
               return (
-                <section key={colv.collective_id} className="overflow-hidden rounded-[22px] bg-surface shadow-xs ring-1 ring-inset ring-border/75">
+                <section key={colv.collective_id} className="overflow-hidden rounded-lg bg-surface shadow-xs ring-1 ring-inset ring-border/75">
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 px-6 py-5">
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -216,7 +212,7 @@ export const CollectivesPage: React.FC = () => {
                         <StatusPill status={colv.status === 'COMMITTED' ? 'GREEN' : 'AMBER'} label={friendlyStatus(colv.status)} />
                       </div>
                       <p className="mt-1 text-xs text-ink-muted">
-                        <strong className="capitalize text-ink">{colv.crop}</strong> · {colv.target_qty_q}q total →{' '}
+                        <strong className="capitalize text-ink">{colv.crop}</strong> · {colv.target_qty_q}quintal in all →{' '}
                         <strong className="text-ink">{friendlyPlace(colv.destination_id)}</strong>
                         {colv.route_plan?.vehicle_name && ` · ${colv.route_plan.vehicle_name} (${colv.route_plan.fill_rate_pct}% full)`}
                       </p>
@@ -229,7 +225,7 @@ export const CollectivesPage: React.FC = () => {
                           disabled={busyKey === `plan-${colv.collective_id}`}
                           onClick={() => void handlePlanTransport(colv.collective_id)}
                         >
-                          Plan Shared Route
+                          Plan the truck
                         </Button>
                       )}
                       {colv.status !== 'COMMITTED' && (productRole === 'aggregator' || productRole === 'operator') && (
@@ -239,7 +235,7 @@ export const CollectivesPage: React.FC = () => {
                           disabled={busyKey === `conv-${colv.collective_id}`}
                           onClick={() => void handleConvertConsignment(colv.collective_id)}
                         >
-                          Convert to Consignment
+                          Book it
                         </Button>
                       )}
                     </div>
@@ -249,13 +245,13 @@ export const CollectivesPage: React.FC = () => {
                   <div className="border-b border-border/60 bg-bg/35 px-6 py-3">
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                       <span className="font-bold text-moss-dark">
-                        Stage {activeStepIdx + 1} of {stages.length} · {stages[activeStepIdx]}
+                        Step {activeStepIdx + 1} of {stages.length} · {stages[activeStepIdx]}
                       </span>
                       {colv.route_plan?.unpooled_cost_per_q !== undefined && colv.route_plan?.pooled_cost_per_q !== undefined && (
                         <span className="sz-num text-ink-muted">
-                          Solo ₹{colv.route_plan.unpooled_cost_per_q}/q → Pooled{' '}
+                          Alone ₹{colv.route_plan.unpooled_cost_per_q}per quintal → together{' '}
                           <strong className="text-moss-dark">₹{colv.route_plan.pooled_cost_per_q}/q</strong>{' '}
-                          ({colv.route_plan.freight_savings_pct ?? 0}% saved)
+                          ({colv.route_plan.freight_savings_pct ?? 0}% less)
                         </span>
                       )}
                     </div>
@@ -264,7 +260,7 @@ export const CollectivesPage: React.FC = () => {
                     </div>
                     {colv.route_plan?.requires_reconsent && (
                       <div className="mt-2 text-xs font-semibold text-ochre-dark">
-                        Re-consent required: {colv.route_plan.reconsent_reason || 'Route or split updated — farmers must confirm again.'}
+                        Please answer again: {colv.route_plan.reconsent_reason || 'The truck or the shares changed. Each farmer must say yes again.'}
                       </div>
                     )}
                   </div>
@@ -286,11 +282,11 @@ export const CollectivesPage: React.FC = () => {
                             </div>
                             {m.expected_net_inr > 0 && (
                               <div className="mt-0.5 text-ink-muted tabular-nums">
-                                Gross ₹{m.expected_gross_inr.toLocaleString('en-IN')} − Transport ₹{m.expected_transport_inr.toLocaleString('en-IN')} − Fees ₹{m.expected_other_fees_inr.toLocaleString('en-IN')} ={' '}
-                                <strong className="text-moss-dark">Est. Net ₹{m.expected_net_inr.toLocaleString('en-IN')}</strong>
+                                Total sale ₹{m.expected_gross_inr.toLocaleString('en-IN')} − Truck ₹{m.expected_transport_inr.toLocaleString('en-IN')} − Fees ₹{m.expected_other_fees_inr.toLocaleString('en-IN')} ={' '}
+                                <strong className="text-moss-dark">You get about ₹{m.expected_net_inr.toLocaleString('en-IN')}</strong>
                                 {stop && stop.freight_savings_inr > 0 && (
                                   <span className="ml-2 font-semibold text-moss-dark">
-                                    (Saves ₹{stop.freight_savings_inr.toLocaleString('en-IN')})
+                                    (you save ₹{stop.freight_savings_inr.toLocaleString('en-IN')})
                                   </span>
                                 )}
                               </div>
@@ -315,7 +311,7 @@ export const CollectivesPage: React.FC = () => {
                                 disabled={busyKey === `${colv.collective_id}-${m.lot_id}`}
                                 onClick={() => void handleConsent(colv.collective_id, m.lot_id, 'CONSENTED')}
                               >
-                                Consent
+                                Yes, I join
                               </Button>
                             )}
                             {canConsent && m.consent_status === 'CONSENTED' && (
@@ -325,7 +321,7 @@ export const CollectivesPage: React.FC = () => {
                                 disabled={busyKey === `${colv.collective_id}-${m.lot_id}`}
                                 onClick={() => void handleConsent(colv.collective_id, m.lot_id, 'WITHDRAWN')}
                               >
-                                Withdraw
+                                Leave the group
                               </Button>
                             )}
                             {canConsent && m.consent_status === 'PENDING' && (
@@ -335,7 +331,7 @@ export const CollectivesPage: React.FC = () => {
                                 disabled={busyKey === `${colv.collective_id}-${m.lot_id}`}
                                 onClick={() => void handleConsent(colv.collective_id, m.lot_id, 'DECLINED')}
                               >
-                                Decline
+                                Say no
                               </Button>
                             )}
                           </div>
@@ -352,20 +348,20 @@ export const CollectivesPage: React.FC = () => {
 
       {/* Discover & Create Voluntary Collective */}
       {viewTab === 'compose' && discovery && (productRole === 'farmer' || productRole === 'aggregator' || productRole === 'operator') && (
-        <section className="rounded-[22px] bg-surface p-6 shadow-xs ring-1 ring-inset ring-border/75">
+        <section className="rounded-lg bg-surface p-6 shadow-xs ring-1 ring-inset ring-border/75">
           <h2 className="border-b border-border/70 pb-3 font-heading text-lg font-bold text-ink">
-            Select Compatible Farmer Lots to Pool
+            Choose crops for this group
           </h2>
           <form onSubmit={(e) => void handleCreateCollective(e)} className="mt-4 space-y-5 text-sm">
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Input
-                label="Pool Name"
+                label="Group name"
                 type="text"
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
               <Select
-                label="Destination Mandi / Hub"
+                label="Where it goes"
                 value={destId}
                 onChange={(e) => setDestId(e.target.value)}
                 options={markets.map((m) => ({
@@ -374,7 +370,7 @@ export const CollectivesPage: React.FC = () => {
                 }))}
               />
               <Select
-                label="Optional Buyer Demand"
+                label="Buyer (if you have one)"
                 value={demandId}
                 onChange={(e) => {
                   const nextId = e.target.value;
@@ -385,22 +381,22 @@ export const CollectivesPage: React.FC = () => {
                   }
                 }}
                 options={[
-                  { value: '', label: 'Open corridor destination' },
+                  { value: '', label: 'No buyer yet' },
                   ...discovery.open_buyer_demands.map((d) => ({
                     value: d.demand_id,
-                    label: `${d.buyer_name} (${friendlyCrop(d.crop)} ${d.qty_q}q ≤ ₹${d.max_price_inr_q}/q)`,
+                    label: `${d.buyer_name} (${friendlyCrop(d.crop)} ${d.qty_q} quintal, pays up to ₹${d.max_price_inr_q} a quintal)`,
                   })),
                 ]}
               />
               <Select
-                label="Preferred Truck"
+                label="Truck"
                 value={vehicleId}
                 onChange={(e) => setVehicleId(e.target.value)}
                 options={[
-                  { value: '', label: 'Auto-select fitting truck' },
+                  { value: '', label: 'Choose the right truck for me' },
                   ...discovery.available_vehicles.map((v) => ({
                     value: v.vehicle_id,
-                    label: `${v.name} (${v.capacity_q}q cap)`,
+                    label: `${v.name} (carries ${v.capacity_q} quintal)`,
                   })),
                 ]}
               />
@@ -408,9 +404,9 @@ export const CollectivesPage: React.FC = () => {
 
             <div className="space-y-4">
               {discovery.compatible_groups.map((grp) => (
-                <div key={grp.crop} className="overflow-hidden rounded-[16px] border border-border/75 bg-bg/40">
-                  <div className="border-b border-border/60 bg-wash/65 px-4 py-2.5 text-xs font-bold tracking-wide text-ink">
-                    <span className="capitalize">{friendlyCrop(grp.crop)}</span> · <span className="sz-num">{grp.lot_count} lot(s) · {grp.total_available_q} q open</span>
+                <div key={grp.crop} className="overflow-hidden rounded-lg border border-border/75 bg-bg/40">
+                  <div className="border-b border-border/60 bg-wash/65 px-4 py-2.5 text-xs font-bold text-ink">
+                    <span className="capitalize">{friendlyCrop(grp.crop)}</span> · <span className="sz-num">{grp.lot_count} crops · {grp.total_available_q} quintal left</span>
                   </div>
                   <div className="divide-y divide-border/60">
                     {grp.lots.map((l) => (
@@ -428,7 +424,7 @@ export const CollectivesPage: React.FC = () => {
                           />
                           <span>
                             <strong className="font-mono">{l.lot_id}</strong> · {l.farmer_name} ({l.village || 'Corridor'}) ·{' '}
-                            {l.available_qty_q}q Grade {l.grade} → {friendlyPlace(l.destination_id)}
+                            {l.available_qty_q}quintal, quality {l.grade} → {friendlyPlace(l.destination_id)}
                           </span>
                         </div>
                         <StatusPill status={l.risk_status as 'GREEN' | 'AMBER' | 'RED'} label={`~${Math.round(l.effective_rsl_hours)}h fresh`} />
@@ -450,21 +446,21 @@ export const CollectivesPage: React.FC = () => {
               const pickedVeh = discovery.available_vehicles.find((v) => v.vehicle_id === vehicleId);
               const vehOverCap = pickedVeh ? pickedQty > pickedVeh.capacity_q + 1e-6 : false;
               return (
-                <div className="flex flex-wrap items-center justify-between gap-3 rounded-[14px] bg-wash px-4 py-3 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-md bg-wash px-4 py-3 text-xs">
                   <div>
                     <span className="font-bold text-ink">
-                      Selected: {picked.length} lot(s) · {pickedQty.toFixed(1)} q → {friendlyPlace(destId)}
+                      You chose: {picked.length} crops · {pickedQty.toFixed(1)} q → {friendlyPlace(destId)}
                     </span>
                     {(cropConflict || gradeConflict || vehOverCap) && (
                       <div className="mt-1 font-semibold text-brick">
                         {cropConflict && 'Mixed crops cannot be pooled together. '}
                         {gradeConflict && 'Grade C processing stock cannot mix with fresh Grade A/B stock. '}
-                        {vehOverCap && `Load (${pickedQty.toFixed(1)}q) exceeds truck capacity (${pickedVeh?.capacity_q}q).`}
+                        {vehOverCap && `Too heavy. You chose ${pickedQty.toFixed(1)} quintal, the truck takes ${pickedVeh?.capacity_q}.`}
                       </div>
                     )}
                   </div>
                   <Button type="submit" variant="primary" disabled={busyKey === 'create'}>
-                    Propose Voluntary Collective
+                    Start this group
                   </Button>
                 </div>
               );
@@ -473,7 +469,7 @@ export const CollectivesPage: React.FC = () => {
             {discovery.excluded_lots && discovery.excluded_lots.length > 0 && (
               <details className="text-xs text-ink-muted">
                 <summary className="cursor-pointer font-semibold text-ink">
-                  Excluded Lots ({discovery.excluded_lots.length})
+                  Crops that do not fit ({discovery.excluded_lots.length})
                 </summary>
                 <div className="mt-2 space-y-1">
                   {discovery.excluded_lots.map((ex) => (

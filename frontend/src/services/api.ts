@@ -60,6 +60,7 @@ import type {
   StorageOptionView,
   FarmerActivityItem,
   TransporterInfo,
+  MonteCarloResult,
 } from '../types/shelfzero';
 import type { ClearingCrowding, ClearingRound, FarmerClearingOffer } from '../types/clearing';
 
@@ -116,6 +117,8 @@ export function formatApiErrorDetail(raw: unknown, fallback: string): string {
   return String(raw);
 }
 
+export { request as apiRequest };
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const authHeader: Record<string, string> = _authToken
     ? { Authorization: `Bearer ${_authToken}` }
@@ -168,6 +171,12 @@ export const shelfZeroApi = {
       body: JSON.stringify({ email, password }),
     }),
 
+  loginFarmerPhone: (phone: string, pin: string): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/login-phone', {
+      method: 'POST',
+      body: JSON.stringify({ phone, pin }),
+    }),
+
   registerFarmerAccount: (
     farmer_name: string,
     email: string,
@@ -177,6 +186,23 @@ export const shelfZeroApi = {
     request<FarmerAuthResponse>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify({ farmer_name, email, password, village }),
+    }),
+
+  registerFarmerPhone: (
+    farmer_name: string,
+    phone: string,
+    pin: string,
+    village = '',
+  ): Promise<FarmerAuthResponse> =>
+    request<FarmerAuthResponse>('/api/auth/register-phone', {
+      method: 'POST',
+      body: JSON.stringify({ farmer_name, phone, pin, village }),
+    }),
+
+  setFarmerPin: (pin: string, phone?: string): Promise<{ farmer_id: string; phone_last4: string; pin_set: boolean }> =>
+    request<{ farmer_id: string; phone_last4: string; pin_set: boolean }>('/api/auth/pin', {
+      method: 'POST',
+      body: JSON.stringify({ pin, phone }),
     }),
 
   getAuthMe: (): Promise<FarmerProfile> => request<FarmerProfile>('/api/auth/me'),
@@ -1159,6 +1185,10 @@ export const shelfZeroApi = {
       method: 'PUT',
       body: JSON.stringify(body),
     }),
+
+  /** Monte Carlo: the most probable money, alone and together. Takes no settings. */
+  getMostLikelyMoney: (): Promise<MonteCarloResult> =>
+    request<MonteCarloResult>('/api/simulation/monte-carlo', { method: 'POST', body: '{}' }),
 
   simulateWhatIf: (body: {
     lot_id: string;

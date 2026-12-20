@@ -172,7 +172,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: '12px' }} />
-                  <Line
+                  <Line isAnimationActive={false}
                     yAxisId="left"
                     type="monotone"
                     dataKey="temp"
@@ -181,7 +181,7 @@ export const LotDigitalTwinDrawer: React.FC = () => {
                     strokeWidth={2}
                     dot={!hasRealSeries}
                   />
-                  <Line
+                  <Line isAnimationActive={false}
                     yAxisId="right"
                     type="monotone"
                     dataKey="rsl"

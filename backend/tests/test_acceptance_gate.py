@@ -8,6 +8,7 @@ import workflow_service as wf_svc
 import workflow_store as ws
 from engines.lot_intelligence import assess_lot_safety_eligibility
 from engines.rescue_cascade import compute_rescue_cascade_options
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 from main import app, state_manager
 
@@ -57,7 +58,7 @@ def test_01_rescue_never_inflates_commercial_sold_and_reconciles() -> None:
     # Immediate completed Tier-3 rescue
     r = client.post(
         f"/api/rescue/lots/{lid}/execute",
-        headers=h_op,
+        headers=h_f,
         json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 10.0, "action": "COMPLETE"},
     )
     assert r.status_code == 201, r.text
@@ -86,6 +87,7 @@ def test_02_returned_cargo_maintains_zero_delta_conservation() -> None:
 
     lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="onion", quantity_q=12.0)
     lid = lot["lot_id"]
+    farmer_says_yes(client, h_agg, h_f, lid, 10.0)
     client.post(
         "/api/consignments",
         headers=h_agg,
@@ -165,7 +167,7 @@ def test_03_destination_safety_independent_checks_no_unsafe_fallback() -> None:
     for tier_num in (1, 2, 3, 4):
         assert client.post(
             f"/api/rescue/lots/{tid}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": tier_num, "action": "APPROVE"},
         ).status_code == 409
 
@@ -186,7 +188,7 @@ def test_03_destination_safety_independent_checks_no_unsafe_fallback() -> None:
     assert s_safety["inspection_required"] is True
     assert s_safety["authorized_disposal_required"] is False
     assert s_safety["operational_state"] == "INSPECTION_REQUIRED"
-    assert client.post(f"/api/rescue/lots/{sid}/execute", headers=h_op, json={"tier": 4}).status_code == 409
+    assert client.post(f"/api/rescue/lots/{sid}/execute", headers=h_f, json={"tier": 4}).status_code == 409
     assert client.post(f"/api/rescue/lots/{sid}/execute", headers=h_op, json={"tier": 5, "action": "DISPOSE"}).status_code == 409
     # After verified physical inspection confirms uncontaminated spoilage, Tier 5 bio-compost proceeds cleanly
     client.post(
@@ -212,7 +214,7 @@ def test_04_rescue_failure_injection_boundaries_roll_back_cleanly(monkeypatch: p
     with monkeypatch.context() as m:
         m.setattr(inv, "reserve_inventory_resource", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("injected reserve fail")))
         with pytest.raises(RuntimeError, match="injected reserve fail"):
-            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01"})
+            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01"})
     assert _cap("BUY-T3-01") == cap_before
     assert inv.get_inventory_lot(lot1["lot_id"]).available_qty_q == 5.0  # type: ignore[union-attr]
     assert ws.list_rescue_operations(lot_id=lot1["lot_id"]) == []
@@ -221,7 +223,7 @@ def test_04_rescue_failure_injection_boundaries_roll_back_cleanly(monkeypatch: p
     with monkeypatch.context() as m:
         m.setattr(ws, "create_rescue_operation", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("injected create_rescue fail")))
         with pytest.raises(RuntimeError, match="injected create_rescue fail"):
-            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01", "action": "COMPLETE"})
+            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01", "action": "COMPLETE"})
     assert _cap("BUY-T3-01") == cap_before
     l1_after = inv.get_inventory_lot(lot1["lot_id"])
     assert l1_after is not None
@@ -232,14 +234,14 @@ def test_04_rescue_failure_injection_boundaries_roll_back_cleanly(monkeypatch: p
     with monkeypatch.context() as m:
         m.setattr(wf_svc, "_record_lot_and_workflow_event", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("injected event fail")))
         with pytest.raises(RuntimeError, match="injected event fail"):
-            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01"})
+            client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01"})
     assert _cap("BUY-T3-01") == cap_before
     assert ws.list_rescue_operations(lot_id=lot1["lot_id"]) == []
     assert inv.get_inventory_lot(lot1["lot_id"]).available_qty_q == 5.0  # type: ignore[union-attr]
     assert state_manager.lots[lot1["lot_id"]].status == "HARVESTED"
 
     # Boundary 4: update_rescue_operation_svc event fails on COMPLETED confirmation -> rescue stays APPROVED, inventory stays allocated!
-    ok_res = client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_op, json={"tier": 3, "target_id": "BUY-T3-01", "action": "APPROVE"})
+    ok_res = client.post(f"/api/rescue/lots/{lot1['lot_id']}/execute", headers=h_f, json={"tier": 3, "target_id": "BUY-T3-01", "action": "APPROVE"})
     assert ok_res.status_code == 201
     rid = ok_res.json()["rescue_id"]
     with monkeypatch.context() as m:
@@ -269,8 +271,8 @@ def test_05_rescue_idempotent_retry_and_concurrent_safety() -> None:
         "action": "COMPLETE",
         "idempotency_key": f"idem-retry-{lid_i}",
     }
-    r1 = client.post(f"/api/rescue/lots/{lid_i}/execute", headers=h_op, json=payload)
-    r2 = client.post(f"/api/rescue/lots/{lid_i}/execute", headers=h_op, json=payload)
+    r1 = client.post(f"/api/rescue/lots/{lid_i}/execute", headers=h_f, json=payload)
+    r2 = client.post(f"/api/rescue/lots/{lid_i}/execute", headers=h_f, json=payload)
     assert r1.status_code == 201 and r2.status_code == 201
     assert r1.json()["rescue_id"] == r2.json()["rescue_id"]
     # Capacity deducted ONCE only (4.0q, not 8.0q)
@@ -283,7 +285,7 @@ def test_05_rescue_idempotent_retry_and_concurrent_safety() -> None:
     def _submit(_: int) -> int:
         res = client.post(
             f"/api/rescue/lots/{lid_r}/execute",
-            headers=h_op,
+            headers=h_f,
             json={"tier": 3, "target_id": "BUY-T3-01", "quantity_q": 3.0, "action": "APPROVE"},
         )
         return res.status_code

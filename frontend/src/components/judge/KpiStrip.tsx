@@ -41,7 +41,7 @@ export const KpiStrip: React.FC<{ kpis: KPIs | null }> = ({ kpis }) => {
     {
       label: 'Shared Truck Cost',
       value: `₹${kpis.transport_cost_per_q.toFixed(0)}/q`,
-      sub: kpis.transport_cost_per_q <= 210 ? 'Shared truck active' : 'Solo truck ₹316/q',
+      sub: kpis.transport_cost_per_q <= 210 ? 'Shared truck active' : 'Own truck ₹316 per quintal',
       valueColor: kpis.transport_cost_per_q <= 210 ? 'text-moss' : 'text-ink',
     },
     {

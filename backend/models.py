@@ -441,7 +441,7 @@ class LotCreateRequest(BaseModel):
     farmer_id: str = "FRM-NEW"
     farmer_name: str
     crop: CropType
-    quantity_q: float = Field(..., gt=0)
+    quantity_q: float = Field(..., gt=0, le=10000)
     grade: GradeType = "A"
     storage_tier: StorageTierType = "ambient"
     destination_id: str = "APMC-PUNE"
@@ -577,6 +577,23 @@ class FarmerLoginRequest(BaseModel):
     password: str = Field(..., min_length=1, max_length=128)
 
 
+class FarmerPhoneRegisterRequest(BaseModel):
+    farmer_name: str = Field(..., min_length=1, max_length=120)
+    phone: str = Field(..., min_length=10, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+    village: str = Field(default="", max_length=120)
+
+
+class FarmerPhoneLoginRequest(BaseModel):
+    phone: str = Field(..., min_length=10, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+
+
+class FarmerSetPinRequest(BaseModel):
+    phone: Optional[str] = Field(default=None, max_length=24)
+    pin: str = Field(..., min_length=6, max_length=6)
+
+
 class DemoSessionRequest(BaseModel):
     role: Literal["farmer", "aggregator", "buyer", "storage", "transport", "operator"] = "farmer"
     org_id: str = Field(default="", max_length=64)
@@ -585,7 +602,8 @@ class DemoSessionRequest(BaseModel):
 class FarmerAuthResponse(BaseModel):
     farmer_id: str = ""
     farmer_name: str = ""
-    email: str
+    email: str = ""
+    phone_last4: str = ""
     village: str = ""
     role: str = "farmer"
     org_id: str = ""
@@ -595,12 +613,20 @@ class FarmerAuthResponse(BaseModel):
     requires_email_confirmation: bool = False
 
 
+class FarmerAnswerRequest(BaseModel):
+    """The farmer's own yes or no to a question about their crop."""
+
+    yes: bool
+
+
 class AuthConfigResponse(BaseModel):
     provider: str
     supabase_configured: bool
     demo_accounts_enabled: bool
     demo_mode_enabled: bool = False
     demo_password_configured: bool = False
+    phone_pin_enabled: bool = True
+    helpline_phone: Optional[str] = None
 
 
 class FarmerPlanRequest(BaseModel):
@@ -614,7 +640,7 @@ class FarmerPlanRequest(BaseModel):
     hold_days: Optional[int] = Field(default=None, ge=1, le=30)
 
 
-ListingStatus = Literal["LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD", "REJECTED"]
+ListingStatus = Literal["LISTED", "ACCEPTED", "COLLECTED", "IN_STOCK", "SOLD", "REJECTED", "WITHDRAWN"]
 FarmerBookingType = Literal["storage", "transport"]
 FarmerBookingStatus = Literal[
     "REQUESTED",
@@ -773,6 +799,7 @@ class SharedTripView(BaseModel):
     loaded_cargo: List[SharedTripCargo] = Field(default_factory=list)
     compatibility: Literal["Compatible", "Needs separate deck", "Not recommended"] = "Compatible"
     compatibility_reason: str = ""
+    has_left: bool = False
 
 
 class StorageCropSetting(BaseModel):

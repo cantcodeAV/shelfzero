@@ -207,7 +207,7 @@ def evaluate_lot_decisions(
             DecisionOption(
                 option_id=f"SELL_NOW_{mkt.market_id}",
                 action="SELL_NOW",
-                label=f"Sell Today at {mkt.name}",
+                label=f"Sell today at {mkt.name}",
                 target_market=mkt.market_id,
                 storage_tier=None,
                 hold_days=0,
@@ -224,8 +224,8 @@ def evaluate_lot_decisions(
                 blocked=blocked,
                 block_reason=block_reason,
                 reason_code=(
-                    f"Immediate dispatch to {mkt.name} (ETA {mkt.base_eta_hours}h, "
-                    f"{spoilage_pct:.1f}% spoilage risk, median ₹{net_med_total:,.0f})"
+                    f"About {mkt.base_eta_hours} hours by truck. {spoilage_pct:.1f}% may spoil. "
+                    f"You get about ₹{net_med_total:,.0f}."
                 ),
             )
         )
@@ -286,7 +286,6 @@ def evaluate_lot_decisions(
         )
         net_med_total = round(scored["net_med"] * lot.quantity_q, 2)
         gain_vs_today = round(net_med_total - best_sell_now_total, 0)
-        gain_sign = "+" if gain_vs_today >= 0 else "-"
 
         options.append(
             DecisionOption(
@@ -309,8 +308,8 @@ def evaluate_lot_decisions(
                 blocked=blocked,
                 block_reason=block_reason,
                 reason_code=(
-                    f"Hold {d}d in {chosen_ev.name} ({gain_sign}₹{abs(gain_vs_today):,.0f} vs today, "
-                    f"{spoilage_pct:.1f}% spoilage risk)"
+                    f"Keep it {d} days in {chosen_ev.name}. {spoilage_pct:.1f}% may spoil. "
+                    f"₹{abs(gain_vs_today):,.0f} {'more' if gain_vs_today >= 0 else 'less'} than today."
                 ),
             )
         )
@@ -363,8 +362,7 @@ def evaluate_lot_decisions(
                 blocked=blocked,
                 block_reason="Hard-blocked: RSL depleted before processor intake." if blocked else None,
                 reason_code=(
-                    f"Guaranteed processor contract at ₹{proc_offer:,.0f}/q "
-                    f"(low variance, {spoilage_pct:.1f}% loss)"
+                    f"The factory pays a fixed ₹{proc_offer:,.0f} a quintal. {spoilage_pct:.1f}% may spoil."
                 ),
             )
         )
@@ -405,7 +403,7 @@ def evaluate_lot_decisions(
             net_value_median_inr=0.0,
             net_value_low_inr=0.0,
             net_value_high_inr=0.0,
-            reason_code="Abstaining: all candidate options are hard-blocked (RSL depleted); trigger rescue cascade.",
+            reason_code="This crop would spoil on every road. Use Quick sale now.",
         )
     else:
         rec_action = RecommendedAction(
@@ -414,7 +412,7 @@ def evaluate_lot_decisions(
             net_value_median_inr=lot.shelfzero_net_inr,
             net_value_low_inr=lot.shelfzero_net_inr * 0.9,
             net_value_high_inr=lot.shelfzero_net_inr * 1.1,
-            reason_code="Fallback immediate sale",
+            reason_code="Sell it today.",
         )
 
     # 6. What-If Time Scrubber (Now, +12h, +24h, +48h): Naive Ambient vs ShelfZero

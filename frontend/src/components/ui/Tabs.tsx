@@ -55,8 +55,8 @@ export const Tabs: React.FC<TabsProps> = ({
       aria-label={ariaLabel}
       className={
         variant === 'segmented'
-          ? `inline-flex max-w-full flex-wrap gap-1 rounded-[14px] border border-border/75 bg-wash/80 p-1 ${className}`
-          : `flex max-w-full flex-wrap gap-1 border-b border-border/80 ${className}`
+          ? `inline-flex max-w-full flex-wrap gap-1 rounded-md bg-soil-tint p-1 ${className}`
+          : `flex max-w-full flex-wrap gap-x-2 border-b border-border ${className}`
       }
     >
       {items.map((item, idx) => {
@@ -67,8 +67,8 @@ export const Tabs: React.FC<TabsProps> = ({
               ? 'bg-surface text-ink shadow-xs'
               : 'text-ink-muted hover:text-ink'
             : selected
-              ? 'border-b-2 border-moss text-ink'
-              : 'border-b-2 border-transparent text-ink-muted hover:text-ink';
+              ? 'border-b-[3px] border-marigold text-ink'
+              : 'border-b-[3px] border-transparent text-ink-muted hover:text-ink';
 
         return (
           <button
@@ -84,12 +84,12 @@ export const Tabs: React.FC<TabsProps> = ({
             disabled={item.disabled}
             onKeyDown={(e) => handleKeyDown(e, idx)}
             onClick={() => !item.disabled && onChange(item.id)}
-            className={`inline-flex min-h-[40px] items-center justify-center gap-2 rounded-[10px] px-3.5 py-1.5 text-xs font-semibold transition-all sm:text-[13px] disabled:cursor-not-allowed disabled:opacity-50 ${tabCls}`}
+            className={`inline-flex min-h-[46px] items-center justify-center gap-2 px-4 py-1.5 text-sm font-semibold transition-colors ${variant === 'segmented' ? 'rounded-sm' : ''} disabled:cursor-not-allowed disabled:opacity-50 ${tabCls}`}
           >
             <span className="break-words text-center">{item.label}</span>
             {item.badge !== undefined && (
               <span
-                className={`rounded-full px-2 py-0.5 tabular-nums text-[11px] font-bold ${
+                className={`rounded-full px-2 py-0.5 tabular-nums text-xs font-bold ${
                   selected ? 'bg-moss-tint text-moss' : 'bg-soil-tint text-ink-muted'
                 }`}
               >

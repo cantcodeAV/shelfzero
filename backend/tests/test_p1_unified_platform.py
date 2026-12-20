@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
 
+from farmer_yes import farmer_says_yes
 from fastapi.testclient import TestClient
 
 import inventory_service as inv
@@ -155,6 +156,7 @@ def test_02_partial_allocations_release_unused_qty():
     b2 = _assert_balance(lot_id)
     assert b2["reserved_qty_q"] == 12.0 and b2["available_qty_q"] == 8.0
 
+    farmer_says_yes(client, h_agg, h_f, lot_id, 8.0)
     # Remaining 8q can still be allocated into a separate consignment
     assert (
         client.post(
@@ -263,6 +265,7 @@ def test_06_concurrent_inventory_reservations():
     lot = _create_lot(h_f, "FRM-1001", "Ramesh Patil", crop="tomato", quantity_q=10.0)
     lot_id = lot["lot_id"]
 
+    farmer_says_yes(client, h_agg, h_f, lot_id, 10.0)
     # 5 concurrent workers each try to allocate 4q out of a 10q lot -> at most 2 can succeed (8q <= 10q)
     def _allocate(_idx: int) -> int:
         res = client.post(
@@ -278,7 +281,7 @@ def test_06_concurrent_inventory_reservations():
     assert codes.count(201) == 2, f"Expected 2 allocations (8q), got {codes}"
     assert codes.count(409) == 3
     bal = _assert_balance(lot_id)
-    assert bal["allocated_qty_q"] == 8.0 and bal["available_qty_q"] == 2.0
+    assert bal["allocated_qty_q"] == 8.0 and bal["reserved_qty_q"] == 2.0 and bal["available_qty_q"] == 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -487,6 +490,7 @@ def test_11_and_12_buyer_isolation_and_order_delivery_confirmation():
     assert client.post(f"/api/lots/{lot['lot_id']}/split", headers=h_f2, json={"split_qty_q": 2.0}).status_code == 403
     assert client.get(f"/api/inventory/lots/{lot['lot_id']}", headers=h_f2).status_code == 403
 
+    farmer_says_yes(client, h_agg, h_f, lot["lot_id"], 10.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,
@@ -570,6 +574,8 @@ def test_13_and_14_settlements_and_cross_role_activity():
     l1 = _create_lot(h_f1, "FRM-1001", "Ramesh Patil", crop="onion", quantity_q=10.0)
     l2 = _create_lot(h_f2, "FRM-1002", "Sunita Deshmukh", crop="onion", quantity_q=30.0)
 
+    farmer_says_yes(client, h_agg, h_f1, l1["lot_id"], 10.0)
+    farmer_says_yes(client, h_agg, h_f2, l2["lot_id"], 30.0)
     con = client.post(
         "/api/consignments",
         headers=h_agg,

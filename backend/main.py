@@ -5,6 +5,7 @@ import hmac
 import os
 import sys
 import threading
+import time
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -18,9 +19,14 @@ if _BACKEND_DIR not in sys.path:
 
 from fastapi import FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
+import crop_track
 import db_store
 import demo_seed
+import farmer_consent
+import farmer_messages
+import sell_options
 from demo_context import is_demo_db_active, resolve_demo_db_path, use_demo_db
 from auth_service import (
     auth_provider_name,
@@ -42,13 +48,17 @@ from engines.simulator_engine import run_crisis_sandbox_simulation, run_what_if_
 from engines.weather_intelligence import evaluate_corridor_weather_warnings
 from data_loader import get_provenance_summary, get_verified_domain_bundle
 from db_store import (
+    PinLockedError,
     authenticate_local_farmer,
+    authenticate_local_farmer_phone,
     create_farmer,
     ensure_local_profile_mirror,
     get_farmer,
     list_farmers,
     load_supabase_batches_for_user,
     register_local_farmer,
+    register_local_farmer_phone,
+    set_farmer_pin,
     sync_batch_to_supabase,
 )
 from engines.iot_replay import get_all_waveforms_summary
@@ -65,12 +75,15 @@ from engines.ml_inference import (
     predict_thermal_rc,
     transcribe_and_parse_voice,
 )
+from engines.monte_carlo import run_bccn_monte_carlo
 from engines.price_forecaster import get_mandi_intelligence
+from engines.static_priors import get_static_priors_summary
 from pydantic import BaseModel
 from engines.weather_service import get_corridor_weather_summary
 from models import (
     AggregatorInfo,
     AuthConfigResponse,
+    FarmerAnswerRequest,
     CropType,
     CrisisInjectRequest,
     CrisisType,
@@ -86,9 +99,12 @@ from models import (
     FarmerBookingTransportCreate,
     FarmerCreateRequest,
     FarmerLoginRequest,
+    FarmerPhoneLoginRequest,
+    FarmerPhoneRegisterRequest,
     FarmerPlanRequest,
     FarmerProfile,
     FarmerRegisterRequest,
+    FarmerSetPinRequest,
     FaultTriggerRequest,
     ForecastResponse,
     HorizonLedgerResponse,
@@ -257,6 +273,31 @@ def _assert_provider_org(actor: Dict[str, Any], expected_org_id: str, label: str
         )
 
 
+def _assert_lot_custody(actor: Dict[str, Any], lot_id: str) -> None:
+    """Aggregators and storage owners may only change stock they actually hold or have been offered."""
+    if actor["role"] not in ("aggregator", "storage"):
+        return
+    org = actor["org_id"]
+    rec = inv.get_inventory_lot(lot_id)
+    if rec is None:
+        raise HTTPException(status_code=404, detail=f"Lot '{lot_id}' not found")
+    if rec.org_id == org:
+        return
+    places = {org}
+    if actor["role"] == "storage":
+        hub = next((h for h in state_manager.hubs if h.hub_id == org), None)
+        for ch in hub.chambers if hub else []:
+            if lot_id in ch.lot_ids:
+                return
+            places.add(ch.chamber_id)
+    if any(
+        r.requester_id == org or r.resource_id in places
+        for r in inv.list_reservations(lot_id=lot_id, active_only=True)
+    ):
+        return
+    raise HTTPException(status_code=403, detail=f"Lot '{lot_id}' is not held by your organization.")
+
+
 def _resolve_actor_context(
     authorization: Optional[str],
     _ignored_role_header: Optional[str] = None,
@@ -337,10 +378,11 @@ _prod_state_manager = ShelfZeroStateManager(demo_mode=False)
 _demo_state_lock = threading.Lock()
 _demo_state_manager: Optional[ShelfZeroStateManager] = None
 _demo_state_db_path: Optional[Path] = None
+_demo_dates_checked: float = 0.0
 
 
 def _get_demo_state_manager() -> ShelfZeroStateManager:
-    global _demo_state_manager, _demo_state_db_path
+    global _demo_state_manager, _demo_state_db_path, _demo_dates_checked
     target_path = resolve_demo_db_path(db_store.DB_PATH).resolve()
     with _demo_state_lock:
         if _demo_state_manager is None or _demo_state_db_path != target_path:
@@ -348,6 +390,11 @@ def _get_demo_state_manager() -> ShelfZeroStateManager:
                 demo_seed.ensure_demo_seeded()
                 _demo_state_manager = ShelfZeroStateManager(demo_mode=True)
                 _demo_state_db_path = target_path
+                _demo_dates_checked = 0.0
+        if time.monotonic() - _demo_dates_checked > 600 or _demo_dates_checked == 0.0:
+            _demo_dates_checked = time.monotonic()
+            with use_demo_db(True):
+                demo_seed.keep_demo_demands_open()
         return _demo_state_manager
 
 
@@ -483,7 +530,55 @@ async def get_auth_config() -> AuthConfigResponse:
         demo_accounts_enabled=(not supa) or demo_mode,
         demo_mode_enabled=demo_mode,
         demo_password_configured=is_demo_password_configured(),
+        phone_pin_enabled=True,
+        helpline_phone=os.environ.get("HELPLINE_PHONE", "").strip() or None,
     )
+
+
+@app.post("/api/auth/register-phone", response_model=FarmerAuthResponse, status_code=201)
+async def auth_register_phone(payload: FarmerPhoneRegisterRequest) -> FarmerAuthResponse:
+    """Create a farmer account with a 10-digit mobile number and 6-digit PIN (no email needed)."""
+    try:
+        farmer = register_local_farmer_phone(
+            phone=payload.phone,
+            pin=payload.pin,
+            farmer_name=payload.farmer_name,
+            village=payload.village,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/login-phone", response_model=FarmerAuthResponse)
+async def auth_login_phone(payload: FarmerPhoneLoginRequest) -> FarmerAuthResponse:
+    """Sign in with a 10-digit mobile number and 6-digit PIN."""
+    try:
+        farmer = authenticate_local_farmer_phone(phone=payload.phone, pin=payload.pin)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PinLockedError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/pin")
+async def auth_set_pin(
+    payload: FarmerSetPinRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Let a signed-in user add or change their mobile number and 6-digit PIN."""
+    actor = _require_actor(authorization)
+    if actor["user"].get("is_demo"):
+        raise HTTPException(status_code=403, detail="PIN cannot be changed on a demo account.")
+    try:
+        return set_farmer_pin(actor["actor_id"], payload.pin, phone=payload.phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/auth/register", response_model=FarmerAuthResponse, status_code=201)
@@ -843,6 +938,7 @@ async def split_lot_api(
 ) -> Dict[str, Any]:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("farmer", "aggregator", "operator"), "split crop lot")
+    _assert_lot_custody(actor, lot_id)
     try:
         state_manager.assert_lot_owner(lot_id, actor["farmer_ctx_id"])
         res = state_manager.split_lot(
@@ -910,6 +1006,7 @@ async def adjust_inventory_lot_api(
 ) -> inv.InventoryLotRecord:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("aggregator", "storage", "operator"), "adjust inventory quantity")
+    _assert_lot_custody(actor, lot_id)
     try:
         updated = inv.adjust_inventory_lot(
             lot_id=lot_id,
@@ -924,6 +1021,11 @@ async def adjust_inventory_lot_api(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=409, detail=str(exc)) from exc
+    if payload.adjustment_type == "quantity_correction" and lot_id in state_manager.lots:
+        lot = state_manager.lots[lot_id]
+        lot.quantity_q = round(updated.harvested_qty_q, 2)
+        if lot.is_real_batch:
+            db_store.save_farmer_batch(lot)
     wf_store.append_event(
         entity_type="inventory",
         entity_id=lot_id,
@@ -1027,6 +1129,8 @@ async def pool_dispatch(
         raise HTTPException(status_code=403, detail=str(exc)) from exc
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     if req.apply:
         await _broadcast_event("dispatch_pooled", {"routes": len(result.routes)})
     return result
@@ -1055,7 +1159,7 @@ async def inject_crisis(
         target_id=payload.target_id or result.primary_lot_id,
         affected_lot_ids=result.affected_lot_ids,
         chamber_id=payload.target_id if payload.target_id and payload.target_id.startswith("CHM") else None,
-        trip_id=payload.target_id if payload.target_id and payload.target_id.startswith("TRK") else None,
+        trip_id=payload.target_id if payload.target_id and payload.target_id.startswith(("TRK", "TRP")) else None,
         title=f"{result.crisis_type.replace('_', ' ').title()} on {payload.target_id or result.primary_lot_id}",
         summary=result.options[0].reason if result.options else f"Affected lot: {result.primary_lot_id}",
         source="CORRIDOR_FAULT_SIM_OR_TELEMETRY",
@@ -1077,6 +1181,18 @@ async def inject_crisis(
     return result
 
 
+async def _ask_farmer_about_rescue(actor: Dict[str, Any], lot_id: str, tier: int) -> Optional[JSONResponse]:
+    """The control room cannot decide for a farmer. Their choice becomes a question; None means go ahead."""
+    lot = state_manager.lots.get(lot_id)
+    if lot is None or not farmer_consent.needs_farmer_yes(lot, actor["role"]):
+        return None
+    rec = wsvc.execute_rescue_operation(
+        state_manager, lot_id, RescueExecuteRequest(tier=tier), actor_id=actor["org_id"], actor_role=actor["role"],
+    )
+    await _broadcast_event("farmer_asked", {"lot_id": lot_id, "rescue_id": rec.rescue_id})
+    return JSONResponse(status_code=202, content={"waiting_for_farmer": True, "farmer_name": lot.farmer_name, "rescue": rec.model_dump()})
+
+
 @app.post("/api/rescue/approve", response_model=RescueApproveResponse)
 async def approve_rescue(
     payload: RescueApproveRequest,
@@ -1084,6 +1200,9 @@ async def approve_rescue(
 ) -> RescueApproveResponse:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("farmer", "operator"), "approve rescue option")
+    waiting = await _ask_farmer_about_rescue(actor, payload.lot_id, payload.tier)
+    if waiting is not None:
+        return waiting
     try:
         state_manager.assert_lot_owner(payload.lot_id, actor["farmer_ctx_id"])
         result = state_manager.approve_rescue(lot_id=payload.lot_id, tier=payload.tier)
@@ -1125,6 +1244,9 @@ async def approve_rescue_by_path(
 ) -> RescueApproveResponse:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("farmer", "operator"), "approve rescue option")
+    waiting = await _ask_farmer_about_rescue(actor, lot_id, payload.tier)
+    if waiting is not None:
+        return waiting
     try:
         state_manager.assert_lot_owner(lot_id, actor["farmer_ctx_id"])
         result = state_manager.approve_rescue(lot_id=lot_id, tier=payload.tier)
@@ -1482,10 +1604,14 @@ def ml_voice_search(
         for l in snap.lots
         if (not crop_q or l.crop == crop_q) and (not dest_q or l.destination_id == dest_q)
     ][:8]
+    words = [w for w in q_lower.split() if len(w) > 3 and w not in ("storage", "cold", "hub", "store")]
+    wants_storage = any(k in q_lower for k in ("stor", "cold", "zecc", "solar", "गोदाम", "कोल्ड", "साठव", "भंडार"))
+    hub_hits = [
+        h for h in state_manager.hubs if any(w in h.name.lower() or w in h.block.lower() for w in words)
+    ]
     matched_hubs = [
         {"hub_id": h.hub_id, "name": h.name, "block": h.block}
-        for h in state_manager.hubs
-        if q_lower in h.name.lower() or q_lower in h.block.lower() or not dest_q or h.hub_id
+        for h in (hub_hits or (state_manager.hubs if wants_storage else []))
     ][:5]
     matched_markets = [
         {"market_id": m.market_id, "name": m.name}
@@ -1493,11 +1619,11 @@ def ml_voice_search(
         if not dest_q or dest_q in m.market_id or q_lower in m.name.lower()
     ][:5]
     suggested_routes: List[Dict[str, str]] = []
-    if any(k in q_lower for k in ("storage", "cold", "zecc", "solar", "गोदाम", "कोल्ड", "साठवण")):
+    if any(k in q_lower for k in ("storage", "store", "cold", "zecc", "solar", "गोदाम", "कोल्ड", "साठव", "भंडार")):
         suggested_routes.append({"route": "/storage", "label": "Find Compatible Storage"})
-    if any(k in q_lower for k in ("sell", "buyer", "market", "mandi", "विक", "खरेदी", "बाजार")):
+    if any(k in q_lower for k in ("sell", "buyer", "market", "mandi", "विक", "खरेदी", "बाजार", "बेच", "खरीद", "मंडी")):
         suggested_routes.append({"route": "/matching", "label": "View Buyer Matching"})
-    if any(k in q_lower for k in ("truck", "transport", "pool", "dispatch", "वाहतूक", "ट्रक")):
+    if any(k in q_lower for k in ("truck", "transport", "pool", "dispatch", "वाहतूक", "ट्रक", "गाड़ी", "गाडी", "ढुलाई")):
         suggested_routes.append({"route": "/dispatch", "label": "Book Shared Transport"})
     if any(k in q_lower for k in ("weather", "rain", "heat", "हवामान", "पाऊस", "मौसम")):
         suggested_routes.append({"route": "/weather", "label": "Check Weather Warnings"})
@@ -1521,11 +1647,11 @@ def ml_voice_search(
 
 
 @app.post("/api/ml/voice/transcribe")
-async def ml_voice_transcribe(
+def ml_voice_transcribe(  # sync on purpose: runs in a worker thread so other users are not blocked
     file: UploadFile = File(...),
     language: Optional[str] = Form(default=None),
 ) -> Dict[str, Any]:
-    audio_bytes = await file.read()
+    audio_bytes = file.file.read()
     if not audio_bytes:
         raise HTTPException(status_code=400, detail="Empty audio upload")
     try:
@@ -1578,13 +1704,88 @@ def get_lot_journey(
     return wsvc.get_lot_journey(state_manager, lot_id, role, farmer_ctx_id)
 
 
+def _farmer_lot(actor: Dict[str, Any], lot_id: str) -> Lot:
+    lot = state_manager.lots.get(lot_id)
+    if lot is None:
+        raise HTTPException(status_code=404, detail="This crop was not found.")
+    if actor["role"] == "farmer" and lot.farmer_id != actor["farmer_ctx_id"]:
+        raise HTTPException(status_code=403, detail="You can only see your own crop.")
+    return lot
+
+
+@app.get("/api/farmer/crops")
+def farmer_crops_api(
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> List[Dict[str, Any]]:
+    """All my harvests with the one next thing to do for each."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer",), "see my crops")
+    return crop_track.farmer_crops(state_manager, actor["farmer_ctx_id"])
+
+
+@app.get("/api/lots/{lot_id}/track")
+def track_crop_api(
+    lot_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Where is this crop, who has it, what happens next and how much money."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer", "aggregator", "operator"), "follow a crop")
+    return crop_track.track_crop(state_manager, _farmer_lot(actor, lot_id))
+
+
+@app.get("/api/lots/{lot_id}/sell-options")
+def sell_options_api(
+    lot_id: str,
+    days: int = Query(default=3, ge=1, le=6),
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Everyone who can take this crop, best money in hand first, and what waiting would do."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer", "aggregator", "operator"), "see buyers for a crop")
+    return sell_options.sell_options(state_manager, _farmer_lot(actor, lot_id), days)
+
+
+@app.post("/api/lots/{lot_id}/parts/{part_id}/answer")
+async def answer_crop_question_api(
+    lot_id: str,
+    part_id: str,
+    payload: FarmerAnswerRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Only the farmer can say yes or no to a question about their crop."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer",), "answer for this crop")
+    farmer_consent.answer_part(state_manager, lot_id, part_id, payload.yes, actor["farmer_ctx_id"])
+    await _broadcast_event("farmer_answered", {"lot_id": lot_id, "part_id": part_id, "yes": payload.yes})
+    return crop_track.track_crop(state_manager, _farmer_lot(actor, lot_id))
+
+
+@app.post("/api/lots/{lot_id}/parts/{part_id}/cancel")
+async def cancel_crop_step_api(
+    lot_id: str,
+    part_id: str,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """The farmer takes back a request or a yes before the crop is picked up."""
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("farmer",), "cancel this")
+    farmer_consent.cancel_part(state_manager, lot_id, part_id, actor["farmer_ctx_id"])
+    await _broadcast_event("farmer_cancelled", {"lot_id": lot_id, "part_id": part_id})
+    return crop_track.track_crop(state_manager, _farmer_lot(actor, lot_id))
+
+
 @app.get("/api/collection-requests", response_model=List[CollectionRequestRecord])
 def list_collection_requests_api(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[CollectionRequestRecord]:
-    role, _actor_id, farmer_ctx_id = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role = actor["role"]
     wsvc.require_role(role, ("farmer", "aggregator", "operator"), "view collection requests")
-    return wf_store.list_collection_requests(farmer_id=farmer_ctx_id if role == "farmer" else None)
+    rows = wf_store.list_collection_requests(farmer_id=actor["farmer_ctx_id"] if role == "farmer" else None)
+    if role == "aggregator":
+        rows = [r for r in rows if r.aggregator_id in (actor["org_id"], actor["actor_id"])]
+    return rows
 
 
 @app.post("/api/collection-requests", response_model=CollectionRequestRecord, status_code=201)
@@ -1592,9 +1793,12 @@ async def create_collection_request_api(
     payload: CollectionRequestCreate,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> CollectionRequestRecord:
-    role, actor_id, farmer_ctx_id = _resolve_actor_context(authorization)
+    actor = _require_actor(authorization)
+    role, actor_id = actor["role"], actor["actor_id"]
     wsvc.require_role(role, ("farmer", "aggregator", "operator"), "create a collection request")
-    rec = wsvc.create_collection_req(state_manager, payload, actor_id, role, farmer_ctx_id)
+    rec = wsvc.create_collection_req(
+        state_manager, payload, actor_id, role, actor["farmer_ctx_id"], actor_org_id=actor["org_id"]
+    )
     await _broadcast_event("collection_requested", {"request_id": rec.request_id, "lot_id": rec.lot_id})
     return rec
 
@@ -1605,9 +1809,12 @@ async def update_collection_request_api(
     payload: CollectionRequestAction,
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> CollectionRequestRecord:
-    role, actor_id, _ = _resolve_actor_context(authorization)
-    wsvc.require_role(role, ("aggregator", "operator"), "accept or update collection requests")
-    rec = wsvc.act_on_collection_req(state_manager, request_id, payload, actor_id, role)
+    actor = _require_actor(authorization)
+    wsvc.require_role(actor["role"], ("aggregator", "operator"), "accept or update collection requests")
+    rec = wsvc.act_on_collection_req(
+        state_manager, request_id, payload, actor["actor_id"], actor["role"],
+        actor_org_aliases={actor["org_id"], actor["actor_id"]},
+    )
     await _broadcast_event("collection_updated", {"request_id": rec.request_id, "status": rec.status})
     return rec
 
@@ -1782,10 +1989,7 @@ async def update_buyer_order_api(
                 category="buyer_offer_order",
                 recipient_role="farmer",
                 recipient_org_id=item.farmer_id,
-                title=f"Buyer Order Update ({order.crop.title()})",
-                message=f"Consignment {con.consignment_id} ({item.allocated_qty_q}q) order is now {order.status}.",
-                message_mr=f"तुमच्या {item.allocated_qty_q} क्विंटल मालाची ऑर्डर ({con.consignment_id}) आता {order.status} स्थितीत आहे.",
-                message_hi=f"आपके {item.allocated_qty_q} क्विंटल माल का ऑर्डर ({con.consignment_id}) अब {order.status} स्थिति में है।",
+                **farmer_messages.buyer_order(order.crop, item.allocated_qty_q, order.status, order.buyer_name, item.lot_id),
                 priority="MEDIUM",
                 entity_type="buyer_order",
                 entity_id=order.order_id,
@@ -1822,6 +2026,8 @@ async def create_buyer_demand_api(
 ) -> BuyerDemandRecord:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("buyer", "operator"), "post buyer demand")
+    if payload.destination_id not in {m.market_id for m in state_manager.markets}:
+        raise HTTPException(status_code=422, detail=f"Unknown destination '{payload.destination_id}'.")
     rec = wf_store.create_buyer_demand(
         buyer_id=actor["org_id"],
         buyer_name=str(actor["user"].get("farmer_name") or actor["org_id"]),
@@ -1899,10 +2105,8 @@ async def create_settlement_api(
             category="settlement_update",
             recipient_role="farmer",
             recipient_org_id=sh.farmer_id,
-            title=f"Settlement Ready ({s.settlement_id})",
-            message=f"Net payout ₹{sh.net_due_inr:,.2f} recorded for your {sh.qty_q}q contribution.",
-            message_mr=f"तुमच्या {sh.qty_q} क्विंटल मालाचे निव्वळ देयक ₹{sh.net_due_inr:,.0f} नोंदवले आहे.",
-            message_hi=f"आपके {sh.qty_q} क्विंटल माल का शुद्ध भुगतान ₹{sh.net_due_inr:,.0f} दर्ज हो गया है।",
+            **farmer_messages.money_ready(
+                state_manager.lots[sh.lot_id].crop if sh.lot_id in state_manager.lots else "crop", sh.qty_q, sh.net_due_inr, sh.lot_id),
             priority="HIGH",
             entity_type="settlement",
             entity_id=s.settlement_id,
@@ -2037,8 +2241,9 @@ async def update_storage_booking_api(
         category="storage_booking_update",
         recipient_role="farmer",
         recipient_org_id=bkg.farmer_id,
-        title=f"Storage Booking {bkg.status}: {bkg.chamber_id}",
-        message=f"Storage request {bkg.booking_id} ({bkg.requested_qty_q}q {bkg.crop}) is now {bkg.status}.",
+        **farmer_messages.store_booking(
+            bkg.status, bkg.crop, bkg.requested_qty_q,
+            farmer_consent.party(state_manager, "storage", bkg.hub_id)["name"] or "The cold store", bkg.lot_id),
         priority="MEDIUM",
         entity_type="storage_booking",
         entity_id=bkg.booking_id,
@@ -2307,8 +2512,15 @@ def get_entity_events_api(
     if entity_type == "lot":
         return wf_store.list_events(lot_id=entity_id, limit=100)
     if entity_type == "consignment":
-        return wf_store.list_events(consignment_id=entity_id, limit=100)
-    return wf_store.list_events(entity_type=entity_type, entity_id=entity_id, limit=100)
+        if wf_store.get_consignment(entity_id) is not None:
+            get_consignment_api(entity_id, authorization)  # same access rule as the consignment itself
+        rows = wf_store.list_events(consignment_id=entity_id, limit=100)
+    else:
+        rows = wf_store.list_events(entity_type=entity_type, entity_id=entity_id, limit=100)
+    if actor["role"] == "farmer":
+        own = {l.lot_id for l in state_manager.lots.values() if l.farmer_id == actor["farmer_ctx_id"]}
+        rows = [e for e in rows if e.lot_id in own or e.actor_id == actor["actor_id"]]
+    return rows
 
 
 # ---------------------------------------------------------------------------
@@ -2330,6 +2542,9 @@ async def create_listing_api(
 ) -> ListingRecord:
     actor = _require_actor(authorization)
     wsvc.require_role(actor["role"], ("farmer", "operator"), "create harvest listing")
+    listed = state_manager.lots.get(payload.lot_id)
+    if listed is not None and farmer_consent.needs_farmer_yes(listed, actor["role"]):
+        raise HTTPException(status_code=403, detail="Only the farmer can give this crop to a group. Ask the farmer first.")
     try:
         rec = state_manager.create_listing(
             lot_id=payload.lot_id,
@@ -2490,8 +2705,13 @@ def list_shared_trips_api(
     owner_id: Optional[str] = Query(default=None),
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> List[SharedTripView]:
-    _require_actor(authorization)
-    return state_manager.get_shared_trips(destination_id=destination_id, crop=crop, owner_id=owner_id)
+    actor = _require_actor(authorization)
+    return state_manager.get_shared_trips(
+        destination_id=destination_id,
+        crop=crop,
+        owner_id=owner_id,
+        upcoming_only=actor["role"] in ("farmer", "aggregator"),
+    )
 
 
 @app.post("/api/trips", response_model=SharedTripView, status_code=201)
@@ -2526,6 +2746,8 @@ async def update_shared_trip_api(
         trip = state_manager.update_shared_trip(trip_id, payload)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     await _broadcast_event("trip_updated", {"trip_id": trip.trip_id})
     return trip
 
@@ -2957,10 +3179,7 @@ async def create_collective_api(
                 category="collective_consent_request",
                 recipient_role="farmer",
                 recipient_org_id=m.farmer_id,
-                title=f"Collective Consent Needed ({rec.title})",
-                message=f"Review expected transport fee ₹{m.expected_transport_inr:,.0f} and approve {m.contributed_qty_q}q lot {m.lot_id} for {rec.collective_id}.",
-                message_mr=f"{rec.title} मध्ये {m.lot_id} सामील करण्यासाठी तुमची संमती द्या.",
-                message_hi=f"{rec.title} में {m.lot_id} शामिल करने के लिए अपनी सहमति दें।",
+                **farmer_messages.join_group(rec.crop, m.contributed_qty_q, m.expected_transport_inr),
                 priority="HIGH",
                 entity_type="collective",
                 entity_id=rec.collective_id,
@@ -3489,9 +3708,10 @@ def list_governance_consents_api(
     authorization: Optional[str] = Header(default=None, alias="Authorization"),
 ) -> Dict[str, Any]:
     actor = _require_actor(authorization)
+    can_see_all = actor["role"] in ("aggregator", "operator")
     lots = [
         l for l in state_manager.lots.values()
-        if not actor["farmer_ctx_id"] or (l.is_real_batch and l.farmer_id == actor["farmer_ctx_id"])
+        if can_see_all or (l.is_real_batch and l.farmer_id == actor["farmer_ctx_id"])
     ]
     passport_consents = [
         {
@@ -3505,7 +3725,7 @@ def list_governance_consents_api(
     collective_consents = []
     for c in collectives:
         for m in c.members:
-            if not actor["farmer_ctx_id"] or m.farmer_id == actor["farmer_ctx_id"]:
+            if can_see_all or m.farmer_id == actor["farmer_ctx_id"]:
                 collective_consents.append(
                     {
                         "collective_id": c.collective_id,
@@ -3520,6 +3740,37 @@ def list_governance_consents_api(
         "passport_consents": passport_consents,
         "collective_consents": collective_consents,
     }
+
+
+class MonteCarloRequest(BaseModel):
+    """Everything is optional: the app picks today's month and varies who joins by itself."""
+
+    n_trials: int = 1000
+    seed: int = 42
+    month: Optional[int] = None
+    participation_rate: Optional[float] = None
+
+
+@app.get("/api/priors/summary")
+def priors_summary() -> Dict[str, Any]:
+    return get_static_priors_summary()
+
+
+@app.post("/api/simulation/monte-carlo")
+def simulation_monte_carlo(
+    req: MonteCarloRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Totals for everyone; a signed-in farmer also gets the result for their own crops."""
+    farmer_id = _require_actor(authorization)["farmer_ctx_id"] if authorization else None
+    return run_bccn_monte_carlo(
+        state_manager,
+        n_trials=req.n_trials,
+        seed=req.seed,
+        month=req.month,
+        participation_rate=req.participation_rate,
+        farmer_id=farmer_id,
+    )
 
 
 # ---------------------------------------------------------------------------

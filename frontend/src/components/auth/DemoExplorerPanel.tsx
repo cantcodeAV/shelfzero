@@ -1,337 +1,147 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Icon, type IconName } from '../ui/Icon';
 import { useShelfZeroContext } from '../../context/ShelfZeroContext';
+import { l3, useWords } from '../../lib/words';
 import { shelfZeroApi } from '../../services/api';
 import type { FarmerProfile, ProductRole } from '../../types/shelfzero';
+import { ROLE_NAV } from '../layout/nav';
+import { ErrorState, Icon, type IconName } from '../ui';
 
-export const DEMO_ROLE_CARDS: {
-  role: ProductRole;
-  title: string;
-  subtitle: string;
-  countLabel: string;
-  icon: IconName;
-  homeRoute: string;
-}[] = [
-  {
-    role: 'farmer',
-    title: 'Farmer',
-    subtitle: 'Log harvests, check freshness & join collectives',
-    countLabel: '3 accounts',
-    icon: 'sprout',
-    homeRoute: '/farmer',
-  },
-  {
-    role: 'aggregator',
-    title: 'FPO / Aggregator',
-    subtitle: 'Accept farmer listings, pool stock & settle',
-    countLabel: '2 accounts',
-    icon: 'home',
-    homeRoute: '/agg/listings',
-  },
-  {
-    role: 'buyer',
-    title: 'Buyer',
-    subtitle: 'Post demands, bid & confirm receipts',
-    countLabel: '2 accounts',
-    icon: 'check-box',
-    homeRoute: '/buyer',
-  },
-  {
-    role: 'storage',
-    title: 'Storage Owner',
-    subtitle: 'Manage chambers, tariffs & farmer bookings',
-    countLabel: '2 accounts',
-    icon: 'warehouse',
-    homeRoute: '/store/details',
-  },
-  {
-    role: 'transport',
-    title: 'Transporter',
-    subtitle: 'Manage reefer trips, vehicle loads & deliveries',
-    countLabel: '2 accounts',
-    icon: 'truck',
-    homeRoute: '/transport/trips',
-  },
-  {
-    role: 'operator',
-    title: 'Network Operator',
-    subtitle: 'Corridor monitoring, alerts & audit oversight',
-    countLabel: '2 accounts',
-    icon: 'shield',
-    homeRoute: '/command',
-  },
+const ROLES: { role: ProductRole; icon: IconName }[] = [
+  { role: 'farmer', icon: 'sprout' },
+  { role: 'aggregator', icon: 'users' },
+  { role: 'buyer', icon: 'store' },
+  { role: 'storage', icon: 'warehouse' },
+  { role: 'transport', icon: 'truck' },
+  { role: 'operator', icon: 'eye' },
 ];
 
-export const getRoleHomeRoute = (role: ProductRole): string => {
-  return DEMO_ROLE_CARDS.find((c) => c.role === role)?.homeRoute ?? '/farmer';
-};
+export const getRoleHomeRoute = (role: ProductRole): string => ROLE_NAV[role]?.home ?? '/farmer';
 
-interface DemoExplorerPanelProps {
-  onSuccess?: () => void;
-  title?: string;
-}
-
-export const DemoExplorerPanel: React.FC<DemoExplorerPanelProps> = ({
-  onSuccess,
-  title = 'Explore Demo',
-}) => {
+/** Try the app as any of the six roles, without an account. Two taps: who you are, then which person. */
+export const DemoExplorerPanel: React.FC<{ onSuccess?: () => void }> = ({ onSuccess }) => {
   const navigate = useNavigate();
+  const { w } = useWords();
   const { authConfig, continueAsDemo, loginWithDemoAccount } = useShelfZeroContext();
+  const enabled = Boolean(authConfig?.demo_mode_enabled);
 
   const [accounts, setAccounts] = useState<FarmerProfile[]>([]);
-  const [selectedRole, setSelectedRole] = useState<ProductRole>('farmer');
-  const [selectedEmail, setSelectedEmail] = useState<string>('farmer.demo1@shelfzero.local');
-  const [busy, setBusy] = useState<boolean>(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(enabled);
+  const [role, setRole] = useState<ProductRole>('farmer');
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!authConfig?.demo_mode_enabled) {
-      setAccounts([]);
-      return;
-    }
-    let active = true;
-    void shelfZeroApi
+    if (!enabled) return;
+    let live = true;
+    setLoading(true);
+    shelfZeroApi
       .getDemoAccounts()
       .then((rows) => {
-        if (!active) return;
-        setAccounts(rows);
-        const firstForRole = rows.find((a) => (a.role || 'farmer') === 'farmer') ?? rows[0];
-        if (firstForRole?.email) {
-          setSelectedEmail(firstForRole.email);
-        }
+        if (live) setAccounts(rows);
       })
-      .catch(() => {
-        if (active) setAccounts([]);
+      .catch(() => undefined)
+      .finally(() => {
+        if (live) setLoading(false);
       });
     return () => {
-      active = false;
+      live = false;
     };
-  }, [authConfig?.demo_mode_enabled]);
+  }, [enabled]);
 
-  if (!authConfig?.demo_mode_enabled) {
-    return null;
-  }
+  if (!enabled) return null;
 
-  const roleAccounts = accounts.filter((a) => (a.role || 'farmer') === selectedRole);
-  const activeAccount =
-    roleAccounts.find((a) => a.email === selectedEmail) ??
-    roleAccounts[0] ??
-    null;
+  const people = accounts.filter((a) => (a.role || 'farmer') === role);
 
-  const handleSelectRole = (nextRole: ProductRole) => {
-    setSelectedRole(nextRole);
-    setErrorMsg(null);
-    const matching = accounts.filter((a) => (a.role || 'farmer') === nextRole);
-    if (matching[0]?.email) {
-      setSelectedEmail(matching[0].email);
-    }
-  };
-
-  const signInWithDemoAccount = async (account: FarmerProfile | null) => {
-    if (busy) return;
-    setErrorMsg(null);
-    setBusy(true);
+  const enter = async (account: FarmerProfile | null) => {
+    if (busyId) return;
+    setProblem(null);
+    setBusyId(account?.farmer_id ?? 'guest');
     try {
-      if (account?.farmer_id) {
-        const targetRole = ((account.role as ProductRole) || selectedRole);
-        const res = await loginWithDemoAccount(targetRole, account.farmer_id);
-        onSuccess?.();
-        navigate(getRoleHomeRoute((res.role as ProductRole) || targetRole));
-      } else {
-        await continueAsDemo();
-        onSuccess?.();
-        navigate('/farmer');
-      }
-    } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to start demo session');
+      const res = account ? await loginWithDemoAccount(role, account.farmer_id) : await continueAsDemo();
+      onSuccess?.();
+      navigate(getRoleHomeRoute((res.role as ProductRole) || role));
+    } catch {
+      setProblem(
+        w(l3('The demo did not open. Please try again.', 'डेमो उघडला नाही. पुन्हा प्रयत्न करा.', 'डेमो नहीं खुला। फिर कोशिश करें।')),
+      );
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
-  };
-
-  const handleContinueAsDemo = async () => {
-    await signInWithDemoAccount(activeAccount);
-  };
-
-  const handleAccountLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!activeAccount) return;
-    await signInWithDemoAccount(activeAccount);
   };
 
   return (
-    <div
-      data-no-translate="true"
-      className="w-full rounded-[20px] border border-border/80 bg-surface p-5 shadow-md sm:p-6"
-    >
-      {/* Prominent 1-Click Direct Primary Demo Action */}
-      <div className="rounded-[14px] border border-moss/20 bg-moss-tint/55 p-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-moss">
-              <span className="h-1.5 w-1.5 rounded-full bg-moss" />
-              <span>
-                One-Click {DEMO_ROLE_CARDS.find((c) => c.role === selectedRole)?.title ?? 'Farmer'} Demo
-              </span>
-            </div>
-            <h2 className="mt-1 font-heading text-lg font-bold text-ink">
-              Instant Walkthrough Access
-            </h2>
-            <p className="text-xs text-ink-muted">
-              Signs in via server-signed demo session as{' '}
-              <span className="font-mono font-semibold text-ink">
-                {activeAccount?.email ?? 'farmer.demo1@shelfzero.local'}
-              </span>
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => void handleContinueAsDemo()}
-            className="inline-flex min-h-[46px] shrink-0 items-center justify-center gap-2 rounded-[10px] bg-moss px-5 text-sm font-bold tracking-wide text-surface shadow-xs transition-colors hover:bg-moss-dark disabled:opacity-60"
-          >
-            <Icon name="sprout" className="h-4 w-4" />
-            <span>CONTINUE AS DEMO</span>
-          </button>
-        </div>
+    <div data-no-translate="true" className="space-y-5">
+      <div className="pr-14">
+        <h2 className="text-xl font-extrabold">{w(l3('Look around first', 'आधी पाहून घ्या', 'पहले देख लें'))}</h2>
+        <p className="mt-1 text-sm text-ink-muted">
+          {w(
+            l3(
+              'Pretend crops and pretend money. Nothing here is real.',
+              'खोटी पिके आणि खोटे पैसे. इथे काहीही खरे नाही.',
+              'नकली फसलें और नकली पैसे। यहाँ कुछ भी असली नहीं है।',
+            ),
+          )}
+        </p>
       </div>
 
-      {/* Explore Demo Section (6 Selectable Role Cards -> 2-3 Accounts Each) */}
-      <div className="mt-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 className="font-heading text-base font-bold text-[#1E4D2B]">{title}</h3>
-            <p className="text-xs text-ink-muted">
-              Select any of the 6 supply-chain roles to sign in across 13 isolated demo accounts.
-            </p>
+      <div role="radiogroup" aria-label={w(l3('I am a', 'मी आहे', 'मैं हूँ'))} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+        {ROLES.map((r) => {
+          const on = r.role === role;
+          return (
+            <button
+              key={r.role}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setRole(r.role)}
+              className={`flex min-h-[64px] items-center gap-3 rounded-md border-2 px-3 text-left text-sm font-semibold leading-snug transition-colors ${
+                on ? 'border-moss bg-moss-tint text-moss-dark' : 'border-border bg-surface hover:border-border-strong'
+              }`}
+            >
+              <Icon name={r.icon} className="h-6 w-6 shrink-0 text-moss" />
+              {w(ROLE_NAV[r.role].title)}
+            </button>
+          );
+        })}
+      </div>
+
+      {problem && <ErrorState variant="inline" message={problem} />}
+
+      <div className="space-y-2">
+        <p className="text-sm font-semibold text-ink-muted">
+          {w(l3('Open the app as', 'या नावाने ॲप उघडा', 'इस नाम से ऐप खोलें'))}
+        </p>
+        {loading ? (
+          <div className="rounded-md border border-border bg-surface px-4 py-4 text-sm text-ink-muted">
+            {w(l3('Loading demo accounts...', 'डेमो खाती उघडत आहेत...', 'डेमो खाते खुल रहे हैं...'))}
           </div>
-          <span className="rounded-full border border-border bg-bg px-2.5 py-1 text-xs font-semibold text-ink-muted">
-            {accounts.length || 13} accounts • 6 roles
-          </span>
-        </div>
-
-        {/* Six Selectable Role Cards */}
-        <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-          {DEMO_ROLE_CARDS.map((card) => {
-            const active = selectedRole === card.role;
-            return (
-              <button
-                key={card.role}
-                type="button"
-                onClick={() => handleSelectRole(card.role)}
-                className={`flex flex-col items-start rounded-[12px] border p-3 text-left transition-all ${
-                  active
-                    ? 'border-[#2D6A3E] bg-[#EFF7EF] shadow-sm ring-1 ring-[#2D6A3E]'
-                    : 'border-border bg-bg hover:border-[#2D6A3E]/50 hover:bg-surface'
-                }`}
-              >
-                <div className="flex w-full items-center justify-between">
-                  <span
-                    className={`flex h-8 w-8 items-center justify-center rounded-[8px] ${
-                      active ? 'bg-moss text-surface' : 'bg-moss-tint text-moss'
-                    }`}
-                  >
-                    <Icon name={card.icon} className="h-4 w-4" />
-                  </span>
-                  <span className="text-[11px] font-semibold text-ink-muted">
-                    {card.countLabel}
-                  </span>
-                </div>
-                <div className="mt-2 text-sm font-bold text-ink">{card.title}</div>
-                <div className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-ink-muted">
-                  {card.subtitle}
-                </div>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Accounts for Selected Role */}
-        <div className="mt-4 rounded-[14px] border border-border bg-bg/60 p-3.5">
-          <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
-            {DEMO_ROLE_CARDS.find((c) => c.role === selectedRole)?.title} Accounts
+        ) : people.length === 0 && role !== 'farmer' ? (
+          <div className="rounded-md border border-border bg-surface px-4 py-4 text-sm text-ink-muted">
+            {w(l3('No demo account for this role yet.', 'या कामासाठी डेमो खाते नाही.', 'इस भूमिका के लिए अभी डेमो खाता नहीं है।'))}
           </div>
-
-          <div className="space-y-2">
-            {roleAccounts.map((acct) => {
-              const isSelected = activeAccount?.farmer_id === acct.farmer_id;
-              return (
-                <div
-                  key={acct.farmer_id}
-                  onClick={() => {
-                    setSelectedEmail(acct.email || '');
-                    setErrorMsg(null);
-                  }}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      setSelectedEmail(acct.email || '');
-                    }
-                  }}
-                  className={`flex cursor-pointer flex-col justify-between gap-2 rounded-[10px] border px-3 py-2.5 transition-colors sm:flex-row sm:items-center ${
-                    isSelected
-                      ? 'border-[#2D6A3E] bg-surface shadow-sm'
-                      : 'border-border bg-surface/70 hover:border-[#2D6A3E]/50'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-ink">{acct.farmer_name}</span>
-                      <span className="rounded-full bg-[#EFF7EF] px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E4D2B]">
-                        {acct.farmer_id}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 truncate text-xs text-ink-muted">
-                      <span className="font-mono">{acct.email}</span>
-                      {acct.village ? ` • ${acct.village}` : ''}
-                    </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${
-                      isSelected
-                        ? 'bg-[#2D6A3E] text-surface'
-                        : 'border border-border bg-bg text-ink-muted'
-                    }`}
-                  >
-                    {isSelected ? 'Selected' : 'Select'}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Server-Signed Frictionless Demo Session Action */}
-          {activeAccount && (
-            <form onSubmit={(e) => void handleAccountLogin(e)} className="mt-3 border-t border-border pt-3">
-              {errorMsg && (
-                <div
-                  role="alert"
-                  className="mb-2.5 rounded-[8px] border border-brick bg-brick-tint px-3 py-2 text-xs font-semibold text-brick"
-                >
-                  {errorMsg}
-                </div>
-              )}
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div className="min-w-0 text-xs">
-                  <div className="truncate font-semibold text-ink">
-                    Sign in as <span className="font-mono text-[#1E4D2B]">{activeAccount.email}</span>
-                  </div>
-                  <div className="text-ink-muted">Server-signed demo session</div>
-                </div>
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="min-h-[42px] shrink-0 rounded-[10px] bg-[#2D6A3E] px-5 text-sm font-bold text-surface hover:bg-[#1E4D2B] disabled:opacity-60"
-                >
-                  {busy ? 'Signing in...' : `Login as ${activeAccount.farmer_id}`}
-                </button>
-              </div>
-            </form>
-          )}
-        </div>
+        ) : (
+          (people.length > 0 ? people : [null]).map((p) => (
+            <button
+              key={p?.farmer_id ?? 'guest'}
+              type="button"
+              disabled={busyId !== null}
+              onClick={() => void enter(p)}
+              className="flex min-h-[60px] w-full items-center justify-between gap-3 rounded-md border border-border bg-surface px-4 text-left transition-colors hover:border-moss hover:bg-moss-tint disabled:opacity-60"
+            >
+              <span>
+                <span className="block text-base font-bold">
+                  {p?.farmer_name ?? w(l3('Demo farmer', 'डेमो शेतकरी', 'डेमो किसान'))}
+                </span>
+                {p?.village && <span className="block text-sm text-ink-muted">{p.village}</span>}
+              </span>
+              <Icon
+                name={busyId === (p?.farmer_id ?? 'guest') ? 'refresh' : 'arrow-right'}
+                className={`h-5 w-5 shrink-0 text-moss ${busyId === (p?.farmer_id ?? 'guest') ? 'animate-spin' : ''}`}
+              />
+            </button>
+          ))
+        )}
       </div>
     </div>
   );
