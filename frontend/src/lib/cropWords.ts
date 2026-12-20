@@ -123,7 +123,7 @@ export function headline(t: Words, c: CropView): Headline {
     case 'choose':
       return {
         text: h.urgent
-          ? t.w(l3('Sell this soon. It stays fresh for {left}.', 'लवकर विका. पीक {left} ताजे राहील.', 'जल्दी बेचें। फसल {left} ताज़ा रहेगी।'), { left })
+          ? t.w(l3('Sell it or keep it cold soon. It stays fresh for {left}.', 'लवकर विका किंवा थंड ठेवा. पीक {left} ताजे राहील.', 'जल्दी बेचें या ठंडा रखें। फसल {left} ताज़ा रहेगी।'), { left })
           : t.w(l3('Now choose who to sell {q} to.', 'आता {q} कोणाला विकायचे ते निवडा.', 'अब चुनें कि {q} किसे बेचना है।'), { q: t.weight(c.undecided_q) }),
         go: { label: t.w(l3('See who pays most', 'जास्त पैसे कोण देतो पहा', 'देखें कौन ज़्यादा देता है')), to: `/decisions?lot=${c.lot_id}` },
         urgent: Boolean(h.urgent),
@@ -139,9 +139,23 @@ export function headline(t: Words, c: CropView): Headline {
     case 'book_truck':
       return { text: t.w(l3('You chose {place}. Now book a truck to take it there.', 'तुम्ही {place} निवडले. आता तिथे नेण्यासाठी ट्रक ठरवा.', 'आपने {place} चुना। अब वहाँ ले जाने के लिए ट्रक बुक करें।'), { place: placeName(t.lang, c.plan?.place_id, c.plan?.place.name) }), go: { label: t.w(l3('Book a truck', 'ट्रक ठरवा', 'ट्रक बुक करें')), to: `/dispatch?lot=${c.lot_id}&buyer=${encodeURIComponent(c.plan?.place_id ?? '')}` }, urgent: false };
     case 'money_due':
+      // Sold, but nobody has worked out the amount yet. Never show ₹0.
+      if (!(part?.money.left_inr ?? part?.money.net_inr)) {
+        return { text: t.w(l3('Sold. Your farmer company is now working out your money.', 'विकले. तुमची शेतकरी कंपनी आता पैशांचा हिशोब करत आहे.', 'बिक गई। आपकी किसान कंपनी अब पैसों का हिसाब कर रही है।')), go: see, urgent: false };
+      }
       return { text: t.w(l3('Sold. {inr} is on its way to you.', 'विकले. {inr} तुम्हाला मिळायचे आहेत.', 'बिक गई। {inr} आपको मिलने वाले हैं।'), { inr: t.money(part?.money.left_inr ?? part?.money.net_inr ?? 0) }), go: see, urgent: false };
-    case 'finished':
+    case 'finished': {
+      const ride = c.parts.find((p) => p.kind === 'truck' && p.place?.type === 'mandi');
+      // At a mandi the trader pays the farmer there, so the app never sees that money.
+      if (c.money.paid_inr <= 0 && ride) {
+        return {
+          text: t.w(l3('It reached {place}. You are paid at the market. Ask for a receipt.', '{place} येथे पोहोचले. पैसे बाजारातच मिळतात. पावती मागा.', '{place} पहुँच गई। पैसे मंडी में ही मिलते हैं। रसीद माँगें।'), { place: placeName(t.lang, ride.place?.id, ride.place?.name) }),
+          go: { label: t.w(l3('See the record', 'नोंद पहा', 'रिकॉर्ड देखें')), to: here },
+          urgent: false,
+        };
+      }
       return { text: c.money.paid_inr > 0 ? t.w(l3('Finished. You received {inr}.', 'पूर्ण झाले. तुम्हाला {inr} मिळाले.', 'पूरा हुआ। आपको {inr} मिले।'), { inr: t.money(c.money.paid_inr) }) : t.w(l3('Finished.', 'पूर्ण झाले.', 'पूरा हुआ।')), go: { label: t.w(l3('See the record', 'नोंद पहा', 'रिकॉर्ड देखें')), to: here }, urgent: false };
+    }
     default:
       return { text: t.w(WAIT.group, { step: part?.now ? stepText(t, part, part.now, false) : '' }), go: see, urgent: false };
   }

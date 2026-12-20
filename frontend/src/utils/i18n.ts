@@ -1,3 +1,4 @@
+import { PAGE_PHRASES } from './pagePhrases';
 import type { FarmerLanguage } from '../types/shelfzero';
 
 const DEVANAGARI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
@@ -686,15 +687,51 @@ const PHRASE_DICT: Record<string, { mr: string; hi: string }> = {
 };
 
 // Pre-sorted longest keys first for safe replacement without partial overlaps
+const PHRASES = new Map(PAGE_PHRASES.map(([en, mr, hi]) => [en, { mr, hi }]));
+/** Phrases with {1} slots, longest first, so a name or a number may stand inside a whole sentence. */
+const PATTERNS = PAGE_PHRASES.filter(([en]) => /\{\d\}/.test(en))
+  .sort((a, b) => b[0].length - a[0].length)
+  .map(([en, mr, hi]) => {
+    const slots: number[] = [];
+    const body = en
+      .replace(/[.*+?^$()|[\]\\]/g, '\\$&')
+      .replace(/\{(\d)\}/g, (_, i: string) => {
+        slots.push(Number(i));
+        return '(.+?)';
+      });
+    return { re: new RegExp(`^${body}$`), slots, mr, hi };
+  });
+
 const SORTED_KEYS = Object.keys(PHRASE_DICT).sort((a, b) => b.length - a.length);
+
+/** Translates a text only when all of it is known, so a sentence is never half in one language. */
+export function translateWhole(raw: string, lang: FarmerLanguage): string {
+  const trimmed = raw.trim();
+  if (lang === 'en' || !trimmed || !/[A-Za-z]/.test(trimmed)) return raw;
+  const exact = PHRASES.get(trimmed);
+  if (exact) return raw.replace(trimmed, () => toDevanagariDigits(exact[lang]));
+  for (const p of PATTERNS) {
+    const m = p.re.exec(trimmed);
+    if (!m) continue;
+    const text = p[lang].replace(/\{(\d)\}/g, (_, i: string) => translateWhole(m[p.slots.indexOf(Number(i)) + 1] ?? '', lang));
+    return raw.replace(trimmed, () => toDevanagariDigits(text));
+  }
+  return raw;
+}
 
 export function translateText(raw: string, lang: FarmerLanguage): string {
   if (lang === 'en' || !raw || !raw.trim()) return raw;
 
   const trimmed = raw.trim();
-  const exact = PHRASE_DICT[trimmed];
+  const exact = PHRASES.get(trimmed) ?? PHRASE_DICT[trimmed];
   if (exact) {
-    return raw.replace(trimmed, toDevanagariDigits(exact[lang]));
+    return raw.replace(trimmed, () => toDevanagariDigits(exact[lang]));
+  }
+  for (const p of PATTERNS) {
+    const m = p.re.exec(trimmed);
+    if (!m) continue;
+    const text = p[lang].replace(/\{(\d)\}/g, (_, i: string) => translateText(m[p.slots.indexOf(Number(i)) + 1] ?? '', lang));
+    return raw.replace(trimmed, () => toDevanagariDigits(text));
   }
 
   let out = raw;

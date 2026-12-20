@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { FarmerLanguage } from '../../types/shelfzero';
-import { translateText } from '../../utils/i18n';
+import { translateText, translateWhole } from '../../utils/i18n';
 
 interface SiteLanguageContextValue {
   language: FarmerLanguage;
@@ -60,16 +60,19 @@ export const GlobalLanguageTranslator: React.FC = () => {
   const { language } = useSiteLanguage();
   const textCacheRef = useRef<WeakMap<Text, TextCacheEntry>>(new WeakMap());
   const placeholderCacheRef = useRef<WeakMap<HTMLInputElement, TextCacheEntry>>(new WeakMap());
+  const labelCacheRef = useRef<WeakMap<Element, TextCacheEntry>>(new WeakMap());
 
   useEffect(() => {
     const textCache = textCacheRef.current;
     const phCache = placeholderCacheRef.current;
+    const labelCache = labelCacheRef.current;
 
     const processTextNode = (node: Text) => {
       const parent = node.parentElement;
       if (!parent) return;
       if (SKIP_TAGS.has(parent.tagName)) return;
-      if (parent.closest('[data-no-translate="true"]')) return;
+      // Text the page already wrote in the chosen language: only whole known phrases and names are changed there.
+      const written = Boolean(parent.closest('[data-no-translate="true"]'));
 
       const current = node.nodeValue ?? '';
       if (!current.trim()) return;
@@ -82,7 +85,7 @@ export const GlobalLanguageTranslator: React.FC = () => {
         entry.raw = current;
       }
 
-      const target = language === 'en' ? entry.raw : translateText(entry.raw, language);
+      const target = language === 'en' ? entry.raw : written ? translateWhole(entry.raw, language) : translateText(entry.raw, language);
       if (node.nodeValue !== target) {
         entry.applied = target;
         node.nodeValue = target;
@@ -110,6 +113,23 @@ export const GlobalLanguageTranslator: React.FC = () => {
           entry.applied = target;
           input.placeholder = target;
         }
+      });
+      // Names read out by a screen reader.
+      const named = root.querySelectorAll?.('[aria-label]') ?? [];
+      named.forEach((el) => {
+        if (el.closest('[data-no-translate="true"]')) return;
+        const current = el.getAttribute('aria-label') ?? '';
+        if (!current.trim()) return;
+        let entry = labelCache.get(el);
+        if (!entry) {
+          entry = { raw: current, applied: current };
+          labelCache.set(el, entry);
+        } else if (current !== entry.applied) {
+          entry.raw = current;
+        }
+        const target = language === 'en' ? entry.raw : translateText(entry.raw, language);
+        entry.applied = target;
+        if (current !== target) el.setAttribute('aria-label', target);
       });
     };
 

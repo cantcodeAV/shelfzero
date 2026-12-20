@@ -97,5 +97,5 @@ const STAGE: Record<string, L3> = {
 
 export const stageText = (t: Words, eventType: string | null | undefined): string => {
   const key = String(eventType ?? '').toUpperCase();
-  return STAGE[key] ? t.w(STAGE[key]) : friendlyStage(eventType ?? '');
+  return STAGE[key] ? t.w(STAGE[key]) : friendlyStage(eventType ?? '', t.lang);
 };
