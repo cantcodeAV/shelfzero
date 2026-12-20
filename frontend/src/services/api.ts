@@ -157,6 +157,15 @@ export function getLiveWebSocketUrl(token?: string | null): string {
   const tok = token === undefined ? _authToken : token;
   const qs = tok ? `?token=${encodeURIComponent(tok)}` : '';
   if (explicit) return `${explicit}${qs}`;
+  if (API_BASE) {
+    try {
+      const base = new URL(API_BASE, window.location.href);
+      const wsProto = base.protocol === 'https:' ? 'wss:' : 'ws:';
+      return `${wsProto}//${base.host}/ws/live${qs}`;
+    } catch {
+      // Fall back to current origin below if VITE_API_BASE_URL is not a valid URL
+    }
+  }
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
   return `${protocol}//${window.location.host}/ws/live${qs}`;
 }
