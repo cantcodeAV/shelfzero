@@ -3,7 +3,9 @@ import { MyActivity } from './MyActivity';
 import { MarketRiskCard } from '../ml/MarketRiskCard';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useSiteLanguage } from '../common/GlobalLanguageTranslator';
-import { Breadcrumbs, CropVisual, ErrorState, Tabs, ToastBanner } from '../ui';
+import { PageBanner, CropVisual, ErrorState, Tabs, ToastBanner } from '../ui';
+import { NextStep } from '../guide/NextStep';
+import { useWords } from '../../lib/words';
 import { Icon } from '../ui/Icon';
 import { useFarmerActions, useLotDecisions, useShelfZeroState } from '../../hooks';
 import { shelfZeroApi } from '../../services/api';
@@ -40,10 +42,10 @@ function mapMandiMarketId(marketName: string): string | null {
 }
 
 export const FarmerSellBuyView: React.FC = () => {
-  const { lots, secondaryBuyers, activeFarmerId, activeFarmer, refreshState } =
-    useShelfZeroState();
+  const { lots, secondaryBuyers, activeFarmerId, refreshState } = useShelfZeroState();
+  const { day, timeLeft } = useWords();
   const { language } = useSiteLanguage();
-  const { logHarvest, speakText } = useFarmerActions();
+  const { speakText } = useFarmerActions();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
@@ -65,7 +67,6 @@ export const FarmerSellBuyView: React.FC = () => {
       setCrop(paramBatch.crop);
     }
   }, [paramBatch?.lot_id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const [customQtyQ] = useState<number>(6);
   const [holdDays, setHoldDays] = useState<number>(2);
 
   // Interactive selections made by the farmer
@@ -89,6 +90,7 @@ export const FarmerSellBuyView: React.FC = () => {
   const [savingPlan, setSavingPlan] = useState<boolean>(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const autoPickedOpenRef = useRef<boolean>(false);
+  const pickedCropRef = useRef<boolean>(false);
 
   useEffect(() => {
     shelfZeroApi
@@ -119,9 +121,12 @@ export const FarmerSellBuyView: React.FC = () => {
   const selectedInv = selectedBatch ? invLotsMap[selectedBatch.lot_id] : undefined;
   const authoritativeBatchAvailQ = selectedBatch
     ? (selectedInv ? selectedInv.available_qty_q : selectedBatch.quantity_q)
-    : customQtyQ;
+    : 0;
   const hasZeroAvailableBatch = Boolean(selectedBatch && selectedInv && selectedInv.available_qty_q <= 0);
-  const effectiveQtyQ = selectedBatch ? authoritativeBatchAvailQ : customQtyQ;
+  const effectiveQtyQ = selectedBatch ? authoritativeBatchAvailQ : 0;
+  // Nothing of this kind added yet: show the prices, but never a sum for a crop that does not exist.
+  const noCrop = !selectedBatch;
+  const addCrop = () => navigate(`/add?crop=${crop}`);
 
   useEffect(() => {
     if (myBatches.length === 0) {
@@ -134,7 +139,8 @@ export const FarmerSellBuyView: React.FC = () => {
       setSelectedLotId(next.lot_id);
       setCrop(next.crop);
     } else if (!selectedLotId) {
-      const first = myBatches[0];
+      const first = myBatches.find((b) => b.crop === crop) ?? (pickedCropRef.current ? null : myBatches[0]);
+      if (!first) return; // they are looking at prices of a crop they have not added
       setSelectedLotId(first.lot_id);
       setCrop(first.crop);
     }
@@ -247,12 +253,14 @@ export const FarmerSellBuyView: React.FC = () => {
     const diff = storeNet - sellNet;
     const storeWins = !storeBlocked && storeNet > sellNet;
     const buyerLabel = selectedBuyer?.buyer_name || (language === 'mr' ? 'निवडलेला बाजार' : language === 'hi' ? 'चयनित बाजार' : 'selected buyer');
+    const inr = (n: number) => `₹${fmtDigits(n.toLocaleString('en-IN'), language)}`;
+    const stay = `${fmtDigits(holdDays, language)} ${(holdDays === 1 ? t.dayUnit : t.daysUnit).toLowerCase()}`;
     const summaryText =
       language === 'mr'
-        ? `${buyerLabel} साठी तात्काळ विक्रीचा अंदाजे निव्वळ परतावा ₹${sellNet.toLocaleString('en-IN')} आहे; ${holdDays} दिवस साठवणूक केल्यास अंदाजे ₹${storeNet.toLocaleString('en-IN')} मिळू शकतात (मॉडेल अंदाज).`
+        ? `${buyerLabel} येथे आता विकल्यास सुमारे ${inr(sellNet)} हातात येतील. ${stay} थंड ठेवून विकल्यास सुमारे ${inr(storeNet)}.`
         : language === 'hi'
-          ? `${buyerLabel} पर तुरंत बेचने से अनुमानित शुद्ध आय ₹${sellNet.toLocaleString('en-IN')} है; ${holdDays} दिन भंडारण के बाद अनुमानित ₹${storeNet.toLocaleString('en-IN')} (मॉडल अनुमान).`
-          : `At ${buyerLabel}, Sell Now net is ₹${sellNet.toLocaleString('en-IN')} (₹${grossQuoteInr.toLocaleString('en-IN')} gross minus ₹${estTransportCost.toLocaleString('en-IN')} transport) vs ₹${storeNet.toLocaleString('en-IN')} after ${holdDays}d cool storage.`;
+          ? `${buyerLabel} में अभी बेचें तो लगभग ${inr(sellNet)} हाथ में आएँगे। ${stay} ठंडा रखकर बेचें तो लगभग ${inr(storeNet)}।`
+          : `Sell at ${buyerLabel} now and about ${inr(sellNet)} reaches your hand. Keep it cool for ${stay} first and it is about ${inr(storeNet)}.`;
 
     return {
       sellNowOpt,
@@ -278,26 +286,14 @@ export const FarmerSellBuyView: React.FC = () => {
 
   const handleProceed = async (intent: 'sell_now' | 'store_then_sell') => {
     if (savingPlan || !selectedBuyer) return;
+    if (!selectedLotId) {
+      addCrop();
+      return;
+    }
     setSaveError(null);
     setSavingPlan(true);
     try {
-      let targetLotId = selectedLotId;
-      if (!targetLotId) {
-        const created = await logHarvest({
-          farmer_id: activeFarmerId || undefined,
-          farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
-          crop,
-          quantity_q: effectiveQtyQ,
-          grade: 'A',
-          storage_tier: 'ambient',
-          destination_id: selectedBuyer.buyer_id ?? 'APMC-PUNE',
-        });
-        if (!created) {
-          throw new Error('Could not log crop batch');
-        }
-        targetLotId = created.lot_id;
-        setSelectedLotId(targetLotId);
-      }
+      const targetLotId = selectedLotId;
 
       await shelfZeroApi.saveFarmerPlan(targetLotId, {
         buyer_id: selectedBuyer.buyer_id,
@@ -323,36 +319,23 @@ export const FarmerSellBuyView: React.FC = () => {
         navigate(`/dispatch?${params.toString()}`);
       }
     } catch (err: unknown) {
-      setSaveError(err instanceof Error ? err.message : 'Could not save plan');
+      setSaveError(err instanceof Error ? err.message : 'That was not saved. Please try again.');
     } finally {
       setSavingPlan(false);
     }
   };
 
   const handleSellToAggregator = async (agg: AggregatorInfo) => {
+    if (!selectedLotId) {
+      addCrop();
+      return;
+    }
     setSaveError(null);
     setListingNotice(null);
     setListingBusyId(agg.aggregator_id);
     try {
-      let targetLotId = selectedLotId;
-      if (!targetLotId) {
-        const created = await logHarvest({
-          farmer_id: activeFarmerId || undefined,
-          farmer_name: activeFarmer?.farmer_name ?? t.farmerProfileName,
-          crop,
-          quantity_q: effectiveQtyQ,
-          grade: 'A',
-          storage_tier: 'ambient',
-          destination_id: 'APMC-PUNE',
-          expected_price_inr_q: agg.offer_inr_per_q[crop] ?? undefined,
-          village: activeFarmer?.village ?? '',
-        });
-        if (!created) throw new Error('Could not log crop batch');
-        targetLotId = created.lot_id;
-        setSelectedLotId(targetLotId);
-      }
       await shelfZeroApi.createListing({
-        lot_id: targetLotId,
+        lot_id: selectedLotId,
         aggregator_id: agg.aggregator_id,
         expected_price_inr_q: agg.offer_inr_per_q[crop],
       });
@@ -360,13 +343,32 @@ export const FarmerSellBuyView: React.FC = () => {
       setListingNotice(t.listingConfirmedMsg);
       setActivityRefreshKey((k) => k + 1);
     } catch (err: unknown) {
-      setSaveError(err instanceof Error ? err.message : 'Could not list with aggregator');
+      setSaveError(err instanceof Error ? err.message : 'That was not sent. Please try again.');
     } finally {
       setListingBusyId(null);
     }
   };
 
+  const addFirst = {
+    title:
+      language === 'mr'
+        ? `आधी तुमचे ${cropName(crop, 'mr')} जोडा`
+        : language === 'hi'
+          ? `पहले अपनी ${cropName(crop, 'hi')} की फसल जोड़ें`
+          : `Add your ${cropName(crop, 'en').toLowerCase()} first`,
+    text:
+      language === 'mr'
+        ? 'मग ट्रकचे भाडे वजा करून तुमच्या हातात किती येईल ते आम्ही दाखवू.'
+        : language === 'hi'
+          ? 'फिर हम दिखाएँगे कि ट्रक का भाड़ा घटाकर आपके हाथ में कितना आएगा।'
+          : 'Then we show how much reaches your hand after the truck cost.',
+  };
+
   const handleReadSummary = () => {
+    if (noCrop) {
+      speakText(`${addFirst.title}. ${addFirst.text}`);
+      return;
+    }
     const cLabel = cropName(crop, language);
     const buyerText = selectedBuyer?.buyer_name ?? '';
     const msg =
@@ -380,34 +382,22 @@ export const FarmerSellBuyView: React.FC = () => {
 
   return (
     <div data-no-translate="true" className="sz-shell">
-      <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.sellBuyTitle }]} />
-
-      {/* Editorial Market Corridor Banner */}
-      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-[22px] bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
-        <img
-          src="/images/mandi-market-corridor.jpg"
-          alt="Morning Maharashtra agricultural wholesale market with fresh tomato, onion, and potato crates"
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-3/5"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/93 to-[#103922]/30" />
-        <div className="relative z-10 max-w-xl">
-          <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-200/90">
-            {language === 'mr' ? 'विक्री आणि भाव' : language === 'hi' ? 'बिक्री और मंडी भाव' : 'Market & Sales'}
-          </div>
-          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold tracking-tight sm:text-3xl">
-            {t.sellBuyTitle}
-          </h1>
-          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.sellBuySubtitle}</p>
-        </div>
-        <button
+      <PageBanner
+        image="/images/mandi-market-corridor.jpg"
+        imageAlt="Morning Maharashtra agricultural wholesale market with fresh tomato, onion, and potato crates"
+        title={t.sellBuyTitle}
+        subtitle={t.sellBuySubtitle}
+        action={
+          <button
           type="button"
           onClick={handleReadSummary}
-          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922]"
+          className="relative z-10 inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-moss-dark"
         >
           <Icon name="speaker" className="h-4 w-4" />
           <span>{t.readAloud}</span>
         </button>
-      </div>
+        }
+      />
 
       {/* COMPACT BATCH SELECTOR BAR */}
       <section className="rounded-[18px] bg-surface p-4 shadow-xs ring-1 ring-inset ring-border/75 sm:p-5">
@@ -420,6 +410,7 @@ export const FarmerSellBuyView: React.FC = () => {
                   key={c}
                   type="button"
                   onClick={() => {
+                    pickedCropRef.current = true;
                     setCrop(c);
                     const firstOfCrop = myBatches.find((b) => b.crop === c);
                     setSelectedLotId(firstOfCrop?.lot_id ?? '');
@@ -441,35 +432,35 @@ export const FarmerSellBuyView: React.FC = () => {
           {selectedBatch && selectedInv && (
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-medium text-ink-muted tabular-nums">
               <span>
-                {language === 'mr' ? 'एकूण' : language === 'hi' ? 'कुल' : 'Harvested'}:{' '}
+                {language === 'mr' ? 'काढणी' : language === 'hi' ? 'तोड़ी' : 'Picked'}:{' '}
                 <strong className="text-ink">{fmtDigits(selectedInv.harvested_qty_q, language)} {t.quintalsUnit}</strong>
               </span>
               <span>
-                {language === 'mr' ? 'उपलब्ध' : language === 'hi' ? 'उपलब्ध' : 'Open'}:{' '}
+                {language === 'mr' ? 'विकायचे बाकी' : language === 'hi' ? 'बेचना बाकी' : 'Left to sell'}:{' '}
                 <strong className={selectedInv.available_qty_q > 0 ? 'text-moss-dark' : 'text-brick'}>
                   {fmtDigits(selectedInv.available_qty_q, language)} {t.quintalsUnit}
                 </strong>
               </span>
-              <span>
-                {language === 'mr' ? 'राखीव' : language === 'hi' ? 'आरक्षित' : 'Reserved'}:{' '}
+              {selectedInv.reserved_qty_q + selectedInv.allocated_qty_q > 0.05 && <span>
+                {language === 'mr' ? 'ठरलेले' : language === 'hi' ? 'तय' : 'Promised'}:{' '}
                 <strong className="text-ink">
                   {fmtDigits((selectedInv.reserved_qty_q + selectedInv.allocated_qty_q).toFixed(1), language)} {t.quintalsUnit}
                 </strong>
-              </span>
-              <span>
-                {language === 'mr' ? 'विक्री' : language === 'hi' ? 'बिक्री' : 'Dispatched'}:{' '}
+              </span>}
+              {selectedInv.dispatched_qty_q + selectedInv.sold_qty_q > 0.05 && <span>
+                {language === 'mr' ? 'पाठवले' : language === 'hi' ? 'भेजा' : 'Sent'}:{' '}
                 <strong className="text-ink">
                   {fmtDigits((selectedInv.dispatched_qty_q + selectedInv.sold_qty_q).toFixed(1), language)} {t.quintalsUnit}
                 </strong>
-              </span>
+              </span>}
             </div>
           )}
         </div>
 
         {myBatches.length > 0 && (
           <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
-            <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              {language === 'mr' ? 'बॅच' : language === 'hi' ? 'बैच' : 'Batch'}:
+            <span className="mr-1 text-xs font-bold text-ink-muted">
+              {language === 'mr' ? 'माझी पिके' : language === 'hi' ? 'मेरी फसलें' : 'My crops'}:
             </span>
             {myBatches.map((b) => {
               const invRec = invLotsMap[b.lot_id];
@@ -499,7 +490,7 @@ export const FarmerSellBuyView: React.FC = () => {
                   </span>
                   <span className="mx-1 text-ink-muted">·</span>
                   <span className="text-ink-muted tabular-nums">
-                    {fmtDigits(Math.round(b.effective_rsl_hours), language)}h
+                    {timeLeft(b.effective_rsl_hours)}
                   </span>
                 </button>
               );
@@ -512,14 +503,22 @@ export const FarmerSellBuyView: React.FC = () => {
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
           {/* Mobile-first Quick Decision Bar (so primary actions never require scrolling 2 screens down) */}
-          {(() => {
+          {noCrop && (
+            <NextStep
+              icon="sprout"
+              title={addFirst.title}
+              text={addFirst.text}
+              action={{ label: t.cardLogHarvest, onClick: addCrop }}
+            />
+          )}
+          {!noCrop && (() => {
             const { sellBlocked: sellNowBlocked, storeBlocked, storeWins: bestIsStore, sellNet: sellNowNet } =
               strategyComparison;
             return (
-              <div className="rounded-[18px] bg-surface p-4 shadow-sm ring-1 ring-inset ring-moss/30 lg:hidden">
+              <div className="sticky top-nav z-20 rounded-[18px] bg-surface p-4 shadow-md ring-1 ring-inset ring-moss/30 lg:hidden">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-moss-dark">
+                    <div className="text-xs font-bold text-moss-dark">
                       {cropName(crop, language)} · {fmtDigits(effectiveQtyQ, language)} {t.quintalsUnit}
                     </div>
                     <div className="text-sm font-bold text-ink">
@@ -540,7 +539,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     }`}
                   >
                     <Icon name="truck" className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{language === 'mr' ? 'आता विका' : language === 'hi' ? 'अभी बेचें' : 'Sell Now'}</span>
+                    <span className="truncate">{language === 'mr' ? 'आता विका' : language === 'hi' ? 'अभी बेचें' : 'Sell now'}</span>
                   </button>
                   <button
                     type="button"
@@ -551,7 +550,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     }`}
                   >
                     <Icon name="warehouse" className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{language === 'mr' ? 'आधी साठवा' : language === 'hi' ? 'पहले स्टोर करें' : 'Store First'}</span>
+                    <span className="truncate">{language === 'mr' ? 'आधी थंड ठेवा' : language === 'hi' ? 'पहले ठंडा रखें' : 'Keep cool first'}</span>
                   </button>
                 </div>
               </div>
@@ -640,10 +639,10 @@ export const FarmerSellBuyView: React.FC = () => {
                   {marketFreshness?.is_stale && (
                     <div className="mt-3 rounded-[10px] border border-ochre/45 bg-ochre-tint/70 px-3.5 py-2 text-xs font-semibold text-ink">
                       {language === 'mr'
-                        ? `संदर्भ बाजारभाव (${marketFreshness.latest_arrival_date || 'मागील दिनांक'}): हे तात्काळ लिलावाचे दर नाहीत.`
+                        ? `हे भाव ${marketFreshness.latest_arrival_date ? day(marketFreshness.latest_arrival_date) : 'काही दिवसांपूर्वी'} चे आहेत. आजचा भाव वेगळा असू शकतो.`
                         : language === 'hi'
-                          ? `संदर्भ मंडी भाव (${marketFreshness.latest_arrival_date || 'पिछली तारीख'}): यह तुरंत नीलामी का पक्का भाव नहीं है।`
-                          : `Stale Snapshot: Observed market quote date ${marketFreshness.latest_arrival_date || 'unverified'} — corridor reference, not live auction guaranteed price.`}
+                          ? `ये भाव ${marketFreshness.latest_arrival_date ? day(marketFreshness.latest_arrival_date) : 'कुछ दिन पहले'} के हैं। आज का भाव अलग हो सकता है।`
+                          : `These prices are from ${marketFreshness.latest_arrival_date ? day(marketFreshness.latest_arrival_date) : 'a few days ago'}. Today’s price may be different.`}
                     </div>
                   )}
                   <div className="mt-3 divide-y divide-border/70 overflow-hidden rounded-[14px] border border-border/75 bg-surface">
@@ -663,15 +662,14 @@ export const FarmerSellBuyView: React.FC = () => {
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-ink sm:text-base">{q.market}</span>
                               {isBest && (
-                                <span className="rounded-full bg-ochre px-2 py-0.5 text-[10px] font-bold text-surface">
+                                <span className="rounded-full bg-ochre px-2 py-0.5 text-xs font-bold text-surface">
                                   {t.bestRateBadge}
                                 </span>
                               )}
                             </div>
                             <div className="text-xs text-ink-muted">
                               {q.district}
-                              {q.arrival_date ? ` · ${q.arrival_date}` : ''}
-                              {q.is_stale ? ' (Snapshot)' : ''}
+                              {q.arrival_date ? ` · ${day(q.arrival_date)}` : ''}
                             </div>
                           </div>
 
@@ -683,7 +681,7 @@ export const FarmerSellBuyView: React.FC = () => {
                                   {t.perQuintal}
                                 </span>
                               </div>
-                              <div className="text-[11px] font-semibold text-soil">
+                              <div className="text-xs font-semibold text-soil">
                                 ₹{fmtDigits(perKg, language)} {t.perKg}
                               </div>
                             </div>
@@ -761,7 +759,7 @@ export const FarmerSellBuyView: React.FC = () => {
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <span className="text-sm font-bold text-ink">{b.name}</span>
-                              <span className="rounded-full bg-soil-tint px-2 py-0.5 text-[10px] font-semibold text-soil">
+                              <span className="rounded-full bg-soil-tint px-2 py-0.5 text-xs font-semibold text-soil">
                                 {buyerTypeLabel(b.tier)}
                               </span>
                             </div>
@@ -777,7 +775,7 @@ export const FarmerSellBuyView: React.FC = () => {
                                   {t.perQuintal}
                                 </span>
                               </div>
-                              <div className="text-[11px] font-semibold text-soil">
+                              <div className="text-xs font-semibold text-soil">
                                 ₹{fmtDigits((offerPrice / 100).toFixed(2), language)} {t.perKg}
                               </div>
                             </div>
@@ -860,7 +858,7 @@ export const FarmerSellBuyView: React.FC = () => {
                       <span className="flex items-center gap-2 text-ink">
                         <span>{t.sellNowCol}</span>
                         {!storeWins && (
-                          <span className="rounded-full bg-moss px-2 py-0.5 text-[10px] font-bold text-surface">
+                          <span className="rounded-full bg-moss px-2 py-0.5 text-xs font-bold text-surface">
                             {t.bestBadge}
                           </span>
                         )}
@@ -875,7 +873,7 @@ export const FarmerSellBuyView: React.FC = () => {
                         style={{ width: `${Math.max(8, Math.round((sellNet / maxVal) * 100))}%` }}
                       />
                     </div>
-                    <div className="mt-1 text-[11px] text-ink-muted tabular-nums">
+                    <div className="mt-1 text-xs text-ink-muted tabular-nums">
                       {t.transportCostLabel}: ₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)} · {t.storageCostLabel}: ₹{fmtDigits(0, language)}
                     </div>
                   </div>
@@ -886,7 +884,7 @@ export const FarmerSellBuyView: React.FC = () => {
                       <span className="flex items-center gap-2 text-ink">
                         <span>{t.storeThenSellCol} ({fmtDigits(holdDays, language)}d)</span>
                         {storeWins && (
-                          <span className="rounded-full bg-moss px-2 py-0.5 text-[10px] font-bold text-surface">
+                          <span className="rounded-full bg-moss px-2 py-0.5 text-xs font-bold text-surface">
                             {t.bestBadge}
                           </span>
                         )}
@@ -901,7 +899,7 @@ export const FarmerSellBuyView: React.FC = () => {
                         style={{ width: `${storeBlocked ? 10 : Math.max(8, Math.round((storeNet / maxVal) * 100))}%` }}
                       />
                     </div>
-                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
+                    <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted tabular-nums">
                       <span>
                         {t.storageCostLabel}: ₹{fmtDigits(estStorageCost.toLocaleString('en-IN'), language)} · {t.transportCostLabel}: ₹{fmtDigits(estTransportCost.toLocaleString('en-IN'), language)}
                       </span>
@@ -911,7 +909,7 @@ export const FarmerSellBuyView: React.FC = () => {
                             ? 'खराब होण्याचा धोका — आजच विक्री करा'
                             : language === 'hi'
                               ? 'खराब होने का जोखिम — आज ही बेचें'
-                              : 'Too risky to hold — sell fresh today'}
+                              : 'It may spoil. Better to sell today.'}
                         </span>
                       )}
                     </div>
@@ -929,7 +927,12 @@ export const FarmerSellBuyView: React.FC = () => {
 
         {/* STICKY RIGHT RAIL: WATERFALL PLAN LEDGER & CONFIRM ACTIONS */}
         <aside className="lg:sticky lg:top-20 lg:col-span-4">
-          {(() => {
+          {noCrop ? (
+            <section className="hidden rounded-[20px] bg-surface p-5 shadow-sm ring-1 ring-inset ring-moss/30 lg:block">
+              <h3 className="font-heading text-xl font-extrabold text-ink">{t.whatNextTitle}</h3>
+              <p className="mt-2 text-sm text-ink-muted">{addFirst.title}. {addFirst.text}</p>
+            </section>
+          ) : (() => {
             const {
               sellNowOpt,
               storeSellOpt,
@@ -945,7 +948,7 @@ export const FarmerSellBuyView: React.FC = () => {
 
             return (
               <section className="rounded-[20px] bg-surface p-5 shadow-sm ring-1 ring-inset ring-moss/30">
-                <div className="text-[11px] font-bold uppercase tracking-wider text-moss-dark">
+                <div className="text-xs font-bold text-moss-dark">
                   {t.whatNextTitle}
                 </div>
                 <h3 className="mt-1 font-heading text-xl font-extrabold text-ink">
@@ -962,7 +965,7 @@ export const FarmerSellBuyView: React.FC = () => {
                 <dl className="mt-4 space-y-2 border-y border-border/70 py-3 text-xs tabular-nums">
                   <div className="flex justify-between">
                     <dt className="text-ink-muted">
-                      {language === 'mr' ? 'अंदाजे एकूण किंमत' : language === 'hi' ? 'अनुमानित कुल मूल्य' : 'Gross Quote'}
+                      {language === 'mr' ? 'अंदाजे एकूण किंमत' : language === 'hi' ? 'अनुमानित कुल मूल्य' : 'Sale price'}
                     </dt>
                     <dd className="sz-num font-bold text-ink">
                       ₹{fmtDigits(gQuote.toLocaleString('en-IN'), language)}
@@ -996,10 +999,10 @@ export const FarmerSellBuyView: React.FC = () => {
                     className="mt-3"
                     message={
                       language === 'mr'
-                        ? `${selectedBatch?.lot_id} वर ० ${t.quintalsUnit} शिल्लक आहे (इतर व्यवहारात आरक्षित).`
+                        ? 'हे पीक पूर्ण विकले किंवा ठरले आहे. दुसरे पीक निवडा.'
                         : language === 'hi'
-                          ? `${selectedBatch?.lot_id} पर ० ${t.quintalsUnit} शेष है (अन्य प्रक्रिया में आरक्षित)।`
-                          : `0 ${t.quintalsUnit} available on ${selectedBatch?.lot_id} — pick an open batch.`
+                          ? 'यह फसल पूरी बिक चुकी या तय हो चुकी है। दूसरी फसल चुनें।'
+                          : 'All of this crop is already sold or promised. Pick another crop.'
                     }
                   />
                 )}
@@ -1020,7 +1023,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     <Icon name="truck" className="h-4 w-4" />
                     <span>{t.sellNowArrangeTransportBtn}</span>
                     {!bestIsStore && !sellNowBlocked && (
-                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold">
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold">
                         {t.bestBadge}
                       </span>
                     )}
@@ -1044,7 +1047,7 @@ export const FarmerSellBuyView: React.FC = () => {
                     <Icon name="warehouse" className="h-4 w-4" />
                     <span>{t.storeFirstFindStorageBtn}</span>
                     {bestIsStore && !storeBlocked && (
-                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold">
+                      <span className="rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold">
                         {t.bestBadge}
                       </span>
                     )}
@@ -1073,7 +1076,7 @@ export const FarmerSellBuyView: React.FC = () => {
                       ? 'वर दाखवलेली रक्कम ट्रक आणि साठवणूक खर्च वजा केल्यानंतरची अंदाजे आहे. तुम्ही हो म्हणेपर्यंत काहीही बुक किंवा पाठवले जात नाही; पीक उचलण्यापूर्वी तुम्ही कधीही स्थिती पाहू किंवा रद्द करू शकता.'
                       : language === 'hi'
                         ? 'ऊपर दिखाया भाव ट्रक और स्टोरेज खर्च घटाने के बाद का अनुमान है। आपकी पुष्टि से पहले कुछ बुक या भेजा नहीं जाता; पिकअप से पहले आप स्थिति देख सकते हैं या रद्द कर सकते हैं।'
-                        : 'Prices above are real net estimates after truck and storage costs. Nothing is booked or sent until you confirm, and you can track custody or cancel before pickup.'}
+                        : 'This amount is our best guess after the truck and storage cost. Nothing is booked or sent until you say yes. You can cancel until your crop is picked up.'}
                   </p>
                 </div>
               </section>

@@ -245,13 +245,13 @@ export const FarmerLoginPage: React.FC = () => {
               alt="Maharashtra Sahyadri farmland at sunrise"
               className="h-full w-full object-cover opacity-85"
             />
-            <div className="absolute inset-0 bg-gradient-to-t from-[#0F2417]/85 via-[#0F2417]/35 to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-t from-moss-dark/85 via-moss-dark/35 to-transparent" />
             <div className="absolute bottom-3 left-5 right-5 flex items-center gap-3">
               <div className="flex h-10 w-10 items-center justify-center rounded-sm bg-surface/95 text-moss shadow-xs">
                 <Icon name="sprout" className="h-5 w-5" />
               </div>
               <div className="text-left text-white">
-                <h1 className="sz-editorial-title text-2xl font-bold">ShelfZero</h1>
+                <h1 className="sz-display text-2xl font-bold">ShelfZero</h1>
                 <p className="text-xs text-white/85">
                   {tab === 'register'
                     ? w(l3('Create a free account', 'मोफत खाते बनवा', 'मुफ़्त खाता बनाएँ'))
@@ -342,7 +342,7 @@ export const FarmerLoginPage: React.FC = () => {
                         value={phone}
                         onChange={(e) => setPhone(normalizeMobileForInput(e.target.value))}
                         placeholder="9876543210"
-                        className="min-h-[52px] w-full bg-transparent px-3.5 text-lg font-semibold tracking-wider text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted/60 focus:outline-none"
+                        className="min-h-[52px] w-full bg-transparent px-3.5 text-lg font-semibold text-ink placeholder:font-normal placeholder:tracking-normal placeholder:text-ink-muted/60 focus:outline-none"
                       />
                     </div>
                   </div>
