@@ -30,7 +30,15 @@ const CropRow: React.FC<{ c: CropView; main: boolean }> = ({ c, main }) => {
         <Link to={`/crop/${c.lot_id}`} className="text-xl font-bold leading-snug after:absolute after:inset-0 after:rounded-lg hover:underline">
           {t.cropWeight(c.crop, c.qty_q)}
         </Link>
-        <p className="mt-0.5 text-base text-ink-muted">{main && c.headline.code === 'answer' ? t.w(l3('Waiting for your answer', 'तुमच्या उत्तराची वाट पाहत आहे', 'आपके जवाब का इंतज़ार है')) : h.text}</p>
+        <p className="mt-0.5 text-base text-ink-muted">
+          {main && c.headline.code === 'answer' ? t.w(l3('Waiting for your answer', 'तुमच्या उत्तराची वाट पाहत आहे', 'आपके जवाब का इंतज़ार है')) : h.text}
+          {c.undecided_q > 0.05 && c.undecided_q < c.qty_q - 0.05 && (
+            <>
+              {' · '}
+              {t.w(l3('{left} left to sell', '{left} विकायचे बाकी', '{left} बेचना बाकी'), { left: t.weight(c.undecided_q) })}
+            </>
+          )}
+        </p>
       </div>
       {h.go && !main && (
         <Link to={h.go.to} className={`relative z-10 w-full shrink-0 sm:w-auto ${buttonClass({ variant: c.headline.yours ? 'primary' : 'secondary' })}`}>

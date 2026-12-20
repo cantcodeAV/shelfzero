@@ -28,6 +28,7 @@ export interface FarmerAuthResponse {
   farmer_id: string;
   farmer_name: string;
   email: string;
+  phone_last4?: string;
   village: string;
   role?: ProductRole;
   org_id?: string;
@@ -43,6 +44,7 @@ export interface AuthConfigResponse {
   demo_accounts_enabled: boolean;
   demo_mode_enabled?: boolean;
   demo_password_configured?: boolean;
+  phone_pin_enabled?: boolean;
   /** Our own help number. Not shown until it is set on the server. */
   helpline_phone?: string | null;
 }

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { StorePage } from './farmer/StorePage';
+import { FarmerStorageView } from '../components/farmer/FarmerStorageView';
 import { ColdChainHeatMap } from '../components/map/ColdChainHeatMap';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useLotDecisions, useShelfZeroState } from '../hooks';
@@ -10,7 +10,7 @@ import { friendlyCrop, friendlyDateTime, friendlyWarning } from '../utils/friend
 export const StoragePage: React.FC = () => {
   const { productRole } = useShelfZeroState();
   if (productRole === 'farmer') {
-    return <StorePage />;
+    return <FarmerStorageView />;
   }
   return <StorageOperationsView />;
 };

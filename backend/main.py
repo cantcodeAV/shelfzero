@@ -48,13 +48,17 @@ from engines.simulator_engine import run_crisis_sandbox_simulation, run_what_if_
 from engines.weather_intelligence import evaluate_corridor_weather_warnings
 from data_loader import get_provenance_summary, get_verified_domain_bundle
 from db_store import (
+    PinLockedError,
     authenticate_local_farmer,
+    authenticate_local_farmer_phone,
     create_farmer,
     ensure_local_profile_mirror,
     get_farmer,
     list_farmers,
     load_supabase_batches_for_user,
     register_local_farmer,
+    register_local_farmer_phone,
+    set_farmer_pin,
     sync_batch_to_supabase,
 )
 from engines.iot_replay import get_all_waveforms_summary
@@ -93,9 +97,12 @@ from models import (
     FarmerBookingTransportCreate,
     FarmerCreateRequest,
     FarmerLoginRequest,
+    FarmerPhoneLoginRequest,
+    FarmerPhoneRegisterRequest,
     FarmerPlanRequest,
     FarmerProfile,
     FarmerRegisterRequest,
+    FarmerSetPinRequest,
     FaultTriggerRequest,
     ForecastResponse,
     HorizonLedgerResponse,
@@ -521,8 +528,55 @@ async def get_auth_config() -> AuthConfigResponse:
         demo_accounts_enabled=(not supa) or demo_mode,
         demo_mode_enabled=demo_mode,
         demo_password_configured=is_demo_password_configured(),
+        phone_pin_enabled=True,
         helpline_phone=os.environ.get("HELPLINE_PHONE", "").strip() or None,
     )
+
+
+@app.post("/api/auth/register-phone", response_model=FarmerAuthResponse, status_code=201)
+async def auth_register_phone(payload: FarmerPhoneRegisterRequest) -> FarmerAuthResponse:
+    """Create a farmer account with a 10-digit mobile number and 6-digit PIN (no email needed)."""
+    try:
+        farmer = register_local_farmer_phone(
+            phone=payload.phone,
+            pin=payload.pin,
+            farmer_name=payload.farmer_name,
+            village=payload.village,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/login-phone", response_model=FarmerAuthResponse)
+async def auth_login_phone(payload: FarmerPhoneLoginRequest) -> FarmerAuthResponse:
+    """Sign in with a 10-digit mobile number and 6-digit PIN."""
+    try:
+        farmer = authenticate_local_farmer_phone(phone=payload.phone, pin=payload.pin)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except PinLockedError as exc:
+        raise HTTPException(status_code=429, detail=str(exc)) from exc
+    except PermissionError as exc:
+        raise HTTPException(status_code=401, detail=str(exc)) from exc
+    token = issue_local_token(farmer)
+    return FarmerAuthResponse(**farmer, access_token=token, requires_email_confirmation=False)
+
+
+@app.post("/api/auth/pin")
+async def auth_set_pin(
+    payload: FarmerSetPinRequest,
+    authorization: Optional[str] = Header(default=None, alias="Authorization"),
+) -> Dict[str, Any]:
+    """Let a signed-in user add or change their mobile number and 6-digit PIN."""
+    actor = _require_actor(authorization)
+    if actor["user"].get("is_demo"):
+        raise HTTPException(status_code=403, detail="PIN cannot be changed on a demo account.")
+    try:
+        return set_farmer_pin(actor["actor_id"], payload.pin, phone=payload.phone)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.post("/api/auth/register", response_model=FarmerAuthResponse, status_code=201)

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { SellPage } from './farmer/SellPage';
+import { FarmerSellBuyView } from '../components/farmer/FarmerSellBuyView';
 import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligencePanel';
 import { useShelfZeroState } from '../hooks';
 import { DispatchPage } from './DispatchPage';
@@ -9,7 +9,7 @@ export const DecisionsPage: React.FC = () => {
   const [buyerTierFilter, setBuyerTierFilter] = useState<number | 'all'>('all');
 
   if (role === 'farmer') {
-    return <SellPage />;
+    return <FarmerSellBuyView />;
   }
 
   const filteredBuyers =
