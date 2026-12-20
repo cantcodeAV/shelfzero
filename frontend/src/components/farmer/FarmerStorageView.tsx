@@ -7,7 +7,7 @@ import type { StorageOptionView } from '../../types/shelfzero';
 import { cropName, FARMER_T, fmtDigits } from '../../utils/farmerTranslations';
 import { friendlyPlace } from '../../utils/friendlyNames';
 import {
-  Breadcrumbs,
+  PageBanner,
   Button,
   ConfirmationDialog,
   CropVisual,
@@ -17,13 +17,16 @@ import {
   SkeletonCard,
   StatusBadge,
   ToastBanner,
+  buttonClass,
 } from '../ui';
 import { Icon } from '../ui/Icon';
+import { useWords } from '../../lib/words';
 import { MyActivity } from './MyActivity';
 
 export const FarmerStorageView: React.FC = () => {
   const { lots, activeFarmerId, refreshState } = useShelfZeroState();
   const { speakText } = useFarmerActions();
+  const { cropWeight, day } = useWords();
   const { language } = useSiteLanguage();
   const [searchParams] = useSearchParams();
   const t = FARMER_T[language];
@@ -224,40 +227,28 @@ export const FarmerStorageView: React.FC = () => {
 
   return (
     <div data-no-translate="true" className="sz-shell">
-      <Breadcrumbs items={[{ label: t.navHome, to: '/farmer' }, { label: t.storageViewTitle }]} />
-
-      <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden rounded-lg bg-[#103922] px-5 py-5 text-white shadow-sm sm:px-7">
-        <img
-          src="/images/cold-storage-hub.jpg"
-          alt="Cold and evaporative crop cooling facility"
-          className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-3/5"
-        />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0C2E1B] via-[#103922]/92 to-[#103922]/30" />
-        <div className="relative z-10 max-w-xl">
-          <div className="text-xs font-bold text-emerald-200/90">
-            {language === 'mr' ? 'सुरक्षित साठवणूक' : language === 'hi' ? 'सुरक्षित भंडारण' : 'Cold & Cool Storage'}
-          </div>
-          <h1 className="mt-1 sz-editorial-title text-2xl font-extrabold sm:text-3xl">
-            {t.storageViewTitle}
-          </h1>
-          <p className="mt-1 text-xs text-emerald-100/90 sm:text-sm">{t.storageViewSub}</p>
-        </div>
-        <button
+      <PageBanner
+        image="/images/cold-storage-hub.jpg"
+        imageAlt="Cold and evaporative crop cooling facility"
+        title={t.storageViewTitle}
+        subtitle={t.storageViewSub}
+        action={
+          <button
           type="button"
           onClick={handleSpeakStorageSummary}
-          className="relative z-10 inline-flex min-h-[42px] items-center gap-2 rounded-full border border-white/30 bg-black/30 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-[#103922]"
+          className="relative z-10 inline-flex min-h-[48px] items-center gap-2 rounded-full border border-white/30 bg-black/30 px-4 py-2 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-moss-dark"
         >
           <Icon name="speaker" className="h-4 w-4" />
           <span>{t.readAloud}</span>
         </button>
-      </div>
+        }
+      />
 
       {intentParam && selectedBatch && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-moss/40 bg-moss-tint/70 px-4 py-3 text-sm">
           <span className="font-semibold text-ink">
-            {t.planningForBanner}: {fmtDigits(selectedBatch.quantity_q, language)}q{' '}
-            {cropName(selectedBatch.crop, language)}
-            {buyerParam ? ` -> ${friendlyPlace(buyerParam)}` : ''}
+            {t.planningForBanner}: {cropWeight(selectedBatch.crop, selectedBatch.quantity_q)}
+            {buyerParam ? ` → ${friendlyPlace(buyerParam)}` : ''}
           </span>
           <Link
             to="/decisions"
@@ -271,7 +262,13 @@ export const FarmerStorageView: React.FC = () => {
       {myBatches.length === 0 ? (
         <EmptyState
           title={t.noFarmerBatchesMsg}
-          description={language === 'mr' ? 'प्रथम मुख्य पानावर पीक नोंदवा.' : language === 'hi' ? 'पहले होम पेज पर अपनी फसल दर्ज करें।' : 'Log a harvest on Home first to compare nearby cooling chambers.'}
+          description={language === 'mr' ? 'मग जवळच्या थंड खोल्या, त्यांचे दर आणि रिकामी जागा दाखवू.' : language === 'hi' ? 'फिर हम पास के ठंडे कमरे, उनके दाम और खाली जगह दिखाएँगे।' : 'Then we show cool rooms near you, with their price and free space.'}
+          action={
+            <Link to="/add" className={buttonClass({ variant: 'next', size: 'lg' })}>
+              {language === 'mr' ? 'पीक जोडा' : language === 'hi' ? 'फसल जोड़ें' : 'Add harvest'}
+              <Icon name="arrow-right" className="h-5 w-5" />
+            </Link>
+          }
         />
       ) : (
         <>
@@ -285,7 +282,7 @@ export const FarmerStorageView: React.FC = () => {
               wrapperClassName="min-w-[220px] flex-1"
               options={myBatches.map((b) => ({
                 value: b.lot_id,
-                label: `${cropName(b.crop, language)} · ${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit} (${b.lot_id})`,
+                label: `${cropName(b.crop, language)} · ${fmtDigits(b.quantity_q, language)} ${t.quintalsUnit}${b.harvest_ts ? ` · ${day(b.harvest_ts)}` : ''}`,
               }))}
             />
             <Select
