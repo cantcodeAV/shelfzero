@@ -44,10 +44,11 @@ Date: 20 December 2026. Branch: `Tanmay`.
 | --- | --- |
 | Type check and production build | Pass |
 | Backend tests | 189 pass, 1 fails |
-| Overflow on the role pages photographed (1440 px English, 390 px Hindi) | None |
+| Overflow on the role pages photographed (phone and desktop, EN, MR and HI) | None |
 | Landing page at 390 px, English and Marathi | Looked at from top to bottom |
 | New farmer in the browser: sign up, add crop, choose, book a truck | Works |
 | Sale through a farmer company until "paid", through the API with demo accounts | Works |
+| Truck straight to the mandi until it arrives, through the API with demo accounts | Works |
 
 The failing test is `test_final_hardening_regression.py::test_01_duplicate_notifications_deduped_and_lifecycle`. It also fails on the commit before this work.
 `test_role_feature_audit.py::test_sold_lot_cannot_be_dispatched` depends on the order tests run in, also before this work.
