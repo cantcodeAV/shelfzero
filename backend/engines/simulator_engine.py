@@ -122,10 +122,10 @@ def run_what_if_simulation(
         infeasible_reason = ""
         if chilling_risk:
             feasible = False
-            infeasible_reason = f"Chilling injury risk: {sim_temp_c:.1f}C is below {lot.crop} safe floor ({min_safe}C)."
+            infeasible_reason = f"Too cold: {sim_temp_c:.1f}°C hurts this crop. It needs at least {min_safe}°C."
         elif projected_rsl_h < 4.0 and hold_h > 0:
             feasible = False
-            infeasible_reason = f"Insufficient modeled shelf life after {int(hold_h)}h ({projected_rsl_h}h left)."
+            infeasible_reason = f"It would spoil before that. Only {projected_rsl_h} fresh hours are left after {int(hold_h)} hours."
 
         band = round(max(600.0, gross_rev * 0.08), 0)
         return {
@@ -176,7 +176,7 @@ def run_what_if_simulation(
     scenarios: List[Dict[str, Any]] = [
         _build_scenario(
             "SELL_NOW",
-            f"Sell Immediately at {primary_mkt.name}",
+            f"Sell today at {primary_mkt.name}",
             price_mult=float(primary_mkt.price_multiplier.get(lot.crop, 1.0)),
             hold_h=eta_prim,
             sim_temp_c=lot.temp_c,
@@ -184,11 +184,11 @@ def run_what_if_simulation(
             storage_cost_q_day=0.0,
             transport_per_q=solo_cost_q,
             is_off_yard=False,
-            trade_offs="Locks today's mandi rate immediately with lowest spoilage exposure, but pays full solo freight.",
+            trade_offs="You get today's price and almost nothing spoils. You pay for the whole truck.",
         ),
         _build_scenario(
             "STORE_DAYS",
-            f"Store {hold_days}d ({chosen_tier['name']}) then Sell",
+            f"Wait {hold_days} days in {chosen_tier['name']}, then sell",
             price_mult=float(primary_mkt.price_multiplier.get(lot.crop, 1.0)) * 1.05,
             hold_h=hold_h + eta_prim,
             sim_temp_c=tier_temp,
@@ -196,11 +196,11 @@ def run_what_if_simulation(
             storage_cost_q_day=tier_cost,
             transport_per_q=solo_cost_q,
             is_off_yard=False,
-            trade_offs="Targets short-term market stabilization while slowing Q10 decay, at storage fee + residual shrink risk.",
+            trade_offs="The price may go up. You pay for storage and a little may spoil.",
         ),
         _build_scenario(
             "ALT_MARKET",
-            f"Divert to Alternative Mandi ({best_alt_mkt.name})",
+            f"Take it to {best_alt_mkt.name}",
             price_mult=float(best_alt_mkt.price_multiplier.get(lot.crop, 1.0)),
             hold_h=eta_alt,
             sim_temp_c=lot.temp_c + 1.0,
@@ -208,11 +208,11 @@ def run_what_if_simulation(
             storage_cost_q_day=0.0,
             transport_per_q=alt_solo_q,
             is_off_yard=False,
-            trade_offs=f"Captures higher rate at {best_alt_mkt.name} over {round(dist_alt, 1)} km ({round(eta_alt, 1)}h transit).",
+            trade_offs=f"It is {round(dist_alt, 1)} km away, about {round(eta_alt, 1)} hours by truck.",
         ),
         _build_scenario(
             "POOLED_TRANSPORT",
-            f"Share Pooled Vehicle to {primary_mkt.name}",
+            f"Share a truck to {primary_mkt.name}",
             price_mult=float(primary_mkt.price_multiplier.get(lot.crop, 1.0)),
             hold_h=eta_prim + 1.5,
             sim_temp_c=min(lot.temp_c, 16.0),
@@ -220,11 +220,11 @@ def run_what_if_simulation(
             storage_cost_q_day=0.0,
             transport_per_q=pooled_cost_q,
             is_off_yard=False,
-            trade_offs="Cuts transport cost ~42% via multi-farmer milk-run load sharing (+1.5h consolidation wait).",
+            trade_offs="The truck costs much less. It takes about 1.5 hours longer to pick up everyone.",
         ),
         _build_scenario(
             "DIRECT_TRANSPORT",
-            f"Direct Dedicated Transport to {primary_mkt.name}",
+            f"Take your own truck to {primary_mkt.name}",
             price_mult=float(primary_mkt.price_multiplier.get(lot.crop, 1.0)),
             hold_h=max(1.0, eta_prim - 0.5),
             sim_temp_c=lot.temp_c,
@@ -232,11 +232,11 @@ def run_what_if_simulation(
             storage_cost_q_day=0.0,
             transport_per_q=round(solo_cost_q * 1.15, 2),
             is_off_yard=False,
-            trade_offs="Fastest point-to-point transit when urgency is critical, but carries unshared truck fixed cost.",
+            trade_offs="The fastest way. You pay for the whole truck.",
         ),
         _build_scenario(
             "REDIRECT_PROCESSOR",
-            f"Redirect to Off-Yard Processor ({proc.name if proc else 'Local Agro-Processor'})",
+            f"Sell to a factory: {proc.name if proc else 'nearest factory'}",
             price_mult=1.0,
             hold_h=1.5,
             sim_temp_c=lot.temp_c,
@@ -245,11 +245,11 @@ def run_what_if_simulation(
             transport_per_q=round(max(75.0, solo_cost_q * 0.45), 2),
             is_off_yard=True,
             base_price_override=proc_price,
-            trade_offs="Avoids APMC mandi commission (exempt off-yard) and eliminates long-haul spoilage risk for B/C grade lots.",
+            trade_offs="No mandi fee and a short trip. Good for crops with marks.",
         ),
         _build_scenario(
             "WEATHER_DISRUPTION",
-            f"Weather Disruption Sensitivity ({wx['name']} Heat/Rain +6h Delay)",
+            "If bad weather makes the truck 6 hours late",
             price_mult=float(primary_mkt.price_multiplier.get(lot.crop, 1.0)) * (0.94 if include_weather_disruption or wx["current"]["precip_mm"] > 0 else 0.96),
             hold_h=eta_prim + 6.0,
             sim_temp_c=max(lot.temp_c, wx["current"]["temp_c"] + 2.5),
@@ -257,8 +257,7 @@ def run_what_if_simulation(
             storage_cost_q_day=0.0,
             transport_per_q=round(solo_cost_q * 1.12, 2),
             is_off_yard=False,
-            trade_offs="Stress-tests corridor rain delay (+6h) and higher ambient humidity against net realization.",
-            extra_risk=f"Weather source: {wx['data_type']}.",
+            trade_offs="Shows what you lose if rain or heat slows the truck.",
         ),
     ]
 
@@ -349,39 +348,39 @@ def run_crisis_sandbox_simulation(
             new_t = max(lot.temp_c, 22.0)
             temp_spike_c = max(temp_spike_c, new_t - lot.temp_c)
             cap_impact_q += lot.quantity_q
-            extra_msg = "Cooling loss ramps chamber to ambient ~22C."
+            extra_msg = "The room warms up to about 22°C."
         elif clean_scenario == "door_open":
             new_t = lot.temp_c + 6.5
             new_rh = min(96.0, lot.rh_pct + 9.0)
             temp_spike_c = max(temp_spike_c, 6.5)
-            extra_msg = "Sustained door-open infiltration raises Q10 decay and condensation risk."
+            extra_msg = "Warm, damp air comes in and the crop spoils faster."
         elif clean_scenario == "excessive_humidity":
             new_rh = max(lot.rh_pct, 92.0)
             rh_spike_pct = max(rh_spike_pct, new_rh - lot.rh_pct)
-            extra_msg = "High RH (>90%) demotes evaporative cooling and accelerates rot."
+            extra_msg = "Damp air makes the crop rot faster."
         elif clean_scenario == "ethylene_exposure":
             extra_delay = 8.0
-            extra_msg = "Ethylene build-up accelerates climacteric ripening by ~1.8x in mixed storage."
+            extra_msg = "Gas from ripe fruit makes it ripen almost twice as fast."
         elif clean_scenario in ("highway_closure", "heavy_rainfall"):
             extra_delay = 7.5 if clean_scenario == "highway_closure" else 5.0
             delay_h = max(delay_h, extra_delay)
-            extra_msg = "Route blockage adds transit lag before market arrival."
+            extra_msg = "The truck reaches the mandi late."
         elif clean_scenario == "vehicle_breakdown":
             extra_delay = 6.0
             new_t = lot.temp_c + 4.5
             delay_h = max(delay_h, extra_delay)
             cap_impact_q += lot.quantity_q
-            extra_msg = "Active truck offline; cargo heating until backup carrier dispatch."
+            extra_msg = "The crop heats up until another truck comes."
         elif clean_scenario == "delayed_pickup":
             extra_delay = 4.5
             new_t = max(lot.temp_c, 23.5)
             delay_h = max(delay_h, extra_delay)
-            extra_msg = "Farm-gate pickup wait leaves harvest in ambient shade longer."
+            extra_msg = "The crop waits in the shade on the farm."
         elif clean_scenario == "buyer_cancellation":
             extra_delay = 10.0
             delay_h = max(delay_h, extra_delay)
             cap_impact_q += lot.quantity_q
-            extra_msg = "Booked commercial buyer pulled out; unallocated stock needs immediate fallback outlet."
+            extra_msg = "You must find another buyer quickly."
 
         crop_cfg = state_mgr.crops_cfg[lot.crop]
         cur_af = max(0.25, compute_acceleration_factor(lot.temp_c, lot.rh_pct, crop_cfg))
@@ -433,8 +432,8 @@ def run_crisis_sandbox_simulation(
         "affected_lots": affected,
         "capacity_impact_q": round(cap_impact_q, 2),
         "delivery_delay_hours": round(delay_h, 1),
-        "predicted_consequences": f"{len(affected)} lot(s) impacted; estimated ₹{total_var:,.0f} value exposed without intervention.",
+        "predicted_consequences": f"{len(affected)} crops would be hurt. About ₹{total_var:,.0f} could be lost if no one acts.",
         "alternative_actions": actions_by_scenario.get(clean_scenario, []),
         "expected_recovery_inr": expected_recovery,
-        "uncertainty_note": "Deterministic sandbox using Q10 biological scaling and static fallback assumptions (~+/-15% recovery variance). Production inventory was NOT modified.",
+        "uncertainty_note": "This is only a test. The real amount can be about 15% more or less. Your crops were not changed.",
     }

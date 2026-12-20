@@ -33,6 +33,14 @@ TIER_TO_STAGE: Dict[int, str] = {
 }
 
 
+def hours_text(hours: float) -> str:
+    """A travel time people can read: "50 minutes", "4.5 hours"."""
+    if hours < 1.0:
+        return f"{max(5, round(hours * 60 / 5) * 5)} minutes"
+    half = round(hours * 2) / 2
+    return "1 hour" if half == 1.0 else f"{half:g} hours"
+
+
 def compute_rescue_cascade_options(
     lot: Lot,
     markets: List[MarketNode],
@@ -124,10 +132,9 @@ def compute_rescue_cascade_options(
             value_recovery_pct=recovery_pct,
             food_saved_kg=food_kg if feasible else 0.0,
             reason=(
-                f"Divert to {mkt.name}{closed_note} ({road_km} km {route_tag}, ETA {eta_h}h < {effective_rsl:.1f}h effective RSL); "
-                f"recovers ₹{salvage:,.0f} ({recovery_pct:.0f}% value)."
+                f"Take it to {mkt.name}{closed_note}. It is {road_km} km, about {hours_text(eta_h)}. You get about ₹{salvage:,.0f}."
                 if feasible
-                else f"{mkt.name} unreachable within remaining shelf life ({eta_h}h vs {effective_rsl:.1f}h)."
+                else f"{mkt.name} is too far. The trip takes {hours_text(eta_h)} and the crop stays fresh for {effective_rsl:.1f} hours."
             ),
         )
         if best_t1 is None or (opt.feasible, opt.salvage_value_inr) > (
@@ -194,10 +201,9 @@ def compute_rescue_cascade_options(
             value_recovery_pct=recovery_pct,
             food_saved_kg=food_kg if feasible else 0.0,
             reason=(
-                f"Flash bulk clearance to {b.name} ({road_km} km, ETA {eta_h}h) at ₹{unit_price:,.0f}/q "
-                f"({recovery_pct:.0f}% value recovery)."
+                f"Sell it all to {b.name} at ₹{unit_price:,.0f} a quintal. It is {road_km} km, about {hours_text(eta_h)}."
                 if feasible
-                else f"{b.name} unreachable within 30 km / remaining shelf life ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h)."
+                else f"{b.name} is too far. It is {road_km} km away. The crop stays fresh for {effective_rsl:.1f} hours."
             ),
         )
         if best_t2 is None or (opt.feasible, opt.salvage_value_inr) > (
@@ -252,10 +258,9 @@ def compute_rescue_cascade_options(
             value_recovery_pct=recovery_pct,
             food_saved_kg=food_kg if feasible else 0.0,
             reason=(
-                f"Pivot to {b.name} ({b.intake_capacity_q:.0f}q intake capacity, {road_km} km, ETA {eta_h}h) "
-                f"at ₹{unit_price:,.0f}/q ({recovery_pct:.0f}% value recovery)."
+                f"Sell it to {b.name} at ₹{unit_price:,.0f} a quintal. It is {road_km} km, about {hours_text(eta_h)}."
                 if feasible
-                else f"{b.name} unreachable before processing spoilage cutoff ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h effective RSL)."
+                else f"{b.name} is too far. It is {road_km} km away. The crop stays fresh for {effective_rsl:.1f} hours."
             ),
         )
         if best_t3 is None or (opt.feasible, opt.salvage_value_inr) > (best_t3.feasible, best_t3.salvage_value_inr):
@@ -308,10 +313,9 @@ def compute_rescue_cascade_options(
                 value_recovery_pct=round((salvage / full_fresh_value) * 100.0, 1) if feasible_t4 else 0.0,
                 food_saved_kg=food_kg if feasible_t4 else 0.0,
                 reason=(
-                    f"Zero-landfill diversion to {chosen_t4.name} ({road_km} km, ETA {eta_h}h): "
-                    f"rescues {food_kg:,.0f} kg from waste."
+                    f"Give it to {chosen_t4.name}. It is {road_km} km, about {hours_text(eta_h)}. {food_kg:,.0f} kg of food is saved."
                     if feasible_t4
-                    else f"{chosen_t4.name} unreachable within remaining window ({road_km} km, ETA {eta_h}h vs {effective_rsl:.1f}h)."
+                    else f"{chosen_t4.name} is too far. It is {road_km} km away. The crop stays fresh for {effective_rsl:.1f} hours."
                 ),
             )
         )

@@ -346,9 +346,9 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "feasible": sell_feasible,
         "priority": 1 if (sell_feasible and (lot.risk_status in ("AMBER", "RED") or available_q > 0)) else 4,
         "summary": (
-            f"List or match {available_q:.1f}q unreserved produce to verified buyers / mandis"
+            f"Sell {available_q:g} quintal to a checked buyer or a mandi."
             if sell_feasible
-            else ("No unreserved available quantity remaining." if available_q <= 0 else "Blocked by human edibility check.")
+            else ("Nothing is left to sell." if available_q <= 0 else "This crop is not safe for people to eat.")
         ),
         "expected_net_inr": round(float(lot.shelfzero_net_inr), 2) if sell_feasible else 0.0,
     })
@@ -360,9 +360,9 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "feasible": store_feasible,
         "priority": 2 if (store_feasible and lot.risk_status == "GREEN" and lot.rsl_hours > 48) else 4,
         "summary": (
-            f"Book biologically compatible {best_ch.hub_name} ({best_ch.chamber_name}, {best_ch.temp_c}°C, {best_ch.free_q}q free)"
+            f"Keep it at {best_ch.hub_name} ({best_ch.chamber_name}, {best_ch.temp_c}°C, space for {best_ch.free_q:g} quintal)."
             if store_feasible and best_ch
-            else ("Active storage already reserved/occupied." if has_active_storage else "No compatible free chamber or edible stock available.")
+            else ("A cold room is already booked for it." if has_active_storage else "No free cold room suits this crop now.")
         ),
         "recommended_chamber_id": best_ch.chamber_id if best_ch else None,
     })
@@ -373,9 +373,9 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "feasible": trp_feasible,
         "priority": 2 if (trp_feasible and lot.risk_status != "GREEN") else 3,
         "summary": (
-            f"Assign pooled or shared corridor transport from {lot.location.node_id} -> {lot.destination_id}"
+            "Book or share a truck to the mandi."
             if trp_feasible
-            else ("Active transport already booked/dispatched." if (has_active_transport or dispatched_q > 0) else "No transportable stock remaining.")
+            else ("A truck is already booked." if (has_active_transport or dispatched_q > 0) else "Nothing is left to send.")
         ),
     })
     # PROCESS
@@ -385,9 +385,9 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "feasible": proc_feasible,
         "priority": 1 if (proc_feasible and (not safety["human_edible_eligible"] or lot.risk_status == "RED")) else 5,
         "summary": (
-            "Divert to Tier-3 secondary processor (pulp/dehydration) before biological expiry"
+            "Sell it to a factory (pulp or drying) before it spoils."
             if proc_feasible
-            else "Fresh Grade A/B stock better served by fresh sale/storage unless deteriorated."
+            else "It is still good. A fresh sale or storage pays more."
         ),
     })
     # INSPECT
@@ -397,9 +397,9 @@ def build_lot_intelligence(state_mgr: Any, lot_id: str) -> Dict[str, Any]:
         "feasible": True,
         "priority": 1 if (not inspections and lot.risk_status == "RED") else (3 if inspect_needed else 6),
         "summary": (
-            "No physical inspection logged yet — record grade, visible defects & safety suitability."
+            "Not checked yet. Look at the crop and note its quality."
             if not inspections
-            else f"Last inspected {inspections[0].created_at} (Grade {inspections[0].grade}); re-inspect after excursion/handling."
+            else f"Last checked on {str(inspections[0].created_at)[:10]}, quality {inspections[0].grade}. Check again if it got hot or was moved."
         ),
     })
 
