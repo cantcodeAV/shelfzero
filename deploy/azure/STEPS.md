@@ -1,6 +1,6 @@
 # Put the backend and ML models on Azure
 
-The website stays on Vercel. One Azure server runs the backend, all the ML models and the database.
+One Azure server runs everything: the website, the backend, all the ML models and the database, at one address.
 Cost at December 2026 prices in Central India: about $34 a month plus tax (server $25, 64 GB disk $5, address $4).
 
 Below, replace `NAME` with the DNS name you choose in step 1, and `KEY.pem` with the key file you download.
@@ -63,13 +63,11 @@ bash shelfzero/deploy/azure/setup.sh NAME.centralindia.cloudapp.azure.com
 ```
 
 It checks the voice model, installs what is needed, starts everything and ends with `Ready: https://...`.
-Open that link: it should say `"status":"ok"`. Then open `/api/ml/status` to see the models.
+Open that address to see the app, and `/api/ml/status` to see the models.
 
-## 5. Connect the website
+## 5. Open the site
 
-In Vercel, **Settings → Environment Variables**: set `VITE_API_BASE_URL` to `https://NAME.centralindia.cloudapp.azure.com` (no `/` at the end), then **redeploy**.
-
-Once it works, add `SHELFZERO_CORS_ORIGINS=https://your-site.vercel.app` to `backend/.env` on the server and run step 4 again, so browsers refuse other websites.
+The whole app is at `https://NAME.centralindia.cloudapp.azure.com`. No other website host is needed.
 
 ## Looking after it
 
