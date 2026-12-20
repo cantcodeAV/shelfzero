@@ -5,6 +5,8 @@ import { RealDataIntelligencePanel } from '../components/twin/RealDataIntelligen
 import { useLotDecisions, useShelfZeroState } from '../hooks';
 import { shelfZeroApi } from '../services/api';
 import type { StorageBookingRecord } from '../types/shelfzero';
+import { statusText, storageTierText } from '../lib/providerWords';
+import { l3, useWords } from '../lib/words';
 import { friendlyCrop, friendlyDateTime, friendlyWarning } from '../utils/friendlyNames';
 
 export const StoragePage: React.FC = () => {
@@ -16,6 +18,8 @@ export const StoragePage: React.FC = () => {
 };
 
 const StorageOperationsView: React.FC = () => {
+  const words = useWords();
+  const { w, num } = words;
   const {
     hubs,
     lots,
@@ -87,13 +91,13 @@ const StorageOperationsView: React.FC = () => {
     if (!activeChamber || !bookLotId) return;
     setBookStatus(null);
     try {
-      const bkg = await shelfZeroApi.createStorageBooking({
+      await shelfZeroApi.createStorageBooking({
         lot_id: bookLotId,
         chamber_id: activeChamber.chamber_id,
         duration_days: holdDays,
       });
       setBookStatus(
-        `Storage booking ${bkg.booking_id} requested in ${activeChamber.name}. Waiting for storage approval.`,
+        w(l3('Asked for space in {room}. Waiting for an answer.', '{room} मध्ये जागा मागितली. उत्तराची वाट पहा.', '{room} में जगह माँगी। जवाब का इंतज़ार है।'), { room: activeChamber.name }),
       );
       await Promise.all([loadBookings(), refreshState()]);
     } catch (err: unknown) {
@@ -105,7 +109,7 @@ const StorageOperationsView: React.FC = () => {
     setBookStatus(null);
     const reason = (bookingRejectReasons[booking.booking_id] ?? '').trim();
     if (status === 'REJECTED' && !reason) {
-      setBookStatus('Please enter a reason before rejecting a storage booking.');
+      setBookStatus('Please write why you are saying no.');
       return;
     }
     try {
@@ -113,7 +117,7 @@ const StorageOperationsView: React.FC = () => {
         status,
         reason,
       });
-      setBookStatus(`Booking ${booking.booking_id} updated to ${status}.`);
+      setBookStatus(w(l3('Saved: {what}.', 'जतन झाले: {what}.', 'सहेजा गया: {what}।'), { what: statusText(words, status) }));
       await Promise.all([loadBookings(), refreshState()]);
     } catch (err: unknown) {
       setBookStatus(err instanceof Error ? err.message : 'Could not update booking');
@@ -142,7 +146,7 @@ const StorageOperationsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-heading text-2xl font-semibold text-soil">
-              Nearby Storage Rooms &amp; Space
+              Rooms and space
             </h1>
 
             {hubs.length > 0 && (
@@ -157,7 +161,7 @@ const StorageOperationsView: React.FC = () => {
                     setActiveChamberId(nextHub.chambers[0].chamber_id);
                   }
                 }}
-                className="min-h-[44px] max-w-[360px] rounded-full border border-border bg-bg px-4 py-1.5 text-sm font-semibold text-soil"
+                className="min-h-[44px] w-full max-w-[360px] rounded-full border border-border bg-bg px-4 py-1.5 text-sm font-semibold text-soil"
               >
                 {hubs.map((h) => (
                   <option key={h.hub_id} value={h.hub_id}>
@@ -178,7 +182,6 @@ const StorageOperationsView: React.FC = () => {
                   const isSelected = ch.chamber_id === activeChamber?.chamber_id;
                   const chReservedQ = Number(ch.reserved_q ?? 0);
                   const chUsedQ = Number((ch.occupied_q + chReservedQ).toFixed(2));
-                  const utilPct = Math.min(100, Math.round((chUsedQ / Math.max(1, ch.capacity_q)) * 100));
                   const chLots = lots
                     .filter((l) => ch.lot_ids.includes(l.lot_id))
                     .sort((a, b) => a.effective_rsl_hours - b.effective_rsl_hours);
@@ -196,13 +199,15 @@ const StorageOperationsView: React.FC = () => {
                         <div>
                           <div className="text-base font-bold text-ink">{ch.name}</div>
                           <span className="tabular-nums text-sm text-ink-muted">
-                            {ch.storage_tier} • {chUsedQ}q / {ch.capacity_q}q ({utilPct}%)
+                            <span data-no-translate="true">
+                              {storageTierText(words, ch.storage_tier)} · {w(l3('{a} of {b} quintal used', '{b} पैकी {a} क्विंटल भरले', '{b} में से {a} क्विंटल भरा'), { a: num(chUsedQ), b: num(ch.capacity_q) })}
+                            </span>
                           </span>
                         </div>
 
                         <div className="text-right tabular-nums text-sm">
                           <div className="font-bold text-ink">{ch.temp_c}°C</div>
-                          <div className="text-ink-muted">{ch.rh_pct}% RH</div>
+                          <div className="text-ink-muted">{ch.rh_pct}% damp air</div>
                         </div>
                       </div>
 
@@ -234,11 +239,11 @@ const StorageOperationsView: React.FC = () => {
                       {/* Stored Crops Sorted by Urgency */}
                       <div className="mt-3 space-y-2">
                         <div className="text-sm font-semibold text-ink-muted">
-                          Stored Crops (Sell first to last)
+                          Crops inside. Top one goes first.
                         </div>
                         {chLots.length === 0 ? (
                           <div className="rounded-sm border border-dashed border-border py-2.5 text-center text-sm text-ink-muted">
-                            Space available: ready to book
+                            Empty. Ready to book.
                           </div>
                         ) : (
                           chLots.map((l, idx) => (
@@ -283,7 +288,7 @@ const StorageOperationsView: React.FC = () => {
             {/* Request Storage Space Bar (Integrated inside unified card) */}
             <div className="space-y-3 rounded-sm border border-border bg-bg p-4">
               <div className="font-heading text-base font-semibold text-soil">
-                Request Storage Space
+                Keep a crop here
               </div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <select
@@ -307,7 +312,7 @@ const StorageOperationsView: React.FC = () => {
                   onClick={() => void handleBookSlot()}
                   className="min-h-[44px] shrink-0 rounded-full bg-moss px-5 py-2 text-sm font-semibold text-surface hover:bg-moss-dark"
                 >
-                  Request space
+                  Ask for space
                 </button>
               </div>
               {bookStatus && <p className="text-sm font-medium text-moss">{bookStatus}</p>}
@@ -329,7 +334,7 @@ const StorageOperationsView: React.FC = () => {
                 <>
                   <div className="rounded-sm border border-border bg-bg p-4">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="text-sm font-medium text-ink-muted">Free Space Available</span>
+                      <span className="text-sm font-medium text-ink-muted">Free space</span>
                       <span className="tabular-nums text-2xl font-bold text-moss">
                         {activeFreeQ}q free
                       </span>
@@ -341,26 +346,25 @@ const StorageOperationsView: React.FC = () => {
                       />
                     </div>
                     <div className="mt-1.5 flex justify-between tabular-nums text-sm text-ink-muted">
-                      <span>Used: {activeUsedQ}q ({activeChamber.occupied_q}q stored + {activeReservedQ}q reserved · {activeUtilPct}%)</span>
-                      <span>Total capacity: {activeChamber.capacity_q}q</span>
+                      <span data-no-translate="true">{w(l3('{a} of {b} quintal used. {c} inside, {d} promised.', '{b} पैकी {a} क्विंटल भरले. {c} आत, {d} ठरलेले.', '{b} में से {a} क्विंटल भरा। {c} अंदर, {d} बुक।'), { a: num(activeUsedQ), b: num(activeChamber.capacity_q), c: num(activeChamber.occupied_q), d: num(activeReservedQ) })}</span>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-3 divide-x divide-border rounded-sm border border-border bg-bg">
                     <div className="p-3">
-                      <div className="text-sm text-ink-muted">Temp</div>
+                      <div className="text-sm text-ink-muted">Heat</div>
                       <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
                         {activeChamber.temp_c}°C
                       </div>
                     </div>
                     <div className="p-3">
-                      <div className="text-sm text-ink-muted">Humidity</div>
+                      <div className="text-sm text-ink-muted">Moisture</div>
                       <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
                         {activeChamber.rh_pct}%
                       </div>
                     </div>
                     <div className="p-3">
-                      <div className="text-sm text-ink-muted">Door Open</div>
+                      <div className="text-sm text-ink-muted">Door open</div>
                       <div className="mt-0.5 tabular-nums text-xl font-bold text-ink">
                         {activeChamber.door_open_sec}s
                       </div>
@@ -376,7 +380,7 @@ const StorageOperationsView: React.FC = () => {
               </div>
             ) : (
               <div className="rounded-sm border border-border bg-bg p-3.5 text-sm text-ink-muted">
-                Select any room on the left to check its temperature and free space before reserving.
+                Tap any room to see its heat and free space.
               </div>
             )}
           </div>
@@ -388,10 +392,10 @@ const StorageOperationsView: React.FC = () => {
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
           <div>
             <h2 className="font-heading text-lg font-semibold text-soil">
-              Storage Booking Requests, Intake &amp; Release ({bookings.length})
+              <span data-no-translate="true">{w(l3('Bookings', 'बुकिंग', 'बुकिंग'))} ({num(bookings.length)})</span>
             </h2>
             <p className="text-sm text-ink-muted">
-              Approval reserves capacity; physical intake moves the crop into the chamber; release frees space for transport.
+              First say yes. Then mark the crop when it comes in, and when it goes out.
             </p>
           </div>
           <button
@@ -405,7 +409,7 @@ const StorageOperationsView: React.FC = () => {
 
         {bookings.length === 0 ? (
           <p className="py-3 text-sm text-ink-muted">
-            No storage booking requests yet. Request space above to start a booking.
+            No bookings yet. New ones show up here.
           </p>
         ) : (
           <div className="space-y-2.5">
@@ -425,12 +429,14 @@ const StorageOperationsView: React.FC = () => {
                     </button>
                     <span className="font-bold text-ink">{b.farmer_name}</span>
                     <span className="rounded-full bg-soil-tint px-2.5 py-0.5 text-xs font-semibold text-soil">
-                      {b.status}
+                      <span data-no-translate="true">{statusText(words, b.status)}</span>
                     </span>
                   </div>
                   <div className="text-ink-muted">
-                    {friendlyCrop(b.crop)} · {b.requested_qty_q}q for {b.duration_days}d · Chamber: {b.chamber_id} · ₹
-                    {b.tariff_inr_q_day}/q/day · {friendlyDateTime(b.created_at)}
+                    <span data-no-translate="true">
+                      {words.cropWeight(b.crop, b.requested_qty_q)} · {w(l3('{n} days', '{n} दिवस', '{n} दिन'), { n: num(b.duration_days) })} · {hubs.flatMap((h) => h.chambers).find((c) => c.chamber_id === b.chamber_id)?.name ?? b.chamber_id} · {w(l3('₹{n} a quintal each day', 'रोज प्रति क्विंटल ₹{n}', 'रोज़ प्रति क्विंटल ₹{n}'), { n: num(b.tariff_inr_q_day) })} ·{' '}
+                    </span>
+                    {friendlyDateTime(b.created_at)}
                   </div>
                   {b.reason && <div className="text-xs text-brick">Note: {b.reason}</div>}
                 </div>
@@ -444,11 +450,11 @@ const StorageOperationsView: React.FC = () => {
                           onClick={() => void handleBookingAction(b, 'APPROVED')}
                           className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
                         >
-                          Approve
+                          Say yes
                         </button>
                         <input
                           type="text"
-                          placeholder="Reject reason"
+                          placeholder="Why not?"
                           value={bookingRejectReasons[b.booking_id] ?? ''}
                           onChange={(e) =>
                             setBookingRejectReasons((p) => ({ ...p, [b.booking_id]: e.target.value }))
@@ -460,7 +466,7 @@ const StorageOperationsView: React.FC = () => {
                           onClick={() => void handleBookingAction(b, 'REJECTED')}
                           className="min-h-[38px] rounded-full border border-brick bg-brick-tint px-3.5 text-xs font-semibold text-brick"
                         >
-                          Reject
+                          Say no
                         </button>
                       </>
                     )}
@@ -470,7 +476,7 @@ const StorageOperationsView: React.FC = () => {
                         onClick={() => void handleBookingAction(b, 'RECEIVED_IN_STORAGE')}
                         className="min-h-[38px] rounded-full bg-moss px-4 text-xs font-semibold text-surface"
                       >
-                        Record Physical Intake
+                        Crop came in
                       </button>
                     )}
                     {b.status === 'RECEIVED_IN_STORAGE' && (
@@ -479,7 +485,7 @@ const StorageOperationsView: React.FC = () => {
                         onClick={() => void handleBookingAction(b, 'RELEASED')}
                         className="min-h-[38px] rounded-full border border-moss bg-surface px-4 text-xs font-semibold text-moss"
                       >
-                        Record Release for Dispatch
+                        Crop went out
                       </button>
                     )}
                   </div>
@@ -495,18 +501,18 @@ const StorageOperationsView: React.FC = () => {
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
           <div className="flex flex-wrap items-center gap-2">
             <h2 className="font-heading text-lg font-semibold text-soil">
-              Storage Options &amp; Savings vs Open Shade
+              What each way of storing earns
             </h2>
             {storageLoading && <span className="text-sm text-moss">Checking freshness...</span>}
           </div>
 
           <div className="flex flex-wrap items-center gap-3 text-sm">
-            <label className="flex items-center gap-2 font-medium text-ink">
-              <span className="text-ink-muted">Crop batch:</span>
+            <label className="flex w-full min-w-0 items-center gap-2 font-medium text-ink sm:w-auto">
+              <span className="shrink-0 text-ink-muted">Crop:</span>
               <select
                 value={compareLotId}
                 onChange={(e) => setCompareLotId(e.target.value)}
-                className="min-h-[44px] rounded-full border border-border bg-bg px-4 py-1.5 tabular-nums text-sm text-ink"
+                className="min-h-[44px] w-full min-w-0 max-w-[360px] rounded-full border border-border bg-bg px-4 py-1.5 tabular-nums text-sm text-ink"
               >
                 {lots.map((l) => (
                   <option key={l.lot_id} value={l.lot_id}>
@@ -537,11 +543,11 @@ const StorageOperationsView: React.FC = () => {
           <table className="w-full text-left text-sm">
             <thead className="border-b border-border bg-soil-tint font-semibold text-soil">
               <tr>
-                <th className="px-3 py-2.5">Storage Type</th>
+                <th className="px-3 py-2.5">Way to store</th>
                 <th className="px-2.5 py-2.5">Cost</th>
-                <th className="px-2.5 py-2.5">Temp / RH</th>
-                <th className="px-2.5 py-2.5">Fresh Left</th>
-                <th className="px-2.5 py-2.5">Extra Earned</th>
+                <th className="px-2.5 py-2.5">Heat / moisture</th>
+                <th className="px-2.5 py-2.5">Stays fresh</th>
+                <th className="px-2.5 py-2.5">Extra money</th>
                 <th className="px-3 py-2.5">Result</th>
               </tr>
             </thead>
@@ -607,7 +613,7 @@ const StorageOperationsView: React.FC = () => {
       <section className="rounded-sm border border-border bg-surface p-5">
         <div className="mb-3">
           <h2 className="font-heading text-lg font-semibold text-soil">
-            Nashik Storage Shortage Map
+            Where Nashik needs more cold rooms
           </h2>
         </div>
 
@@ -628,11 +634,11 @@ const StorageOperationsView: React.FC = () => {
                           : 'bg-moss-tint text-moss'
                       }`}
                   >
-                    {g.gap_severity}
+                    <span data-no-translate="true">{g.gap_severity === 'CRITICAL' ? w(l3('Very short', 'खूप कमी', 'बहुत कम')) : g.gap_severity === 'HIGH' ? w(l3('Short', 'कमी', 'कम')) : w(l3('Enough', 'पुरेसे', 'काफ़ी'))}</span>
                   </span>
                 </div>
                 <div className="mt-2 tabular-nums text-sm text-ink-muted">
-                  Gap: <strong className="text-brick">{g.gap_q}q/d</strong> ({g.primary_crop})
+                  <span data-no-translate="true">{w(l3('No room for {n} quintal of {crop} a day', 'रोज {n} क्विंटल {crop} साठी जागा नाही', 'रोज़ {n} क्विंटल {crop} के लिए जगह नहीं'), { n: num(g.gap_q), crop: words.crop(g.primary_crop) })}</span>
                 </div>
               </div>
             ))}

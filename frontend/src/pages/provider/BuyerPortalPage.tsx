@@ -20,10 +20,14 @@ import {
   ToastBanner,
 } from '../../components/ui';
 import { Icon } from '../../components/ui/Icon';
+import { NextStep, type NextStepProps } from '../../components/guide/NextStep';
+import { WelcomeRoad } from '../../components/guide/WelcomeRoad';
 import { useShelfZeroState } from '../../hooks';
 import { placeName } from '../../lib/places';
 import { gradeText, stageText, statusText } from '../../lib/providerWords';
+import { historyLine } from '../../lib/history';
 import { l3, useWords } from '../../lib/words';
+import { showList } from '../../lib/showList';
 import { shelfZeroApi } from '../../services/api';
 import type {
   BuyerDemandRecord,
@@ -293,11 +297,46 @@ export const BuyerPortalPage: React.FC = () => {
     );
   }
 
+  const arriving = orders.filter((o) => o.status === 'IN_TRANSIT').length;
+  const next: NextStepProps = arriving > 0
+    ? {
+        icon: 'truck',
+        urgent: true,
+        title: arriving === 1
+          ? w(l3('1 order is coming to you', '१ ऑर्डर तुमच्याकडे येत आहे', '1 ऑर्डर आपके पास आ रहा है'))
+          : w(l3('{n} orders are coming to you', '{n} ऑर्डर तुमच्याकडे येत आहेत', '{n} ऑर्डर आपके पास आ रहे हैं'), { n: num(arriving) }),
+        text: w(l3('When it arrives, weigh it and confirm. Then farmers get paid.', 'आल्यावर वजन करा आणि नोंदवा. मग शेतकऱ्यांना पैसे मिळतात.', 'आने पर तौलें और पुष्टि करें। फिर किसानों को पैसे मिलते हैं।')),
+        action: { label: w(l3('See my orders', 'माझ्या ऑर्डर पहा', 'मेरे ऑर्डर देखें')), onClick: () => { setDeskSection('orders'); showList(); } },
+      }
+    : availableConsignments.length > 0
+      ? {
+          icon: 'store',
+          urgent: true,
+          title: w(l3('{q} of crops are ready to buy', '{q} पीक खरेदीसाठी तयार आहे', '{q} फसल खरीदने के लिए तैयार है'), {
+            q: weight(availableConsignments.reduce((acc, c) => acc + (c.remaining_qty_q ?? c.total_qty_q), 0)),
+          }),
+          text: w(l3('Pick one and offer your price.', 'एक निवडा आणि तुमचा भाव सांगा.', 'एक चुनें और अपना भाव बताएँ।')),
+          action: { label: w(l3('See the crops', 'पिके पहा', 'फसलें देखें')), onClick: () => { setDeskSection('supply'); showList(); } },
+        }
+      : openOrders.length > 0
+        ? {
+            icon: 'clock',
+            title: openOrders.length === 1
+              ? w(l3('1 order is in progress', '१ ऑर्डर सुरू आहे', '1 ऑर्डर चल रहा है'))
+              : w(l3('{n} orders are in progress', '{n} ऑर्डर सुरू आहेत', '{n} ऑर्डर चल रहे हैं'), { n: num(openOrders.length) }),
+            text: w(l3('See who has said yes and what is left.', 'कोणी होकार दिला आणि काय बाकी आहे ते पहा.', 'देखें किसने हाँ कहा और क्या बाकी है।')),
+            action: { label: w(l3('See my orders', 'माझ्या ऑर्डर पहा', 'मेरे ऑर्डर देखें')), onClick: () => { setDeskSection('orders'); showList(); } },
+          }
+        : {
+            icon: 'store',
+            title: w(l3('Tell farmers what you need', 'तुम्हाला काय हवे ते शेतकऱ्यांना सांगा', 'किसानों को बताएँ आपको क्या चाहिए')),
+            text: w(l3('Write the crop, weight and price you want.', 'पीक, वजन आणि हवा तो भाव लिहा.', 'फसल, वज़न और मनचाहा भाव लिखें।')),
+            action: { label: w(l3('Ask for a crop', 'पीक मागा', 'फसल माँगें')), onClick: () => { setDeskSection('supply'); showList(); } },
+          };
+
   return (
     <div data-no-translate="true" className="sz-shell">
       <PageHeader
-        title={w(l3('Buy and receive', 'खरेदी आणि पावती', 'खरीद और रसीद'))}
-        subtitle={`${authSession?.farmer_name ?? buyerProfile?.name ?? w(l3('Buyer', 'खरेदीदार', 'खरीदार'))} (${buyerOrgId}) · ${w(l3('Browse ready crops, make offers, and confirm what arrives.', 'तयार पिके पहा, ऑफर द्या आणि माल मिळाल्याची नोंद करा.', 'तैयार फसलें देखें, ऑफ़र दें और माल मिलने की पुष्टि करें।'))}`}
         action={
           <div className="flex shrink-0 flex-wrap gap-2">
             <Link
@@ -323,6 +362,9 @@ export const BuyerPortalPage: React.FC = () => {
         />
       )}
 
+      <NextStep {...next} />
+      <WelcomeRoad />
+
       {/* Editorial Procurement Banner + Summary Strip */}
       <section className="overflow-hidden rounded-lg border border-border bg-surface shadow-xs">
         <div className="relative flex flex-wrap items-center justify-between gap-4 overflow-hidden bg-moss-dark px-6 py-5 text-white">
@@ -331,16 +373,16 @@ export const BuyerPortalPage: React.FC = () => {
             alt="Fresh tomatoes, onions, and potatoes in wholesale crates"
             className="pointer-events-none absolute inset-y-0 right-0 h-full w-full object-cover opacity-55 sm:w-2/3"
           />
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0F4227] via-[#0F4227]/92 to-[#0F4227]/25" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-moss-dark via-moss-dark/90 to-moss-dark/25" />
           <div className="relative z-10 max-w-xl">
             <div className="text-xs font-bold text-marigold">
-              {w(l3('Verified Corridor Supply', 'नोंदणीकृत शेतकरी माल', 'सत्यापित कॉरिडोर आपूर्ति'))}
+              {w(l3('Crops from checked farmers', 'नोंदणीकृत शेतकरी माल', 'जाँचे हुए किसानों की फसल'))}
             </div>
             <div className="mt-0.5 text-xl font-bold sm:text-2xl">
               {authSession?.farmer_name ?? buyerProfile?.name ?? w(l3('Buyer Desk', 'खरेदी कक्ष', 'खरीद डेस्क'))}
             </div>
             <p className="mt-0.5 text-xs text-white/85">
-              {w(l3('Inspect graded FPO bundles, submit bids, and verify QR traceability.', 'शेतकरी कंपन्यांचे गट तपासा, ऑफर द्या आणि QR नोंदी पहा.', 'FPO बंडल जाँचें, ऑफ़र दें और QR रिकॉर्ड देखें।'))}
+              {w(l3('See the quality, offer your price, and check where it came from.', 'दर्जा पहा, भाव सांगा आणि पीक कुठून आले ते तपासा.', 'गुणवत्ता देखें, भाव बताएँ और जानें फसल कहाँ से आई।'))}
             </p>
           </div>
           <Link
@@ -386,6 +428,7 @@ export const BuyerPortalPage: React.FC = () => {
         </div>
       </section>
 
+      <div id="work-list" className="scroll-mt-24" />
       <Tabs
         variant="underline"
         ariaLabel={w(l3('Buyer sections', 'खरेदी विभाग', 'खरीद अनुभाग'))}
@@ -976,7 +1019,7 @@ export const BuyerPortalPage: React.FC = () => {
               key: 'details',
               header: w(l3('What happened', 'काय झाले', 'क्या हुआ')),
               sortValue: (ev) => ev.details,
-              render: (ev) => <span className="text-xs text-ink">{ev.details}</span>,
+              render: (ev) => <span className="text-xs text-ink">{historyLine(t, ev.details)}</span>,
             },
             {
               key: 'ts',
