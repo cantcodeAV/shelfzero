@@ -5,6 +5,7 @@ import { l3, useWords } from '../../lib/words';
 import { ROLE_NAV, SERVICES_ITEM } from '../layout/nav';
 import { CallCard, Drawer, Icon, Listen, ModalCloseButton, buttonClass } from '../ui';
 import { HOW_IT_WORKS, STAY_SAFE } from './howItWorks';
+import { ShowPathAgain } from '../guide/PathBar';
 import { useNearestFpo } from './useNearestFpo';
 import { VoiceAssistant } from './VoiceAssistant';
 
@@ -83,6 +84,7 @@ const HelpBody: React.FC<{ onClose: () => void }> = ({ onClose }) => {
               </li>
             ))}
           </ol>
+          <ShowPathAgain className="mt-3" />
         </section>
 
         {farmer && (

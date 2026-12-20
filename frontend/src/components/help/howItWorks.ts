@@ -25,6 +25,11 @@ export const HOW_IT_WORKS: Record<ProductRole, HowStep[]> = {
       ),
     },
     {
+      icon: 'truck',
+      title: l3('Book a truck or a cool room', 'ट्रक किंवा थंड खोली ठरवा', 'ट्रक या ठंडा कमरा बुक करें'),
+      text: l3('Send it now, or keep it fresh and sell later.', 'आता पाठवा, किंवा ताजे ठेवून नंतर विका.', 'अभी भेजें, या ताज़ा रखकर बाद में बेचें।'),
+    },
+    {
       icon: 'route',
       title: l3('Watch it until you are paid', 'पैसे मिळेपर्यंत लक्ष ठेवा', 'पैसे मिलने तक देखते रहें'),
       text: l3(
